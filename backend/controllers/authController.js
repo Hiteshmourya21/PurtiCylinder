@@ -1,5 +1,5 @@
-const User = require("../models/User");
-const Agency = require("../models/Agency");
+const User = require("../models/User.model");
+const Agency = require("../models/Agency.model");
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
 require("dotenv").config();
@@ -139,4 +139,16 @@ const logout = (req, res) => {
   res.json({ message: "Logged out successfully" });
 };
 
-module.exports = { registerAgency, register, login, logout };
+const me =  async (req, res) => {
+    try {
+      const user = await User.findById(req.user.id).select("-password");
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      res.json(user);
+    } catch (error) {
+      res.status(500).json({ message: "Server error", error });
+    }
+  };
+
+module.exports = { registerAgency, register, login, logout,me };
