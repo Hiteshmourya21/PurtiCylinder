@@ -1,0 +1,135 @@
+"use client";
+
+import { useState } from "react";
+import { Outlet, NavLink } from "react-router-dom";
+import {
+  LayoutDashboard,
+  Truck,
+  Users,
+  ShoppingCart,
+  Package2,
+  Menu,
+  X,
+} from "lucide-react";
+
+const Layout = () => {
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const toggleSidebar = () => {
+    setSidebarOpen(!sidebarOpen);
+  };
+
+  return (
+    <div className="flex h-screen bg-gray-100">
+      {/* Mobile sidebar backdrop */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 z-10 bg-black bg-opacity-50 lg:hidden"
+          onClick={toggleSidebar}
+        ></div>
+      )}
+
+      {/* Sidebar */}
+      <div
+        className={`fixed inset-y-0 left-0 z-20 w-64 transform bg-white shadow-lg transition-transform duration-300 ease-in-out lg:static lg:translate-x-0 ${
+          sidebarOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
+        <div className="flex h-16 items-center justify-between px-4 border-b">
+          <h1 className="text-xl font-bold flex items-center">
+            <Package2 className="mr-2" />
+            Gas Agency Admin
+          </h1>
+          <button className="lg:hidden" onClick={toggleSidebar}>
+            <X size={24} />
+          </button>
+        </div>
+        <nav className="mt-6 px-4">
+          <NavLink
+            to="/"
+            className={({ isActive }) =>
+              `flex items-center px-4 py-3 rounded-lg mb-2 ${
+                isActive
+                  ? "bg-blue-100 text-blue-700"
+                  : "text-gray-600 hover:bg-gray-100"
+              }`
+            }
+            end
+          >
+            <LayoutDashboard className="mr-3" size={20} />
+            Dashboard
+          </NavLink>
+          <NavLink
+            to="/delivery-agents"
+            className={({ isActive }) =>
+              `flex items-center px-4 py-3 rounded-lg mb-2 ${
+                isActive
+                  ? "bg-blue-100 text-blue-700"
+                  : "text-gray-600 hover:bg-gray-100"
+              }`
+            }
+          >
+            <Truck className="mr-3" size={20} />
+            Delivery Agents
+          </NavLink>
+          <NavLink
+            to="/customers"
+            className={({ isActive }) =>
+              `flex items-center px-4 py-3 rounded-lg mb-2 ${
+                isActive
+                  ? "bg-blue-100 text-blue-700"
+                  : "text-gray-600 hover:bg-gray-100"
+              }`
+            }
+          >
+            <Users className="mr-3" size={20} />
+            Customers
+          </NavLink>
+          <NavLink
+            to="/orders"
+            className={({ isActive }) =>
+              `flex items-center px-4 py-3 rounded-lg mb-2 ${
+                isActive
+                  ? "bg-blue-100 text-blue-700"
+                  : "text-gray-600 hover:bg-gray-100"
+              }`
+            }
+          >
+            <ShoppingCart className="mr-3" size={20} />
+            Orders
+          </NavLink>
+          <NavLink
+            to="/inventory"
+            className={({ isActive }) =>
+              `flex items-center px-4 py-3 rounded-lg mb-2 ${
+                isActive
+                  ? "bg-blue-100 text-blue-700"
+                  : "text-gray-600 hover:bg-gray-100"
+              }`
+            }
+          >
+            <Package2 className="mr-3" size={20} />
+            Inventory
+          </NavLink>
+        </nav>
+      </div>
+
+      {/* Main content */}
+      <div className="flex-1 flex flex-col overflow-hidden">
+        <header className="flex h-16 items-center justify-between border-b bg-white px-6">
+          <button className="lg:hidden" onClick={toggleSidebar}>
+            <Menu size={24} />
+          </button>
+          <div className="flex items-center">
+            <span className="text-sm font-medium">Admin User</span>
+          </div>
+        </header>
+        <main className="flex-1 overflow-y-auto p-6">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+};
+
+export default Layout;

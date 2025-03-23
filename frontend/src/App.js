@@ -1,52 +1,39 @@
-import './App.css';
+import "./App.css";
 import { useQuery } from "@tanstack/react-query";
-import  { Toaster } from "react-hot-toast";
+import { Toaster } from "react-hot-toast";
 import { Navigate, Route, Routes } from "react-router-dom";
 
-
-import Layout from "./components/layout/Layout";
-import AdminLoginPage from "./pages/auth/AdminLoginPage";
-import AdminDashboard from './pages/admin/AdminDashboard';
-import { axiosInstance } from './lib/axios';
+import Layout from "./components/Layout";
+import Dashboard from "./pages/Dashboard";
+import DeliveryAgents from "./pages/DeliveryAgents";
+import Customers from "./pages/Customers";
+import Orders from "./pages/Orders";
+import Inventory from "./pages/Inventory";
+import { axiosInstance } from "./lib/axios";
 
 function App() {
   const { data: authAdmin } = useQuery({
-    queryKey: ['authAdmin'],
+    queryKey: ["authAdmin"],
     queryFn: async () => {
-      const res = await axiosInstance.get('/admin/me');
+      const res = await axiosInstance.get("/auth/me");
       return res.data;
     },
     initialData: null,
   });
- 
-  
 
   return (
-    <Layout>
+    <>
       <Routes>
-        <Route
-          path="/"
-          element={
-            authAdmin
-              ? <Navigate to="/admin-dashboard" />
-              : <Navigate to="/admin-login" />
-          }
-        />
-        <Route
-          path="/admin-login"
-          element={
-            authAdmin ? <Navigate to="/admin-dashboard" /> : <AdminLoginPage />
-          }
-        />
-        <Route
-          path="/admin-dashboard/*"
-          element={
-            authAdmin ? <AdminDashboard /> : <Navigate to="/admin-login" />
-          }
-        />
+        <Route path="/" element={<Layout />}>
+          <Route index element={<Dashboard />} />
+          <Route path="delivery-agents" element={<DeliveryAgents />} />
+          <Route path="customers" element={<Customers />} />
+          <Route path="orders" element={<Orders />} />
+          <Route path="inventory" element={<Inventory />} />
+        </Route>
       </Routes>
       <Toaster />
-    </Layout>
+    </>
   );
 }
 
