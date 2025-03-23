@@ -1,0 +1,155 @@
+const User = require("../models/User.model");
+const Agency = require("../models/Agency.model");
+const jwt = require("jsonwebtoken");
+const bcrypt = require("bcryptjs");
+require("dotenv").config();
+
+// Generate JWT Token
+const generateToken = (user) => {
+  return jwt.sign(
+    { id: user._id, role: user.role, agency: user.agency },
+    process.env.JWT_SECRET,
+    { expiresIn: "7d" }
+  );
+};
+
+// @desc Register a new agency (and create an admin user)
+// @route POST /api/auth/register-agency
+const registerAgency = async (req, res) => {
+  try {
+    const { agencyName, adminName, adminEmail, adminPassword, phone } =
+      req.body;
+
+    // Check if agency already exists
+    const agencyExists = await Agency.findOne({ name: agencyName });
+    if (agencyExists) {
+      return res.status(400).json({ message: "Agency name already exists" });
+    }
+
+    // Check if email is already taken
+    const userExists = await User.findOne({ email: adminEmail });
+    if (userExists) {
+      return res.status(400).json({ message: "Email already in use" });
+    }
+
+    // Hash password
+    const hashedPassword = await bcrypt.hash(adminPassword, 10);
+
+    // Create Agency
+    const agency = await Agency.create({ name: agencyName });
+
+    // Create Admin User
+    const adminUser = await User.create({
+      name: adminName,
+      email: adminEmail,
+      password: hashedPassword,
+      phone,
+      role: "admin",
+      agency: agency._id,
+    });
+
+    // Set agency owner
+    agency.owner = adminUser._id;
+    await agency.save();
+
+    res.status(201).json({
+      message: "Agency and Admin created successfully",
+      agency,
+      adminUser,
+    });
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error });
+  }
+};
+
+// @desc Register a new user
+// @route POST /api/auth/register
+const register = async (req, res) => {
+  try {
+    const { name, email, password, phone, role, agencyId } = req.body;
+
+    // Check if user exists
+    const userExists = await User.findOne({ email });
+    if (userExists) {
+      return res.status(400).json({ message: "User already exists" });
+    }
+
+    // Check if agency exists
+    const agency = await Agency.findById(agencyId);
+    if (!agency) {
+      return res.status(404).json({ message: "Agency not found" });
+    }
+
+    // Hash password
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    // Create user
+    const user = await User.create({
+      name,
+      email,
+      password: hashedPassword,
+      phone,
+      role,
+      agency: agencyId,
+    });
+
+    res.status(201).json({ message: "User registered successfully", user });
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error });
+  }
+};
+
+// @desc Login user
+// @route POST /api/auth/login
+const login = async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    // Check user existence
+    const user = await User.findOne({ email });
+    if (!user) {
+      return res.status(401).json({ message: "Invalid credentials" });
+    }
+
+    // Validate password
+    const isMatch = await bcrypt.compare(password, user.password);
+    if (!isMatch) {
+      return res.status(401).json({ message: "Invalid credentials" });
+    }
+
+    // Generate Token
+    const token = generateToken(user);
+
+    res.cookie("token", token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+    });
+
+    res.json({ message: "Login successful", token, user });
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error });
+  }
+};
+
+// @desc Logout user
+// @route POST /api/auth/logout
+const logout = (req, res) => {
+  res.cookie("token", "", { httpOnly: true, expires: new Date(0) });
+  res.json({ message: "Logged out successfully" });
+};
+const me = async (req, res) => {
+  try {
+    const { userId } = req.user;
+    const user = await User.findById(userId).select("-password");
+    if (!user) return res.status(404).json({ message: "User not found" });
+
+    res.json({ role: "admin", user });
+  } catch (error) {
+    console.error("Error in getCurrentUser controller:", error.message);
+    res.status(500).json({ message: "Internal Server Error" });
+  }
+};
+
+module.exports = { registerAgency, register, login, logout, me };

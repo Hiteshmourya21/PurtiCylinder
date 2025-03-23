@@ -1,0 +1,50 @@
+import axios from "axios";
+
+// Create an axios instance
+const api = axios.create({
+  baseURL: "http://localhost:5000/api/",
+  withCredentials: true,
+  headers: {
+    "Content-Type": "application/json",
+  },
+});
+
+// Add a request interceptor to include the token in all requests
+api.interceptors.request.use(
+  (config) => {
+    const token = localStorage.getItem("token");
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  },
+  (error) => Promise.reject(error)
+);
+
+// Admin Dashboard API
+export const getDashboardData = () =>
+  api.get("/admin/dashboard").then((res) => res.data);
+
+// Inventory API
+export const updateInventory = (data) =>
+  api.patch("/admin/inventory", data).then((res) => res.data);
+
+// Users API
+export const getUsers = () => api.get("/admin/users").then((res) => res.data);
+export const registerUser = (userData) =>
+  api.post("/admin/users/register", userData).then((res) => res.data);
+
+// Orders API
+export const getOrders = () => api.get("/admin/orders").then((res) => res.data);
+export const assignDeliveryAgent = (data) =>
+  api.patch("/admin/orders/assign", data).then((res) => res.data);
+
+// Pricing API
+export const updateCylinderPrice = (data) =>
+  api.patch("/admin/pricing", data).then((res) => res.data);
+
+// Reports API
+export const getDeliveryReport = () =>
+  api.get("/admin/reports/delivery").then((res) => res.data);
+export const getConsumerUsageReport = () =>
+  api.get("/admin/reports/consumer").then((res) => res.data);
