@@ -13,6 +13,7 @@ const Customers = () => {
     password: "",
     phone: "",
     role: "consumer",
+    address: "",
   })
   const [priceData, setPriceData] = useState({
     consumerId: "",
@@ -41,6 +42,7 @@ const Customers = () => {
         password: "",
         phone: "",
         role: "consumer",
+        address: "",
       })
     },
   })
@@ -138,6 +140,17 @@ const Customers = () => {
                 type="text"
                 name="phone"
                 value={formData.phone}
+                onChange={handleChange}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Address</label>
+              <input
+                type="text"
+                name="address"
+                value={formData.address}
                 onChange={handleChange}
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                 required

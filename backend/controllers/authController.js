@@ -2,6 +2,7 @@ const User = require("../models/User.model");
 const Agency = require("../models/Agency.model");
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
+const InventoryModel = require("../models/Inventory.model");
 require("dotenv").config();
 
 // Generate JWT Token
@@ -36,7 +37,7 @@ const registerAgency = async (req, res) => {
 
     // Create Agency
     const agency = await Agency.create({ name: agencyName });
-
+    const inventory = await InventoryModel.create({ agency: agency._id });
     // Create Admin User
     const adminUser = await User.create({
       name: adminName,
@@ -50,7 +51,7 @@ const registerAgency = async (req, res) => {
     // Set agency owner
     agency.owner = adminUser._id;
     await agency.save();
-
+    await inventory.save();
     res.status(201).json({
       message: "Agency and Admin created successfully",
       agency,
@@ -141,7 +142,7 @@ const logout = (req, res) => {
 
 const me =  async (req, res) => {
     try {
-      const user = await User.findById(req.user.id).select("-password");
+      const user = await User.findById(req.user.id).select("-password").populate("agency");
       if (!user) {
         return res.status(404).json({ message: "User not found" });
       }

@@ -40,6 +40,7 @@ app.use(cookieParser());
 app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
 
+
 app.listen(PORT,()=>{
     console.log(`Server running on port ${PORT}`)
     connectDB();

@@ -7,6 +7,8 @@ const userSchema = new mongoose.Schema({
   phone: { type: String },
   role: { type: String, enum: ["admin", "delivery_agent", "consumer"], required: true },
   agency: { type: mongoose.Schema.Types.ObjectId, ref: "Agency", required: true },
+  address: { type: String }, 
+  cylinderPrice: { type: Number, default: null }, 
   createdAt: { type: Date, default: Date.now },
 });
 

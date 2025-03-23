@@ -32,7 +32,7 @@ export const updateInventory = (data) =>
 // Users API
 export const getUsers = () => api.get("/admin/users").then((res) => res.data);
 export const registerUser = (userData) =>
-  api.post("/admin/users/register", userData).then((res) => res.data);
+  api.post("/admin/register-user", userData).then((res) => res.data);
 
 // Orders API
 export const getOrders = () => api.get("/admin/orders").then((res) => res.data);

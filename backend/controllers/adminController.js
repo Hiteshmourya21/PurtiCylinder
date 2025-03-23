@@ -3,6 +3,9 @@ const Order = require("../models/Order.model");
 const User = require("../models/User.model");
 const Agency = require("../models/Agency.model");
 const DeliveryReport = require("../models/DeliveryReport.model");
+const jwt = require("jsonwebtoken");
+const bcrypt = require("bcryptjs");
+require("dotenv").config();
 
 // @desc Get Admin Dashboard Overview
 // @route GET /api/admin/dashboard
@@ -140,39 +143,46 @@ const getConsumerUsageReport = async (req, res) => {
 };
 
 const registerUser = async (req, res) => {
-    try {
-      const { name, email, password, phone, role } = req.body;
-      const agencyId = req.user.agency; // Get admin's agency
-  
-      // Validate role
-      if (!["consumer", "delivery_agent"].includes(role)) {
-        return res.status(400).json({ message: "Invalid role. Must be 'consumer' or 'delivery_agent'." });
-      }
-  
-      // Check if user already exists
-      const userExists = await User.findOne({ email });
-      if (userExists) {
-        return res.status(400).json({ message: "User with this email already exists" });
-      }
-  
-      // Hash password
-      const hashedPassword = await bcrypt.hash(password, 10);
-  
-      // Create user
-      const user = await User.create({
-        name,
-        email,
-        password: hashedPassword,
-        phone,
-        role,
-        agency: agencyId,
-      });
-  
-      res.status(201).json({ message: `${role} registered successfully`, user });
-    } catch (error) {
-      res.status(500).json({ message: "Server error", error });
+  try {
+    const { name, email, password, phone, role, address } = req.body;
+    const agencyId = req.user.agency; // Get admin's agency
+    console.log(req.body);
+    // Validate role: only consumer or delivery_agent allowed
+    if (!["consumer", "delivery_agent"].includes(role)) {
+      return res.status(400).json({ message: "Invalid role. Must be 'consumer' or 'delivery_agent'." });
     }
-  };
+
+    // Check if user already exists
+    const userExists = await User.findOne({ email });
+    if (userExists) {
+      return res.status(400).json({ message: "User with this email already exists" });
+    }
+
+    // Hash password
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    // Prepare user data; add address only if role is consumer
+    const userData = {
+      name,
+      email,
+      password: hashedPassword,
+      phone,
+      role,
+      agency: agencyId,
+    };
+
+    if (role === "consumer" && address) {
+      userData.address = address;
+    }
+    
+    // Create the new user
+    const user = await User.create(userData);
+
+    res.status(201).json({ message: `${role} registered successfully`, user });
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error });
+  }
+};
 
 module.exports = {
   getDashboard,
