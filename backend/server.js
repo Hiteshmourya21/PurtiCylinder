@@ -4,17 +4,8 @@ const cors = require("cors");
 const cookieParser = require("cookie-parser");
 const path = require("path");
 
-const userRoutes = require("./routes/user.route");
-const partnerRoutes = require("./routes/partner.route");
-const adminRoutes = require("./routes/admin.route");
-const brandRoutes = require("./routes/brand.route");
-const categoryRoutes = require("./routes/category.route");
-const mallRoutes = require("./routes/mall.route");
-const searchRoutes = require("./routes/search.route");
-const onboardingRoutes = require("./routes/onboardingroute.route");
-
+const authRoutes = require("./routes/authRoutes");
 const { connectDB } = require("./lib/db");
-const { Brand } = require("./models/brand.model");
 
 
 dotenv.config();
@@ -45,16 +36,7 @@ if(process.env.NODE_ENV !== "production") {
 app.use(express.json({ limit: "5mb"})); //parse JSON request body
 app.use(cookieParser());
 
-
-app.use("/api/v1/user", userRoutes);
-app.use("/api/v1/partner", partnerRoutes);
-app.use("/api/v1/admin", adminRoutes);
-app.use("/api/v1/brand", brandRoutes);
-app.use("/api/v1/category", categoryRoutes);
-app.use("/api/v1/mall", mallRoutes);
-app.use("/api/v1/search", searchRoutes);
-app.use("/api/v1/onboarding", onboardingRoutes);
-
+app.use("/api/auth", authRoutes);
 
 app.listen(PORT,()=>{
     console.log(`Server running on port ${PORT}`)
