@@ -6,6 +6,7 @@ const path = require("path");
 
 const authRoutes = require("./routes/authRoutes");
 const adminRoutes = require("./routes/adminRoutes");
+const deliveryAgentRoutes = require("./routes/deliveryAgentRoutes");
 const { connectDB } = require("./lib/db");
 
 
@@ -39,7 +40,7 @@ app.use(cookieParser());
 
 app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
-
+app.use("/api/delivery", deliveryAgentRoutes);
 
 app.listen(PORT,()=>{
     console.log(`Server running on port ${PORT}`)
