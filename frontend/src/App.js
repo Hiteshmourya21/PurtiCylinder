@@ -40,7 +40,7 @@ function App() {
         <Route
           path="/"
           element={
-            authAdmin ? <Layout authAdmin={authAdmin} /> : <Navigate to="/admin/login" replace />
+            authAdmin ? <Layout /> : <Navigate to="/admin/login" replace />
           }
         >
           <Route index element={<Dashboard />} />

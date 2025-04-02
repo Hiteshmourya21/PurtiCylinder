@@ -12,7 +12,7 @@ import {
   X,
 } from "lucide-react";
 
-const Layout = ({authAdmin}) => {
+const Layout = ({ authAdmin }) => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const toggleSidebar = () => {
@@ -38,7 +38,7 @@ const Layout = ({authAdmin}) => {
         <div className="flex h-16 items-center justify-between px-4 border-b">
           <h1 className="text-xl font-bold flex items-center">
             <Package2 className="mr-2" />
-            {authAdmin?.agency?.name}
+            Purti Cylinder Admin
           </h1>
           <button className="lg:hidden" onClick={toggleSidebar}>
             <X size={24} />
