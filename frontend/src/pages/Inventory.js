@@ -7,6 +7,7 @@ import { Package2, RefreshCw } from "lucide-react"
 
 const Inventory = () => {
   const queryClient = useQueryClient()
+  const [isModalOpen, setIsModalOpen] = useState(false);
   const [inventoryData, setInventoryData] = useState({
     filledCylinders: 0,
     emptyCylinders: 0,
@@ -39,10 +40,16 @@ const Inventory = () => {
     setInventoryData((prev) => ({ ...prev, [name]: Number.parseInt(value, 10) || 0 }))
   }
 
+
   const handleSubmit = (e) => {
-    e.preventDefault()
-    updateMutation.mutate(inventoryData)
-  }
+    e.preventDefault();
+    setIsModalOpen(true); // Open modal
+  };
+
+  const confirmUpdate = () => {
+    updateMutation.mutate(inventoryData);
+    setIsModalOpen(false);
+  };
 
   return (
     <div>
@@ -135,6 +142,33 @@ const Inventory = () => {
             </button>
           </div>
         </form>
+        {isModalOpen && (
+        <div className="fixed inset-0 flex items-center justify-center bg-gray-500 bg-opacity-30 backdrop-blur-sm">
+          <div className="bg-white p-6 rounded-xl shadow-xl w-96">
+            <h2 className="text-lg font-semibold text-gray-800 text-center">
+              Confirm Inventory Update
+            </h2>
+            <p className="text-gray-600 text-center mt-2">
+              Are you sure you want to update the inventory?
+            </p>
+
+            <div className="flex justify-center gap-4 mt-4">
+              <button
+                onClick={confirmUpdate}
+                className="px-4 py-2 bg-green-600 text-white rounded-lg shadow-md hover:bg-green-700 transition"
+              >
+                Yes, Update
+              </button>
+              <button
+                onClick={() => setIsModalOpen(false)}
+                className="px-4 py-2 bg-gray-400 text-white rounded-lg shadow-md hover:bg-gray-500 transition"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       </div>
 
       {/* Inventory History */}

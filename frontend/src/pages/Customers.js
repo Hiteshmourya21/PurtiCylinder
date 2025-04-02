@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { getUsers, registerUser, updateCylinderPrice } from "../api"
-import { Phone, Mail, User, DollarSign } from "lucide-react"
+import { Phone, Mail, User, IndianRupee } from "lucide-react"
 
 const Customers = () => {
   const queryClient = useQueryClient()
@@ -289,7 +289,7 @@ const Customers = () => {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">
-                        <DollarSign className="h-4 w-4 text-gray-500 mr-2" />
+                        <IndianRupee className="h-4 w-4 text-gray-500 mr-2" />
                         <div className="text-sm text-gray-500">{customer.cylinderPrice || "Not set"}</div>
                       </div>
                     </td>
