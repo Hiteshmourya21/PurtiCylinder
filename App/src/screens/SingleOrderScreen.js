@@ -1,6 +1,6 @@
-"use client";
+"use client"
 
-import { useState, useEffect } from "react";
+import { useState } from "react"
 import {
   View,
   Text,
@@ -11,133 +11,130 @@ import {
   Alert,
   Linking,
   TextInput,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
-import { getOrderDetails, updateOrderStatus } from "../api/services";
+} from "react-native"
+import { SafeAreaView } from "react-native-safe-area-context"
+import { Ionicons } from "@expo/vector-icons"
+import { getOrderDetails, updateOrderStatus, queryKeys } from "../api/services"
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 
 const SingleOrderScreen = ({ route, navigation }) => {
-  const { orderId } = route.params;
-  const [order, setOrder] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [updating, setUpdating] = useState(false);
-  const [error, setError] = useState(null);
-  const [paymentMethod, setPaymentMethod] = useState("cash");
-  const [amountCollected, setAmountCollected] = useState("");
-  const [receiptNumber, setReceiptNumber] = useState("");
+  const { orderId } = route.params
+  const queryClient = useQueryClient()
+  const [paymentMethod, setPaymentMethod] = useState("cash")
+  const [amountCollected, setAmountCollected] = useState("")
+  const [receiptNumber, setReceiptNumber] = useState("")
 
-  const fetchOrderDetails = async () => {
-    try {
-      setError(null);
-      const response = await getOrderDetails(orderId);
-      setOrder(response.data);
-    } catch (error) {
-      console.error("Error fetching order details:", error);
-      setError("Failed to load order details.");
-    } finally {
-      setLoading(false);
-    }
-  };
+  // Fetch order details
+  const {
+    data: order,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: queryKeys.orderDetails(orderId),
+    queryFn: () => getOrderDetails(orderId),
+  })
 
-  useEffect(() => {
-    fetchOrderDetails();
-  }, [orderId]);
+  // Update order status mutation
+  const updateStatusMutation = useMutation({
+    mutationFn: updateOrderStatus,
+    onSuccess: () => {
+      // Invalidate and refetch order details
+      queryClient.invalidateQueries({ queryKey: queryKeys.orderDetails(orderId) })
+      // Also invalidate orders list
+      queryClient.invalidateQueries({ queryKey: [queryKeys.orders] })
+      // And dashboard data
+      queryClient.invalidateQueries({ queryKey: [queryKeys.dashboard] })
+    },
+  })
 
   const handleCallCustomer = () => {
     if (order?.consumer?.phone) {
-      Linking.openURL(`tel:${order.consumer.phone}`);
+      Linking.openURL(`tel:${order.consumer.phone}`)
     } else {
-      Alert.alert("Error", "Phone number not available");
+      Alert.alert("Error", "Phone number not available")
     }
-  };
+  }
 
   const handleOpenMaps = () => {
-    if (order?.address) {
-      const mapUrl = `https://maps.google.com/?q=${encodeURIComponent(
-        order.address
-      )}`;
-      Linking.openURL(mapUrl);
+    if (order?.consumer?.address) {
+      const mapUrl = `https://maps.google.com/?q=${encodeURIComponent(order.address)}`
+      Linking.openURL(mapUrl)
     } else {
-      Alert.alert("Error", "Address not available");
+      Alert.alert("Error", "Address not available")
     }
-  };
+  }
 
   const handleUpdateStatus = async (newStatus) => {
     try {
-      setUpdating(true);
-      let data = {};
+      let data = {}
 
       if (newStatus === "delivered") {
         if (!amountCollected) {
-          Alert.alert("Error", "Please enter the amount collected");
-          setUpdating(false);
-          return;
+          Alert.alert("Error", "Please enter the amount collected")
+          return
         }
 
         data = {
           paymentMethod,
           amountCollected: Number.parseFloat(amountCollected),
           receiptNumber,
-        };
+        }
       }
 
-      await updateOrderStatus(orderId, newStatus, data);
-
-      // Update local state
-      setOrder((prev) => ({
-        ...prev,
+      updateStatusMutation.mutate({
+        orderId,
         status: newStatus,
-      }));
+        data,
+      })
 
-      Alert.alert("Success", `Order status updated to ${newStatus}`, [
-        { text: "OK" },
-      ]);
+      Alert.alert("Success", `Order status updated to ${newStatus}, [{ text: "OK" }]`)
     } catch (error) {
-      console.error("Error updating order status:", error);
-      Alert.alert("Error", "Failed to update order status");
-    } finally {
-      setUpdating(false);
+      console.error("Error updating order status:", error)
+      Alert.alert("Error", "Failed to update order status")
     }
-  };
+  }
 
   const getStatusColor = (status) => {
     switch (status) {
       case "assigned":
-        return "#f59e0b"; // Amber
+        return "#f59e0b" // Amber
       case "in-transit":
-        return "#3b82f6"; // Blue
-      case "pickedUp":
-        return "#8b5cf6"; // Purple
+        return '#9fdb76'
+      case "assigned":
+        return "#f59e0b" // Amber
+      case "in-transit":
+        return "#3b82f6" // Blue
+      case "pickedup":
+        return "#8b5cf6" // Purple
       case "delivered":
-        return "#22c55e"; // Green
+        return "#22c55e" // Green
       default:
-        return "#6b7280"; // Gray
+        return "#6b7280" // Gray
     }
-  };
+  }
 
-  if (loading) {
+  if (isLoading) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color="#3b82f6" />
         <Text style={styles.loadingText}>Loading order details...</Text>
       </View>
-    );
+    )
   }
 
-  if (error) {
+  if (isError) {
     return (
       <View style={styles.errorContainer}>
         <Ionicons name="alert-circle-outline" size={50} color="#ef4444" />
         <Text style={styles.errorTitle}>Error Loading Order</Text>
-        <Text style={styles.errorText}>{error}</Text>
-        <TouchableOpacity
-          style={styles.retryButton}
-          onPress={fetchOrderDetails}
-        >
+        <Text style={styles.errorText}>{error?.message || "Failed to load order details."}</Text>
+        <TouchableOpacity style={styles.retryButton} onPress={refetch}>
           <Text style={styles.retryButtonText}>Retry</Text>
         </TouchableOpacity>
       </View>
-    );
+    )
   }
 
   return (
@@ -147,25 +144,13 @@ const SingleOrderScreen = ({ route, navigation }) => {
         <View style={styles.orderHeader}>
           <View style={styles.orderIdContainer}>
             <Text style={styles.orderId}>Order #{order._id.slice(-6)}</Text>
-            <View
-              style={[
-                styles.statusBadge,
-                { backgroundColor: getStatusColor(order.status) + "20" },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.statusText,
-                  { color: getStatusColor(order.status) },
-                ]}
-              >
+            <View style={[styles.statusBadge, { backgroundColor: getStatusColor(order.status) + "20" }]}>
+              <Text style={[styles.statusText, { color: getStatusColor(order.status) }]}>
                 {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
               </Text>
             </View>
           </View>
-          <Text style={styles.orderDate}>
-            {new Date(order.createdAt).toLocaleDateString()}
-          </Text>
+          <Text style={styles.orderDate}>{new Date(order.createdAt).toLocaleDateString()}</Text>
         </View>
 
         {/* Customer Information */}
@@ -175,34 +160,22 @@ const SingleOrderScreen = ({ route, navigation }) => {
             <View style={styles.customerHeader}>
               <View style={styles.customerAvatar}>
                 <Text style={styles.customerAvatarText}>
-                  {order.consumer?.name
-                    ? order.consumer.name.charAt(0).toUpperCase()
-                    : "C"}
+                  {order.consumer?.name ? order.consumer.name.charAt(0).toUpperCase() : "C"}
                 </Text>
               </View>
               <View style={styles.customerDetails}>
-                <Text style={styles.customerName}>
-                  {order.consumer?.name || "Unknown Customer"}
-                </Text>
-                <Text style={styles.customerId}>
-                  Customer ID: {order.consumer?._id.slice(-6) || "N/A"}
-                </Text>
+                <Text style={styles.customerName}>{order.consumer?.name || "Unknown Customer"}</Text>
+                <Text style={styles.customerId}>Customer ID: {order.consumer?._id.slice(-6) || "N/A"}</Text>
               </View>
             </View>
 
             <View style={styles.contactActions}>
-              <TouchableOpacity
-                style={styles.contactButton}
-                onPress={handleCallCustomer}
-              >
+              <TouchableOpacity style={styles.contactButton} onPress={handleCallCustomer}>
                 <Ionicons name="call-outline" size={20} color="#3b82f6" />
                 <Text style={styles.contactButtonText}>Call</Text>
               </TouchableOpacity>
 
-              <TouchableOpacity
-                style={styles.contactButton}
-                onPress={handleOpenMaps}
-              >
+              <TouchableOpacity style={styles.contactButton} onPress={handleOpenMaps}>
                 <Ionicons name="navigate-outline" size={20} color="#3b82f6" />
                 <Text style={styles.contactButtonText}>Navigate</Text>
               </TouchableOpacity>
@@ -218,9 +191,7 @@ const SingleOrderScreen = ({ route, navigation }) => {
               <Ionicons name="location-outline" size={20} color="#666" />
               <View style={styles.detailContent}>
                 <Text style={styles.detailLabel}>Delivery Address</Text>
-                <Text style={styles.detailText}>
-                  {order.address || "No address provided"}
-                </Text>
+                <Text style={styles.detailText}>{order?.consumer?.address || "No address provided"}</Text>
               </View>
             </View>
 
@@ -228,9 +199,7 @@ const SingleOrderScreen = ({ route, navigation }) => {
               <Ionicons name="cube-outline" size={20} color="#666" />
               <View style={styles.detailContent}>
                 <Text style={styles.detailLabel}>Cylinders</Text>
-                <Text style={styles.detailText}>
-                  {order.quantity} cylinder(s)
-                </Text>
+                <Text style={styles.detailText}>{order.quantity} cylinder(s)</Text>
               </View>
             </View>
 
@@ -246,8 +215,8 @@ const SingleOrderScreen = ({ route, navigation }) => {
           </View>
         </View>
 
-        {/* Payment Form (Only show when status is pickedUp) */}
-        {order.status === "pickedUp" && (
+        {/* Payment Form (Only show when status is pickedup) */}
+        {order.status === "pickedup" && (
           <View style={styles.sectionContainer}>
             <Text style={styles.sectionTitle}>Payment Information</Text>
             <View style={styles.paymentCard}>
@@ -255,54 +224,31 @@ const SingleOrderScreen = ({ route, navigation }) => {
                 <Text style={styles.paymentLabel}>Payment Method</Text>
                 <View style={styles.paymentOptions}>
                   <TouchableOpacity
-                    style={[
-                      styles.paymentOption,
-                      paymentMethod === "cash" && styles.paymentOptionActive,
-                    ]}
+                    style={[styles.paymentOption, paymentMethod === "cash" && styles.paymentOptionActive]}
                     onPress={() => setPaymentMethod("cash")}
                   >
                     <Text
-                      style={[
-                        styles.paymentOptionText,
-                        paymentMethod === "cash" &&
-                          styles.paymentOptionTextActive,
-                      ]}
+                      style={[styles.paymentOptionText, paymentMethod === "cash" && styles.paymentOptionTextActive]}
                     >
                       Cash
                     </Text>
                   </TouchableOpacity>
 
                   <TouchableOpacity
-                    style={[
-                      styles.paymentOption,
-                      paymentMethod === "upi" && styles.paymentOptionActive,
-                    ]}
+                    style={[styles.paymentOption, paymentMethod === "upi" && styles.paymentOptionActive]}
                     onPress={() => setPaymentMethod("upi")}
                   >
-                    <Text
-                      style={[
-                        styles.paymentOptionText,
-                        paymentMethod === "upi" &&
-                          styles.paymentOptionTextActive,
-                      ]}
-                    >
+                    <Text style={[styles.paymentOptionText, paymentMethod === "upi" && styles.paymentOptionTextActive]}>
                       UPI
                     </Text>
                   </TouchableOpacity>
 
                   <TouchableOpacity
-                    style={[
-                      styles.paymentOption,
-                      paymentMethod === "card" && styles.paymentOptionActive,
-                    ]}
+                    style={[styles.paymentOption, paymentMethod === "card" && styles.paymentOptionActive]}
                     onPress={() => setPaymentMethod("card")}
                   >
                     <Text
-                      style={[
-                        styles.paymentOptionText,
-                        paymentMethod === "card" &&
-                          styles.paymentOptionTextActive,
-                      ]}
+                      style={[styles.paymentOptionText, paymentMethod === "card" && styles.paymentOptionTextActive]}
                     >
                       Card
                     </Text>
@@ -340,18 +286,13 @@ const SingleOrderScreen = ({ route, navigation }) => {
             <TouchableOpacity
               style={styles.actionButton}
               onPress={() => handleUpdateStatus("in-transit")}
-              disabled={updating}
+              disabled={updateStatusMutation.isPending}
             >
-              {updating ? (
+              {updateStatusMutation.isPending ? (
                 <ActivityIndicator color="#fff" size="small" />
               ) : (
                 <>
-                  <Ionicons
-                    name="bicycle-outline"
-                    size={20}
-                    color="#fff"
-                    style={styles.actionIcon}
-                  />
+                  <Ionicons name="bicycle-outline" size={20} color="#fff" style={styles.actionIcon} />
                   <Text style={styles.actionButtonText}>Start Delivery</Text>
                 </>
               )}
@@ -361,41 +302,31 @@ const SingleOrderScreen = ({ route, navigation }) => {
           {order.status === "in-transit" && (
             <TouchableOpacity
               style={styles.actionButton}
-              onPress={() => handleUpdateStatus("pickedUp")}
-              disabled={updating}
+              onPress={() => handleUpdateStatus("pickedup")}
+              disabled={updateStatusMutation.isPending}
             >
-              {updating ? (
+              {updateStatusMutation.isPending ? (
                 <ActivityIndicator color="#fff" size="small" />
               ) : (
                 <>
-                  <Ionicons
-                    name="cube-outline"
-                    size={20}
-                    color="#fff"
-                    style={styles.actionIcon}
-                  />
+                  <Ionicons name="cube-outline" size={20} color="#fff" style={styles.actionIcon} />
                   <Text style={styles.actionButtonText}>Mark as Picked Up</Text>
                 </>
               )}
             </TouchableOpacity>
           )}
 
-          {order.status === "pickedUp" && (
+          {order.status === "pickedup" && (
             <TouchableOpacity
               style={styles.actionButton}
               onPress={() => handleUpdateStatus("delivered")}
-              disabled={updating}
+              disabled={updateStatusMutation.isPending}
             >
-              {updating ? (
+              {updateStatusMutation.isPending ? (
                 <ActivityIndicator color="#fff" size="small" />
               ) : (
                 <>
-                  <Ionicons
-                    name="checkmark-circle-outline"
-                    size={20}
-                    color="#fff"
-                    style={styles.actionIcon}
-                  />
+                  <Ionicons name="checkmark-circle-outline" size={20} color="#fff" style={styles.actionIcon} />
                   <Text style={styles.actionButtonText}>Complete Delivery</Text>
                 </>
               )}
@@ -411,10 +342,11 @@ const SingleOrderScreen = ({ route, navigation }) => {
         </View>
       </ScrollView>
     </SafeAreaView>
-  );
-};
+  )
+}
 
 const styles = StyleSheet.create({
+  // Styles remain the same
   container: {
     flex: 1,
     backgroundColor: "#f5f5f5",
@@ -682,6 +614,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "bold",
   },
-});
+})
 
-export default SingleOrderScreen;
+export default SingleOrderScreen

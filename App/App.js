@@ -1,41 +1,51 @@
-"use client";
-import { NavigationContainer } from "@react-navigation/native";
-import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
-import { StatusBar } from "expo-status-bar";
-import { Ionicons } from "@expo/vector-icons";
-import { SafeAreaProvider } from "react-native-safe-area-context";
-import { AuthProvider, useAuth } from "./src/context/AuthContext";
+"use client"
+import { NavigationContainer } from "@react-navigation/native"
+import { createNativeStackNavigator } from "@react-navigation/native-stack"
+import { createBottomTabNavigator } from "@react-navigation/bottom-tabs"
+import { StatusBar } from "expo-status-bar"
+import { Ionicons } from "@expo/vector-icons"
+import { SafeAreaProvider } from "react-native-safe-area-context"
+import { AuthProvider, useAuth } from "./src/context/AuthContext"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 
 // Screens
-import LoginScreen from "./src/screens/LoginScreen";
-import DashboardScreen from "./src/screens/DashboardScreen";
-import OrdersScreen from "./src/screens/OrdersScreen";
-import SingleOrderScreen from "./src/screens/SingleOrderScreen";
-import OrderHistoryScreen from "./src/screens/OrderHistoryScreen";
-import ProfileScreen from "./src/screens/ProfileScreen";
+import LoginScreen from "./src/screens/LoginScreen"
+import DashboardScreen from "./src/screens/DashboardScreen"
+import OrdersScreen from "./src/screens/OrdersScreen"
+import SingleOrderScreen from "./src/screens/SingleOrderScreen"
+import OrderHistoryScreen from "./src/screens/OrderHistoryScreen"
+import ProfileScreen from "./src/screens/ProfileScreen"
 
-const Stack = createNativeStackNavigator();
-const Tab = createBottomTabNavigator();
+const Stack = createNativeStackNavigator()
+const Tab = createBottomTabNavigator()
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 1,
+      refetchOnWindowFocus: false,
+      staleTime: 5 * 60 * 1000, // 5 minutes
+    },
+  },
+})
 
 function MainTabs() {
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
         tabBarIcon: ({ focused, color, size }) => {
-          let iconName;
+          let iconName
 
           if (route.name === "Dashboard") {
-            iconName = focused ? "home" : "home-outline";
+            iconName = focused ? "home" : "home-outline"
           } else if (route.name === "Orders") {
-            iconName = focused ? "list" : "list-outline";
+            iconName = focused ? "list" : "list-outline"
           } else if (route.name === "History") {
-            iconName = focused ? "time" : "time-outline";
+            iconName = focused ? "time" : "time-outline"
           } else if (route.name === "Profile") {
-            iconName = focused ? "person" : "person-outline";
+            iconName = focused ? "person" : "person-outline"
           }
 
-          return <Ionicons name={iconName} size={size} color={color} />;
+          return <Ionicons name={iconName} size={size} color={color} />
         },
         tabBarActiveTintColor: "#3b82f6",
         tabBarInactiveTintColor: "gray",
@@ -47,11 +57,11 @@ function MainTabs() {
       <Tab.Screen name="History" component={OrderHistoryScreen} />
       <Tab.Screen name="Profile" component={ProfileScreen} />
     </Tab.Navigator>
-  );
+  )
 }
 
 function AppNavigator() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated } = useAuth()
 
   return (
     <NavigationContainer>
@@ -75,15 +85,17 @@ function AppNavigator() {
       </Stack.Navigator>
       <StatusBar style="auto" />
     </NavigationContainer>
-  );
+  )
 }
 
 export default function App() {
   return (
-    <SafeAreaProvider>
-      <AuthProvider>
-        <AppNavigator />
-      </AuthProvider>
-    </SafeAreaProvider>
-  );
+    <QueryClientProvider client={queryClient}>
+      <SafeAreaProvider>
+        <AuthProvider>
+          <AppNavigator />
+        </AuthProvider>
+      </SafeAreaProvider>
+    </QueryClientProvider>
+  )
 }

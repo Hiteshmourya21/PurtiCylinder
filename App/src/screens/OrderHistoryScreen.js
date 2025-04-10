@@ -1,89 +1,56 @@
-"use client";
-
-import { useState, useEffect } from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  FlatList,
-  TouchableOpacity,
-  RefreshControl,
-  ActivityIndicator,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
-import { getOrderHistory } from "../api/services";
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, RefreshControl, ActivityIndicator } from "react-native"
+import { SafeAreaView } from "react-native-safe-area-context"
+import { Ionicons } from "@expo/vector-icons"
+import { getOrderHistory, queryKeys } from "../api/services"
+import { useQuery } from "@tanstack/react-query"
 
 const OrderHistoryScreen = ({ navigation }) => {
-  const [orders, setOrders] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState(null);
-
-  const fetchOrderHistory = async () => {
-    try {
-      setError(null);
-      const response = await getOrderHistory();
-      setOrders(response.data);
-    } catch (error) {
-      console.error("Error fetching order history:", error);
-      setError("Failed to load order history. Pull down to refresh.");
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchOrderHistory();
-  }, []);
-
-  const onRefresh = () => {
-    setRefreshing(true);
-    fetchOrderHistory();
-  };
+  const {
+    data: orders = [],
+    isLoading,
+    isError,
+    error,
+    refetch,
+    isRefetching,
+  } = useQuery({
+    queryKey: [queryKeys.orderHistory],
+    queryFn: getOrderHistory,
+  })
 
   const navigateToOrderDetails = (orderId) => {
-    navigation.navigate("SingleOrder", { orderId });
-  };
+    navigation.navigate("SingleOrder", { orderId })
+  }
 
   const groupOrdersByDate = () => {
-    const grouped = {};
+    const grouped = {}
 
     orders.forEach((order) => {
-      const date = new Date(order.createdAt).toLocaleDateString();
+      const date = new Date(order.createdAt).toLocaleDateString()
       if (!grouped[date]) {
-        grouped[date] = [];
+        grouped[date] = []
       }
-      grouped[date].push(order);
-    });
+      grouped[date].push(order)
+    })
 
     return Object.keys(grouped).map((date) => ({
       date,
       data: grouped[date],
-    }));
-  };
+    }))
+  }
 
   const renderOrderItem = ({ item }) => (
-    <TouchableOpacity
-      style={styles.orderCard}
-      onPress={() => navigateToOrderDetails(item._id)}
-    >
+    <TouchableOpacity style={styles.orderCard} onPress={() => navigateToOrderDetails(item._id)}>
       <View style={styles.orderHeader}>
         <Text style={styles.orderId}>Order #{item._id.slice(-6)}</Text>
         <View style={styles.paymentBadge}>
-          <Text style={styles.paymentBadgeText}>
-            {item.paymentMethod ? item.paymentMethod.toUpperCase() : "CASH"}
-          </Text>
+          <Text style={styles.paymentBadgeText}>{item.paymentMethod ? item.paymentMethod.toUpperCase() : "CASH"}</Text>
         </View>
       </View>
 
       <View style={styles.customerInfo}>
         <View style={styles.infoRow}>
           <Ionicons name="person-outline" size={16} color="#666" />
-          <Text style={styles.infoText}>
-            {item.consumer?.name || "Unknown Customer"}
-          </Text>
+          <Text style={styles.infoText}>{item.consumer?.name || "Unknown Customer"}</Text>
         </View>
         <View style={styles.infoRow}>
           <Ionicons name="location-outline" size={16} color="#666" />
@@ -104,7 +71,7 @@ const OrderHistoryScreen = ({ navigation }) => {
         </View>
       </View>
     </TouchableOpacity>
-  );
+  )
 
   const renderDateSection = ({ item }) => (
     <View style={styles.dateSection}>
@@ -113,15 +80,15 @@ const OrderHistoryScreen = ({ navigation }) => {
         <View key={order._id}>{renderOrderItem({ item: order })}</View>
       ))}
     </View>
-  );
+  )
 
-  if (loading && !refreshing) {
+  if (isLoading && !isRefetching) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color="#3b82f6" />
         <Text style={styles.loadingText}>Loading order history...</Text>
       </View>
-    );
+    )
   }
 
   return (
@@ -130,18 +97,18 @@ const OrderHistoryScreen = ({ navigation }) => {
         <Text style={styles.headerTitle}>Order History</Text>
       </View>
 
-      {error ? (
+      {isError ? (
         <View style={styles.errorContainer}>
           <Ionicons name="alert-circle-outline" size={24} color="#ef4444" />
-          <Text style={styles.errorText}>{error}</Text>
+          <Text style={styles.errorText}>
+            {error?.message || "Failed to load order history. Pull down to refresh."}
+          </Text>
         </View>
       ) : orders.length === 0 ? (
         <View style={styles.emptyContainer}>
           <Ionicons name="time" size={50} color="#d1d5db" />
           <Text style={styles.emptyText}>No delivery history yet</Text>
-          <Text style={styles.emptySubText}>
-            Completed deliveries will appear here
-          </Text>
+          <Text style={styles.emptySubText}>Completed deliveries will appear here</Text>
         </View>
       ) : (
         <FlatList
@@ -149,20 +116,15 @@ const OrderHistoryScreen = ({ navigation }) => {
           renderItem={renderDateSection}
           keyExtractor={(item) => item.date}
           contentContainerStyle={styles.listContent}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              colors={["#3b82f6"]}
-            />
-          }
+          refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} colors={["#3b82f6"]} />}
         />
       )}
     </SafeAreaView>
-  );
-};
+  )
+}
 
 const styles = StyleSheet.create({
+  // Styles remain the same
   container: {
     flex: 1,
     backgroundColor: "#f5f5f5",
@@ -307,6 +269,6 @@ const styles = StyleSheet.create({
     fontWeight: "500",
     color: "#22c55e",
   },
-});
+})
 
-export default OrderHistoryScreen;
+export default OrderHistoryScreen

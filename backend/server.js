@@ -8,6 +8,8 @@ const authRoutes = require("./routes/authRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const deliveryAgentRoutes = require("./routes/deliveryAgentRoutes");
 const { connectDB } = require("./lib/db");
+const UserModel = require("./models/User.model");
+const OrderModel = require("./models/Order.model");
 
 
 dotenv.config();
@@ -15,7 +17,7 @@ dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-const allowedOrigins = ["http://localhost:3000"];
+const allowedOrigins = ["http://localhost:3000","http://localhost:8081","exp://192.168.29.153:8081"];
 
 if(process.env.NODE_ENV !== "production") {
   app.use(
@@ -41,6 +43,17 @@ app.use(cookieParser());
 app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/delivery", deliveryAgentRoutes);
+
+// app.get("/test/order", async (req, res) => {
+//   const user = await UserModel.findOne({ email: "hiteshmourya2024@gmail.com" });
+//   const newOrder =await OrderModel.create({
+//     consumer: user._id,
+//     agency: user.agency,
+//     quantity: 51
+//   })
+//   await newOrder.save();
+//   res.json(newOrder);
+// });
 
 app.listen(PORT,()=>{
     console.log(`Server running on port ${PORT}`)

@@ -10,6 +10,19 @@ const userSchema = new mongoose.Schema({
   address: { type: String }, 
   cylinderPrice: { type: Number, default: null }, 
   createdAt: { type: Date, default: Date.now },
+  inventory: {
+    filledCylinder: {
+      17:{ type: Number, default: 0 },
+      19:{ type: Number, default: 0 },
+      21:{ type: Number, default: 0 },
+    },
+    emptyCylinder: {
+      17:{ type: Number, default: 0 },
+      19:{ type: Number, default: 0 },
+      21:{ type: Number, default: 0 },
+    },
+    lastUpdated: { type: Date, default: Date.now },
+  }
 });
 
 module.exports = mongoose.model("User", userSchema);

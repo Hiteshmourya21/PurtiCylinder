@@ -1,8 +1,7 @@
-const Inventory = require("../models/Inventory.model");
+
 const Order = require("../models/Order.model");
 const User = require("../models/User.model");
 const Agency = require("../models/Agency.model");
-const DeliveryReport = require("../models/DeliveryReport.model");
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
 require("dotenv").config();
@@ -13,38 +12,18 @@ const getDashboard = async (req, res) => {
   try {
     const agencyId = req.user.agency;
 
-    const inventory = await Inventory.findOne({ agency: agencyId });
+    
     const totalOrders = await Order.countDocuments({ agency: agencyId });
     const pendingOrders = await Order.countDocuments({ agency: agencyId, status: "pending" });
     const completedOrders = await Order.countDocuments({ agency: agencyId, status: "delivered" });
 
-    res.json({ inventory, totalOrders, pendingOrders, completedOrders });
+    res.json({ inventory:req.user.inventory, totalOrders, pendingOrders, completedOrders });
   } catch (error) {
     res.status(500).json({ message: "Server error", error });
   }
 };
 
-// @desc Update inventory (filled/empty cylinders)
-// @route PATCH /api/admin/inventory
-const updateInventory = async (req, res) => {
-  try {
-    const { filledCylinders, emptyCylinders } = req.body;
-    const agencyId = req.user.agency;
 
-    let inventory = await Inventory.findOne({ agency: agencyId });
-    if (!inventory) {
-      return res.status(404).json({ message: "Inventory not found" });
-    }
-
-    inventory.filledCylinders = filledCylinders;
-    inventory.emptyCylinders = emptyCylinders;
-    await inventory.save();
-
-    res.json({ message: "Inventory updated", inventory });
-  } catch (error) {
-    res.status(500).json({ message: "Server error", error });
-  }
-};
 
 // @desc Get all users (delivery agents & consumers)
 // @route GET /api/admin/users
@@ -116,7 +95,7 @@ const updateCylinderPrice = async (req, res) => {
 const getDeliveryReport = async (req, res) => {
   try {
     const agencyId = req.user.agency;
-    const reports = await DeliveryReport.find({ agency: agencyId }).populate("deliveryAgent", "name email");
+    const reports = await User.find({ agency: agencyId }).populate("deliveryAgent", "name email");
     res.json(reports);
   } catch (error) {
     res.status(500).json({ message: "Server error", error });
@@ -186,7 +165,6 @@ const registerUser = async (req, res) => {
 
 module.exports = {
   getDashboard,
-  updateInventory,
   getUsers,
   getOrders,
   assignDeliveryAgent,

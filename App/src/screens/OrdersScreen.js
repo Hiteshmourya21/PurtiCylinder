@@ -1,102 +1,59 @@
-"use client";
-
-import { useState, useEffect } from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  FlatList,
-  TouchableOpacity,
-  RefreshControl,
-  ActivityIndicator,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
-import { getAssignedOrders } from "../api/services";
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, RefreshControl, ActivityIndicator } from "react-native"
+import { SafeAreaView } from "react-native-safe-area-context"
+import { Ionicons } from "@expo/vector-icons"
+import { getAssignedOrders, queryKeys } from "../api/services"
+import { useQuery } from "@tanstack/react-query"
 
 const OrdersScreen = ({ navigation }) => {
-  const [orders, setOrders] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState(null);
-
-  const fetchOrders = async () => {
-    try {
-      setError(null);
-      const response = await getAssignedOrders();
-      setOrders(response.data);
-    } catch (error) {
-      console.error("Error fetching orders:", error);
-      setError("Failed to load orders. Pull down to refresh.");
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchOrders();
-  }, []);
-
-  const onRefresh = () => {
-    setRefreshing(true);
-    fetchOrders();
-  };
+  const {
+    data: orders = [],
+    isLoading,
+    isError,
+    error,
+    refetch,
+    isRefetching,
+  } = useQuery({
+    queryKey: [queryKeys.orders],
+    queryFn: getAssignedOrders,
+  })
 
   const navigateToOrderDetails = (orderId) => {
-    navigation.navigate("SingleOrder", { orderId });
-  };
+    navigation.navigate("SingleOrder", { orderId })
+  }
 
   const getStatusColor = (status) => {
     switch (status) {
       case "assigned":
-        return "#f59e0b"; // Amber
+        return "#f59e0b" // Amber
       case "in-transit":
-        return "#3b82f6"; // Blue
+        return "#3b82f6" // Blue
       case "pickedUp":
-        return "#8b5cf6"; // Purple
+        return "#8b5cf6" // Purple
       case "delivered":
-        return "#22c55e"; // Green
+        return "#22c55e" // Green
       default:
-        return "#6b7280"; // Gray
+        return "#6b7280" // Gray
     }
-  };
+  }
 
   const renderOrderItem = ({ item }) => (
-    <TouchableOpacity
-      style={styles.orderCard}
-      onPress={() => navigateToOrderDetails(item._id)}
-    >
+    <TouchableOpacity style={styles.orderCard} onPress={() => navigateToOrderDetails(item._id)}>
       <View style={styles.orderHeader}>
         <View style={styles.orderIdContainer}>
           <Text style={styles.orderId}>Order #{item._id.slice(-6)}</Text>
-          <View
-            style={[
-              styles.statusBadge,
-              { backgroundColor: getStatusColor(item.status) + "20" },
-            ]}
-          >
-            <Text
-              style={[
-                styles.statusText,
-                { color: getStatusColor(item.status) },
-              ]}
-            >
+          <View style={[styles.statusBadge, { backgroundColor: getStatusColor(item.status) + "20" }]}>
+            <Text style={[styles.statusText, { color: getStatusColor(item.status) }]}>
               {item.status.charAt(0).toUpperCase() + item.status.slice(1)}
             </Text>
           </View>
         </View>
-        <Text style={styles.orderDate}>
-          {new Date(item.createdAt).toLocaleDateString()}
-        </Text>
+        <Text style={styles.orderDate}>{new Date(item.createdAt).toLocaleDateString()}</Text>
       </View>
 
       <View style={styles.customerInfo}>
         <View style={styles.infoRow}>
           <Ionicons name="person-outline" size={16} color="#666" />
-          <Text style={styles.infoText}>
-            {item.consumer?.name || "Unknown Customer"}
-          </Text>
+          <Text style={styles.infoText}>{item.consumer?.name || "Unknown Customer"}</Text>
         </View>
         <View style={styles.infoRow}>
           <Ionicons name="location-outline" size={16} color="#666" />
@@ -117,15 +74,15 @@ const OrdersScreen = ({ navigation }) => {
         </View>
       </View>
     </TouchableOpacity>
-  );
+  )
 
-  if (loading && !refreshing) {
+  if (isLoading && !isRefetching) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color="#3b82f6" />
         <Text style={styles.loadingText}>Loading orders...</Text>
       </View>
-    );
+    )
   }
 
   return (
@@ -134,10 +91,10 @@ const OrdersScreen = ({ navigation }) => {
         <Text style={styles.headerTitle}>Assigned Orders</Text>
       </View>
 
-      {error ? (
+      {isError ? (
         <View style={styles.errorContainer}>
           <Ionicons name="alert-circle-outline" size={24} color="#ef4444" />
-          <Text style={styles.errorText}>{error}</Text>
+          <Text style={styles.errorText}>{error?.message || "Failed to load orders. Pull down to refresh."}</Text>
         </View>
       ) : orders.length === 0 ? (
         <View style={styles.emptyContainer}>
@@ -151,20 +108,15 @@ const OrdersScreen = ({ navigation }) => {
           renderItem={renderOrderItem}
           keyExtractor={(item) => item._id}
           contentContainerStyle={styles.listContent}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              colors={["#3b82f6"]}
-            />
-          }
+          refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} colors={["#3b82f6"]} />}
         />
       )}
     </SafeAreaView>
-  );
-};
+  )
+}
 
 const styles = StyleSheet.create({
+  // Styles remain the same
   container: {
     flex: 1,
     backgroundColor: "#f5f5f5",
@@ -305,6 +257,6 @@ const styles = StyleSheet.create({
     color: "#3b82f6",
     marginRight: 5,
   },
-});
+})
 
-export default OrdersScreen;
+export default OrdersScreen

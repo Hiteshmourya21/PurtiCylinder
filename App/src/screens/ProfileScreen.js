@@ -1,109 +1,90 @@
-"use client";
+"use client"
 
-import { useState, useEffect } from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  TextInput,
-  ActivityIndicator,
-  Alert,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
-import { useAuth } from "../context/AuthContext";
-import { getProfile, updateInventory } from "../api/services";
+import { useState } from "react"
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Alert } from "react-native"
+import { SafeAreaView } from "react-native-safe-area-context"
+import { Ionicons } from "@expo/vector-icons"
+import { useAuth } from "../context/AuthContext"
+import { getProfile, updateInventory, queryKeys } from "../api/services"
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 
 const ProfileScreen = () => {
-  const { user, logout } = useAuth();
-  const [profile, setProfile] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const { user, logout } = useAuth()
+  const queryClient = useQueryClient()
   const [inventoryData, setInventoryData] = useState({
     filledCylinders: "",
     emptyCylinders: "",
-  });
-  const [updating, setUpdating] = useState(false);
+  })
 
-  const fetchProfile = async () => {
-    try {
-      setError(null);
-      const response = await getProfile();
-      setProfile(response.data);
-    } catch (error) {
-      console.error("Error fetching profile:", error);
-      setError("Failed to load profile data.");
-    } finally {
-      setLoading(false);
-    }
-  };
+  // Fetch profile data
+  const {
+    data: profile,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: [queryKeys.profile],
+    queryFn: getProfile,
+  })
 
-  useEffect(() => {
-    fetchProfile();
-  }, []);
-
-  const handleInventoryChange = (name, value) => {
-    setInventoryData((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
-  };
-
-  const handleUpdateInventory = async () => {
-    if (!inventoryData.filledCylinders && !inventoryData.emptyCylinders) {
-      Alert.alert("Error", "Please enter at least one value");
-      return;
-    }
-
-    try {
-      setUpdating(true);
-      const data = {
-        filledCylinders: inventoryData.filledCylinders
-          ? Number.parseInt(inventoryData.filledCylinders)
-          : 0,
-        emptyCylinders: inventoryData.emptyCylinders
-          ? Number.parseInt(inventoryData.emptyCylinders)
-          : 0,
-      };
-
-      await updateInventory(data);
-
-      Alert.alert("Success", "Inventory updated successfully", [
-        { text: "OK" },
-      ]);
+  // Update inventory mutation
+  const updateInventoryMutation = useMutation({
+    mutationFn: updateInventory,
+    onSuccess: () => {
+      // Invalidate and refetch profile data
+      queryClient.invalidateQueries({ queryKey: [queryKeys.profile] })
+      // Also invalidate dashboard data
+      queryClient.invalidateQueries({ queryKey: [queryKeys.dashboard] })
 
       // Clear form
       setInventoryData({
         filledCylinders: "",
         emptyCylinders: "",
-      });
+      })
 
-      // Refresh profile data
-      fetchProfile();
-    } catch (error) {
-      console.error("Error updating inventory:", error);
-      Alert.alert("Error", "Failed to update inventory");
-    } finally {
-      setUpdating(false);
+      Alert.alert("Success", "Inventory updated successfully", [{ text: "OK" }])
+    },
+    onError: (error) => {
+      Alert.alert("Error", error?.message || "Failed to update inventory")
+    },
+  })
+
+  const handleInventoryChange = (name, value) => {
+    setInventoryData((prev) => ({
+      ...prev,
+      [name]: value,
+    }))
+  }
+
+  const handleUpdateInventory = async () => {
+    if (!inventoryData.filledCylinders && !inventoryData.emptyCylinders) {
+      Alert.alert("Error", "Please enter at least one value")
+      return
     }
-  };
+
+    const data = {
+      filledCylinders: inventoryData.filledCylinders ? Number.parseInt(inventoryData.filledCylinders) : 0,
+      emptyCylinders: inventoryData.emptyCylinders ? Number.parseInt(inventoryData.emptyCylinders) : 0,
+    }
+
+    updateInventoryMutation.mutate(data)
+  }
 
   const handleLogout = () => {
     Alert.alert("Confirm Logout", "Are you sure you want to logout?", [
       { text: "Cancel", style: "cancel" },
       { text: "Logout", onPress: logout, style: "destructive" },
-    ]);
-  };
+    ])
+  }
 
-  if (loading) {
+  if (isLoading) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color="#3b82f6" />
         <Text style={styles.loadingText}>Loading profile...</Text>
       </View>
-    );
+    )
   }
 
   return (
@@ -112,35 +93,25 @@ const ProfileScreen = () => {
         {/* Profile Header */}
         <View style={styles.profileHeader}>
           <View style={styles.avatarContainer}>
-            <Text style={styles.avatarText}>
-              {user?.name ? user.name.charAt(0).toUpperCase() : "D"}
-            </Text>
+            <Text style={styles.avatarText}>{user?.name ? user.name.charAt(0).toUpperCase() : "D"}</Text>
           </View>
           <Text style={styles.userName}>{user?.name || "Delivery Agent"}</Text>
-          <Text style={styles.userEmail}>
-            {user?.email || "agent@example.com"}
-          </Text>
+          <Text style={styles.userEmail}>{user?.email || "agent@example.com"}</Text>
 
           {profile?.deliveryStats && (
             <View style={styles.statsRow}>
               <View style={styles.statItem}>
-                <Text style={styles.statValue}>
-                  {profile.deliveryStats.totalDeliveries || 0}
-                </Text>
+                <Text style={styles.statValue}>{profile.deliveryStats.totalDeliveries || 0}</Text>
                 <Text style={styles.statLabel}>Deliveries</Text>
               </View>
               <View style={styles.statDivider} />
               <View style={styles.statItem}>
-                <Text style={styles.statValue}>
-                  {profile.deliveryStats.totalCylinders || 0}
-                </Text>
+                <Text style={styles.statValue}>{profile.deliveryStats.totalCylinders || 0}</Text>
                 <Text style={styles.statLabel}>Cylinders</Text>
               </View>
               <View style={styles.statDivider} />
               <View style={styles.statItem}>
-                <Text style={styles.statValue}>
-                  {profile.deliveryStats.rating || "4.8"}
-                </Text>
+                <Text style={styles.statValue}>{profile.deliveryStats.rating || "4.8"}</Text>
                 <Text style={styles.statLabel}>Rating</Text>
               </View>
             </View>
@@ -156,35 +127,21 @@ const ProfileScreen = () => {
               <Text style={styles.inventoryTitle}>Current Inventory</Text>
               <View style={styles.inventoryRow}>
                 <View style={styles.inventoryItem}>
-                  <View
-                    style={[
-                      styles.inventoryIcon,
-                      { backgroundColor: "#e0f2fe" },
-                    ]}
-                  >
+                  <View style={[styles.inventoryIcon, { backgroundColor: "#e0f2fe" }]}>
                     <Ionicons name="cube" size={24} color="#3b82f6" />
                   </View>
                   <View>
-                    <Text style={styles.inventoryValue}>
-                      {profile?.inventory?.filledCylinders || 0}
-                    </Text>
+                    <Text style={styles.inventoryValue}>{profile?.inventory?.filledCylinders || 0}</Text>
                     <Text style={styles.inventoryLabel}>Filled Cylinders</Text>
                   </View>
                 </View>
 
                 <View style={styles.inventoryItem}>
-                  <View
-                    style={[
-                      styles.inventoryIcon,
-                      { backgroundColor: "#fef3c7" },
-                    ]}
-                  >
+                  <View style={[styles.inventoryIcon, { backgroundColor: "#fef3c7" }]}>
                     <Ionicons name="cube-outline" size={24} color="#f59e0b" />
                   </View>
                   <View>
-                    <Text style={styles.inventoryValue}>
-                      {profile?.inventory?.emptyCylinders || 0}
-                    </Text>
+                    <Text style={styles.inventoryValue}>{profile?.inventory?.emptyCylinders || 0}</Text>
                     <Text style={styles.inventoryLabel}>Empty Cylinders</Text>
                   </View>
                 </View>
@@ -201,9 +158,7 @@ const ProfileScreen = () => {
                     style={styles.input}
                     placeholder="0"
                     value={inventoryData.filledCylinders}
-                    onChangeText={(value) =>
-                      handleInventoryChange("filledCylinders", value)
-                    }
+                    onChangeText={(value) => handleInventoryChange("filledCylinders", value)}
                     keyboardType="numeric"
                   />
                 </View>
@@ -214,9 +169,7 @@ const ProfileScreen = () => {
                     style={styles.input}
                     placeholder="0"
                     value={inventoryData.emptyCylinders}
-                    onChangeText={(value) =>
-                      handleInventoryChange("emptyCylinders", value)
-                    }
+                    onChangeText={(value) => handleInventoryChange("emptyCylinders", value)}
                     keyboardType="numeric"
                   />
                 </View>
@@ -225,9 +178,9 @@ const ProfileScreen = () => {
               <TouchableOpacity
                 style={styles.updateButton}
                 onPress={handleUpdateInventory}
-                disabled={updating}
+                disabled={updateInventoryMutation.isPending}
               >
-                {updating ? (
+                {updateInventoryMutation.isPending ? (
                   <ActivityIndicator color="#fff" size="small" />
                 ) : (
                   <Text style={styles.updateButtonText}>Update Inventory</Text>
@@ -245,40 +198,22 @@ const ProfileScreen = () => {
             <TouchableOpacity style={styles.settingItem}>
               <Ionicons name="person-outline" size={20} color="#666" />
               <Text style={styles.settingText}>Edit Profile</Text>
-              <Ionicons
-                name="chevron-forward"
-                size={20}
-                color="#ccc"
-                style={styles.settingArrow}
-              />
+              <Ionicons name="chevron-forward" size={20} color="#ccc" style={styles.settingArrow} />
             </TouchableOpacity>
 
             <TouchableOpacity style={styles.settingItem}>
               <Ionicons name="lock-closed-outline" size={20} color="#666" />
               <Text style={styles.settingText}>Change Password</Text>
-              <Ionicons
-                name="chevron-forward"
-                size={20}
-                color="#ccc"
-                style={styles.settingArrow}
-              />
+              <Ionicons name="chevron-forward" size={20} color="#ccc" style={styles.settingArrow} />
             </TouchableOpacity>
 
             <TouchableOpacity style={styles.settingItem}>
               <Ionicons name="notifications-outline" size={20} color="#666" />
               <Text style={styles.settingText}>Notification Settings</Text>
-              <Ionicons
-                name="chevron-forward"
-                size={20}
-                color="#ccc"
-                style={styles.settingArrow}
-              />
+              <Ionicons name="chevron-forward" size={20} color="#ccc" style={styles.settingArrow} />
             </TouchableOpacity>
 
-            <TouchableOpacity
-              style={[styles.settingItem, styles.logoutItem]}
-              onPress={handleLogout}
-            >
+            <TouchableOpacity style={[styles.settingItem, styles.logoutItem]} onPress={handleLogout}>
               <Ionicons name="log-out-outline" size={20} color="#ef4444" />
               <Text style={styles.logoutText}>Logout</Text>
             </TouchableOpacity>
@@ -290,10 +225,11 @@ const ProfileScreen = () => {
         </View>
       </ScrollView>
     </SafeAreaView>
-  );
-};
+  )
+}
 
 const styles = StyleSheet.create({
+  // Styles remain the same
   container: {
     flex: 1,
     backgroundColor: "#f5f5f5",
@@ -510,6 +446,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: "#9ca3af",
   },
-});
+})
 
-export default ProfileScreen;
+export default ProfileScreen

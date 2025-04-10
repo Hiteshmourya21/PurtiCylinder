@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "mallyatra",
-    "slug": "seekyz",
+    "name": "purtiCylinder",
+    "slug": "purtiCylinder",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -22,18 +22,7 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
-      },
-      "package": "com.hitesh_mourya.seekyz",
-      "runtimeVersion": "1.0.0"
-    },
-    "extra": {
-      "eas": {
-        "projectId": "37b3aaa4-843c-4dac-a0d0-4be4411e5923"
       }
-    },
-    "owner": "seekyz",
-    "updates": {
-      "url": "https://u.expo.dev/37b3aaa4-843c-4dac-a0d0-4be4411e5923"
     }
   }
 }

@@ -56,7 +56,7 @@ exports.getProfile = async (req, res) => {
 // Get Assigned Orders
 exports.getAssignedOrders = async (req, res) => {
   try {
-    const orders = await Order.find({ deliveryAgent: req.user.id, status: { $in: ["assigned", "pickedup"] } })
+    const orders = await Order.find({ deliveryAgent: req.user.id, status: { $in: ["assigned", "pickedup","in-transit"] } })
       .populate("consumer", "name address")
       .populate("agency", "name");
 
@@ -72,13 +72,15 @@ exports.updateOrderStatus = async (req, res) => {
     const { orderId } = req.params;
     const { status } = req.body;
 
-    const validStatuses = ["pickedup", "delivered"];
+    const userId = req.user._id
+
+    const validStatuses = ["pickedup","in-transit" ,"delivered"];
     if (!validStatuses.includes(status)) {
       return res.status(400).json({ message: "Invalid status update" });
     }
 
     const order = await Order.findById(orderId);
-    if (!order || order.deliveryAgent.toString() !== req.user.id) {
+    if (!order || order.deliveryAgent.toString() !== userId.toString()) {
       return res.status(404).json({ message: "Order not found or unauthorized" });
     }
 
@@ -105,3 +107,52 @@ exports.getDeliveryHistory = async (req, res) => {
 };
 
 
+exports.getDashboardData = async (req, res) => {
+  try {
+    const deliveryAgentId = req.user.id;
+
+    // Fetch total orders assigned to the delivery agent
+    const totalOrders = await Order.countDocuments({ deliveryAgent: deliveryAgentId });
+
+    // Fetch pending orders assigned to the delivery agent
+    const pendingOrders = await Order.countDocuments({ deliveryAgent: deliveryAgentId, status: "pending" });
+
+    // Fetch completed (delivered) orders
+    const completedOrders = await Order.countDocuments({ deliveryAgent: deliveryAgentId, status: "delivered" });
+
+    // Fetch the latest delivery report for truck inventory
+    const latestReport = await User.findOne({ _id: deliveryAgentId })
+      .sort({ reportDate: -1 })
+
+    res.json({
+      totalOrders,
+      pendingOrders,
+      completedOrders,
+      inventory: latestReport ? latestReport.truckInventory : { filledCylinders: 0, emptyCylinders: 0 },
+      totalDeliveries: latestReport ? latestReport.totalDeliveries : 0,
+    });
+  } catch (error) {
+    console.error("Error fetching dashboard data:", error);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+
+exports.getOrderDetails = async (req,res) => {
+  try {
+    const {orderId} = req.params
+
+    const order = await Order.findById(orderId)
+      .populate("consumer", "name address")
+      .populate("agency", "name");
+
+    if(!order) {
+      res.status(500).json({ message: "Order not found" });
+    }
+    
+    res.json(order)
+  } catch (error) {
+    console.error("Error fetching getOrderDetails data:", error);
+    res.status(500).json({ message: "Server error" });
+  }
+}

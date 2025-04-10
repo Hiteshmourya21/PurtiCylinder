@@ -1,71 +1,44 @@
-"use client";
+"use client"
+import { View, Text, StyleSheet, ScrollView, RefreshControl, TouchableOpacity, ActivityIndicator } from "react-native"
+import { SafeAreaView } from "react-native-safe-area-context"
+import { Ionicons } from "@expo/vector-icons"
+import { LineChart } from "react-native-chart-kit"
+import { Dimensions } from "react-native"
+import { useAuth } from "../context/AuthContext"
+import { getDashboardData, queryKeys } from "../api/services"
 
-import { useState, useEffect } from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  RefreshControl,
-  TouchableOpacity,
-  ActivityIndicator,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
-import { LineChart } from "react-native-chart-kit";
-import { Dimensions } from "react-native";
-import { useAuth } from "../context/AuthContext";
-import { getDashboardData } from "../api/services";
+import { useQuery } from "@tanstack/react-query"
+import { rgba } from "polished" 
 
-const { width } = Dimensions.get("window");
+const { width } = Dimensions.get("window")
 
 const DashboardScreen = ({ navigation }) => {
-  const { user } = useAuth();
-  const [dashboardData, setDashboardData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState(null);
+  const { user } = useAuth()
 
-  const fetchDashboardData = async () => {
-    try {
-      setError(null);
-      const response = await getDashboardData();
-      setDashboardData(response.data);
-    } catch (error) {
-      console.error("Error fetching dashboard data:", error);
-      setError("Failed to load dashboard data. Pull down to refresh.");
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchDashboardData();
-  }, []);
-
-  const onRefresh = () => {
-    setRefreshing(true);
-    fetchDashboardData();
-  };
+  const {
+    data: dashboardData,
+    isLoading,
+    isError,
+    error,
+    refetch,
+    isRefetching,
+  } = useQuery({
+    queryKey: [queryKeys.dashboard],
+    queryFn: getDashboardData,
+  })
 
   const formatDate = () => {
-    const options = {
-      weekday: "long",
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    };
-    return new Date().toLocaleDateString(undefined, options);
-  };
+    const options = { weekday: "long", year: "numeric", month: "long", day: "numeric" }
+    return new Date().toLocaleDateString(undefined, options)
+  }
 
-  if (loading && !refreshing) {
+  if (isLoading) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color="#3b82f6" />
         <Text style={styles.loadingText}>Loading dashboard...</Text>
       </View>
-    );
+    )
   }
 
   // Sample chart data - replace with actual data from API
@@ -74,100 +47,76 @@ const DashboardScreen = ({ navigation }) => {
     datasets: [
       {
         data: dashboardData?.weeklyDeliveries || [5, 8, 6, 9, 7, 10, 4],
-        color: (opacity = 1) => `rgba(59, 130, 246, ${opacity})`,
+        color: (opacity = 1) => rgba(`59, 130, 246, ${opacity}`),
         strokeWidth: 2,
       },
     ],
     legend: ["Deliveries"],
-  };
+  }
 
   return (
     <SafeAreaView style={styles.container} edges={["right", "left"]}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            colors={["#3b82f6"]}
-          />
-        }
+        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} colors={["#3b82f6"]} />}
       >
         <View style={styles.header}>
           <View>
             <Text style={styles.welcomeText}>Welcome back,</Text>
-            <Text style={styles.userName}>
-              {user?.name || "Delivery Agent"}
-            </Text>
+            <Text style={styles.userName}>{user?.name || "Delivery Agent"}</Text>
             <Text style={styles.date}>{formatDate()}</Text>
           </View>
           <View style={styles.avatarContainer}>
-            <Text style={styles.avatarText}>
-              {user?.name ? user.name.charAt(0).toUpperCase() : "D"}
-            </Text>
+            <Text style={styles.avatarText}>{user?.name ? user.name.charAt(0).toUpperCase() : "D"}</Text>
           </View>
         </View>
 
-        {error ? (
+        {isError ? (
           <View style={styles.errorContainer}>
             <Ionicons name="alert-circle-outline" size={24} color="#ef4444" />
-            <Text style={styles.errorText}>{error}</Text>
+            <Text style={styles.errorText}>
+              {error?.message || "Failed to load dashboard data. Pull down to refresh."}
+            </Text>
           </View>
         ) : (
           <>
             <View style={styles.statsContainer}>
               <View style={styles.statCard}>
-                <View
-                  style={[styles.iconContainer, { backgroundColor: "#e0f2fe" }]}
-                >
+                <View style={[styles.iconContainer, { backgroundColor: "#e0f2fe" }]}>
                   <Ionicons name="list" size={24} color="#3b82f6" />
                 </View>
                 <View style={styles.statContent}>
-                  <Text style={styles.statValue}>
-                    {dashboardData?.todayAssigned || 0}
-                  </Text>
+                  <Text style={styles.statValue}>{dashboardData?.todayAssigned || 0}</Text>
                   <Text style={styles.statLabel}>Today's Orders</Text>
                 </View>
               </View>
 
               <View style={styles.statCard}>
-                <View
-                  style={[styles.iconContainer, { backgroundColor: "#dcfce7" }]}
-                >
+                <View style={[styles.iconContainer, { backgroundColor: "#dcfce7" }]}>
                   <Ionicons name="cube" size={24} color="#22c55e" />
                 </View>
                 <View style={styles.statContent}>
-                  <Text style={styles.statValue}>
-                    {dashboardData?.todayCylinders || 0}
-                  </Text>
+                  <Text style={styles.statValue}>{dashboardData?.todayCylinders || 0}</Text>
                   <Text style={styles.statLabel}>Cylinders Today</Text>
                 </View>
               </View>
 
               <View style={styles.statCard}>
-                <View
-                  style={[styles.iconContainer, { backgroundColor: "#f0fdf4" }]}
-                >
+                <View style={[styles.iconContainer, { backgroundColor: "#f0fdf4" }]}>
                   <Ionicons name="checkmark-circle" size={24} color="#16a34a" />
                 </View>
                 <View style={styles.statContent}>
-                  <Text style={styles.statValue}>
-                    {dashboardData?.todayCompleted || 0}
-                  </Text>
+                  <Text style={styles.statValue}>{dashboardData?.todayCompleted || 0}</Text>
                   <Text style={styles.statLabel}>Completed</Text>
                 </View>
               </View>
 
               <View style={styles.statCard}>
-                <View
-                  style={[styles.iconContainer, { backgroundColor: "#fef3c7" }]}
-                >
+                <View style={[styles.iconContainer, { backgroundColor: "#fef3c7" }]}>
                   <Ionicons name="star" size={24} color="#f59e0b" />
                 </View>
                 <View style={styles.statContent}>
-                  <Text style={styles.statValue}>
-                    {dashboardData?.rating || "4.8"}
-                  </Text>
+                  <Text style={styles.statValue}>{dashboardData?.rating || "4.8"}</Text>
                   <Text style={styles.statLabel}>Rating</Text>
                 </View>
               </View>
@@ -175,6 +124,7 @@ const DashboardScreen = ({ navigation }) => {
 
             <View style={styles.chartContainer}>
               <Text style={styles.chartTitle}>Weekly Delivery Trend</Text>
+              {dashboardData?.weeklyDeliveries ? (
               <LineChart
                 data={chartData}
                 width={width - 40}
@@ -184,8 +134,8 @@ const DashboardScreen = ({ navigation }) => {
                   backgroundGradientFrom: "#fff",
                   backgroundGradientTo: "#fff",
                   decimalPlaces: 0,
-                  color: (opacity = 1) => `rgba(59, 130, 246, ${opacity})`,
-                  labelColor: (opacity = 1) => `rgba(0, 0, 0, ${opacity})`,
+                  color: (opacity = 1) => rgba(`59, 130, 246, ${opacity}`),
+                  labelColor: (opacity = 1) => rgba(`0, 0, 0, ${opacity}`),
                   style: {
                     borderRadius: 16,
                   },
@@ -198,42 +148,31 @@ const DashboardScreen = ({ navigation }) => {
                 bezier
                 style={styles.chart}
               />
+            ) : (
+              <Text>Loading chart...</Text>
+            )}
+
             </View>
 
             <View style={styles.quickActionsContainer}>
               <Text style={styles.sectionTitle}>Quick Actions</Text>
               <View style={styles.quickActions}>
-                <TouchableOpacity
-                  style={styles.actionButton}
-                  onPress={() => navigation.navigate("Orders")}
-                >
-                  <View
-                    style={[styles.actionIcon, { backgroundColor: "#e0f2fe" }]}
-                  >
+                <TouchableOpacity style={styles.actionButton} onPress={() => navigation.navigate("Orders")}>
+                  <View style={[styles.actionIcon, { backgroundColor: "#e0f2fe" }]}>
                     <Ionicons name="list" size={24} color="#3b82f6" />
                   </View>
                   <Text style={styles.actionText}>View Orders</Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity
-                  style={styles.actionButton}
-                  onPress={() => navigation.navigate("Profile")}
-                >
-                  <View
-                    style={[styles.actionIcon, { backgroundColor: "#f3e8ff" }]}
-                  >
+                <TouchableOpacity style={styles.actionButton} onPress={() => navigation.navigate("Profile")}>
+                  <View style={[styles.actionIcon, { backgroundColor: "#f3e8ff" }]}>
                     <Ionicons name="cube" size={24} color="#a855f7" />
                   </View>
                   <Text style={styles.actionText}>Update Inventory</Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity
-                  style={styles.actionButton}
-                  onPress={() => navigation.navigate("History")}
-                >
-                  <View
-                    style={[styles.actionIcon, { backgroundColor: "#dcfce7" }]}
-                  >
+                <TouchableOpacity style={styles.actionButton} onPress={() => navigation.navigate("History")}>
+                  <View style={[styles.actionIcon, { backgroundColor: "#dcfce7" }]}>
                     <Ionicons name="time" size={24} color="#22c55e" />
                   </View>
                   <Text style={styles.actionText}>View History</Text>
@@ -244,10 +183,11 @@ const DashboardScreen = ({ navigation }) => {
         )}
       </ScrollView>
     </SafeAreaView>
-  );
-};
+  )
+}
 
 const styles = StyleSheet.create({
+  // Styles remain the same
   container: {
     flex: 1,
     backgroundColor: "#f5f5f5",
@@ -411,6 +351,6 @@ const styles = StyleSheet.create({
     color: "#333",
     textAlign: "center",
   },
-});
+})
 
-export default DashboardScreen;
+export default DashboardScreen

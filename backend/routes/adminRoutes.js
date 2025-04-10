@@ -19,7 +19,6 @@ const router = express.Router();
 router.use(protect, authorize("admin"));
 
 router.get("/dashboard", getDashboard);
-router.patch("/inventory", updateInventory);
 router.get("/users", getUsers);
 router.get("/orders", getOrders);
 router.patch("/orders/assign", assignDeliveryAgent);

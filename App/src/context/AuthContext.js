@@ -36,13 +36,13 @@ export const AuthProvider = ({ children }) => {
     checkLoginStatus();
   }, []);
 
-  const login = async (email, password, role) => {
+  const login = async (email, password) => {
     try {
       setError(null);
       setLoading(true);
 
       // Make API call to login
-      const response = await api.post("/auth/login", { email, password, role });
+      const response = await api.post("/auth/login", { email, password });
 
       // Store token and user data
       const { token, user } = response.data;
