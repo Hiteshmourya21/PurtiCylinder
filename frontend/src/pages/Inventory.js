@@ -2,62 +2,48 @@
 
 import { useState } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
-import { getDashboardData, updateInventory } from "../api"
-import { Package2, RefreshCw } from "lucide-react"
+import {  getInventoryHistory, updateInventory } from "../api"
+import { Package2 } from "lucide-react"
 
 const Invertory = () => {
   const queryClient = useQueryClient()
 
-  // State for inventory data from server (unchanged from original)
-  const [inventoryData, setInventoryData] = useState({
-    filledCylinders: 0,
-    emptyCylinders: 0,
-  })
+  const user = queryClient.getQueryData(["authAdmin"])
 
-  // Order form state (note added "date" field)
-  const [selectedStatus, setSelectedStatus] = useState("") // "filled" or "empty"
-  const [orderInputs, setOrderInputs] = useState({
-    "17": "",
-    "19": "",
-    "21": "",
-    date: "",
-  })
-  const [orders, setOrders] = useState([]) // orders will be stored as an array of order objects
+  const [selectedStatus, setSelectedStatus] = useState("")
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false)
 
-  // Fetch inventory data from server
-  const { data, isLoading, error } = useQuery({
-    queryKey: ["dashboardData"],
-    queryFn: getDashboardData,
-    onSuccess: (data) => {
-      if (data?.inventory) {
-        setInventoryData({
-          filledCylinders: data.inventory.filledCylinders || 0,
-          emptyCylinders: data.inventory.emptyCylinders || 0,
-        })
-      }
-    },
+  const [inventoryData, setInventoryData] = useState({
+    filledCylinders: user.inventory.filled || {},
+    emptyCylinders: user.inventory.empty || {},
   })
 
-  // Update inventory mutation (you can decide when/how to use this)
+  const [orderInputs, setOrderInputs] = useState({})
+
+  const {data:orders=[]} = useQuery({
+    queryKey: ["inventoryHistory"],
+    queryFn: () => getInventoryHistory(),
+  })
+
   const updateMutation = useMutation({
     mutationFn: updateInventory,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["dashboardData"] })
+      queryClient.invalidateQueries({ queryKey: ["authAdmin"] })
     },
   })
 
-  // Handlers for the radio button and inputs
   const handleStatusChange = (e) => {
     setSelectedStatus(e.target.value)
   }
 
   const handleInputChange = (e) => {
     const { name, value } = e.target
+    if (selectedStatus === "empty" && inventoryData.emptyCylinders[name] < value) { 
+      return
+    }
     setOrderInputs((prev) => ({ ...prev, [name]: value }))
   }
 
-  // Handle order form submission (open confirmation modal)
   const handleOrderSubmit = (e) => {
     e.preventDefault()
     if (!selectedStatus) {
@@ -65,43 +51,40 @@ const Invertory = () => {
       return
     }
 
-    // Validate date: user cannot select a future date
     const today = new Date().setHours(0, 0, 0, 0)
     const selectedDate = new Date(orderInputs.date).setHours(0, 0, 0, 0)
     if (selectedDate > today) {
       alert("You cannot select a future date. Please select today or a past date.")
       return
     }
-    
+
     setIsConfirmModalOpen(true)
   }
 
-  // Confirm order: add order details to table and optionally call the API
   const confirmOrder = () => {
-    const order = {
+    const newOrder = {
       status: selectedStatus === "filled" ? "Filled Cylinder" : "Empty Cylinder",
-      quantity17: Number(orderInputs["17"]) || 0,
-      quantity19: Number(orderInputs["19"]) || 0,
-      quantity21: Number(orderInputs["21"]) || 0,
-      orderDate: orderInputs.date,
       orderedAt: new Date().toLocaleString(),
+      quantities: {},
     }
 
-    // Here you can integrate the updateInventory mutation if needed.
-    // For example:
-    // updateMutation.mutate(order)
+    Object.keys(orderInputs).forEach((key) => {
+      if (key !== "date") {
+        newOrder.quantities[key] = Number(orderInputs[key]) || 0
+      }
+    })
 
-    // For now, we just add the order to the table:
-    setOrders((prev) => [...prev, order])
+    updateMutation.mutate(newOrder)
 
-    // Reset form values
+    useQueryClient.invalidateQueries(["inventoryHistory"])
     setSelectedStatus("")
-    setOrderInputs({ "17": "", "19": "", "21": "", date: "" })
+    setOrderInputs({})
     setIsConfirmModalOpen(false)
   }
 
-  // Today's date in YYYY-MM-DD format for the max attribute
   const todayStr = new Date().toISOString().split("T")[0]
+
+  const sizes = Object.keys(inventoryData.filledCylinders)
 
   return (
     <div className="p-6">
@@ -109,67 +92,80 @@ const Invertory = () => {
 
       {/* Inventory Stats */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-        <div className="bg-white rounded-lg shadow p-6">
-          <div className="flex items-center">
-            <div className="p-3 rounded-full bg-blue-100 text-blue-600">
-              <Package2 size={24} />
-            </div>
-            <div className="ml-4">
-              <p className="text-sm text-gray-500 font-medium">Filled Cylinders</p>
-              <p className="text-2xl font-bold">{data?.inventory?.filledCylinders || 0}</p>
-            </div>
+      {/* Filled Cylinders */}
+      <div className="bg-white rounded-lg shadow p-6">
+        <div className="flex items-start">
+          <div className="p-3 rounded-full bg-blue-100 text-blue-600">
+            <Package2 size={24} />
           </div>
-        </div>
-
-        <div className="bg-white rounded-lg shadow p-6">
-          <div className="flex items-center">
-            <div className="p-3 rounded-full bg-yellow-100 text-yellow-600">
-              <Package2 size={24} />
-            </div>
-            <div className="ml-4">
-              <p className="text-sm text-gray-500 font-medium">Empty Cylinders</p>
-              <p className="text-2xl font-bold">{data?.inventory?.emptyCylinders || 0}</p>
+          <div className="ml-4 w-full">
+            <p className="text-sm text-gray-500 font-medium mb-4">Filled Cylinders</p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+              {Object.keys(inventoryData.filledCylinders).map((key) => (
+                <div
+                  key={key}
+                  className="flex items-center justify-between bg-blue-50 text-blue-700 px-4 py-2 rounded-lg shadow-sm text-sm font-medium"
+                >
+                  <span>{key} kg</span>
+                  <span className="font-bold text-base">{inventoryData.filledCylinders[key]}</span>
+                </div>
+              ))}
             </div>
           </div>
         </div>
       </div>
 
-      {/* Cylinder Order Form */}
+      {/* Empty Cylinders */}
+      <div className="bg-white rounded-lg shadow p-6">
+        <div className="flex items-start">
+          <div className="p-3 rounded-full bg-yellow-100 text-yellow-600">
+            <Package2 size={24} />
+          </div>
+          <div className="ml-4 w-full">
+            <p className="text-sm text-gray-500 font-medium mb-4">Empty Cylinders</p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+              {Object.keys(inventoryData.emptyCylinders).map((key) => (
+                <div
+                  key={key}
+                  className="flex items-center justify-between bg-yellow-50 text-yellow-700 px-4 py-2 rounded-lg shadow-sm text-sm font-medium"
+                >
+                  <span>{key} kg</span>
+                  <span className="font-bold text-base">{inventoryData.emptyCylinders[key]}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+
+      {/* Order Form */}
       <div className="bg-white rounded-lg shadow p-6 mb-8">
         <h2 className="text-lg font-semibold mb-4">Place Cylinder Order</h2>
         <form onSubmit={handleOrderSubmit}>
           <div className="mb-4">
             <p className="mb-2 font-medium text-gray-700">Select Cylinder Type:</p>
             <div className="flex items-center space-x-6">
-              <label className="inline-flex items-center">
-                <input
-                  type="radio"
-                  name="status"
-                  value="filled"
-                  checked={selectedStatus === "filled"}
-                  onChange={handleStatusChange}
-                  className="form-radio text-blue-600"
-                />
-                <span className="ml-2">Filled Cylinder</span>
-              </label>
-              <label className="inline-flex items-center">
-                <input
-                  type="radio"
-                  name="status"
-                  value="empty"
-                  checked={selectedStatus === "empty"}
-                  onChange={handleStatusChange}
-                  className="form-radio text-blue-600"
-                />
-                <span className="ml-2">Empty Cylinder</span>
-              </label>
+              {["filled", "empty"].map((type) => (
+                <label className="inline-flex items-center" key={type}>
+                  <input
+                    type="radio"
+                    name="status"
+                    value={type}
+                    checked={selectedStatus === type}
+                    onChange={handleStatusChange}
+                    className="form-radio text-blue-600"
+                  />
+                  <span className="ml-2 capitalize">{type} Cylinder</span>
+                </label>
+              ))}
             </div>
           </div>
 
-          {/* Input fields for cylinder sizes and date */}
           {selectedStatus && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-4">
-              {["17", "19", "21"].map((size) => (
+              {sizes.map((size) => (
                 <div key={size}>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
                     {size}
@@ -177,33 +173,21 @@ const Invertory = () => {
                   <input
                     type="number"
                     name={size}
-                    value={orderInputs[size]}
+                    value={orderInputs[size] || ""}
                     onChange={handleInputChange}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                     min="0"
+                    max={selectedStatus === "empty" ? inventoryData.emptyCylinders[size] : undefined}
                     required
                   />
                 </div>
               ))}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Order Date
-                </label>
-                <input
-                  type="date"
-                  name="date"
-                  value={orderInputs.date}
-                  onChange={handleInputChange}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  max={todayStr} // restrict future dates
-                  required
-                />
-              </div>
+              
             </div>
           )}
           <button
             type="submit"
-            className="mt-2 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="mt-2 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
           >
             Place Order
           </button>
@@ -223,13 +207,13 @@ const Invertory = () => {
             <div className="flex justify-center gap-4 mt-4">
               <button
                 onClick={confirmOrder}
-                className="px-4 py-2 bg-green-600 text-white rounded-lg shadow-md hover:bg-green-700 transition"
+                className="px-4 py-2 bg-green-600 text-white rounded-lg shadow-md hover:bg-green-700"
               >
                 Yes, Confirm
               </button>
               <button
                 onClick={() => setIsConfirmModalOpen(false)}
-                className="px-4 py-2 bg-gray-400 text-white rounded-lg shadow-md hover:bg-gray-500 transition"
+                className="px-4 py-2 bg-gray-400 text-white rounded-lg shadow-md hover:bg-gray-500"
               >
                 Cancel
               </button>
@@ -238,35 +222,46 @@ const Invertory = () => {
         </div>
       )}
 
-      {/* Order Details Table */}
+      {/* Orders Table */}
       <div className="bg-white rounded-lg shadow p-6 mt-8">
         <h2 className="text-lg font-semibold mb-4">Order Details</h2>
         {orders.length === 0 ? (
-          <p className="text-gray-500 text-center py-8">
-            No orders placed yet.
-          </p>
+          <p className="text-gray-500 text-center py-8">No orders placed yet.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200">
               <thead className="bg-gray-50">
                 <tr>
                   <th className="px-6 py-3 text-left text-sm font-medium text-gray-500">Cylinder Type</th>
-                  <th className="px-6 py-3 text-left text-sm font-medium text-gray-500">Quantity (17)</th>
-                  <th className="px-6 py-3 text-left text-sm font-medium text-gray-500">Quantity (19)</th>
-                  <th className="px-6 py-3 text-left text-sm font-medium text-gray-500">Quantity (21)</th>
-                  <th className="px-6 py-3 text-left text-sm font-medium text-gray-500">Order Date</th>
+                  {sizes.map((size) => (
+                    <th key={size} className="px-6 py-3 text-left text-sm font-medium text-gray-500">
+                      Quantity ({size})
+                    </th>
+                  ))}
                   <th className="px-6 py-3 text-left text-sm font-medium text-gray-500">Order Placed At</th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
                 {orders.map((order, index) => (
                   <tr key={index}>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{order.status}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{order.quantity17}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{order.quantity19}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{order.quantity21}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{order.orderDate}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{order.orderedAt}</td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span
+                        className={`inline-block px-3 py-1 text-sm font-semibold rounded-full ${
+                          order.status === "Filled Cylinder"
+                            ? "bg-green-100 text-green-700"
+                            : "bg-red-100 text-red-700"
+                        }`}
+                      >
+                        {order.status}
+                      </span>
+                    </td>
+                    {sizes.map((size) => (
+                      <td key={size} className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
+                        {order.quantities[size] || 0}
+                      </td>
+                    ))}
+                    
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{order.orderedAt.split("T")[0]}</td>
                   </tr>
                 ))}
               </tbody>

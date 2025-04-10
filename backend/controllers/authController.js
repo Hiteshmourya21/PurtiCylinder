@@ -13,11 +13,24 @@ const generateToken = (user) => {
   );
 };
 
+function initializeInventory(cylinderTypes) {
+  const inventory = {};
+  cylinderTypes.forEach(type => {
+    inventory[type] = 0;
+  });
+  return inventory;
+}
+
+
 // @desc Register a new agency (and create an admin user)
 // @route POST /api/auth/register-agency
 const registerAgency = async (req, res) => {
   try {
-    const { agencyName, adminName, adminEmail, adminPassword, phone } = req.body;
+    const { agencyName, adminName, adminEmail, adminPassword, phone, cylinderTypes } = req.body;
+
+    if(!cylinderTypes || cylinderTypes.length === 0) {
+      return res.status(400).json({ message: "Cylinder types are required" });
+    }
 
     // Check if agency already exists
     const agencyExists = await Agency.findOne({ name: agencyName });
@@ -35,7 +48,10 @@ const registerAgency = async (req, res) => {
     const hashedPassword = await bcrypt.hash(adminPassword, 10);
 
     // Create Agency
-    const agency = await Agency.create({ name: agencyName });
+    const agency = await Agency.create({ name: agencyName , cylinderTypes });
+
+    const filled = initializeInventory(agency.cylinderTypes);
+    const empty = initializeInventory(agency.cylinderTypes);
     // Create Admin User
     const adminUser = await User.create({
       name: adminName,
@@ -44,6 +60,11 @@ const registerAgency = async (req, res) => {
       phone,
       role: "admin",
       agency: agency._id,
+      inventory: {
+        filled,
+        empty,
+        lastUpdated: new Date()
+      },
     });
 
     // Set agency owner
@@ -78,6 +99,8 @@ const register = async (req, res) => {
       return res.status(404).json({ message: "Agency not found" });
     }
 
+    const filled = initializeInventory(agency.cylinderTypes);
+    const empty = initializeInventory(agency.cylinderTypes);
     // Hash password
     const hashedPassword = await bcrypt.hash(password, 10);
 
@@ -89,6 +112,11 @@ const register = async (req, res) => {
       phone,
       role,
       agency: agencyId,
+      inventory: {
+        filled,
+        empty,
+        lastUpdated: new Date()
+      },
     });
 
     res.status(201).json({ message: "User registered successfully", user });

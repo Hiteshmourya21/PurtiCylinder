@@ -2,6 +2,7 @@
 const Order = require("../models/Order.model");
 const User = require("../models/User.model");
 const Agency = require("../models/Agency.model");
+const Factory = require("../models/FactoryMovement.model");
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
 require("dotenv").config();
@@ -163,6 +164,65 @@ const registerUser = async (req, res) => {
   }
 };
 
+const updateInventory = async (req, res) => {
+  try {
+    const { status, quantities } = req.body;
+    const user = await User.findById(req.user.id);
+
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    // Create factory movement
+    const factoryMovement = new Factory({
+      agency: user.agency,
+      status,
+      quantities,
+      orderedAt: new Date(),
+    });
+
+    // Update inventory
+    const type = status === "Filled Cylinder" ? "filled" : "empty";
+    Object.keys(quantities).forEach((key) => {
+      const qty = quantities[key];
+      if (type === "filled") {
+        const current = user.inventory.filled.get(key) || 0;
+        user.inventory.filled.set(key, current + qty);
+      } else {
+        const current = user.inventory.empty.get(key) || 0;
+        user.inventory.empty.set(key, current - qty);
+      }
+    });
+
+    // Let Mongoose know nested fields were modified
+    user.markModified('inventory.filled');
+    user.markModified('inventory.empty');
+    
+    await user.save();
+    await factoryMovement.save();
+
+    res.json({ message: "Inventory updated", factoryMovement });
+
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Server error", error });
+  }
+};
+
+
+const getInventoryHistory = async (req, res) => {
+  try {
+    const user = req.user;
+
+    const factoryMovements = await Factory.find({ agency: user.agency }).sort({ orderedAt: -1 });
+    res.json(factoryMovements);
+  }
+  catch (error) {
+    res.status(500).json({ message: "Server error", error });
+  }
+}
+
+
 module.exports = {
   getDashboard,
   getUsers,
@@ -171,5 +231,7 @@ module.exports = {
   updateCylinderPrice,
   getDeliveryReport,
   getConsumerUsageReport,
-  registerUser
+  registerUser,
+  updateInventory,
+  getInventoryHistory
 };
