@@ -19,12 +19,18 @@ const router = express.Router();
 router.use(protect, authorize("admin"));
 
 router.get("/dashboard", getDashboard);
+
 router.get("/users", getUsers);
+router.post("/register-user", registerUser); 
+router.patch("/pricing", updateCylinderPrice);
+
 router.get("/orders", getOrders);
 router.patch("/orders/assign", assignDeliveryAgent);
-router.patch("/pricing", updateCylinderPrice);
+
 router.get("/reports/delivery", getDeliveryReport);
 router.get("/reports/consumer", getConsumerUsageReport);
-router.post("/register-user", registerUser); 
+
+
+
 
 module.exports = router;

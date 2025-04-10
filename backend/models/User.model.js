@@ -4,24 +4,16 @@ const userSchema = new mongoose.Schema({
   name: { type: String, required: true },
   email: { type: String, required: true, unique: true },
   password: { type: String, required: true },
-  phone: { type: String },
+  phone: String,
   role: { type: String, enum: ["admin", "delivery_agent", "consumer"], required: true },
   agency: { type: mongoose.Schema.Types.ObjectId, ref: "Agency", required: true },
-  address: { type: String }, 
-  cylinderPrice: { type: Number, default: null }, 
+  address: String,
+  cylinderPrice: Number,
   createdAt: { type: Date, default: Date.now },
   inventory: {
-    filledCylinder: {
-      17:{ type: Number, default: 0 },
-      19:{ type: Number, default: 0 },
-      21:{ type: Number, default: 0 },
-    },
-    emptyCylinder: {
-      17:{ type: Number, default: 0 },
-      19:{ type: Number, default: 0 },
-      21:{ type: Number, default: 0 },
-    },
-    lastUpdated: { type: Date, default: Date.now },
+    filled: { type: Map, of: Number, default: {} },  // dynamic sizes like {15: 2, 17: 5}
+    empty: { type: Map, of: Number, default: {} },
+    lastUpdated: { type: Date, default: Date.now }
   }
 });
 
