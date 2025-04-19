@@ -32,7 +32,7 @@ export const getOrderDetails = async (orderId) => {
 }
 
 export const updateOrderStatus = async ({ orderId, status, data = {} }) => {
-  const response = await api.patch(`/delivery/orders/${orderId}/status`, { status, ...data })
+  const response = await api.patch(`/delivery/orders/${orderId}/status`, { status, data })
   return response.data
 }
 
@@ -48,6 +48,16 @@ export const updateInventory = async (data) => {
 }
 
 export const getCustomerData = async () => {
-  const response = await api.get("/delivery/consumers")
+  const response = await api.get("/customers/")
+  return response.data
+}
+
+export const getCustomerById = async (customerId) => {
+  const response = await api.get(`/customers/${customerId}`)
+  return response.data
+}
+
+export const updatePickupInventory = async (data) => {
+  const response = await api.post("/customers/inventory/pickup", data)
   return response.data
 }

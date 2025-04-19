@@ -8,6 +8,7 @@ const authRoutes = require("./routes/authRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const deliveryAgentRoutes = require("./routes/deliveryAgentRoutes");
 const orderRoutes = require("./routes/order.Routes");
+const customerRoutes = require("./routes/customer.Routes");
 
 
 const { connectDB } = require("./lib/db");
@@ -46,6 +47,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/delivery", deliveryAgentRoutes);
 app.use("/api/orders", orderRoutes);
+app.use("/api/customers", customerRoutes);
 
 // app.get("/test/order", async (req, res) => {
 //   const user = await UserModel.findOne({ email: "hiteshmourya2024@gmail.com" });

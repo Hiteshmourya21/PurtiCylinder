@@ -46,18 +46,28 @@ const DashboardScreen = ({ navigation }) => {
     )
   }
 
+  const handleCustomerPress = (customerId) => {
+    navigation.navigate("CustomerDetail", { customerId });
+  };
+
   // Sample chart data - replace with actual data from API
-  const chartData = {
+  const defaultChartData = {
     labels: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+    data: [5, 8, 6, 9, 7, 10, 4],
+  }
+  
+  const chartData = {
+    labels: dashboardData?.weeklyDeliveries?.labels || defaultChartData.labels,
     datasets: [
       {
-        data: dashboardData?.weeklyDeliveries || [5, 8, 6, 9, 7, 10, 4],
-        color: (opacity = 1) => rgba(`59, 130, 246, ${opacity}`),
+        data: dashboardData?.weeklyDeliveries?.data || defaultChartData.data,
+        color: (opacity = 1) => rgba(59, 130, 246, opacity),
         strokeWidth: 2,
       },
     ],
     legend: ["Deliveries"],
   }
+  
 
   return (
     <SafeAreaView style={styles.container} edges={["right", "left"]}>
@@ -118,18 +128,18 @@ const DashboardScreen = ({ navigation }) => {
 
               <View style={styles.statCard}>
                 <View style={[styles.iconContainer, { backgroundColor: "#fef3c7" }]}>
-                  <Ionicons name="star" size={24} color="#f59e0b" />
+                  <Ionicons name="cart" size={24} color="#f59e0b" />
                 </View>
                 <View style={styles.statContent}>
-                  <Text style={styles.statValue}>{dashboardData?.rating || "4.8"}</Text>
-                  <Text style={styles.statLabel}>Rating</Text>
+                  <Text style={styles.statValue}>{dashboardData?.totalOrders || 0}</Text>
+                  <Text style={styles.statLabel}>Total Orders</Text>
                 </View>
               </View>
             </View>
 
             <View style={styles.chartContainer}>
               <Text style={styles.chartTitle}>Weekly Delivery Trend</Text>
-              {dashboardData?.weeklyDeliveries ? (
+              {dashboardData?.weeklyDeliveries?.data?.length ? (
               <LineChart
                 data={chartData}
                 width={width - 40}
@@ -139,8 +149,9 @@ const DashboardScreen = ({ navigation }) => {
                   backgroundGradientFrom: "#fff",
                   backgroundGradientTo: "#fff",
                   decimalPlaces: 0,
-                  color: (opacity = 1) => rgba(`59, 130, 246, ${opacity}`),
-                  labelColor: (opacity = 1) => rgba(`0, 0, 0, ${opacity}`),
+                  color: (opacity = 1) => rgba(59, 130, 246, opacity),
+                  labelColor: (opacity = 1) => rgba(0, 0, 0, opacity),
+
                   style: {
                     borderRadius: 16,
                   },
@@ -154,7 +165,7 @@ const DashboardScreen = ({ navigation }) => {
                 style={styles.chart}
               />
             ) : (
-              <Text>Loading chart...</Text>
+              <Text style={{ color: "#999", textAlign: "center" }}>No chart data available.</Text>
             )}
 
             </View>
@@ -187,34 +198,37 @@ const DashboardScreen = ({ navigation }) => {
           </>
         )}
 
-        <View style={styles.customersContainer}>
-          <Text style={styles.sectionTitle}>All Customers</Text>
-          {customerData.length === 0 ? (
-            <Text style={styles.emptyText}>No customers found.</Text>
-          ) : (
-            <View style={styles.tableContainer}>
-              <View style={styles.tableHeader}>
-                <Text style={[styles.tableCell, styles.tableHeaderCell]}>Name</Text>
-                <Text style={[styles.tableCell, styles.tableHeaderCell]}>Email</Text>
-                <Text style={[styles.tableCell, styles.tableHeaderCell]}>Phone</Text>
-              </View>
-
-              <ScrollView horizontal>
-                <FlatList
-                  data={customerData}
-                  keyExtractor={(item) => item._id}
-                  renderItem={({ item }) => (
-                    <View style={styles.tableRow}>
-                      <Text style={styles.tableCell}>{item.name}</Text>
-                      <Text style={styles.tableCell}>{item.email}</Text>
-                      <Text style={styles.tableCell}>{item.phone}</Text>
-                    </View>
-                  )}
-                />
-              </ScrollView>
+      <View style={styles.customersContainer}>
+        <Text style={styles.sectionTitle}>All Customers</Text>
+        {customerData.length === 0 ? (
+          <Text style={styles.emptyText}>No customers found.</Text>
+        ) : (
+          <View style={styles.tableContainer}>
+            <View style={styles.tableHeader}>
+              <Text style={[styles.tableCell, styles.tableHeaderCell, styles.nameCell]}>Name</Text>
+              <Text style={[styles.tableCell, styles.tableHeaderCell, styles.emailCell]}>Email</Text>
+              <Text style={[styles.tableCell, styles.tableHeaderCell, styles.phoneCell]}>Phone</Text>
             </View>
-          )}
-        </View>
+
+            <FlatList
+              data={customerData}
+              keyExtractor={(item) => item._id}
+              renderItem={({ item }) => (
+                <TouchableOpacity 
+                  style={styles.tableRow}
+                  onPress={() => handleCustomerPress(item._id)}
+                  activeOpacity={0.7}
+                >
+                  <Text style={[styles.tableCell, styles.nameCell]}>{item.name}</Text>
+                  <Text style={[styles.tableCell, styles.emailCell]} numberOfLines={1}>{item.email}</Text>
+                  <Text style={[styles.tableCell, styles.phoneCell]}>{item.phone}</Text>
+                  <Ionicons name="chevron-forward" size={16} color="#ccc" style={styles.rowArrow} />
+                </TouchableOpacity>
+              )}
+            />
+          </View>
+        )}
+      </View>
 
       </ScrollView>
     </SafeAreaView>
@@ -390,44 +404,65 @@ const styles = StyleSheet.create({
     backgroundColor: "#fff",
     borderRadius: 10,
     padding: 15,
+    marginBottom: 20,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
     shadowRadius: 2,
     elevation: 2,
   },
-  emptyText: {
-    textAlign: "center",
-    color: "#666",
-    paddingVertical: 10,
-  },
   tableContainer: {
-    marginTop: 10,
+    borderRadius: 8,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
   },
   tableHeader: {
     flexDirection: "row",
     backgroundColor: "#f3f4f6",
-    paddingVertical: 8,
-    paddingHorizontal: 4,
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+    borderBottomWidth: 2,
+    borderBottomColor: '#e5e7eb',
   },
   tableHeaderCell: {
     fontWeight: "bold",
     color: "#374151",
+    fontSize: 14,
   },
   tableRow: {
     flexDirection: "row",
     borderBottomWidth: 1,
     borderColor: "#e5e7eb",
-    paddingVertical: 8,
-    paddingHorizontal: 4,
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+    backgroundColor: '#fff',
+    alignItems: 'center',
   },
   tableCell: {
-    flex: 1,
-    fontSize: 12,
-    paddingHorizontal: 4,
+    fontSize: 14,
     color: "#111827",
   },
-  
+  nameCell: {
+    flex: 2,
+    fontWeight: '500',
+  },
+  emailCell: {
+    flex: 3,
+    color: '#6b7280',
+  },
+  phoneCell: {
+    flex: 2,
+    color: '#6b7280',
+  },
+  rowArrow: {
+    marginLeft: 5,
+  },
+  emptyText: {
+    textAlign: "center",
+    color: "#666",
+    paddingVertical: 20,
+  },
 })
 
 export default DashboardScreen

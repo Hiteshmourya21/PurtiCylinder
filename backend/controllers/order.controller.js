@@ -14,7 +14,8 @@ const storeOrder = async (req, res) => {
         const newOrder = new OrderModel({
             consumer: existUser._id,
             agency: existUser.agency,
-            quantity
+            quantity,
+            originQuantity: quantity
         })
 
         await newOrder.save();

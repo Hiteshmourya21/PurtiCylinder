@@ -51,7 +51,7 @@ const getUsers = async (req, res) => {
 const getOrders = async (req, res) => {
   try {
     const agencyId = req.user.agency;
-    const orders = await Order.find({ agency: agencyId }).populate("consumer deliveryAgent", "name email phone");
+    const orders = await Order.find({ agency: agencyId }).populate("consumer deliveryAgent agency", "name email phone address");
     
     res.json(orders);
   } catch (error) {

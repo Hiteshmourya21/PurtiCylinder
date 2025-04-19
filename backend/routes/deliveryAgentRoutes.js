@@ -1,20 +1,19 @@
 const express = require("express");
 const {
-  loginDeliveryAgent,
+  updateInventory,
   getProfile,
   getAssignedOrders,
   updateOrderStatus,
   getDeliveryHistory,
   getDashboardData,
   getOrderDetails,
-  getConsumerData
+  
 } = require("../controllers/deliveryAgentController");
 const { protect, authorize } = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
-// Authentication & Profile Management
-router.post("/login", loginDeliveryAgent);
+
 router.get("/profile", protect, authorize("delivery_agent"), getProfile);
 
 // Order Management
@@ -25,7 +24,8 @@ router.get("/orders/history", protect, authorize("delivery_agent"), getDeliveryH
 
 router.get("/dashboard", protect, authorize("delivery_agent"), getDashboardData);
 
+router.post("/inventory", protect, authorize("delivery_agent"), updateInventory);
 
-router.get("/consumers", protect, authorize("delivery_agent"), getConsumerData);
+
 
 module.exports = router;

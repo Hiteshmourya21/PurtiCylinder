@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import {
   View,
   Text,
@@ -11,6 +11,7 @@ import {
   Alert,
   Linking,
   TextInput,
+  Modal,
 } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 import { Ionicons } from "@expo/vector-icons"
@@ -23,6 +24,8 @@ const SingleOrderScreen = ({ route, navigation }) => {
   const [paymentMethod, setPaymentMethod] = useState("cash")
   const [amountCollected, setAmountCollected] = useState("")
   const [receiptNumber, setReceiptNumber] = useState("")
+  const [cylinderQuantities, setCylinderQuantities] = useState({})
+  const [showConfirmModal, setShowConfirmModal] = useState(false)
 
   // Fetch order details
   const {
@@ -35,6 +38,13 @@ const SingleOrderScreen = ({ route, navigation }) => {
     queryKey: queryKeys.orderDetails(orderId),
     queryFn: () => getOrderDetails(orderId),
   })
+
+  // Initialize cylinder quantities from order data
+  useEffect(() => {
+    if (order?.quantity) {
+      setCylinderQuantities({ ...order.quantity })
+    }
+  }, [order])
 
   // Update order status mutation
   const updateStatusMutation = useMutation({
@@ -66,6 +76,65 @@ const SingleOrderScreen = ({ route, navigation }) => {
     }
   }
 
+  const handleCylinderQuantityChange = (category, value) => {
+    setCylinderQuantities((prev) => ({
+      ...prev,
+      [category]: value ? Number.parseInt(value) : "",
+    }))
+  }
+
+  const handleUpdateDelivery = async () => {
+    // Validate quantities
+    const hasEmptyValues = Object.values(cylinderQuantities).some((val) => val === "");
+    if (hasEmptyValues) {
+      Alert.alert("Error", "Please enter all cylinder quantities");
+      return;
+    }
+  
+    // Check if any quantity exceeds remaining
+    let hasExcessQuantity = false;
+    Object.keys(cylinderQuantities).forEach(category => {
+      if (cylinderQuantities[category] > order.quantity[category]) {
+        hasExcessQuantity = true;
+      }
+    });
+  
+    if (hasExcessQuantity) {
+      Alert.alert("Error", "Delivered quantity cannot exceed ordered quantity");
+      return;
+    }
+  
+    try {
+      updateStatusMutation.mutate({
+        orderId,
+        status: "partial-delivery",
+        data: {
+          deliveredQuantity: cylinderQuantities,
+        },
+      });
+  
+      Alert.alert("Success", "Delivery partially updated");
+    } catch (error) {
+      console.error("Error updating delivery:", error);
+      Alert.alert("Error", "Failed to update delivery");
+    }
+  };
+  
+  const handleConfirmDelivery = () => {
+    // Check if all quantities are zero
+    const allDelivered = Object.values(order.quantity).every(qty => qty <= 0);
+    
+    if (!allDelivered) {
+      Alert.alert(
+        "Cannot Complete Delivery",
+        "Please deliver all remaining cylinders before completing the order."
+      );
+      return;
+    }
+  
+    setShowConfirmModal(true);
+  };
+
   const handleUpdateStatus = async (newStatus) => {
     try {
       let data = {}
@@ -80,6 +149,7 @@ const SingleOrderScreen = ({ route, navigation }) => {
           paymentMethod,
           amountCollected: Number.parseFloat(amountCollected),
           receiptNumber,
+          deliveredQuantity: cylinderQuantities,
         }
       }
 
@@ -89,7 +159,8 @@ const SingleOrderScreen = ({ route, navigation }) => {
         data,
       })
 
-      Alert.alert("Success", `Order status updated to ${newStatus}, [{ text: "OK" }]`)
+      setShowConfirmModal(false)
+      Alert.alert("Success", `Order status updated to ${newStatus}`, [{ text: "OK" }])
     } catch (error) {
       console.error("Error updating order status:", error)
       Alert.alert("Error", "Failed to update order status")
@@ -99,21 +170,19 @@ const SingleOrderScreen = ({ route, navigation }) => {
   const getStatusColor = (status) => {
     switch (status) {
       case "assigned":
-        return "#f59e0b" // Amber
+        return "#f59e0b"; // Amber
       case "in-transit":
-        return '#9fdb76'
-      case "assigned":
-        return "#f59e0b" // Amber
-      case "in-transit":
-        return "#3b82f6" // Blue
+        return "#3b82f6"; // Blue
       case "pickedup":
-        return "#8b5cf6" // Purple
+        return "#8b5cf6"; // Purple
+      case "partial-delivery":
+        return "#f97316"; // Orange
       case "delivered":
-        return "#22c55e" // Green
+        return "#22c55e"; // Green
       default:
-        return "#6b7280" // Gray
+        return "#6b7280"; // Gray
     }
-  }
+  };
 
   if (isLoading) {
     return (
@@ -219,8 +288,63 @@ const SingleOrderScreen = ({ route, navigation }) => {
           </View>
         </View>
 
+        {/* Cylinder Quantity Form */}
+        {order.status === "pickedup"|| order.status === "partial-delivery"  && (
+          <View style={styles.sectionContainer}>
+            <Text style={styles.sectionTitle}>Delivered Cylinders</Text>
+            <View style={styles.cylinderCard}>
+              <Text style={styles.cylinderFormSubtitle}>Confirm the actual quantity of cylinders delivered</Text>
+
+              <View style={styles.cylinderGrid}>
+                {Object.keys(order.quantity).map((category) => (
+                  <View key={category} style={styles.cylinderItem}>
+                    <View style={styles.cylinderLabelContainer}>
+                      <View style={styles.cylinderIcon}>
+                        <Ionicons name="cube" size={18} color="#fff" />
+                      </View>
+                      <Text style={styles.cylinderLabel}>{category}kg</Text>
+                    </View>
+                    <TextInput
+                      style={styles.cylinderInput}
+                      value={cylinderQuantities[category]?.toString() || ""}
+                      onChangeText={(value) => {
+                        // Convert value to number
+                        const numericValue = parseInt(value, 10);
+
+                        // Check if it's a valid number and within range
+                        if (!isNaN(numericValue) && numericValue <= order.quantity[category]) {
+                          handleCylinderQuantityChange(category, value);
+                        } else if (value === "") {
+                          // Allow clearing the input
+                          handleCylinderQuantityChange(category, "");
+                        }
+                      }}
+                      keyboardType="numeric"
+                      placeholder={order.quantity[category]?.toString() || "0"}
+                    />
+                  </View>
+                ))}
+              </View>
+
+              <View style={styles.buttonContainer}>
+              <TouchableOpacity 
+              style={styles.button} 
+              onPress={handleUpdateDelivery}
+              disabled={updateStatusMutation.isPending}
+            >
+              {updateStatusMutation.isPending ? (
+                <ActivityIndicator color="#fff" size="small" />
+              ) : (
+                <Text style={styles.buttonText}>Update Partial Delivery</Text>
+              )}
+            </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        )}
+
         {/* Payment Form (Only show when status is pickedup) */}
-        {order.status === "pickedup" && (
+        {order.status === "pickedup" || order.status === "partial-delivery" && (
           <View style={styles.sectionContainer}>
             <Text style={styles.sectionTitle}>Payment Information</Text>
             <View style={styles.paymentCard}>
@@ -320,10 +444,10 @@ const SingleOrderScreen = ({ route, navigation }) => {
             </TouchableOpacity>
           )}
 
-          {order.status === "pickedup" && (
+          {order.status === "partial-delivery" && (
             <TouchableOpacity
               style={styles.actionButton}
-              onPress={() => handleUpdateStatus("delivered")}
+              onPress={handleConfirmDelivery}
               disabled={updateStatusMutation.isPending}
             >
               {updateStatusMutation.isPending ? (
@@ -345,12 +469,72 @@ const SingleOrderScreen = ({ route, navigation }) => {
           )}
         </View>
       </ScrollView>
+
+      {/* Confirmation Modal */}
+      <Modal
+        animationType="fade"
+        transparent={true}
+        visible={showConfirmModal}
+        onRequestClose={() => setShowConfirmModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Confirm Delivery</Text>
+              <TouchableOpacity onPress={() => setShowConfirmModal(false)}>
+                <Ionicons name="close" size={24} color="#666" />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.modalBody}>
+              <Text style={styles.modalSubtitle}>Please verify the following details:</Text>
+
+              <View style={styles.modalSection}>
+                <Text style={styles.modalSectionTitle}>Cylinder Quantities:</Text>
+                {Object.entries(order?.originQuantity).map(([category, quantity]) => (
+                  <View key={category} style={styles.modalItem}>
+                    <Text style={styles.modalItemLabel}>{category}kg:</Text>
+                    <Text style={styles.modalItemValue}>{quantity}</Text>
+                  </View>
+                ))}
+              </View>
+
+              <View style={styles.modalSection}>
+                <Text style={styles.modalSectionTitle}>Payment Details:</Text>
+                <View style={styles.modalItem}>
+                  <Text style={styles.modalItemLabel}>Method:</Text>
+                  <Text style={styles.modalItemValue}>{paymentMethod.toUpperCase()}</Text>
+                </View>
+                <View style={styles.modalItem}>
+                  <Text style={styles.modalItemLabel}>Amount:</Text>
+                  <Text style={styles.modalItemValue}>₹{amountCollected}</Text>
+                </View>
+                {receiptNumber && (
+                  <View style={styles.modalItem}>
+                    <Text style={styles.modalItemLabel}>Receipt:</Text>
+                    <Text style={styles.modalItemValue}>{receiptNumber}</Text>
+                  </View>
+                )}
+              </View>
+            </View>
+
+            <View style={styles.modalFooter}>
+              <TouchableOpacity style={styles.modalSecondaryButton} onPress={() => setShowConfirmModal(false)}>
+                <Text style={styles.modalSecondaryButtonText}>Edit</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.modalPrimaryButton} onPress={() => handleUpdateStatus("delivered")}>
+                <Text style={styles.modalPrimaryButtonText}>Confirm</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   )
 }
 
 const styles = StyleSheet.create({
-  // Styles remain the same
+  // Existing styles remain the same
   container: {
     flex: 1,
     backgroundColor: "#f5f5f5",
@@ -615,6 +799,196 @@ const styles = StyleSheet.create({
   deliveredText: {
     marginLeft: 8,
     color: "#22c55e",
+    fontSize: 16,
+    fontWeight: "bold",
+  },
+
+  // New styles for cylinder form
+  cylinderCard: {
+    backgroundColor: "#fff",
+    borderRadius: 10,
+    padding: 15,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  cylinderFormSubtitle: {
+    fontSize: 14,
+    color: "#666",
+    marginBottom: 15,
+  },
+  cylinderGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    marginHorizontal: -5,
+  },
+  cylinderItem: {
+    width: "50%",
+    paddingHorizontal: 5,
+    marginBottom: 15,
+  },
+  cylinderLabelContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 5,
+  },
+  cylinderIcon: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: "#3b82f6",
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: 8,
+  },
+  cylinderLabel: {
+    fontSize: 14,
+    fontWeight: "500",
+    color: "#333",
+  },
+  cylinderInput: {
+    backgroundColor: "#f9fafb",
+    borderWidth: 1,
+    borderColor: "#e5e7eb",
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+  },
+
+  // Modal styles
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 20,
+  },
+  modalContent: {
+    backgroundColor: "#fff",
+    borderRadius: 12,
+    width: "100%",
+    maxWidth: 400,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 3.84,
+    elevation: 5,
+  },
+  modalHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    borderBottomWidth: 1,
+    borderBottomColor: "#f3f4f6",
+    paddingHorizontal: 20,
+    paddingVertical: 15,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: "bold",
+    color: "#333",
+  },
+  modalBody: {
+    padding: 20,
+  },
+  modalSubtitle: {
+    fontSize: 14,
+    color: "#666",
+    marginBottom: 15,
+  },
+  modalSection: {
+    marginBottom: 20,
+  },
+  modalSectionTitle: {
+    fontSize: 16,
+    fontWeight: "500",
+    color: "#333",
+    marginBottom: 10,
+  },
+  modalItem: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: "#f3f4f6",
+  },
+  modalItemLabel: {
+    fontSize: 14,
+    color: "#666",
+  },
+  modalItemValue: {
+    fontSize: 14,
+    fontWeight: "500",
+    color: "#333",
+  },
+  modalFooter: {
+    flexDirection: "row",
+    borderTopWidth: 1,
+    borderTopColor: "#f3f4f6",
+    padding: 15,
+  },
+  modalSecondaryButton: {
+    flex: 1,
+    paddingVertical: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 10,
+    borderWidth: 1,
+    borderColor: "#e5e7eb",
+    borderRadius: 8,
+  },
+  modalSecondaryButtonText: {
+    color: "#4b5563",
+    fontSize: 16,
+    fontWeight: "500",
+  },
+  modalPrimaryButton: {
+    flex: 1,
+    paddingVertical: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#3b82f6",
+    borderRadius: 8,
+  },
+  modalPrimaryButtonText: {
+    color: "#fff",
+    fontSize: 16,
+    fontWeight: "bold",
+  },
+  remainingContainer: {
+    marginTop: 10,
+    padding: 10,
+    backgroundColor: '#fff3f3',
+    borderRadius: 8,
+  },
+  remainingTitle: {
+    fontWeight: 'bold',
+    color: '#ef4444',
+    marginBottom: 5,
+  },
+  remainingText: {
+    color: '#666',
+  },
+  buttonContainer: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 20,
+    paddingHorizontal: 20,
+  },
+  button: {
+    backgroundColor: "#3b82f6",
+    borderRadius: 8,
+    paddingVertical: 15,
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "center",
+    paddingHorizontal: 20
+  },
+  buttonText: {
+    color: "#fff",
     fontSize: 16,
     fontWeight: "bold",
   },

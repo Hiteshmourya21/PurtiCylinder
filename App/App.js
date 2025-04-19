@@ -16,6 +16,7 @@ import OrdersScreen from "./src/screens/OrdersScreen";
 import OrderHistoryScreen from "./src/screens/OrderHistoryScreen";
 import ProfileScreen from "./src/screens/ProfileScreen";
 import SingleOrderScreen from "./src/screens/SingleOrderScreen";
+import CustomerDetailScreen from "./src/screens/CustomerDetailScreen";
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -118,6 +119,15 @@ function AppNavigator() {
               options={{
                 headerShown: true,
                 title: "Order Details",
+                headerBackTitle: "Back",
+              }}
+            />
+            <Stack.Screen
+              name="CustomerDetail"
+              component={CustomerDetailScreen}
+              options={{
+                headerShown: true,
+                title: "Customer Details",
                 headerBackTitle: "Back",
               }}
             />

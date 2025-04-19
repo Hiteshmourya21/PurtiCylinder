@@ -5,7 +5,7 @@ const cylinderTransactionSchema = new mongoose.Schema({
   from: { type: mongoose.Schema.Types.ObjectId, ref: "User" }, // delivery agent
   to: { type: mongoose.Schema.Types.ObjectId, ref: "User" },   // consumer
   agency: { type: mongoose.Schema.Types.ObjectId, ref: "Agency" },
-  cylinders: { type: Map, of: Number, default: {} }, // e.g., {15: 1, 17: 2}
+  cylinders: { type: Map, of: Number, default: {} }, 
   createdAt: { type: Date, default: Date.now }
 });
 

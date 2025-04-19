@@ -5,9 +5,10 @@ const orderSchema = new mongoose.Schema({
   agency: { type: mongoose.Schema.Types.ObjectId, ref: "Agency", required: true },
   deliveryAgent: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
   quantity: { type: Map, of: Number, default: {} },
+  originQuantity: { type: Map, of: Number, default: {} },
   status: {
     type: String,
-    enum: ["pending", "assigned","pickedup","in-transit", "delivered", "cancelled"],
+    enum: ["pending", "assigned","pickedup","in-transit","partial-delivery", "delivered", "cancelled"],
     default: "pending",
   },
   paymentStatus: {
@@ -15,11 +16,17 @@ const orderSchema = new mongoose.Schema({
     enum: ["unpaid", "paid"], 
     default: "unpaid",
   },
-  paymentType: {
-    type: String,
-    enum: ["cash", "upi"],
-    default: "cash",
+  payment:{
+    method: {
+      type: String,
+      enum: ["cash", "upi"],
+      default: "cash",
+    },
+    amount: Number,
+    receiptNumber: String
+
   },
+  
   createdAt: { type: Date, default: Date.now },
 });
 

@@ -7,13 +7,15 @@ import { Ionicons } from "@expo/vector-icons"
 import { useAuth } from "../context/AuthContext"
 import { getProfile, updateInventory, queryKeys } from "../api/services"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
+import React from "react"
 
 const ProfileScreen = () => {
   const { user, logout } = useAuth()
   const queryClient = useQueryClient()
+  const [inventoryAction, setInventoryAction] = useState("pickup") // "pickup" or "drop"
   const [inventoryData, setInventoryData] = useState({
-    filledCylinders: "",
-    emptyCylinders: "",
+    filled: {},
+    empty: {},
   })
 
   // Fetch profile data
@@ -28,6 +30,31 @@ const ProfileScreen = () => {
     queryFn: getProfile,
   })
 
+  // Initialize inventory data with categories from profile
+  React.useEffect(() => {
+    if (profile?.inventory) {
+      const initialData = {
+        filled: {},
+        empty: {},
+      }
+
+      // Initialize with keys from the profile inventory
+      if (profile.inventory.filled) {
+        Object.keys(profile.inventory.filled).forEach((category) => {
+          initialData.filled[category] = ""
+        })
+      }
+
+      if (profile.inventory.empty) {
+        Object.keys(profile.inventory.empty).forEach((category) => {
+          initialData.empty[category] = ""
+        })
+      }
+
+      setInventoryData(initialData)
+    }
+  }, [profile])
+
   // Update inventory mutation
   const updateInventoryMutation = useMutation({
     mutationFn: updateInventory,
@@ -39,33 +66,51 @@ const ProfileScreen = () => {
 
       // Clear form
       setInventoryData({
-        filledCylinders: "",
-        emptyCylinders: "",
+        filled: {},
+        empty: {},
       })
 
       Alert.alert("Success", "Inventory updated successfully", [{ text: "OK" }])
     },
     onError: (error) => {
-      Alert.alert("Error", error?.message || "Failed to update inventory")
+      console.error("Inventory update error:", error)
+      Alert.alert("Error", error?.response?.data?.message || error?.message || "Failed to update inventory")
     },
   })
 
-  const handleInventoryChange = (name, value) => {
+  const handleInventoryChange = (type, category, value) => {
     setInventoryData((prev) => ({
       ...prev,
-      [name]: value,
+      [type]: {
+        ...prev[type],
+        [category]: value,
+      },
     }))
   }
 
   const handleUpdateInventory = async () => {
-    if (!inventoryData.filledCylinders && !inventoryData.emptyCylinders) {
+    // Convert string values to numbers and filter out empty values
+    const filledData = {}
+    const emptyData = {}
+
+    Object.entries(inventoryData.filled).forEach(([category, value]) => {
+      if (value) filledData[category] = Number.parseInt(value)
+    })
+
+    Object.entries(inventoryData.empty).forEach(([category, value]) => {
+      if (value) emptyData[category] = Number.parseInt(value)
+    })
+
+    // Check if any values were entered
+    if (Object.keys(filledData).length === 0 && Object.keys(emptyData).length === 0) {
       Alert.alert("Error", "Please enter at least one value")
       return
     }
 
     const data = {
-      filledCylinders: inventoryData.filledCylinders ? Number.parseInt(inventoryData.filledCylinders) : 0,
-      emptyCylinders: inventoryData.emptyCylinders ? Number.parseInt(inventoryData.emptyCylinders) : 0,
+      action: inventoryAction,
+      filled: filledData,
+      empty: emptyData,
     }
 
     updateInventoryMutation.mutate(data)
@@ -86,6 +131,9 @@ const ProfileScreen = () => {
       </View>
     )
   }
+
+  const isFormEmpty =
+    Object.values(inventoryData.filled).every((val) => !val) && Object.values(inventoryData.empty).every((val) => !val)
 
   return (
     <SafeAreaView style={styles.container} edges={["right", "left"]}>
@@ -125,65 +173,112 @@ const ProfileScreen = () => {
           <View style={styles.inventoryCard}>
             <View style={styles.currentInventory}>
               <Text style={styles.inventoryTitle}>Current Inventory</Text>
-              <View style={styles.inventoryRow}>
-                <View style={styles.inventoryItem}>
-                  <View style={[styles.inventoryIcon, { backgroundColor: "#e0f2fe" }]}>
-                    <Ionicons name="cube" size={24} color="#3b82f6" />
-                  </View>
-                  <View>
-                    <Text style={styles.inventoryValue}>{profile?.inventory?.filledCylinders || 0}</Text>
-                    <Text style={styles.inventoryLabel}>Filled Cylinders</Text>
-                  </View>
-                </View>
 
-                <View style={styles.inventoryItem}>
-                  <View style={[styles.inventoryIcon, { backgroundColor: "#fef3c7" }]}>
-                    <Ionicons name="cube-outline" size={24} color="#f59e0b" />
-                  </View>
-                  <View>
-                    <Text style={styles.inventoryValue}>{profile?.inventory?.emptyCylinders || 0}</Text>
-                    <Text style={styles.inventoryLabel}>Empty Cylinders</Text>
-                  </View>
-                </View>
+              <Text style={styles.inventorySubtitle}>Filled Cylinders</Text>
+              <View style={styles.inventoryGrid}>
+                {profile?.inventory?.filled ? (
+                  Object.entries(profile.inventory.filled).map(([category, count]) => (
+                    <View key={category} style={styles.inventoryItem}>
+                      <View style={[styles.inventoryIcon, { backgroundColor: "#e0f2fe" }]}>
+                        <Ionicons name="cube" size={24} color="#3b82f6" />
+                      </View>
+                      <Text style={styles.inventoryValue}>{count}</Text>
+                      <Text style={styles.inventoryLabel}>{category}kg</Text>
+                    </View>
+                  ))
+                ) : (
+                  <Text style={styles.emptyText}>No filled cylinders</Text>
+                )}
+              </View>
+
+              <Text style={[styles.inventorySubtitle, styles.marginTop]}>Empty Cylinders</Text>
+              <View style={styles.inventoryGrid}>
+                {profile?.inventory?.empty ? (
+                  Object.entries(profile.inventory.empty).map(([category, count]) => (
+                    <View key={category} style={styles.inventoryItem}>
+                      <View style={[styles.inventoryIcon, { backgroundColor: "#fef3c7" }]}>
+                        <Ionicons name="cube-outline" size={24} color="#f59e0b" />
+                      </View>
+                      <Text style={styles.inventoryValue}>{count}</Text>
+                      <Text style={styles.inventoryLabel}>{category}kg</Text>
+                    </View>
+                  ))
+                ) : (
+                  <Text style={styles.emptyText}>No empty cylinders</Text>
+                )}
               </View>
             </View>
 
             <View style={styles.inventoryForm}>
               <Text style={styles.inventoryTitle}>Update Inventory</Text>
 
-              <View style={styles.inputRow}>
-                <View style={styles.inputContainer}>
-                  <Text style={styles.inputLabel}>Filled Cylinders</Text>
-                  <TextInput
-                    style={styles.input}
-                    placeholder="0"
-                    value={inventoryData.filledCylinders}
-                    onChangeText={(value) => handleInventoryChange("filledCylinders", value)}
-                    keyboardType="numeric"
-                  />
-                </View>
+              <View style={styles.actionToggle}>
+                <TouchableOpacity
+                  style={[styles.actionButton, inventoryAction === "pickup" && styles.actionButtonActive]}
+                  onPress={() => setInventoryAction("pickup")}
+                >
+                  <Text
+                    style={[styles.actionButtonText, inventoryAction === "pickup" && styles.actionButtonTextActive]}
+                  >
+                    Pick-up
+                  </Text>
+                </TouchableOpacity>
 
-                <View style={styles.inputContainer}>
-                  <Text style={styles.inputLabel}>Empty Cylinders</Text>
-                  <TextInput
-                    style={styles.input}
-                    placeholder="0"
-                    value={inventoryData.emptyCylinders}
-                    onChangeText={(value) => handleInventoryChange("emptyCylinders", value)}
-                    keyboardType="numeric"
-                  />
-                </View>
+                <TouchableOpacity
+                  style={[styles.actionButton, inventoryAction === "drop" && styles.actionButtonActive]}
+                  onPress={() => setInventoryAction("drop")}
+                >
+                  <Text style={[styles.actionButtonText, inventoryAction === "drop" && styles.actionButtonTextActive]}>
+                    Drop
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              <Text style={styles.formSectionTitle}>Filled Cylinders</Text>
+              <View style={styles.categoryGrid}>
+                {profile?.inventory?.filled &&
+                  Object.keys(profile.inventory.filled).map((category) => (
+                    <View key={`filled-${category}`} style={styles.categoryItem}>
+                      <Text style={styles.categoryLabel}>{category}kg</Text>
+                      <TextInput
+                        style={styles.categoryInput}
+                        placeholder="0"
+                        value={inventoryData.filled[category]}
+                        onChangeText={(value) => handleInventoryChange("filled", category, value)}
+                        keyboardType="numeric"
+                      />
+                    </View>
+                  ))}
+              </View>
+
+              <Text style={styles.formSectionTitle}>Empty Cylinders</Text>
+              <View style={styles.categoryGrid}>
+                {profile?.inventory?.empty &&
+                  Object.keys(profile.inventory.empty).map((category) => (
+                    <View key={`empty-${category}`} style={styles.categoryItem}>
+                      <Text style={styles.categoryLabel}>{category}kg</Text>
+                      <TextInput
+                        style={styles.categoryInput}
+                        placeholder="0"
+                        value={inventoryData.empty[category]}
+                        onChangeText={(value) => handleInventoryChange("empty", category, value)}
+                        keyboardType="numeric"
+                      />
+                    </View>
+                  ))}
               </View>
 
               <TouchableOpacity
-                style={styles.updateButton}
+                style={[styles.updateButton, isFormEmpty && { opacity: 0.6 }]}
                 onPress={handleUpdateInventory}
-                disabled={updateInventoryMutation.isPending}
+                disabled={updateInventoryMutation.isPending || isFormEmpty}
               >
                 {updateInventoryMutation.isPending ? (
                   <ActivityIndicator color="#fff" size="small" />
                 ) : (
-                  <Text style={styles.updateButtonText}>Update Inventory</Text>
+                  <Text style={styles.updateButtonText}>
+                    {inventoryAction === "pickup" ? "Add to Inventory" : "Remove from Inventory"}
+                  </Text>
                 )}
               </TouchableOpacity>
             </View>
@@ -445,6 +540,90 @@ const styles = StyleSheet.create({
   versionText: {
     fontSize: 12,
     color: "#9ca3af",
+  },
+  inventorySubtitle: {
+    fontSize: 16,
+    fontWeight: "500",
+    color: "#333",
+    marginBottom: 10,
+  },
+  marginTop: {
+    marginTop: 15,
+  },
+  inventoryGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "flex-start",
+  },
+  inventoryItem: {
+    width: "25%",
+    alignItems: "center",
+    marginBottom: 15,
+  },
+  emptyText: {
+    textAlign: "center",
+    color: "#666",
+    paddingVertical: 10,
+    width: "100%",
+  },
+  actionToggle: {
+    flexDirection: "row",
+    marginBottom: 20,
+    borderRadius: 8,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: "#e5e7eb",
+  },
+  actionButton: {
+    flex: 1,
+    paddingVertical: 12,
+    alignItems: "center",
+    backgroundColor: "#f9fafb",
+  },
+  actionButtonActive: {
+    backgroundColor: "#3b82f6",
+  },
+  actionButtonText: {
+    fontSize: 16,
+    fontWeight: "500",
+    color: "#4b5563",
+  },
+  actionButtonTextActive: {
+    color: "#fff",
+  },
+  formSectionTitle: {
+    fontSize: 16,
+    fontWeight: "500",
+    color: "#333",
+    marginBottom: 10,
+  },
+  categoryGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    marginBottom: 20,
+  },
+  categoryItem: {
+    width: "50%",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  categoryLabel: {
+    fontSize: 14,
+    color: "#333",
+  },
+  categoryInput: {
+    backgroundColor: "#f9fafb",
+    borderWidth: 1,
+    borderColor: "#e5e7eb",
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    fontSize: 14,
+    width: 70,
+    textAlign: "center",
   },
 })
 

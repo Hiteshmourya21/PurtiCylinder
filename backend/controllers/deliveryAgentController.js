@@ -2,46 +2,100 @@ const User = require("../models/User.model");
 const Order = require("../models/Order.model");
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
+const CylinderTransactionModel = require("../models/CylinderTransaction.model");
 
 // Login Delivery Agent
 
-const generateToken = (user) => {
-  return jwt.sign(
-    { id: user._id, role: user.role, agency: user.agency },
-    process.env.JWT_SECRET,
-    { expiresIn: "7d" }
-  );
-};
-
-
-exports.loginDeliveryAgent = async (req, res) => {
+exports.updateInventory = async (req, res) => {
   try {
-    const { email, password } = req.body;
-    const user = await User.findOne({ email });
+    const user = req.user;
+    const deliveryAgent = await User.findById(user._id);
+    const { action, filled = {}, empty = {} } = req.body;
 
-    if (!user || user.role !== "delivery_agent") {
-      return res.status(401).json({ message: "Invalid credentials" });
+    if (!deliveryAgent) {
+      return res.status(404).json({ message: "Delivery agent not found" });
     }
 
-    const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) {
-      return res.status(401).json({ message: "Invalid credentials" });
+    const agencyAdmin = await User.findOne({ role: "admin", agency: user.agency });
+
+    if (!agencyAdmin) {
+      return res.status(404).json({ message: "Agency admin not found" });
     }
 
-    const token = generateToken(user);
+    // Validate inventory limits before processing
+    const validateInventory = () => {
+      if (action === "pickup") {
+        // Admin must have enough to give
+        for (let key of Object.keys(filled)) {
+          const adminQty = agencyAdmin.inventory.filled.get(key) || 0;
+          if (adminQty < filled[key]) {
+            return `Not enough filled '${key}' in admin's inventory`;
+          }
+        }
 
-    res.cookie("token", token, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "strict",
-        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+        for (let key of Object.keys(empty)) {
+          const adminQty = agencyAdmin.inventory.empty.get(key) || 0;
+          if (adminQty < empty[key]) {
+            return `Not enough empty '${key}' in admin's inventory`;
+          }
+        }
+      } else if (action === "drop") {
+        // Agent must have enough to drop
+        for (let key of Object.keys(filled)) {
+          const agentQty = deliveryAgent.inventory.filled.get(key) || 0;
+          if (agentQty < filled[key]) {
+            return `Not enough filled '${key}' in delivery agent's inventory`;
+          }
+        }
+
+        for (let key of Object.keys(empty)) {
+          const agentQty = deliveryAgent.inventory.empty.get(key) || 0;
+          if (agentQty < empty[key]) {
+            return `Not enough empty '${key}' in delivery agent's inventory`;
+          }
+        }
+      }
+      return null;
+    };
+
+    const errorMessage = validateInventory();
+    if (errorMessage) {
+      return res.status(400).json({ message: errorMessage });
+    }
+
+    // Proceed with inventory update
+    if (action === "pickup") {
+      Object.keys(filled).forEach((key) => {
+        deliveryAgent.inventory.filled.set(key, (deliveryAgent.inventory.filled.get(key) || 0) + filled[key]);
+        agencyAdmin.inventory.filled.set(key, (agencyAdmin.inventory.filled.get(key) || 0) - filled[key]);
       });
-  
-    res.json({ message: "Login successful", token, user });
+
+      Object.keys(empty).forEach((key) => {
+        deliveryAgent.inventory.empty.set(key, (deliveryAgent.inventory.empty.get(key) || 0) + empty[key]);
+        agencyAdmin.inventory.empty.set(key, (agencyAdmin.inventory.empty.get(key) || 0) - empty[key]);
+      });
+    } else if (action === "drop") {
+      Object.keys(filled).forEach((key) => {
+        deliveryAgent.inventory.filled.set(key, (deliveryAgent.inventory.filled.get(key) || 0) - filled[key]);
+        agencyAdmin.inventory.filled.set(key, (agencyAdmin.inventory.filled.get(key) || 0) + filled[key]);
+      });
+
+      Object.keys(empty).forEach((key) => {
+        deliveryAgent.inventory.empty.set(key, (deliveryAgent.inventory.empty.get(key) || 0) - empty[key]);
+        agencyAdmin.inventory.empty.set(key, (agencyAdmin.inventory.empty.get(key) || 0) + empty[key]);
+      });
+    }
+
+    await deliveryAgent.save();
+    await agencyAdmin.save();
+
+    res.status(200).json({ message: "Inventory updated successfully" });
   } catch (error) {
+    console.error("Update inventory error:", error);
     res.status(500).json({ message: "Server error", error });
   }
 };
+
 
 // Get Profile
 exports.getProfile = async (req, res) => {
@@ -56,7 +110,7 @@ exports.getProfile = async (req, res) => {
 // Get Assigned Orders
 exports.getAssignedOrders = async (req, res) => {
   try {
-    const orders = await Order.find({ deliveryAgent: req.user.id, status: { $in: ["assigned", "pickedup","in-transit"] } })
+    const orders = await Order.find({ deliveryAgent: req.user.id, status: { $in: ["assigned", "pickedup","in-transit", "partial-delivery"] } })
       .populate("consumer", "name address")
       .populate("agency", "name");
 
@@ -70,11 +124,10 @@ exports.getAssignedOrders = async (req, res) => {
 exports.updateOrderStatus = async (req, res) => {
   try {
     const { orderId } = req.params;
-    const { status } = req.body;
+    const { status, data } = req.body;
+    const userId = req.user._id;
 
-    const userId = req.user._id
-
-    const validStatuses = ["pickedup","in-transit" ,"delivered"];
+    const validStatuses = ["pickedup", "in-transit", "delivered", "partial-delivery"];
     if (!validStatuses.includes(status)) {
       return res.status(400).json({ message: "Invalid status update" });
     }
@@ -84,14 +137,116 @@ exports.updateOrderStatus = async (req, res) => {
       return res.status(404).json({ message: "Order not found or unauthorized" });
     }
 
-    order.status = status;
-    await order.save();
+    const deliveryAgent = await User.findById(userId);
+    if (!deliveryAgent) {
+      return res.status(404).json({ message: "Delivery agent not found" });
+    }
 
-    res.json({ message: "Order status updated", order });
+    const customer = await User.findById(order.consumer);
+    if (!customer) {
+      return res.status(404).json({ message: "Customer not found" });
+    }
+
+    // Logic for partial or full delivery
+    if (status === "partial-delivery" || status === "delivered") {
+      const { deliveredQuantity } = data || {};
+
+      if (!deliveredQuantity) {
+        return res.status(400).json({ message: "Delivered quantity required" });
+      }
+
+      // Validate delivery agent has enough inventory to deliver
+      for (const [category, quantity] of Object.entries(deliveredQuantity)) {
+        const agentStock = deliveryAgent.inventory.filled.get(category) || 0;
+        if (quantity > agentStock) {
+          return res.status(400).json({
+            message: `Insufficient ${category} cylinders in inventory to deliver. Available: ${agentStock}, Trying to deliver: ${quantity}`,
+          });
+        }
+      }
+
+      // Update remaining quantities in order
+      for (const [category, quantity] of Object.entries(deliveredQuantity)) {
+        if (order.quantity.has(category)) {
+          const currentQty = order.quantity.get(category);
+          const newQty = Math.max(0, currentQty - quantity);
+          order.quantity.set(category, newQty);
+        }
+      }
+      order.markModified("quantity");
+   
+
+      // Update delivery agent inventory
+      for (const [category, quantity] of Object.entries(deliveredQuantity)) {
+        if (deliveryAgent.inventory.filled.has(category)) {
+          deliveryAgent.inventory.filled.set(
+            category,
+            deliveryAgent.inventory.filled.get(category) - quantity
+          );
+        }
+      }
+
+      // Update customer inventory
+      for (const [category, quantity] of Object.entries(deliveredQuantity)) {
+        if (customer.inventory.filled.has(category)) {
+          customer.inventory.filled.set(
+            category,
+            customer.inventory.filled.get(category) + quantity
+          );
+        }
+      }
+
+      // Handle payment details if status is "delivered"
+      if (status === "delivered") {
+        const { paymentMethod, amountCollected, receiptNumber,deliveredQuantity } = data;
+
+        if (!paymentMethod || typeof amountCollected !== "number") {
+          return res.status(400).json({ message: "Payment method and amount collected required" });
+        }
+        
+        order.paymentStatus = "paid";
+        order.payment = {
+          method: paymentMethod,
+          amount: amountCollected,
+          receiptNumber: receiptNumber || "",
+        };
+      }
+
+      await deliveryAgent.save();
+      await customer.save();
+
+
+      const allDelivered = Object.values(deliveredQuantity).every((qty) => qty <= 0);
+      order.status = allDelivered ? "delivered" : "partial-delivery";
+
+      if(allDelivered) {
+        const newTransaction = await CylinderTransactionModel.create({
+          type: "drop",
+          from: deliveryAgent._id,
+          to: customer._id,
+          agency: order.agency,
+          cylinders: order.originQuantity
+        })
+  
+        if(!newTransaction) {
+          return res.status(500).json({ message: "Error creating cylinder transaction" });
+        }
+  
+        await newTransaction.save();
+      }
+    } else {
+      order.status = status;
+    }
+
+    await order.save();
+    res.json({ message: "Order updated", order });
   } catch (error) {
+    console.error("Order status update error:", error);
     res.status(500).json({ message: "Server error" });
   }
 };
+
+
 
 // Get Delivery History
 exports.getDeliveryHistory = async (req, res) => {
@@ -109,27 +264,115 @@ exports.getDeliveryHistory = async (req, res) => {
 
 exports.getDashboardData = async (req, res) => {
   try {
-    const deliveryAgentId = req.user.id;
+    const deliveryAgentId = req.user._id;
 
-    // Fetch total orders assigned to the delivery agent
-    const totalOrders = await Order.countDocuments({ deliveryAgent: deliveryAgentId });
+    // Get today's start and end time
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
 
-    // Fetch pending orders assigned to the delivery agent
-    const pendingOrders = await Order.countDocuments({ deliveryAgent: deliveryAgentId, status: "pending" });
+    const endOfToday = new Date();
+    endOfToday.setHours(23, 59, 59, 999);
 
-    // Fetch completed (delivered) orders
-    const completedOrders = await Order.countDocuments({ deliveryAgent: deliveryAgentId, status: "delivered" });
+    // Fetch today's assigned orders
+    const totalOrders = await Order.countDocuments({
+      deliveryAgent: deliveryAgentId,
+      createdAt: { $gte: startOfToday, $lte: endOfToday },
+    });
 
-    // Fetch the latest delivery report for truck inventory
-    const latestReport = await User.findOne({ _id: deliveryAgentId })
-      .sort({ reportDate: -1 })
+    // Fetch today's pending orders
+    const pendingOrders = await Order.countDocuments({
+      deliveryAgent: deliveryAgentId,
+      status: "pending",
+      createdAt: { $gte: startOfToday, $lte: endOfToday },
+    });
+
+    // Fetch today's completed orders
+    const completedOrders = await Order.countDocuments({
+      deliveryAgent: deliveryAgentId,
+      status: "delivered",
+      createdAt: { $gte: startOfToday, $lte: endOfToday },
+    });
+
+    // Today's total cylinders dropped
+    const totalCylinders = await CylinderTransactionModel.aggregate([
+      {
+        $match: {
+          type: "drop",
+          from: deliveryAgentId,
+          createdAt: { $gte: startOfToday, $lte: endOfToday },
+        },
+      },
+      {
+        $project: {
+          cylindersArray: { $objectToArray: "$cylinders" }
+        }
+      },
+      { $unwind: "$cylindersArray" },
+      {
+        $group: {
+          _id: null,
+          totalCylinders: { $sum: "$cylindersArray.v" }
+        }
+      }
+    ]);
+
+    // Weekly delivery trend (past 7 days)
+    const sevenDaysAgo = new Date();
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6); // include today
+
+    const weeklyDeliveries = await Order.aggregate([
+      {
+        $match: {
+          deliveryAgent: deliveryAgentId,
+          status: "delivered",
+          createdAt: { $gte: sevenDaysAgo, $lte: endOfToday }
+        }
+      },
+      {
+        $group: {
+          _id: {
+            $dateToString: { format: "%Y-%m-%d", date: "$createdAt" }
+          },
+          count: { $sum: 1 }
+        }
+      },
+      { $sort: { _id: 1 } } // sort by date ascending
+    ]);
+
+    // Format result to always include all 7 days
+    const resultMap = {};
+    weeklyDeliveries.forEach(day => {
+      resultMap[day._id] = day.count;
+    });
+
+    const chartLabels = [];
+    const chartValues = [];
+
+    for (let i = 6; i >= 0; i--) {
+      const date = new Date();
+      date.setDate(date.getDate() - i);
+      const dateString = date.toISOString().split("T")[0]; // yyyy-mm-dd
+      chartLabels.push(date.toLocaleDateString('en-US', { weekday: 'short' })); // "Mon", "Tue", etc.
+      chartValues.push(resultMap[dateString] || 0);
+    }
+
+    // Fetch latest delivery report (optional)
+    const latestReport = await User.findOne({
+      _id: deliveryAgentId,
+      reportDate: { $gte: startOfToday, $lte: endOfToday }
+    }).sort({ reportDate: -1 });
 
     res.json({
       totalOrders,
-      pendingOrders,
-      completedOrders,
+      todayAssigned: pendingOrders,
+      todayCompleted: completedOrders,
+      todayCylinders: totalCylinders[0]?.totalCylinders || 0,
       inventory: latestReport ? latestReport.truckInventory : { filledCylinders: 0, emptyCylinders: 0 },
       totalDeliveries: latestReport ? latestReport.totalDeliveries : 0,
+      weeklyDeliveries: {
+        labels: chartLabels,    // ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+        data: chartValues       // [3, 5, 2, 4, 0, 1, 6]
+      }
     });
   } catch (error) {
     console.error("Error fetching dashboard data:", error);
@@ -158,14 +401,3 @@ exports.getOrderDetails = async (req,res) => {
 }
 
 
-exports.getConsumerData = async (req, res) => {
-  try {
-    const agencyId = req.user.agency;
-
-    const consumers = await User.find({ agency: agencyId, role: "consumer" }).select("-password");
-
-    res.json(consumers);
-  } catch (error) { 
-    res.status(500).json({ message: "Server error" });
-  }
-};
