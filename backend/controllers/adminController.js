@@ -7,13 +7,21 @@ const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
 require("dotenv").config();
 
+
+function initializeInventory(cylinderTypes) {
+  const inventory = {};
+  cylinderTypes.forEach(type => {
+    inventory[type] = 0;
+  });
+  return inventory;
+}
+
 // @desc Get Admin Dashboard Overview
 // @route GET /api/admin/dashboard
 const getDashboard = async (req, res) => {
   try {
     const agencyId = req.user.agency;
 
-    
     const totalOrders = await Order.countDocuments({ agency: agencyId });
     const pendingOrders = await Order.countDocuments({ agency: agencyId, status: "pending" });
     const completedOrders = await Order.countDocuments({ agency: agencyId, status: "delivered" });
@@ -44,6 +52,7 @@ const getOrders = async (req, res) => {
   try {
     const agencyId = req.user.agency;
     const orders = await Order.find({ agency: agencyId }).populate("consumer deliveryAgent", "name email phone");
+    
     res.json(orders);
   } catch (error) {
     res.status(500).json({ message: "Server error", error });
@@ -141,6 +150,14 @@ const registerUser = async (req, res) => {
     // Hash password
     const hashedPassword = await bcrypt.hash(password, 10);
 
+    const agency = await Agency.findById(agencyId);
+        if (!agency) {
+          return res.status(404).json({ message: "Agency not found" });
+        }
+    
+    const filled = initializeInventory(agency.cylinderTypes);
+    const empty = initializeInventory(agency.cylinderTypes);
+
     // Prepare user data; add address only if role is consumer
     const userData = {
       name,
@@ -149,6 +166,11 @@ const registerUser = async (req, res) => {
       phone,
       role,
       agency: agencyId,
+      inventory: {
+        filled,
+        empty,
+        lastUpdated: new Date()
+      },
     };
 
     if (role === "consumer" && address) {
@@ -166,7 +188,7 @@ const registerUser = async (req, res) => {
 
 const updateInventory = async (req, res) => {
   try {
-    const { status, quantities } = req.body;
+    const { status, quantities,orderedAt } = req.body;
     const user = await User.findById(req.user.id);
 
     if (!user) {
@@ -178,7 +200,7 @@ const updateInventory = async (req, res) => {
       agency: user.agency,
       status,
       quantities,
-      orderedAt: new Date(),
+      orderedAt:  orderedAt||new Date(),
     });
 
     // Update inventory
@@ -213,9 +235,18 @@ const updateInventory = async (req, res) => {
 const getInventoryHistory = async (req, res) => {
   try {
     const user = req.user;
+    const page = parseInt(req.query.page) || 1
+    const limit = parseInt(req.query.limit) || 15
+    const skip = (page - 1) * limit
 
-    const factoryMovements = await Factory.find({ agency: user.agency }).sort({ orderedAt: -1 });
-    res.json(factoryMovements);
+    const total = await Factory.countDocuments({ agency: user.agency });
+
+    const factoryMovements = await Factory.find({ agency: user.agency }).sort({ orderedAt: -1 }).skip(skip).limit(limit);
+    res.json({
+      orders:factoryMovements, 
+      total,
+      page,
+      totalPages: Math.ceil(total / limit)});
   }
   catch (error) {
     res.status(500).json({ message: "Server error", error });

@@ -1,13 +1,16 @@
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { getDashboardData } from "../api"
 import { Package2, ShoppingCart, Clock, CheckCircle } from "lucide-react"
 
 const Dashboard = () => {
+  const queryClient = useQueryClient()
   const { data, isLoading, error } = useQuery({
     queryKey: ["dashboardData"],
     queryFn: getDashboardData,
   })
 
+
+  const user = queryClient.getQueryData(["authAdmin"])
   if (isLoading) {
     return (
       <div className="flex justify-center items-center h-64">
@@ -24,6 +27,11 @@ const Dashboard = () => {
     )
   }
 
+
+  const filledCylinders = Object.keys(user?.inventory?.filled).map((key) => user?.inventory?.filled[key]).reduce((a, b) => a + b, 0);
+  const emptyCylinders = Object.keys(user?.inventory?.empty).map((key) => user?.inventory?.empty[key]).reduce((a, b) => a + b, 0);
+
+
   return (
     <div>
       <h1 className="text-2xl font-bold mb-6">Dashboard</h1>
@@ -39,11 +47,11 @@ const Dashboard = () => {
               <p className="text-sm text-gray-500 font-medium">Inventory</p>
               <div className="flex space-x-4 mt-1">
                 <div>
-                  <p className="text-xl font-bold">{data?.inventory?.filledCylinders || 0}</p>
+                  <p className="text-xl font-bold">{filledCylinders ||0}</p>
                   <p className="text-xs text-gray-500">Filled</p>
                 </div>
                 <div>
-                  <p className="text-xl font-bold">{data?.inventory?.emptyCylinders || 0}</p>
+                  <p className="text-xl font-bold">{emptyCylinders || 0}</p>
                   <p className="text-xs text-gray-500">Empty</p>
                 </div>
               </div>

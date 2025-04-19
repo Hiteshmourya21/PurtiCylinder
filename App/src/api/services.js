@@ -46,3 +46,8 @@ export const updateInventory = async (data) => {
   const response = await api.post("/delivery/inventory", data)
   return response.data
 }
+
+export const getCustomerData = async () => {
+  const response = await api.get("/delivery/consumers")
+  return response.data
+}

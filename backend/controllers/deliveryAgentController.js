@@ -143,7 +143,7 @@ exports.getOrderDetails = async (req,res) => {
     const {orderId} = req.params
 
     const order = await Order.findById(orderId)
-      .populate("consumer", "name address")
+      .populate("consumer", "name address phone")
       .populate("agency", "name");
 
     if(!order) {
@@ -156,3 +156,16 @@ exports.getOrderDetails = async (req,res) => {
     res.status(500).json({ message: "Server error" });
   }
 }
+
+
+exports.getConsumerData = async (req, res) => {
+  try {
+    const agencyId = req.user.agency;
+
+    const consumers = await User.find({ agency: agencyId, role: "consumer" }).select("-password");
+
+    res.json(consumers);
+  } catch (error) { 
+    res.status(500).json({ message: "Server error" });
+  }
+};

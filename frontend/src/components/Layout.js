@@ -11,12 +11,33 @@ import {
   Menu,
   X,
 } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { axiosInstance } from "../lib/axios";
 
 const Layout = ({ authAdmin }) => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
+  const queryClient = useQueryClient();
+  const { data: user } = useQuery({
+    queryKey: ["authAdmin"],
+  });
+
+  const {mutate: logout} = useMutation({
+    mutationFn: () => axiosInstance.post("/auth/logout"),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["authAdmin"] });
+      window.location.href = "/";
+    },
+  })
+
   const toggleSidebar = () => {
     setSidebarOpen(!sidebarOpen);
+  };
+
+  const handleLogout = () => {
+    const shouldLogout = window.confirm("Are you sure you want to logout?");
+    if (!shouldLogout) return;
+    logout();
   };
 
   return (
@@ -38,7 +59,7 @@ const Layout = ({ authAdmin }) => {
         <div className="flex h-16 items-center justify-between px-4 border-b">
           <h1 className="text-xl font-bold flex items-center">
             <Package2 className="mr-2" />
-            Purti Cylinder Admin
+            {user?.agency?.name}
           </h1>
           <button className="lg:hidden" onClick={toggleSidebar}>
             <X size={24} />
@@ -112,6 +133,16 @@ const Layout = ({ authAdmin }) => {
             Inventory
           </NavLink>
         </nav>
+
+        <div className="mt-6 px-4 border-t py-3">
+          <button
+            className="flex items-center px-4 py-3 rounded-lg mb-2 text-gray-600 bg-red-400 hover:bg-red-500 hover:text-white"  
+            onClick={() => handleLogout()}
+          >
+            <X className="mr-3" size={20} />
+            Logout
+          </button>
+        </div>
       </div>
 
       {/* Main content */}

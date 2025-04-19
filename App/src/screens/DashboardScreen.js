@@ -1,11 +1,11 @@
 "use client"
-import { View, Text, StyleSheet, ScrollView, RefreshControl, TouchableOpacity, ActivityIndicator } from "react-native"
+import { View, Text, StyleSheet, ScrollView, RefreshControl, TouchableOpacity, ActivityIndicator, FlatList } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 import { Ionicons } from "@expo/vector-icons"
 import { LineChart } from "react-native-chart-kit"
 import { Dimensions } from "react-native"
 import { useAuth } from "../context/AuthContext"
-import { getDashboardData, queryKeys } from "../api/services"
+import { getCustomerData, getDashboardData, queryKeys } from "../api/services"
 
 import { useQuery } from "@tanstack/react-query"
 import { rgba } from "polished" 
@@ -27,12 +27,17 @@ const DashboardScreen = ({ navigation }) => {
     queryFn: getDashboardData,
   })
 
+  const {data:customerData=[],isLoading:customerLoading} = useQuery({
+    queryKeys: [queryKeys.customer],
+    queryFn: getCustomerData
+  })
+
   const formatDate = () => {
     const options = { weekday: "long", year: "numeric", month: "long", day: "numeric" }
     return new Date().toLocaleDateString(undefined, options)
   }
 
-  if (isLoading) {
+  if (isLoading||customerLoading) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color="#3b82f6" />
@@ -181,6 +186,36 @@ const DashboardScreen = ({ navigation }) => {
             </View>
           </>
         )}
+
+        <View style={styles.customersContainer}>
+          <Text style={styles.sectionTitle}>All Customers</Text>
+          {customerData.length === 0 ? (
+            <Text style={styles.emptyText}>No customers found.</Text>
+          ) : (
+            <View style={styles.tableContainer}>
+              <View style={styles.tableHeader}>
+                <Text style={[styles.tableCell, styles.tableHeaderCell]}>Name</Text>
+                <Text style={[styles.tableCell, styles.tableHeaderCell]}>Email</Text>
+                <Text style={[styles.tableCell, styles.tableHeaderCell]}>Phone</Text>
+              </View>
+
+              <ScrollView horizontal>
+                <FlatList
+                  data={customerData}
+                  keyExtractor={(item) => item._id}
+                  renderItem={({ item }) => (
+                    <View style={styles.tableRow}>
+                      <Text style={styles.tableCell}>{item.name}</Text>
+                      <Text style={styles.tableCell}>{item.email}</Text>
+                      <Text style={styles.tableCell}>{item.phone}</Text>
+                    </View>
+                  )}
+                />
+              </ScrollView>
+            </View>
+          )}
+        </View>
+
       </ScrollView>
     </SafeAreaView>
   )
@@ -351,6 +386,48 @@ const styles = StyleSheet.create({
     color: "#333",
     textAlign: "center",
   },
+  customersContainer: {
+    backgroundColor: "#fff",
+    borderRadius: 10,
+    padding: 15,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  emptyText: {
+    textAlign: "center",
+    color: "#666",
+    paddingVertical: 10,
+  },
+  tableContainer: {
+    marginTop: 10,
+  },
+  tableHeader: {
+    flexDirection: "row",
+    backgroundColor: "#f3f4f6",
+    paddingVertical: 8,
+    paddingHorizontal: 4,
+  },
+  tableHeaderCell: {
+    fontWeight: "bold",
+    color: "#374151",
+  },
+  tableRow: {
+    flexDirection: "row",
+    borderBottomWidth: 1,
+    borderColor: "#e5e7eb",
+    paddingVertical: 8,
+    paddingHorizontal: 4,
+  },
+  tableCell: {
+    flex: 1,
+    fontSize: 12,
+    paddingHorizontal: 4,
+    color: "#111827",
+  },
+  
 })
 
 export default DashboardScreen

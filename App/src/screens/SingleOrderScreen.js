@@ -59,7 +59,7 @@ const SingleOrderScreen = ({ route, navigation }) => {
 
   const handleOpenMaps = () => {
     if (order?.consumer?.address) {
-      const mapUrl = `https://maps.google.com/?q=${encodeURIComponent(order.address)}`
+      const mapUrl = `https://maps.google.com/?q=${encodeURIComponent(order.consumer.address)}`
       Linking.openURL(mapUrl)
     } else {
       Alert.alert("Error", "Address not available")
@@ -199,7 +199,11 @@ const SingleOrderScreen = ({ route, navigation }) => {
               <Ionicons name="cube-outline" size={20} color="#666" />
               <View style={styles.detailContent}>
                 <Text style={styles.detailLabel}>Cylinders</Text>
-                <Text style={styles.detailText}>{order.quantity} cylinder(s)</Text>
+                {Object.keys(order.quantity).map((cylinder) => (
+                  <Text key={cylinder} style={styles.detailText}>
+                    {cylinder}Kgs: {order.quantity[cylinder]}
+                  </Text>
+                ))}
               </View>
             </View>
 

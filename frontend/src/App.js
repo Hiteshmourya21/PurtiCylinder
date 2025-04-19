@@ -19,7 +19,7 @@ function App() {
       const res = await axiosInstance.get("/auth/me");
       return res.data;
     },
-    retry: false, // Prevent unnecessary retries if the user is not authenticated
+    retry: false, 
   });
 
   if (isLoading) {

@@ -6,7 +6,8 @@ const {
   updateOrderStatus,
   getDeliveryHistory,
   getDashboardData,
-  getOrderDetails
+  getOrderDetails,
+  getConsumerData
 } = require("../controllers/deliveryAgentController");
 const { protect, authorize } = require("../middleware/authMiddleware");
 
@@ -24,5 +25,7 @@ router.get("/orders/history", protect, authorize("delivery_agent"), getDeliveryH
 
 router.get("/dashboard", protect, authorize("delivery_agent"), getDashboardData);
 
+
+router.get("/consumers", protect, authorize("delivery_agent"), getConsumerData);
 
 module.exports = router;

@@ -58,21 +58,24 @@ const OrdersScreen = ({ navigation }) => {
         <View style={styles.infoRow}>
           <Ionicons name="location-outline" size={16} color="#666" />
           <Text style={styles.infoText} numberOfLines={1}>
-            {item.address || "No address provided"}
+            {item.consumer.address || "No address provided"}
           </Text>
         </View>
       </View>
 
       <View style={styles.orderFooter}>
-        <View style={styles.cylinderInfo}>
-          <Ionicons name="cube-outline" size={18} color="#3b82f6" />
-          <Text style={styles.cylinderText}>{item.quantity} cylinder(s)</Text>
-        </View>
-        <View style={styles.viewDetails}>
-          <Text style={styles.viewDetailsText}>View Details</Text>
-          <Ionicons name="chevron-forward" size={16} color="#3b82f6" />
-        </View>
+      <View style={styles.cylinderInfo}>
+        <Ionicons name="cube-outline" size={18} color="#3b82f6" />
+        <Text style={styles.cylinderText}>
+          {`Total: ${Object.values(item.quantity).reduce((acc, val) => acc + val, 0)} cylinder(s)`}
+        </Text>
       </View>
+      <View style={styles.viewDetails}>
+        <Text style={styles.viewDetailsText}>View Details</Text>
+        <Ionicons name="chevron-forward" size={16} color="#3b82f6" />
+      </View>
+    </View>
+
     </TouchableOpacity>
   )
 

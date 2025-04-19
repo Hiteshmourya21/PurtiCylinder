@@ -200,7 +200,7 @@ const Orders = () => {
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm text-gray-900">{order.quantity} cylinder(s)</div>
+                      <div className="text-sm text-gray-900">{Object.keys(order.quantity).map((key) => order.quantity[key]).reduce((a, b) => a + b, 0)} cylinder(s)</div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">

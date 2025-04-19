@@ -29,8 +29,8 @@ export const getDashboardData = () =>
 export const updateInventory = (data) =>
   api.patch("/admin/inventory", data).then((res) => res.data);
 
-export const getInventoryHistory = () =>
-  api.get("/admin/inventory/history").then((res) => res.data);
+export const getInventoryHistory = (page = 1, limit = 15) =>
+  api.get(`/admin/inventory/history?page=${page}&limit=${limit}`).then((res) => res.data);
 
 // Users API
 export const getUsers = () => api.get("/admin/users").then((res) => res.data);

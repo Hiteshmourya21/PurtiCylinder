@@ -17,8 +17,9 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../context/AuthContext";
 import { Ionicons } from "@expo/vector-icons";
+import Toast from "react-native-toast-message";
 
-const LoginScreen = () => {
+const LoginScreen = ({ navigation }) => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState("delivery_agent"); // Default to delivery agent
@@ -27,15 +28,24 @@ const LoginScreen = () => {
 
   const handleLogin = async () => {
     if (!email || !password) {
-      Alert.alert("Error", "Please enter both email and password");
+      Toast.show({
+        type: "error",
+        text1: "Missing fields",
+        text2: "Please enter both email and password",
+      });
       return;
     }
-
+  
     const success = await login(email, password, role);
     if (!success && error) {
-      Alert.alert("Login Failed", error);
+      Toast.show({
+        type: "error",
+        text1: "Login Failed",
+        text2: error,
+      });
     }
   };
+  
 
   return (
     <SafeAreaView style={styles.container}>

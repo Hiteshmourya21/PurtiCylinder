@@ -19,12 +19,5 @@ router.post("/logout", logout);
 
 router.get("/me",protect, me);
 
-// router.post("/test",protect , async(req, res) => {
-//   const agency = req.user.agency;
-//   const inventory = await InventoryModel.create({ agency: agency });
-//   await inventory.save();
-//   res.json(inventory);
-// });
-
 
 module.exports = router;

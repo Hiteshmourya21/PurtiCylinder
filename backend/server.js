@@ -7,9 +7,11 @@ const path = require("path");
 const authRoutes = require("./routes/authRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const deliveryAgentRoutes = require("./routes/deliveryAgentRoutes");
+const orderRoutes = require("./routes/order.Routes");
+
+
 const { connectDB } = require("./lib/db");
-const UserModel = require("./models/User.model");
-const OrderModel = require("./models/Order.model");
+
 
 
 dotenv.config();
@@ -43,6 +45,7 @@ app.use(cookieParser());
 app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/delivery", deliveryAgentRoutes);
+app.use("/api/orders", orderRoutes);
 
 // app.get("/test/order", async (req, res) => {
 //   const user = await UserModel.findOne({ email: "hiteshmourya2024@gmail.com" });

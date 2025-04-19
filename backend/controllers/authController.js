@@ -93,6 +93,7 @@ const register = async (req, res) => {
       return res.status(400).json({ message: "User already exists" });
     }
 
+    const hashedPassword = await bcrypt.hash(password, 10);
     // Check if agency exists
     const agency = await Agency.findById(agencyId);
     if (!agency) {
@@ -102,7 +103,6 @@ const register = async (req, res) => {
     const filled = initializeInventory(agency.cylinderTypes);
     const empty = initializeInventory(agency.cylinderTypes);
     // Hash password
-    const hashedPassword = await bcrypt.hash(password, 10);
 
     // Create user
     const user = await User.create({
@@ -119,7 +119,7 @@ const register = async (req, res) => {
       },
     });
 
-    res.status(201).json({ message: "User registered successfully", user });
+    res.status(201).json({ message: "User registered successfully"  });
   } catch (error) {
     res.status(500).json({ message: "Server error", error });
   }
