@@ -51,7 +51,7 @@ const SingleOrderScreen = ({ route, navigation }) => {
     mutationFn: updateOrderStatus,
     onSuccess: () => {
       // Invalidate and refetch order details
-      queryClient.invalidateQueries({ queryKey: queryKeys.orderDetails(orderId) })
+      queryClient.invalidateQueries({ queryKey: ["orderDetails", orderId] })
       // Also invalidate orders list
       queryClient.invalidateQueries({ queryKey: [queryKeys.orders] })
       // And dashboard data
@@ -122,15 +122,6 @@ const SingleOrderScreen = ({ route, navigation }) => {
   
   const handleConfirmDelivery = () => {
     // Check if all quantities are zero
-    const allDelivered = Object.values(order.quantity).every(qty => qty <= 0);
-    
-    if (!allDelivered) {
-      Alert.alert(
-        "Cannot Complete Delivery",
-        "Please deliver all remaining cylinders before completing the order."
-      );
-      return;
-    }
   
     setShowConfirmModal(true);
   };
@@ -267,7 +258,7 @@ const SingleOrderScreen = ({ route, navigation }) => {
             <View style={styles.detailRow}>
               <Ionicons name="cube-outline" size={20} color="#666" />
               <View style={styles.detailContent}>
-                <Text style={styles.detailLabel}>Cylinders</Text>
+                <Text style={styles.detailLabel}>Remaining Cylinders</Text>
                 {Object.keys(order.quantity).map((cylinder) => (
                   <Text key={cylinder} style={styles.detailText}>
                     {cylinder}Kgs: {order.quantity[cylinder]}
@@ -276,20 +267,23 @@ const SingleOrderScreen = ({ route, navigation }) => {
               </View>
             </View>
 
-            {order.notes && (
-              <View style={styles.detailRow}>
-                <Ionicons name="document-text-outline" size={20} color="#666" />
-                <View style={styles.detailContent}>
-                  <Text style={styles.detailLabel}>Notes</Text>
-                  <Text style={styles.detailText}>{order.notes}</Text>
-                </View>
+            <View style={styles.detailRow}>
+              <Ionicons name="cube-outline" size={20} color="#666" />
+              <View style={styles.detailContent}>
+                <Text style={styles.detailLabel}>Delivered Cylinders</Text>
+                {Object.keys(order.quantity).map((cylinder) => (
+                  <Text key={cylinder} style={styles.detailText}>
+                    {cylinder}Kgs: {order.originQuantity[cylinder] - order.quantity[cylinder]}
+                  </Text>
+                ))}
               </View>
-            )}
+            </View>
+            
           </View>
         </View>
 
         {/* Cylinder Quantity Form */}
-        {order.status === "pickedup"|| order.status === "partial-delivery"  && (
+        { (order.status.toLowerCase() === "pickedup" || order.status.toLowerCase() === "partial-delivery")  && (
           <View style={styles.sectionContainer}>
             <Text style={styles.sectionTitle}>Delivered Cylinders</Text>
             <View style={styles.cylinderCard}>
@@ -344,7 +338,7 @@ const SingleOrderScreen = ({ route, navigation }) => {
         )}
 
         {/* Payment Form (Only show when status is pickedup) */}
-        {order.status === "pickedup" || order.status === "partial-delivery" && (
+        {(order.status === "partial-delivery" || order.status === "delivered") && (
           <View style={styles.sectionContainer}>
             <Text style={styles.sectionTitle}>Payment Information</Text>
             <View style={styles.paymentCard}>
@@ -494,7 +488,7 @@ const SingleOrderScreen = ({ route, navigation }) => {
                 {Object.entries(order?.originQuantity).map(([category, quantity]) => (
                   <View key={category} style={styles.modalItem}>
                     <Text style={styles.modalItemLabel}>{category}kg:</Text>
-                    <Text style={styles.modalItemValue}>{quantity}</Text>
+                    <Text style={styles.modalItemValue}>{quantity - order?.quantity[category]}</Text>
                   </View>
                 ))}
               </View>

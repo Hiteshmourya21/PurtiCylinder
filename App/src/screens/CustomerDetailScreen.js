@@ -126,7 +126,7 @@ const CustomerDetailScreen = ({ route, navigation }) => {
         <View style={styles.sectionContainer}>
           <Text style={styles.sectionTitle}>Current Inventory</Text>
           <View style={styles.inventoryCard}>
-            <Text style={styles.inventorySubtitle}>Filled Cylinders</Text>
+            <Text style={styles.inventorySubtitle}>Empty Cylinders</Text>
             <View style={styles.inventoryGrid}>
               {customer?.inventory?.filled && Object.keys(customer.inventory.filled).length > 0 ? (
                 Object.entries(customer.inventory.filled).map(([category, count]) => (

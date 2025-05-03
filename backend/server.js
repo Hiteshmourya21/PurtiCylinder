@@ -9,6 +9,7 @@ const adminRoutes = require("./routes/adminRoutes");
 const deliveryAgentRoutes = require("./routes/deliveryAgentRoutes");
 const orderRoutes = require("./routes/order.Routes");
 const customerRoutes = require("./routes/customer.Routes");
+const userRoutes = require("./routes/user.Routes");
 
 
 const { connectDB } = require("./lib/db");
@@ -20,7 +21,7 @@ dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-const allowedOrigins = ["http://localhost:3000","http://localhost:8081","exp://192.168.29.153:8081"];
+const allowedOrigins = ["http://localhost:3000","http://localhost:8081","exp://192.168.29.154:8081"];
 
 if(process.env.NODE_ENV !== "production") {
   app.use(
@@ -48,6 +49,7 @@ app.use("/api/admin", adminRoutes);
 app.use("/api/delivery", deliveryAgentRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/customers", customerRoutes);
+app.use("/api/users", userRoutes);
 
 // app.get("/test/order", async (req, res) => {
 //   const user = await UserModel.findOne({ email: "hiteshmourya2024@gmail.com" });

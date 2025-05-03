@@ -147,34 +147,31 @@ exports.updateOrderStatus = async (req, res) => {
       return res.status(404).json({ message: "Customer not found" });
     }
 
-    // Logic for partial or full delivery
-    if (status === "partial-delivery" || status === "delivered") {
+    if (status === "partial-delivery") {
       const { deliveredQuantity } = data || {};
 
       if (!deliveredQuantity) {
         return res.status(400).json({ message: "Delivered quantity required" });
       }
 
-      // Validate delivery agent has enough inventory to deliver
+      // Check inventory
       for (const [category, quantity] of Object.entries(deliveredQuantity)) {
         const agentStock = deliveryAgent.inventory.filled.get(category) || 0;
         if (quantity > agentStock) {
           return res.status(400).json({
-            message: `Insufficient ${category} cylinders in inventory to deliver. Available: ${agentStock}, Trying to deliver: ${quantity}`,
+            message: `Insufficient ${category} cylinders in inventory. Available: ${agentStock}, Trying to deliver: ${quantity}`,
           });
         }
       }
 
-      // Update remaining quantities in order
+      // Update order quantities
       for (const [category, quantity] of Object.entries(deliveredQuantity)) {
         if (order.quantity.has(category)) {
           const currentQty = order.quantity.get(category);
-          const newQty = Math.max(0, currentQty - quantity);
-          order.quantity.set(category, newQty);
+          order.quantity.set(category, Math.max(0, currentQty - quantity));
         }
       }
       order.markModified("quantity");
-   
 
       // Update delivery agent inventory
       for (const [category, quantity] of Object.entries(deliveredQuantity)) {
@@ -185,6 +182,7 @@ exports.updateOrderStatus = async (req, res) => {
           );
         }
       }
+      deliveryAgent.markModified("inventory.filled");
 
       // Update customer inventory
       for (const [category, quantity] of Object.entries(deliveredQuantity)) {
@@ -195,50 +193,59 @@ exports.updateOrderStatus = async (req, res) => {
           );
         }
       }
+      customer.markModified("inventory.filled");
 
-      // Handle payment details if status is "delivered"
-      if (status === "delivered") {
-        const { paymentMethod, amountCollected, receiptNumber,deliveredQuantity } = data;
+      // Set order status
+      order.status = "partial-delivery";
+    } 
 
-        if (!paymentMethod || typeof amountCollected !== "number") {
-          return res.status(400).json({ message: "Payment method and amount collected required" });
-        }
-        
-        order.paymentStatus = "paid";
-        order.payment = {
-          method: paymentMethod,
-          amount: amountCollected,
-          receiptNumber: receiptNumber || "",
-        };
+    else if (status === "delivered") {
+      const { paymentMethod, amountCollected, receiptNumber } = data || {};
+
+      if (!paymentMethod || typeof amountCollected !== "number") {
+        return res.status(400).json({ message: "Payment method and amount collected required" });
       }
 
-      await deliveryAgent.save();
-      await customer.save();
+      // Set payment details
+      order.paymentStatus = "paid";
+      order.payment = {
+        method: paymentMethod,
+        amount: amountCollected,
+        receiptNumber: receiptNumber || "",
+      };
+      order.status = "delivered";
 
+      // Calculate actual delivered quantity
+      const actualDeliveredQuantity = {};
 
-      const allDelivered = Object.values(deliveredQuantity).every((qty) => qty <= 0);
-      order.status = allDelivered ? "delivered" : "partial-delivery";
-
-      if(allDelivered) {
-        const newTransaction = await CylinderTransactionModel.create({
-          type: "drop",
-          from: deliveryAgent._id,
-          to: customer._id,
-          agency: order.agency,
-          cylinders: order.originQuantity
-        })
-  
-        if(!newTransaction) {
-          return res.status(500).json({ message: "Error creating cylinder transaction" });
-        }
-  
-        await newTransaction.save();
+      for (const [category, originalQty] of order.originQuantity.entries()) {
+        const remainingQty = order.quantity.get(category) || 0; // fallback to 0 if missing
+        actualDeliveredQuantity[category] = originalQty - remainingQty;
       }
-    } else {
+
+      // Create Cylinder Transaction
+      const newTransaction = await CylinderTransactionModel.create({
+        type: "drop",
+        from: deliveryAgent._id,
+        to: customer._id,
+        agency: order.agency,
+        cylinders:actualDeliveredQuantity ,
+      });
+
+      if (!newTransaction) {
+        return res.status(500).json({ message: "Error creating cylinder transaction" });
+      }
+    } 
+    
+    else {
+      // For pickedup, in-transit
       order.status = status;
     }
 
+    await deliveryAgent.save();
+    await customer.save();
     await order.save();
+
     res.json({ message: "Order updated", order });
   } catch (error) {
     console.error("Order status update error:", error);
