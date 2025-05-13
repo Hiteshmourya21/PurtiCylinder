@@ -9,7 +9,8 @@ const {
   getDeliveryReport,
   getConsumerUsageReport,
   registerUser,
-  getInventoryHistory
+  getInventoryHistory,
+  setOrderStatus
 } = require("../controllers/adminController");
 
 const { protect, authorize } = require("../middleware/authMiddleware");
@@ -27,6 +28,7 @@ router.patch("/pricing", updateCylinderPrice);
 
 router.get("/orders", getOrders);
 router.patch("/orders/assign", assignDeliveryAgent);
+router.post("/orders/status", setOrderStatus);
 
 router.get("/reports/delivery", getDeliveryReport);
 router.get("/reports/consumer", getConsumerUsageReport);

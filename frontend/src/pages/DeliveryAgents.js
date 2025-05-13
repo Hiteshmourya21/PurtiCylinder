@@ -4,8 +4,10 @@ import { useState } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { getUsers, registerUser } from "../api"
 import { Phone, Mail, User } from "lucide-react"
+import { useNavigate } from "react-router-dom"
 
 const DeliveryAgents = () => {
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [formData, setFormData] = useState({
     name: "",
@@ -49,6 +51,10 @@ const DeliveryAgents = () => {
   const handleSubmit = (e) => {
     e.preventDefault()
     registerMutation.mutate(formData)
+  }
+
+  const handleAgentClick = (id) => {
+    navigate(`/delivery-agent/${id}`)
   }
 
   return (
@@ -163,7 +169,7 @@ const DeliveryAgents = () => {
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
                 {users?.map((agent) => (
-                  <tr key={agent._id}>
+                  <tr key={agent._id} onClick={() => handleAgentClick(agent._id)} className="cursor-pointer hover:bg-gray-50">
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">
                         <div className="flex-shrink-0 h-10 w-10 bg-gray-200 rounded-full flex items-center justify-center">

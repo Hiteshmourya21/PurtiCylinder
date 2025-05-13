@@ -49,5 +49,9 @@ export const updateCylinderPrice = (data) =>
 // Reports API
 export const getDeliveryReport = () =>
   api.get("/admin/reports/delivery").then((res) => res.data);
+
 export const getConsumerUsageReport = () =>
   api.get("/admin/reports/consumer").then((res) => res.data);
+
+export const setOrderCompleteStatus = ({orderId, status}) =>
+  api.post(`/admin/orders/status`, { orderId, status }).then((res) => res.data);

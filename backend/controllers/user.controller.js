@@ -7,30 +7,60 @@ const getDashboard = async (req, res) => {
   try {
     const userId = req.user._id;
 
-    const totalOrders = await Order.find({ consumer: userId });
-    const usageStats = totalOrders.reduce((acc, order) => acc + order.quantity, 0);
+    // Fetch all orders of this user, sorted by most recent
+    const allOrders = await Order.find({ consumer: userId }).sort({ createdAt: -1 });
+
+    const totalCylindersOrdered = {};
+
+    allOrders.forEach(order => {
+      const fulfilledQty = order.originQuantity || {}; // Use delivered quantity
+      for (const [type, qty] of fulfilledQty.entries?.() || Object.entries(fulfilledQty)) {
+        totalCylindersOrdered[type] = (totalCylindersOrdered[type] || 0) + qty;
+      }
+    });
+
+    // Pick the most recent 5 orders (already sorted by createdAt)
+    const recentOrders = allOrders.slice(0, 5).map(order => ({
+      _id: order._id,
+      status: order.status,
+      paymentStatus: order.paymentStatus,
+      payment: order.payment,
+      quantity: Object.fromEntries(order.originQuantity || {}),
+      createdAt: order.createdAt,
+    }));
 
     res.json({
-      totalOrders: totalOrders.length,
-      totalCylindersOrdered: usageStats,
-      recentOrders: totalOrders.slice(-5),
+      totalOrders: allOrders.length,
+      totalCylindersOrdered,
+      recentOrders,
     });
+
   } catch (err) {
     res.status(500).json({ message: "Failed to fetch dashboard", error: err.message });
   }
 };
 
+
 // Place a new order
 const placeOrder = async (req, res) => {
   try {
-    const { quantity } = req.body;
-    const user = await User.findById(req.user._id);
+    const { quantity } = req.body; // should be an object with keys like { "10": 2, "15": 3 }
+    const user = await User.findById(req.user._id).populate("agency");
 
-    if (!user) return res.status(404).json({ message: "User not found" });
+    if (!user || !user.agency) return res.status(404).json({ message: "User or agency not found" });
+
+    const validTypes = user.agency.cylinderTypes.map(type => String(type));
+
+    // Validate quantity keys
+    for (let key of Object.keys(quantity)) {
+      if (!validTypes.includes(key)) {
+        return res.status(400).json({ message: `Invalid cylinder type: ${key}` });
+      }
+    }
 
     const order = await Order.create({
       consumer: user._id,
-      agency: user.agency,
+      agency: user.agency._id,
       quantity,
       originQuantity: quantity,
     });
@@ -40,6 +70,7 @@ const placeOrder = async (req, res) => {
     res.status(500).json({ message: "Failed to place order", error: err.message });
   }
 };
+
 
 // Get all orders
 const getOrders = async (req, res) => {
@@ -56,20 +87,27 @@ const getProfile = async (req, res) => {
   try {
     const user = await User.findById(req.user._id).populate("agency");
 
-    // Calculate user inventory from transactions
-    const transactions = await CylinderTransaction.find({ consumer: user._id });
-    const currentInventory = transactions.reduce((acc, tx) => acc + tx.quantity, 0);
+    const inventory = { filled: {}, empty: {} };
+
+    const types = user.agency?.cylinderTypes.map(t => String(t)) || [];
+
+    types.forEach(type => {
+      inventory.filled[type] = user.inventory?.filled?.[type] || 0;
+      inventory.empty[type] = user.inventory?.empty?.[type] || 0;
+    });
 
     res.json({
       name: user.name,
       email: user.email,
       agency: user.agency?.name,
-      currentInventory,
+      types: types,
+      inventory,
     });
   } catch (err) {
     res.status(500).json({ message: "Failed to fetch profile", error: err.message });
   }
 };
+
 
 module.exports = {
   getDashboard,

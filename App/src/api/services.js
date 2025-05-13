@@ -7,6 +7,7 @@ export const queryKeys = {
   orderHistory: "orderHistory",
   orderDetails: (id) => ["orderDetails", id],
   profile: "profile",
+  userDashboard: "userDashboard",
 }
 
 // Dashboard data
@@ -59,5 +60,10 @@ export const getCustomerById = async (customerId) => {
 
 export const updatePickupInventory = async (data) => {
   const response = await api.post("/customers/inventory/pickup", data)
+  return response.data
+}
+
+export const getUserDashboardData = async () => {
+  const response = await api.get("/users/dashboard")
   return response.data
 }

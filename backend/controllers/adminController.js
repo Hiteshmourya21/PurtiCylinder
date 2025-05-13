@@ -253,6 +253,35 @@ const getInventoryHistory = async (req, res) => {
   }
 }
 
+const setOrderStatus = async (req, res) => {
+  try {
+    const { orderId, status } = req.body;
+    console.log(req.body);
+    const order = await Order.findById(orderId);
+    if (!order) {
+      return res.status(404).json({ message: "Order not found" });
+    }
+    
+    if(status === "complete"){
+      order.isDone = true
+    }
+
+    if (status === "cancelled"){
+      order.status = "cancelled";
+    }
+
+    if(status === "unassigned"){
+      order.status = "pending";
+      order.deliveryAgent = null;
+    }
+
+    await order.save();
+    res.json({ message: "Order status updated", order });
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error });
+  }
+};
+
 
 module.exports = {
   getDashboard,
@@ -264,5 +293,6 @@ module.exports = {
   getConsumerUsageReport,
   registerUser,
   updateInventory,
-  getInventoryHistory
+  getInventoryHistory,
+  setOrderStatus
 };

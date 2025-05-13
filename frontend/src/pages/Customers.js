@@ -4,8 +4,11 @@ import { useState } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { getUsers, registerUser, updateCylinderPrice } from "../api"
 import { Phone, Mail, User, IndianRupee } from "lucide-react"
+import { useNavigate } from "react-router-dom"
 
 const Customers = () => {
+  const navigate = useNavigate()
+
   const queryClient = useQueryClient()
   const [formData, setFormData] = useState({
     name: "",
@@ -77,6 +80,10 @@ const Customers = () => {
   const handlePriceSubmit = (e) => {
     e.preventDefault()
     updatePriceMutation.mutate(priceData)
+  }
+
+  const handleCustomerClick = (id) => {
+    navigate(`/customers/${id}`)
   }
 
   return (
@@ -264,8 +271,9 @@ const Customers = () => {
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
                 {users?.map((customer) => (
-                  <tr key={customer._id}>
-                    <td className="px-6 py-4 whitespace-nowrap">
+
+                  <tr key={customer._id} onClick={() => handleCustomerClick(customer._id)} className="cursor-pointer hover:bg-gray-50">
+                    <td className="px-6 py-4 whitespace-nowrap" >
                       <div className="flex items-center">
                         <div className="flex-shrink-0 h-10 w-10 bg-gray-200 rounded-full flex items-center justify-center">
                           <User className="h-5 w-5 text-gray-500" />

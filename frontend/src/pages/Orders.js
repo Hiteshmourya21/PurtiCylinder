@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
-import { getOrders, getUsers, assignDeliveryAgent } from "../api"
+import { getOrders, getUsers, assignDeliveryAgent, setOrderCompleteStatus } from "../api"
 import { Package2, Truck, User, Calendar, MapPin, X, IndianRupee } from "lucide-react"
 
 const Orders = () => {
@@ -27,6 +27,14 @@ const Orders = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["orders"] })
       setAssignData({ orderId: "", deliveryAgentId: "" })
+    },
+  })
+
+  const orderStatusMutation = useMutation({
+    mutationFn: setOrderCompleteStatus,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["orders"] })
+      setSelectedOrder(null)
     },
   })
 
@@ -58,6 +66,30 @@ const Orders = () => {
     }
     return result
   }
+
+  const handleAdminAction = async (action) => {
+  try {
+    
+    if (action === "complete") {
+      orderStatusMutation.mutate({
+        orderId: selectedOrder._id,
+        status : "complete",
+      });
+    }
+
+    if (action === "cancel" || action === "unassign") {
+      orderStatusMutation.mutate({
+        orderId: selectedOrder._id,
+        status : action === "cancel" ? "cancelled" : "unassigned",
+      });
+    }
+
+  } catch (error) {
+    console.error("Admin action failed:", error);
+    alert("Something went wrong : ", error);
+  }
+};
+
 
   return (
     <div>
@@ -152,6 +184,7 @@ const Orders = () => {
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
                 {orders.map((order) => (
+                  order?.isDone === false && (
                   <tr
                     key={order._id}
                     className="hover:bg-gray-100 cursor-pointer"
@@ -171,6 +204,7 @@ const Orders = () => {
                       </span>
                     </td>
                   </tr>
+                  )
                 ))}
               </tbody>
             </table>
@@ -180,41 +214,78 @@ const Orders = () => {
 
       {/* Modal */}
       {selectedOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-30">
-          <div className="bg-white p-6 rounded-lg shadow-xl w-full max-w-lg relative">
-            <button onClick={() => setSelectedOrder(null)} className="absolute top-3 right-3 text-gray-600 hover:text-gray-800">
-              <X className="h-5 w-5" />
-            </button>
-            <h3 className="text-lg font-semibold mb-4">Order #{selectedOrder._id.slice(-6)} Details</h3>
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-30">
+        <div className="bg-white p-6 rounded-lg shadow-xl w-full max-w-lg relative">
+          <button
+            onClick={() => setSelectedOrder(null)}
+            className="absolute top-3 right-3 text-gray-600 hover:text-gray-800"
+          >
+            <X className="h-5 w-5" />
+          </button>
 
-            <div className="text-sm space-y-2">
-              <p><strong>Customer:</strong> {selectedOrder.consumer?.name} ({selectedOrder.consumer?.phone})</p>
-              <p><strong>Address:</strong> {selectedOrder.consumer?.address}</p>
-              <p><strong>Agency:</strong> {selectedOrder.agency?.name}</p>
-              <p><strong>Status:</strong> {selectedOrder.status}</p>
-              <p><strong>Payment:</strong> {selectedOrder.paymentStatus} via {selectedOrder.payment.method}</p>
-              <p><strong>Amount:</strong><IndianRupee className="h-4 w-4 text-gray-500  inline" />{selectedOrder.payment.amount}</p>
-              <p><strong>Date:</strong> {new Date(selectedOrder.createdAt).toLocaleString()}</p>
+          <h3 className="text-lg font-semibold mb-4">
+            Order #{selectedOrder._id.slice(-6)} Details
+          </h3>
 
-              <div>
-                <h4 className="mt-4 font-semibold">Quantities</h4>
-                <div className="grid grid-cols-2 gap-2 text-sm">
-                  {Object.entries(selectedOrder.originQuantity || {}).map(([key, value]) => {
-                    const delivered = selectedOrder.quantity?.[key] || 0
-                    const remaining = value - delivered
-                    return (
-                      <div key={key} className="flex justify-between border p-2 rounded">
-                        <span>Size {key}:</span>
-                        <span>{remaining} / {value} (Remaining: {delivered})</span>
-                      </div>
-                    )
-                  })}
-                </div>
+          <div className="text-sm space-y-2">
+            <p><strong>Customer:</strong> {selectedOrder.consumer?.name} ({selectedOrder.consumer?.phone})</p>
+            <p><strong>Address:</strong> {selectedOrder.consumer?.address}</p>
+            <p><strong>Agency:</strong> {selectedOrder.agency?.name}</p>
+            <p><strong>Status:</strong> {selectedOrder.status}</p>
+            <p><strong>Payment:</strong> {selectedOrder.paymentStatus} via {selectedOrder.payment.method}</p>
+            <p><strong>Amount:</strong><IndianRupee className="h-4 w-4 text-gray-500 inline" />{selectedOrder.payment.amount}</p>
+            <p><strong>Date:</strong> {new Date(selectedOrder.createdAt).toLocaleString()}</p>
+
+            <div>
+              <h4 className="mt-4 font-semibold">Quantities</h4>
+              <div className="grid grid-cols-2 gap-2 text-sm">
+                {Object.entries(selectedOrder.originQuantity || {}).map(([key, value]) => {
+                  const delivered = selectedOrder.quantity?.[key] || 0;
+                  const remaining = value - delivered;
+                  return (
+                    <div key={key} className="flex justify-between border p-2 rounded">
+                      <span>Size {key}:</span>
+                      <span>{remaining} / {value} (Remaining: {delivered})</span>
+                    </div>
+                  );
+                })}
               </div>
+            </div>
+
+            {/* Admin control actions */}
+            <div className="mt-6">
+              {selectedOrder.status === "pending" && (
+                <button
+                  onClick={() => handleAdminAction("cancel")}
+                  className="bg-red-500 text-white px-4 py-2 rounded hover:bg-red-600"
+                >
+                  Cancel Order
+                </button>
+              )}
+
+              {selectedOrder.status === "assigned" && (
+                <button
+                  onClick={() => handleAdminAction("unassign")}
+                  className="bg-yellow-500 text-white px-4 py-2 rounded hover:bg-yellow-600"
+                >
+                  Unassign Agent
+                </button>
+              )}
+
+              {selectedOrder.status === "delivered" && !selectedOrder.isDone && (
+                <button
+                  onClick={() => handleAdminAction("complete")}
+                  className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700"
+                >
+                  Mark as Done
+                </button>
+              )}
             </div>
           </div>
         </div>
-      )}
+      </div>
+    )}
+
     </div>
   )
 }
