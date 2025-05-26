@@ -1,23 +1,30 @@
 const express = require("express");
-
 const {
   registerAgency,
   register,
   login,
   logout,
-  me,
+  me
 } = require("../controllers/authController");
-
+const { 
+  updateCylinderPrices, 
+  getUserCylinderPrices, 
+  getAllCustomerPrices 
+} = require("../controllers/cylinder.controller");
 const { protect, authorize } = require("../middleware/authMiddleware");
-// const InventoryModel = require("../models/Inventory.model");
+
 const router = express.Router();
 
-router.post("/register-agency", registerAgency); // Register a new agency with an admin user
-router.post("/register", register); // Register other users under an agency
+// Auth routes
+router.post("/register-agency", registerAgency);
+router.post("/register", register);
 router.post("/login", login);
 router.post("/logout", logout);
+router.get("/me", protect, me);
 
-router.get("/me",protect, me);
-
+// Cylinder price management routes
+router.put("/update-cylinder-prices", protect, authorize("admin"), updateCylinderPrices);
+router.get("/user-cylinder-prices/:userId", protect, getUserCylinderPrices);
+router.get("/all-customer-prices", protect, authorize("admin"), getAllCustomerPrices);
 
 module.exports = router;
