@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { getUsers, registerUser } from "../api"
-import { Phone, Mail, User } from "lucide-react"
+import { Phone, Mail, User, Search, Lock, CheckCircle } from "lucide-react"
 import { useNavigate } from "react-router-dom"
 
 const DeliveryAgents = () => {
@@ -58,78 +58,121 @@ const DeliveryAgents = () => {
   }
 
   return (
-    <div>
-      <h1 className="text-2xl font-bold mb-6">Delivery Agents</h1>
+    <div className="p-6 bg-gray-50 min-h-screen">
+      {/* Header Section */}
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
+            <User className="h-6 w-6 text-blue-600" />
+            Delivery Agent
+          </h1>
+          <p className="text-gray-500 text-sm mt-1 ml-8">29 - 25 March, 2025</p>
+        </div>
+        <div className="relative mt-4 md:mt-0 w-full md:w-96">
+          <div className="absolute left-3 top-3.5">
+            <Search className="h-5 w-5 text-gray-400" />
+          </div>
+          <input
+            type="text"
+            placeholder="Search anything you want"
+            className="w-full pl-10 pr-4 py-2.5 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+        </div>
+      </div>
 
       {/* Registration Form */}
-      <div className="bg-white rounded-lg shadow p-6 mb-8">
-        <h2 className="text-lg font-semibold mb-4">Register New Delivery Agent</h2>
+      <div className="bg-white rounded-xl shadow-lg p-6 mb-8">
+        <h2 className="text-lg font-semibold mb-6 text-gray-800 flex items-center gap-2">
+          <User className="h-5 w-5 text-blue-600" />
+          Register New Delivery Agent
+        </h2>
 
         {registerMutation.isError && (
-          <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+          <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg mb-4">
             <p>Error registering delivery agent. Please try again.</p>
           </div>
         )}
 
         {registerMutation.isSuccess && (
-          <div className="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-4">
+          <div className="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded-lg mb-4">
             <p>Delivery agent registered successfully!</p>
           </div>
         )}
 
         <form onSubmit={handleSubmit}>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Name</label>
-              <input
-                type="text"
-                name="name"
-                value={formData.name}
-                onChange={handleChange}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                required
-              />
+            {/* Full Name Input */}
+            <div className="relative">
+              <label className="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
+              <div className="relative">
+                <User className="absolute left-3 top-3 h-5 w-5 text-gray-400" />
+                <input
+                  type="text"
+                  name="name"
+                  value={formData.name}
+                  onChange={handleChange}
+                  className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  required
+                />
+              </div>
             </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-              <input
-                type="email"
-                name="email"
-                value={formData.email}
-                onChange={handleChange}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                required
-              />
-            </div>
-            <div>
+
+            {/* Password Input */}
+            <div className="relative">
               <label className="block text-sm font-medium text-gray-700 mb-1">Password</label>
-              <input
-                type="password"
-                name="password"
-                value={formData.password}
-                onChange={handleChange}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                required
-              />
+              <div className="relative">
+                <Lock className="absolute left-3 top-3 h-5 w-5 text-gray-400" />
+                <input
+                  type="password"
+                  name="password"
+                  value={formData.password}
+                  onChange={handleChange}
+                  className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  required
+                />
+              </div>
             </div>
-            <div>
+
+            {/* Email Input */}
+            <div className="relative">
+              <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+              <div className="relative">
+                <Mail className="absolute left-3 top-3 h-5 w-5 text-gray-400" />
+                <input
+                  type="email"
+                  name="email"
+                  value={formData.email}
+                  onChange={handleChange}
+                  className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  required
+                />
+              </div>
+            </div>
+
+            {/* Phone Input */}
+            <div className="relative">
               <label className="block text-sm font-medium text-gray-700 mb-1">Phone</label>
-              <input
-                type="text"
-                name="phone"
-                value={formData.phone}
-                onChange={handleChange}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                required
-              />
+              <div className="relative">
+                <Phone className="absolute left-3 top-3 h-5 w-5 text-gray-400" />
+                <input
+                  type="text"
+                  name="phone"
+                  value={formData.phone}
+                  onChange={handleChange}
+                  className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  required
+                />
+              </div>
             </div>
           </div>
+          
           <div className="mt-6">
             <button
               type="submit"
-              className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+              className="px-6 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 flex items-center gap-2"
               disabled={registerMutation.isPending}
             >
+              <User className="h-5 w-5" />
               {registerMutation.isPending ? "Registering..." : "Register Delivery Agent"}
             </button>
           </div>
@@ -137,8 +180,11 @@ const DeliveryAgents = () => {
       </div>
 
       {/* Delivery Agents List */}
-      <div className="bg-white rounded-lg shadow overflow-hidden">
-        <h2 className="text-lg font-semibold p-6 border-b">All Delivery Agents</h2>
+      <div className="bg-white rounded-xl shadow-lg overflow-hidden">
+        <h2 className="text-lg font-semibold p-6 border-b border-gray-200 flex items-center gap-2">
+          <User className="h-5 w-5 text-blue-600" />
+          All Delivery Agents
+        </h2>
 
         {isLoading ? (
           <div className="flex justify-center items-center h-64">
@@ -153,49 +199,54 @@ const DeliveryAgents = () => {
             <table className="min-w-full divide-y divide-gray-200">
               <thead className="bg-gray-50">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-4 text-left text-sm font-medium text-gray-500 uppercase tracking-wider">
                     Name
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-4 text-left text-sm font-medium text-gray-500 uppercase tracking-wider">
                     Email
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-4 text-left text-sm font-medium text-gray-500 uppercase tracking-wider">
                     Phone
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-4 text-left text-sm font-medium text-gray-500 uppercase tracking-wider">
                     Status
                   </th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
                 {users?.map((agent) => (
-                  <tr key={agent._id} onClick={() => handleAgentClick(agent._id)} className="cursor-pointer hover:bg-gray-50">
-                    <td className="px-6 py-4 whitespace-nowrap">
+                  <tr 
+                    key={agent._id} 
+                    onClick={() => handleAgentClick(agent._id)} 
+                    className="cursor-pointer hover:bg-gray-50"
+                  >
+                    <td className="px-6 py-4">
                       <div className="flex items-center">
-                        <div className="flex-shrink-0 h-10 w-10 bg-gray-200 rounded-full flex items-center justify-center">
-                          <User className="h-5 w-5 text-gray-500" />
+                        <div className="flex-shrink-0 h-10 w-10 bg-blue-100 rounded-full flex items-center justify-center">
+                          <User className="h-5 w-5 text-blue-600" />
                         </div>
                         <div className="ml-4">
                           <div className="text-sm font-medium text-gray-900">{agent.name}</div>
                         </div>
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-6 py-4">
                       <div className="flex items-center">
-                        <Mail className="h-4 w-4 text-gray-500 mr-2" />
-                        <div className="text-sm text-gray-500">{agent.email}</div>
+                        <Mail className="h-5 w-5 text-gray-500 mr-3" />
+                        <div className="text-sm text-gray-600">{agent.email}</div>
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-6 py-4">
                       <div className="flex items-center">
-                        <Phone className="h-4 w-4 text-gray-500 mr-2" />
-                        <div className="text-sm text-gray-500">{agent.phone}</div>
+                        <Phone className="h-5 w-5 text-gray-500 mr-3" />
+                        <div className="text-sm text-gray-600">{agent.phone}</div>
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
-                        Active
-                      </span>
+                    <td className="px-6 py-4">
+                      <div className="flex items-center">
+                        <CheckCircle className="h-5 w-5 text-green-500 mr-2" />
+                        <span className="text-sm text-green-800 font-medium">Active</span>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -209,4 +260,3 @@ const DeliveryAgents = () => {
 }
 
 export default DeliveryAgents
-
