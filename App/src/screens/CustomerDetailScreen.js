@@ -203,6 +203,12 @@ const CustomerDetailScreen = ({ route, navigation }) => {
                 <Text style={styles.emptyText}>No filled cylinders</Text>
               )}
             </View>
+            <TouchableOpacity 
+                style={styles.submitButton} 
+                onPress={() => navigation.navigate("Main", { screen: "Profile" })}
+              >
+              <Text style={styles.submitButtonText}>See Your Inventory</Text>
+            </TouchableOpacity>
           </View>
         </AnimatedCard>
 

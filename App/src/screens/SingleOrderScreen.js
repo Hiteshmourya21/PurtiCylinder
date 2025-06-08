@@ -300,6 +300,14 @@ const SingleOrderScreen = ({ route, navigation }) => {
                   Customer ID: {order.consumer?._id.slice(-6) || "N/A"}
                 </Text>
               </View>
+              <TouchableOpacity
+                style={styles.contactButton}
+                onPress={() => navigation.navigate("CustomerDetail", { customerId: order.consumer._id })}
+              >
+                <View style={styles.contactButtonGradient}>
+                  <Text style={styles.contactButtonText}>Details</Text>
+                </View>
+              </TouchableOpacity>
             </View>
 
             <View style={styles.contactActions}>
@@ -322,6 +330,7 @@ const SingleOrderScreen = ({ route, navigation }) => {
                   <Text style={styles.contactButtonText}>Navigate</Text>
                 </View>
               </TouchableOpacity>
+
             </View>
           </View>
         </AnimatedCard>
