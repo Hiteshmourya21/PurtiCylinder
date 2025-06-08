@@ -102,6 +102,7 @@ const getProfile = async (req, res) => {
       email: user.email,
       agency: user.agency?.name,
       types: types,
+      price: user.cylinderPrices,
       inventory,
     });
   } catch (err) {

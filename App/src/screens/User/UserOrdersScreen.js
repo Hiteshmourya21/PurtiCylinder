@@ -168,7 +168,11 @@ const UserOrdersScreen = ({ navigation }) => {
                       <Text style={styles.cylinderTypeLabel}>
                         {type}kg {translations.cylinder}
                       </Text>
+
                     </View>
+                      <Text style={styles.cylinderTypeLabel}>
+                      ₹{profile?.price[type]}  
+                      </Text>
 
                     <View style={styles.quantityControls}>
                       <TouchableOpacity
@@ -244,9 +248,9 @@ const UserOrdersScreen = ({ navigation }) => {
               <Text style={styles.modalMessage}>
                 {translations.orderConfirmMessage}{" "}
                 {Object.entries(orderQuantities)
-                  .map(([type, qty]) => `${qty} x ${type}kg`)
+                  .map(([type, qty]) => `\n${qty} x ${type}kg= ₹${qty * profile?.price[type]}`)
                   .join(", ")}
-                ?
+                
               </Text>
 
               <View style={styles.buttonContainer}>
