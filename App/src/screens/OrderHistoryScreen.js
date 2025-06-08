@@ -39,6 +39,7 @@ const OrderHistoryScreen = ({ navigation }) => {
   }
 
   const renderOrderItem = ({ item }) => (
+    
     <TouchableOpacity style={styles.orderCard} onPress={() => navigateToOrderDetails(item._id)}>
       <View style={styles.orderHeader}>
         <Text style={styles.orderId}>Order #{item._id.slice(-6)}</Text>
@@ -63,8 +64,11 @@ const OrderHistoryScreen = ({ navigation }) => {
       <View style={styles.orderFooter}>
         <View style={styles.cylinderInfo}>
           <Ionicons name="cube-outline" size={18} color="#22c55e" />
-          <Text style={styles.cylinderText}>{item.quantity} cylinder(s)</Text>
+          <Text style={styles.cylinderText}>
+            {Object.values(item.originQuantity).reduce((sum, qty) => sum + qty, 0)} cylinder(s)
+          </Text>
         </View>
+
         <View style={styles.completedInfo}>
           <Ionicons name="checkmark-circle" size={16} color="#22c55e" />
           <Text style={styles.completedText}>Completed</Text>

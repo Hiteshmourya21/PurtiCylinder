@@ -23,7 +23,7 @@ export const getAssignedOrders = async () => {
 }
 
 export const getOrderHistory = async () => {
-  const response = await api.get("/delivery/orders/history")
+  const response = await api.get("/delivery/history")
   return response.data
 }
 

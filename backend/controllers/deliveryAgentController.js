@@ -3,6 +3,7 @@ const Order = require("../models/Order.model");
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
 const CylinderTransactionModel = require("../models/CylinderTransaction.model");
+const { default: mongoose } = require("mongoose");
 
 // Login Delivery Agent
 
@@ -258,10 +259,13 @@ exports.updateOrderStatus = async (req, res) => {
 // Get Delivery History
 exports.getDeliveryHistory = async (req, res) => {
   try {
-    const history = await Order.find({ deliveryAgent: req.user.id, status: "delivered" })
+    const deliveryAgentId = req.user._id;
+
+    const history = await Order.find({ deliveryAgent: deliveryAgentId, status: "delivered" })
       .populate("consumer", "name address")
       .populate("agency", "name");
 
+    
     res.json(history);
   } catch (error) {
     res.status(500).json({ message: "Server error" });
