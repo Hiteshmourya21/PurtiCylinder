@@ -24,7 +24,7 @@ const CustomerDetailScreen = ({ route, navigation }) => {
   const [showConfirmation, setShowConfirmation] = useState(false)
 
 
-  // Fetch customer details
+  // Fetch customer detail
   const {
     data: customer,
     isLoading,
