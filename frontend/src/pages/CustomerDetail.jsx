@@ -458,11 +458,11 @@ const cylindersByMonth = useMemo(() => {
                       </span>
                     </td>
                     {cylinderSizes.map((size) => (
-                      <td key={size} className="px-6 py-4 whitespace-nowrap text-sm text-center font-medium">
+                      <td key={size} className="px-6 py-4 text-black whitespace-nowrap text-sm text-center font-medium ">
                         {order.quantity[size] || 0}
                       </td>
                     ))}
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-center font-bold bg-gray-50">
+                    <td className="px-6 py-4 whitespace-nowrap text-black text-sm text-center font-bold bg-gray-50 color-black">
                       {Object.values(order.quantity || {}).reduce((sum, qty) => sum + Number(qty), 0)}
                     </td>
                   </tr>
@@ -547,12 +547,18 @@ const cylindersByMonth = useMemo(() => {
                       ₹{order.payment.amount?.toLocaleString() || "N/A"}
                     </td>
                     {cylinderSizes.map((size) => (
-                      <td key={size} className="px-6 py-4 whitespace-nowrap text-sm text-center font-medium">
-                        {order.originQuantity[size] || 0}
+                      <td key={size} className="px-6 py-4 text-black whitespace-nowrap text-sm text-center font-medium">
+                        {order.originQuantity[size] || 0} 
+                        <span>({(order.originQuantity[size] - order.quantity[size] )|| 0})</span>
                       </td>
                     ))}
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-center font-bold bg-gray-50">
-                      {Object.values(order.originQuantity || {}).reduce((sum, qty) => sum + Number(qty), 0)}
+                    <td className="px-6 py-4 text-black whitespace-nowrap text-sm text-center font-bold bg-gray-50">
+                      {cylinderSizes.reduce((sum, size) => {
+                            const originQty = order.originQuantity[size] || 0;
+                            const currentQty = order.quantity[size] || 0;
+                            return sum + (originQty - currentQty);
+                        }, 0)
+}
                     </td>
                   </tr>
                 ))}
@@ -626,11 +632,11 @@ const cylindersByMonth = useMemo(() => {
                       </span>
                     </td>
                     {cylinderSizes.map((size) => (
-                      <td key={size} className="px-6 py-4 whitespace-nowrap text-sm text-center font-medium">
+                      <td key={size} className="px-6 py-4 text-black whitespace-nowrap text-sm text-center font-medium">
                         {transaction.cylinders?.[size] || 0}
                       </td>
                     ))}
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-center font-bold bg-gray-50">
+                    <td className="px-6 py-4 text-black whitespace-nowrap text-sm text-center font-bold bg-gray-50">
                       {Object.values(transaction.cylinders || {}).reduce((sum, qty) => sum + Number(qty), 0)}
                     </td>
                   </tr>
