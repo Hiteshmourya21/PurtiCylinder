@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { getUsers, registerUser } from "../api"
-import { Phone, Mail, User, Lock, CheckCircle, Plus, Sparkles, Users, Activity } from "lucide-react"
+import { Phone, Mail, User, Lock, CheckCircle } from "lucide-react"
 import { useNavigate } from "react-router-dom"
 
 const DeliveryAgents = () => {
@@ -58,241 +58,191 @@ const DeliveryAgents = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-blue-50 to-indigo-100 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 transition-all duration-500">
-      <div className="p-6 space-y-8">
-        {/* Enhanced Header */}
-        <div className="animate-fade-in-down">
-          <div className="flex items-center space-x-4 mb-2">
+    <div className="p-6 bg-gray-50 dark:bg-gray-900 min-h-screen transition-colors">
+      {/* Header Section */}
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100 flex items-center gap-2">
+            <User className="h-6 w-6 text-blue-600 dark:text-blue-400" />
+            Delivery Agent
+          </h1>
+        </div>
+      </div>
+
+      {/* Registration Form */}
+      <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 mb-8 transition-colors">
+        <h2 className="text-lg font-semibold mb-6 text-gray-800 dark:text-gray-100 flex items-center gap-2">
+          <User className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+          Register New Delivery Agent
+        </h2>
+
+        {registerMutation.isError && (
+          <div className="bg-red-100 dark:bg-red-900/50 border border-red-400 dark:border-red-600 text-red-700 dark:text-red-300 px-4 py-3 rounded-lg mb-4">
+            <p>Error registering delivery agent. Please try again.</p>
+          </div>
+        )}
+
+        {registerMutation.isSuccess && (
+          <div className="bg-green-100 dark:bg-green-900/50 border border-green-400 dark:border-green-600 text-green-700 dark:text-green-300 px-4 py-3 rounded-lg mb-4">
+            <p>Delivery agent registered successfully!</p>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit}>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* Full Name Input */}
             <div className="relative">
-              <div className="p-4 bg-gradient-to-br from-blue-500 via-purple-500 to-indigo-600 rounded-2xl shadow-xl">
-                <Users className="h-8 w-8 text-white" />
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Full Name</label>
+              <div className="relative">
+                <User className="absolute left-3 top-3 h-5 w-5 text-gray-400 dark:text-gray-500" />
+                <input
+                  type="text"
+                  name="name"
+                  value={formData.name}
+                  onChange={handleChange}
+                  className="w-full pl-10 pr-4 py-2.5 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-colors"
+                  required
+                />
               </div>
-              <div className="absolute -top-1 -right-1 w-4 h-4 bg-green-400 rounded-full border-2 border-white dark:border-gray-800 animate-pulse"></div>
             </div>
-            <div>
-              <h1 className="text-4xl font-bold bg-gradient-to-r from-blue-600 via-purple-600 to-indigo-600 dark:from-blue-400 dark:via-purple-400 dark:to-indigo-400 bg-clip-text text-transparent">
-                Delivery Agents
-              </h1>
-              <p className="text-gray-600 dark:text-gray-400 mt-1">Manage your delivery team and track performance</p>
+
+            {/* Password Input */}
+            <div className="relative">
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Password</label>
+              <div className="relative">
+                <Lock className="absolute left-3 top-3 h-5 w-5 text-gray-400 dark:text-gray-500" />
+                <input
+                  type="password"
+                  name="password"
+                  value={formData.password}
+                  onChange={handleChange}
+                  className="w-full pl-10 pr-4 py-2.5 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-colors"
+                  required
+                />
+              </div>
+            </div>
+
+            {/* Email Input */}
+            <div className="relative">
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Email</label>
+              <div className="relative">
+                <Mail className="absolute left-3 top-3 h-5 w-5 text-gray-400 dark:text-gray-500" />
+                <input
+                  type="email"
+                  name="email"
+                  value={formData.email}
+                  onChange={handleChange}
+                  className="w-full pl-10 pr-4 py-2.5 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-colors"
+                  required
+                />
+              </div>
+            </div>
+
+            {/* Phone Input */}
+            <div className="relative">
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Phone</label>
+              <div className="relative">
+                <Phone className="absolute left-3 top-3 h-5 w-5 text-gray-400 dark:text-gray-500" />
+                <input
+                  type="text"
+                  name="phone"
+                  value={formData.phone}
+                  onChange={handleChange}
+                  className="w-full pl-10 pr-4 py-2.5 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-colors"
+                  required
+                />
+              </div>
             </div>
           </div>
-        </div>
 
-        {/* Enhanced Registration Form */}
-        <div className="animate-fade-in-up delay-100">
-          <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-            {/* Form Header */}
-            <div className="bg-gradient-to-r from-blue-500 via-purple-500 to-indigo-600 p-6">
-              <div className="flex items-center space-x-3">
-                <div className="p-3 bg-white/20 rounded-xl backdrop-blur-sm">
-                  <Plus className="h-6 w-6 text-white" />
-                </div>
-                <div>
-                  <h2 className="text-xl font-bold text-white">Register New Delivery Agent</h2>
-                  <p className="text-blue-100">Add a new team member to your delivery network</p>
-                </div>
-              </div>
-            </div>
+          <div className="mt-6">
+            <button
+              type="submit"
+              className="px-6 py-2.5 bg-blue-600 dark:bg-blue-500 text-white rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:ring-offset-2 dark:focus:ring-offset-gray-800 flex items-center gap-2 transition-colors"
+              disabled={registerMutation.isPending}
+            >
+              <User className="h-5 w-5" />
+              {registerMutation.isPending ? "Registering..." : "Register Delivery Agent"}
+            </button>
+          </div>
+        </form>
+      </div>
 
-            <div className="p-8">
-              {/* Status Messages */}
-              {registerMutation.isError && (
-                <div className="bg-red-50 dark:bg-red-900/20 border-l-4 border-red-400 dark:border-red-600 text-red-700 dark:text-red-300 p-4 rounded-lg mb-6 animate-shake">
-                  <div className="flex items-center">
-                    <div className="w-5 h-5 bg-red-400 rounded-full mr-3 flex items-center justify-center">
-                      <span className="text-white text-xs">!</span>
-                    </div>
-                    <p className="font-medium">Error registering delivery agent. Please try again.</p>
-                  </div>
-                </div>
-              )}
+      {/* Delivery Agents List */}
+      <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden transition-colors">
+        <h2 className="text-lg font-semibold p-6 border-b border-gray-200 dark:border-gray-700 flex items-center gap-2 text-gray-800 dark:text-gray-100">
+          <User className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+          All Delivery Agents
+        </h2>
 
-              {registerMutation.isSuccess && (
-                <div className="bg-green-50 dark:bg-green-900/20 border-l-4 border-green-400 dark:border-green-600 text-green-700 dark:text-green-300 p-4 rounded-lg mb-6 animate-bounce">
-                  <div className="flex items-center">
-                    <CheckCircle className="w-5 h-5 text-green-400 mr-3" />
-                    <p className="font-medium">Delivery agent registered successfully!</p>
-                  </div>
-                </div>
-              )}
-
-              <form onSubmit={handleSubmit} className="space-y-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  {/* Enhanced Input Fields */}
-                  {[
-                    { name: "name", label: "Full Name", type: "text", icon: User },
-                    { name: "email", label: "Email Address", type: "email", icon: Mail },
-                    { name: "password", label: "Password", type: "password", icon: Lock },
-                    { name: "phone", label: "Phone Number", type: "tel", icon: Phone },
-                  ].map((field) => (
-                    <div key={field.name} className="group">
-                      <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                        {field.label}
-                      </label>
-                      <div className="relative">
-                        <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                          <field.icon className="h-5 w-5 text-gray-400 dark:text-gray-500 group-focus-within:text-blue-500 dark:group-focus-within:text-blue-400 transition-colors duration-300" />
-                        </div>
-                        <input
-                          type={field.type}
-                          name={field.name}
-                          value={formData[field.name]}
-                          onChange={handleChange}
-                          className="w-full pl-12 pr-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all duration-300 hover:border-blue-300 dark:hover:border-blue-600 group-hover:shadow-md"
-                          required
-                          placeholder={`Enter ${field.label.toLowerCase()}`}
-                        />
-                        <div className="absolute inset-0 rounded-xl bg-gradient-to-r from-blue-500/10 to-purple-500/10 opacity-0 group-focus-within:opacity-100 transition-opacity duration-300 pointer-events-none"></div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="pt-4">
-                  <button
-                    type="submit"
-                    disabled={registerMutation.isPending}
-                    className="group relative w-full md:w-auto px-8 py-4 bg-gradient-to-r from-blue-600 via-purple-600 to-indigo-600 hover:from-blue-700 hover:via-purple-700 hover:to-indigo-700 text-white font-semibold rounded-xl shadow-lg hover:shadow-2xl transform hover:scale-105 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
+        {isLoading ? (
+          <div className="flex justify-center items-center h-32">
+            <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500 dark:border-blue-400"></div>
+          </div>
+        ) : error ? (
+          <div className="p-6 text-center text-red-500 dark:text-red-400">
+            Error loading delivery agents. Please try again.
+          </div>
+        ) : users?.length === 0 ? (
+          <div className="p-6 text-center text-gray-500 dark:text-gray-400">No delivery agents found.</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+              <thead className="bg-gray-50 dark:bg-gray-700">
+                <tr>
+                  <th className="px-6 py-4 text-left text-sm font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                    Name
+                  </th>
+                  <th className="px-6 py-4 text-left text-sm font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                    Email
+                  </th>
+                  <th className="px-6 py-4 text-left text-sm font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                    Phone
+                  </th>
+                  <th className="px-6 py-4 text-left text-sm font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                    Status
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+                {users?.map((agent) => (
+                  <tr
+                    key={agent._id}
+                    onClick={() => handleAgentClick(agent._id)}
+                    className="cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
                   >
-                    <div className="flex items-center justify-center space-x-3">
-                      {registerMutation.isPending ? (
-                        <>
-                          <div className="animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent"></div>
-                          <span>Registering...</span>
-                        </>
-                      ) : (
-                        <>
-                          <Sparkles className="h-5 w-5 group-hover:rotate-12 transition-transform duration-300" />
-                          <span>Register Delivery Agent</span>
-                        </>
-                      )}
-                    </div>
-                    <div className="absolute inset-0 rounded-xl bg-white/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
-                  </button>
-                </div>
-              </form>
-            </div>
+                    <td className="px-6 py-4">
+                      <div className="flex items-center">
+                        <div className="flex-shrink-0 h-10 w-10 bg-blue-100 dark:bg-blue-900 rounded-full flex items-center justify-center">
+                          <User className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                        </div>
+                        <div className="ml-3 text-base font-medium text-gray-900 dark:text-gray-100">{agent.name}</div>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="flex items-center">
+                        <Mail className="h-5 w-5 text-gray-500 dark:text-gray-400 mr-3" />
+                        <div className="text-sm text-gray-600 dark:text-gray-300">{agent.email}</div>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="flex items-center">
+                        <Phone className="h-5 w-5 text-gray-500 dark:text-gray-400 mr-3" />
+                        <div className="text-sm text-gray-600 dark:text-gray-300">{agent.phone}</div>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="flex items-center">
+                        <CheckCircle className="h-5 w-5 text-green-500 dark:text-green-400 mr-2" />
+                        <span className="text-sm text-green-800 dark:text-green-300 font-medium">Active</span>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        </div>
-
-        {/* Enhanced Agents List */}
-        <div className="animate-fade-in-up delay-200">
-          <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-            {/* List Header */}
-            <div className="bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-700 dark:to-gray-800 px-8 py-6 border-b border-gray-200 dark:border-gray-700">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-3">
-                  <div className="p-3 bg-gradient-to-br from-green-500 to-emerald-600 rounded-xl shadow-lg">
-                    <Activity className="h-6 w-6 text-white" />
-                  </div>
-                  <div>
-                    <h2 className="text-2xl font-bold text-gray-800 dark:text-gray-100">All Delivery Agents</h2>
-                    <p className="text-gray-600 dark:text-gray-400">Manage and monitor your delivery team</p>
-                  </div>
-                </div>
-                <div className="bg-blue-100 dark:bg-blue-900/30 px-4 py-2 rounded-xl">
-                  <span className="text-blue-600 dark:text-blue-400 font-semibold">{users?.length || 0} Active</span>
-                </div>
-              </div>
-            </div>
-
-            {isLoading ? (
-              <div className="flex justify-center items-center h-64">
-                <div className="relative">
-                  <div className="animate-spin rounded-full h-16 w-16 border-4 border-blue-200 dark:border-blue-800"></div>
-                  <div className="animate-spin rounded-full h-16 w-16 border-t-4 border-blue-600 dark:border-blue-400 absolute inset-0"></div>
-                </div>
-              </div>
-            ) : error ? (
-              <div className="p-8 text-center">
-                <div className="w-16 h-16 bg-red-100 dark:bg-red-900/30 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <span className="text-red-500 dark:text-red-400 text-2xl">!</span>
-                </div>
-                <p className="text-red-500 dark:text-red-400 font-medium">
-                  Error loading delivery agents. Please try again.
-                </p>
-              </div>
-            ) : users?.length === 0 ? (
-              <div className="p-12 text-center">
-                <div className="w-20 h-20 bg-gray-100 dark:bg-gray-700 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <Users className="h-10 w-10 text-gray-400 dark:text-gray-500" />
-                </div>
-                <p className="text-gray-500 dark:text-gray-400 text-lg">No delivery agents found.</p>
-                <p className="text-gray-400 dark:text-gray-500 text-sm mt-2">
-                  Start by registering your first delivery agent above.
-                </p>
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="min-w-full">
-                  <thead className="bg-gray-50 dark:bg-gray-700/50">
-                    <tr>
-                      {["Agent", "Contact", "Phone", "Status"].map((header) => (
-                        <th
-                          key={header}
-                          className="px-6 py-4 text-left text-xs font-semibold text-gray-500 dark:text-gray-300 uppercase tracking-wider"
-                        >
-                          {header}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-                    {users?.map((agent, index) => (
-                      <tr
-                        key={agent._id}
-                        onClick={() => handleAgentClick(agent._id)}
-                        className="group cursor-pointer hover:bg-gradient-to-r hover:from-blue-50 hover:to-indigo-50 dark:hover:from-gray-700/50 dark:hover:to-gray-600/50 transition-all duration-300 transform hover:scale-[1.02]"
-                        style={{ animationDelay: `${index * 50}ms` }}
-                      >
-                        <td className="px-6 py-6">
-                          <div className="flex items-center">
-                            <div className="relative">
-                              <div className="flex-shrink-0 h-12 w-12 bg-gradient-to-br from-blue-500 to-purple-600 rounded-xl flex items-center justify-center shadow-lg group-hover:shadow-xl group-hover:scale-110 transition-all duration-300">
-                                <User className="h-6 w-6 text-white" />
-                              </div>
-                              <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-green-400 rounded-full border-2 border-white dark:border-gray-800"></div>
-                            </div>
-                            <div className="ml-4">
-                              <div className="text-base font-semibold text-gray-900 dark:text-gray-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors duration-300">
-                                {agent.name}
-                              </div>
-                              <div className="text-sm text-gray-500 dark:text-gray-400">Delivery Agent</div>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-6 py-6">
-                          <div className="flex items-center space-x-3">
-                            <div className="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg group-hover:scale-110 transition-transform duration-300">
-                              <Mail className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                            </div>
-                            <span className="text-sm text-gray-600 dark:text-gray-300">{agent.email}</span>
-                          </div>
-                        </td>
-                        <td className="px-6 py-6">
-                          <div className="flex items-center space-x-3">
-                            <div className="p-2 bg-green-100 dark:bg-green-900/30 rounded-lg group-hover:scale-110 transition-transform duration-300">
-                              <Phone className="h-4 w-4 text-green-600 dark:text-green-400" />
-                            </div>
-                            <span className="text-sm text-gray-600 dark:text-gray-300">{agent.phone}</span>
-                          </div>
-                        </td>
-                        <td className="px-6 py-6">
-                          <div className="flex items-center space-x-2">
-                            <div className="w-3 h-3 bg-green-400 rounded-full animate-pulse"></div>
-                            <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300 group-hover:scale-105 transition-transform duration-300">
-                              Active
-                            </span>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        </div>
+        )}
       </div>
     </div>
   )
