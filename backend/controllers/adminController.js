@@ -23,8 +23,8 @@ const getDashboard = async (req, res) => {
     const agencyId = req.user.agency;
 
     const totalOrders = await Order.countDocuments({ agency: agencyId });
-    const pendingOrders = await Order.countDocuments({ agency: agencyId, status: "pending" });
-    const completedOrders = await Order.countDocuments({ agency: agencyId, status: "delivered" });
+    const pendingOrders = await Order.countDocuments({ agency: agencyId, isDone: false });
+    const completedOrders = await Order.countDocuments({ agency: agencyId, status: "delivered", isDone: true });
 
     res.json({ inventory:req.user.inventory, totalOrders, pendingOrders, completedOrders });
   } catch (error) {
@@ -51,7 +51,7 @@ const getUsers = async (req, res) => {
 const getOrders = async (req, res) => {
   try {
     const agencyId = req.user.agency;
-    const orders = await Order.find({ agency: agencyId }).populate("consumer deliveryAgent agency", "name email phone address");
+    const orders = await Order.find({ agency: agencyId }).populate("consumer deliveryAgent agency", "name email phone address").sort({ createdAt: -1 });
     
     res.json(orders);
   } catch (error) {
@@ -80,25 +80,7 @@ const assignDeliveryAgent = async (req, res) => {
   }
 };
 
-// @desc Update cylinder price for a consumer
-// @route PATCH /api/admin/pricing
-const updateCylinderPrice = async (req, res) => {
-  try {
-    const { consumerId, price } = req.body;
 
-    const user = await User.findById(consumerId);
-    if (!user || user.role !== "consumer") {
-      return res.status(404).json({ message: "Consumer not found" });
-    }
-
-    user.cylinderPrice = price;
-    await user.save();
-
-    res.json({ message: "Cylinder price updated", user });
-  } catch (error) {
-    res.status(500).json({ message: "Server error", error });
-  }
-};
 
 // @desc Get delivery agent report
 // @route GET /api/admin/reports/delivery
@@ -288,7 +270,6 @@ module.exports = {
   getUsers,
   getOrders,
   assignDeliveryAgent,
-  updateCylinderPrice,
   getDeliveryReport,
   getConsumerUsageReport,
   registerUser,

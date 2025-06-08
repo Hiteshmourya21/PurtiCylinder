@@ -43,8 +43,8 @@ export const assignDeliveryAgent = (data) =>
   api.patch("/admin/orders/assign", data).then((res) => res.data);
 
 // Pricing API
-export const updateCylinderPrice = (data) =>
-  api.patch("/admin/pricing", data).then((res) => res.data);
+export const updateCylinderPrice = ({userId, cylinderPrices}) =>
+  api.put("/admin/update-cylinder-prices", { userId, cylinderPrices }).then((res) => res.data);
 
 // Reports API
 export const getDeliveryReport = () =>
@@ -55,3 +55,7 @@ export const getConsumerUsageReport = () =>
 
 export const setOrderCompleteStatus = ({orderId, status}) =>
   api.post(`/admin/orders/status`, { orderId, status }).then((res) => res.data);
+
+
+export const placeNewOrder = ({quantity, consumerId}) =>
+  api.post("/users/order", { quantity,consumerId }).then((res) => res.data);

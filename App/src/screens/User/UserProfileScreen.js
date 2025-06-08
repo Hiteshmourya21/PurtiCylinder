@@ -77,23 +77,8 @@ const UserProfileScreen = () => {
                 ))}
               </View>
 
-              {/* Empty Cylinders */}
-              <View style={styles.inventoryCard}>
-                <Text style={styles.inventoryTypeTitle}>{translations.emptyCylinders}</Text>
-                {Object.entries(profile.inventory.empty || {}).map(([type, qty]) => (
-                  <View key={`empty-${type}`} style={styles.inventoryItem}>
-                    <View style={[styles.inventoryIconContainer, { backgroundColor: "#fef3c7" }]}>
-                      <Text style={[styles.cylinderTypeSize, { color: "#d97706" }]}>{type}</Text>
-                    </View>
-                    <View>
-                      <Text style={styles.inventoryValue}>{qty}</Text>
-                      <Text style={styles.inventoryLabel}>
-                        {type}kg {translations.cylinders}
-                      </Text>
-                    </View>
-                  </View>
-                ))}
-              </View>
+              
+              
             </View>
           ) : (
             <View style={styles.inventoryCard}>

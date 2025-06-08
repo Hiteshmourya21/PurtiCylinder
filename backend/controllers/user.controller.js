@@ -44,8 +44,9 @@ const getDashboard = async (req, res) => {
 // Place a new order
 const placeOrder = async (req, res) => {
   try {
-    const { quantity } = req.body; // should be an object with keys like { "10": 2, "15": 3 }
-    const user = await User.findById(req.user._id).populate("agency");
+    const { quantity,consumerId } = req.body; // should be an object with keys like { "10": 2, "15": 3 }
+    const id = consumerId || req.user._id;
+    const user = await User.findById(id).populate("agency");
 
     if (!user || !user.agency) return res.status(404).json({ message: "User or agency not found" });
 

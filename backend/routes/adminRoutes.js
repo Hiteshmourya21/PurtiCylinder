@@ -5,13 +5,17 @@ const {
   getUsers,
   getOrders,
   assignDeliveryAgent,
-  updateCylinderPrice,
   getDeliveryReport,
   getConsumerUsageReport,
   registerUser,
   getInventoryHistory,
   setOrderStatus
 } = require("../controllers/adminController");
+
+const {
+  updateCylinderPrices,
+  getAllCustomerPrices
+} = require("../controllers/cylinder.controller");
 
 const { protect, authorize } = require("../middleware/authMiddleware");
 
@@ -24,7 +28,6 @@ router.get("/dashboard", getDashboard);
 
 router.get("/users", getUsers);
 router.post("/register-user", registerUser); 
-router.patch("/pricing", updateCylinderPrice);
 
 router.get("/orders", getOrders);
 router.patch("/orders/assign", assignDeliveryAgent);
@@ -36,6 +39,9 @@ router.get("/reports/consumer", getConsumerUsageReport);
 router.patch("/inventory", updateInventory);
 router.get("/inventory/history", getInventoryHistory);
 
+// Cylinder price management routes
+router.put("/update-cylinder-prices", updateCylinderPrices);
+router.get("/all-customer-prices", getAllCustomerPrices);
 
 
 

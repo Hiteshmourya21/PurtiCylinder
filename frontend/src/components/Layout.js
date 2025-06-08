@@ -13,6 +13,7 @@ import {
   Sun,
   Moon,
   LogOut,
+  User,
 } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { axiosInstance } from "../lib/axios";
@@ -265,7 +266,7 @@ const Layout = ({ authAdmin }) => {
             </button>
 
             <span className={`text-sm font-medium ${darkMode ? "text-white" : "text-[#24272A]"}`}>
-              {authAdmin?.name}
+              {user?.name}
             </span>
           </div>
         </header>
