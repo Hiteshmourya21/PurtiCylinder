@@ -32,6 +32,7 @@ const CustomerDetailScreen = ({ route, navigation }) => {
   const [cylinderInventory, setCylinderInventory] = useState({});
   const [showConfirmation, setShowConfirmation] = useState(false);
 
+  // Fetch customer detail
   const {
     data: customer,
     isLoading,
