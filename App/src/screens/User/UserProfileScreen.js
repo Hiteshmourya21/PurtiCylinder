@@ -22,7 +22,10 @@ const UserProfileScreen = () => {
   })
 
   const handleLogout = () => {
-    logout()
+    Alert.alert("Logout Confirmation", "Are you sure you want to logout?", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Logout", style: "destructive", onPress: logout },
+    ])
   }
 
   const toggleLanguage = () => {
@@ -32,8 +35,8 @@ const UserProfileScreen = () => {
   if (isLoading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#3b82f6" />
-        <Text style={styles.loadingText}>{translations.loading}</Text>
+        <ActivityIndicator size="large" color="#FF6B35" />
+        <Text style={styles.loadingText}>Loading profile...</Text>
       </View>
     )
   }
@@ -48,62 +51,106 @@ const UserProfileScreen = () => {
           </View>
           <Text style={styles.userName}>{user?.name || "User"}</Text>
           <Text style={styles.userEmail}>{user?.email || ""}</Text>
+          <View style={styles.profileBadge}>
+            <Ionicons name="person" size={16} color="#FFFFFF" />
+            <Text style={styles.profileBadgeText}>Customer</Text>
+          </View>
+        </View>
+
+        {/* Quick Stats */}
+        <View style={styles.quickStatsContainer}>
+          <View style={styles.quickStatCard}>
+            <Ionicons name="cube" size={24} color="#FF6B35" />
+            <Text style={styles.quickStatValue}>
+              {profile?.inventory?.filled
+                ? Object.values(profile.inventory.filled).reduce((sum, val) => sum + val, 0)
+                : 0}
+            </Text>
+            <Text style={styles.quickStatLabel}>Cylinders</Text>
+          </View>
+          <View style={styles.quickStatCard}>
+            <Ionicons name="business" size={24} color="#27AE60" />
+            <Text style={styles.quickStatValue}>1</Text>
+            <Text style={styles.quickStatLabel}>Agency</Text>
+          </View>
         </View>
 
         {/* Inventory Section */}
         <View style={styles.sectionContainer}>
-          <Text style={styles.sectionTitle}>{translations.currentInventory}</Text>
+          <View style={styles.sectionHeader}>
+            <Ionicons name="cube-outline" size={24} color="#FF6B35" />
+            <Text style={styles.sectionTitle}>🔥 {translations.currentInventory}</Text>
+          </View>
 
           {profile?.inventory ? (
-            <View style={styles.inventoryTabsContainer}>
+            <View style={styles.inventoryContainer}>
               {/* Filled Cylinders */}
               <View style={styles.inventoryCard}>
-                <Text style={styles.inventoryTypeTitle}>{translations.filledCylinders}</Text>
+                <View style={styles.inventoryCardHeader}>
+                  <Ionicons name="checkmark-circle" size={20} color="#27AE60" />
+                  <Text style={styles.inventoryTypeTitle}>Filled Cylinders</Text>
+                </View>
                 {Object.entries(profile.inventory.filled || {}).map(([type, qty]) => (
                   <View key={`filled-${type}`} style={styles.inventoryItem}>
-                    <View style={[styles.inventoryIconContainer, { backgroundColor: "#e6f0ff" }]}>
-                      <Text style={styles.cylinderTypeSize}>{type}</Text>
+                    <View style={styles.inventoryIconContainer}>
+                      <Ionicons name="flame" size={20} color="#FFFFFF" />
+                      <Text style={styles.cylinderTypeSize}>{type}kg</Text>
                     </View>
-                    <View>
+                    <View style={styles.inventoryDetails}>
                       <Text style={styles.inventoryValue}>{qty}</Text>
-                      <Text style={styles.inventoryLabel}>
-                        {type}kg {translations.cylinders}
-                      </Text>
+                      <Text style={styles.inventoryLabel}>{type}kg Cylinders</Text>
                     </View>
                   </View>
                 ))}
               </View>
-
-              
-              
             </View>
           ) : (
             <View style={styles.inventoryCard}>
-              <Text style={styles.inventoryNote}>{translations.noInventory}</Text>
+              <View style={styles.emptyInventoryContainer}>
+                <Ionicons name="cube-outline" size={48} color="#BDC3C7" />
+                <Text style={styles.inventoryNote}>No inventory available</Text>
+                <Text style={styles.inventorySubNote}>{translations.inventoryNote}</Text>
+              </View>
             </View>
           )}
         </View>
 
         {/* Agency Section */}
         <View style={styles.sectionContainer}>
-          <Text style={styles.sectionTitle}>{translations.agencyInfo}</Text>
+          <View style={styles.sectionHeader}>
+            <Ionicons name="business-outline" size={24} color="#FF6B35" />
+            <Text style={styles.sectionTitle}>🏢 {translations.agencyInfo}</Text>
+          </View>
           <View style={styles.agencyCard}>
             <View style={styles.agencyItem}>
-              <Ionicons name="business-outline" size={24} color="#3b82f6" />
-              <Text style={styles.agencyName}>{profile?.agency || translations.noAgency}</Text>
+              <View style={styles.agencyIconContainer}>
+                <Ionicons name="business" size={24} color="#FFFFFF" />
+              </View>
+              <View style={styles.agencyDetails}>
+                <Text style={styles.agencyName}>{profile?.agency || translations.noAgency}</Text>
+                <Text style={styles.agencySubtext}>Your gas supplier</Text>
+              </View>
             </View>
           </View>
         </View>
 
         {/* Settings Section */}
         <View style={styles.sectionContainer}>
-          <Text style={styles.sectionTitle}>{translations.settings}</Text>
+          <View style={styles.sectionHeader}>
+            <Ionicons name="settings-outline" size={24} color="#FF6B35" />
+            <Text style={styles.sectionTitle}>⚙️ {translations.settings}</Text>
+          </View>
           <View style={styles.settingsCard}>
             {/* Language Toggle */}
             <View style={styles.settingItem}>
               <View style={styles.settingLeft}>
-                <Ionicons name="language-outline" size={24} color="#3b82f6" />
-                <Text style={styles.settingText}>{translations.language}</Text>
+                <View style={styles.settingIconContainer}>
+                  <Ionicons name="language" size={20} color="#FFFFFF" />
+                </View>
+                <View>
+                  <Text style={styles.settingText}>{translations.language}</Text>
+                  <Text style={styles.settingSubtext}>Choose your preferred language</Text>
+                </View>
               </View>
               <View style={styles.languageToggle}>
                 <TouchableOpacity
@@ -111,7 +158,7 @@ const UserProfileScreen = () => {
                   onPress={() => setLanguage("en")}
                 >
                   <Text style={[styles.languageButtonText, language === "en" && styles.languageButtonTextActive]}>
-                    English
+                    EN
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -119,7 +166,7 @@ const UserProfileScreen = () => {
                   onPress={() => setLanguage("hi")}
                 >
                   <Text style={[styles.languageButtonText, language === "hi" && styles.languageButtonTextActive]}>
-                    हिंदी
+                    हिं
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -128,12 +175,17 @@ const UserProfileScreen = () => {
             {/* Notifications Toggle */}
             <View style={styles.settingItem}>
               <View style={styles.settingLeft}>
-                <Ionicons name="notifications-outline" size={24} color="#3b82f6" />
-                <Text style={styles.settingText}>{translations.notifications}</Text>
+                <View style={[styles.settingIconContainer, { backgroundColor: "#F39C12" }]}>
+                  <Ionicons name="notifications" size={20} color="#FFFFFF" />
+                </View>
+                <View>
+                  <Text style={styles.settingText}>{translations.notifications}</Text>
+                  <Text style={styles.settingSubtext}>Get order updates</Text>
+                </View>
               </View>
               <Switch
-                trackColor={{ false: "#e5e7eb", true: "#bfdbfe" }}
-                thumbColor={"#3b82f6"}
+                trackColor={{ false: "#E9ECEF", true: "#FFE5D6" }}
+                thumbColor="#FF6B35"
                 value={true}
                 // onValueChange={toggleNotifications}
               />
@@ -142,31 +194,41 @@ const UserProfileScreen = () => {
             {/* Help & Support */}
             <TouchableOpacity style={styles.settingItem}>
               <View style={styles.settingLeft}>
-                <Ionicons name="help-circle-outline" size={24} color="#3b82f6" />
-                <Text style={styles.settingText}>{translations.helpSupport}</Text>
+                <View style={[styles.settingIconContainer, { backgroundColor: "#3498DB" }]}>
+                  <Ionicons name="help-circle" size={20} color="#FFFFFF" />
+                </View>
+                <View>
+                  <Text style={styles.settingText}>{translations.helpSupport}</Text>
+                  <Text style={styles.settingSubtext}>Get help with your orders</Text>
+                </View>
               </View>
-              <Ionicons name="chevron-forward" size={20} color="#9ca3af" />
+              <Ionicons name="chevron-forward" size={20} color="#BDC3C7" />
             </TouchableOpacity>
 
             {/* About */}
             <TouchableOpacity style={styles.settingItem}>
               <View style={styles.settingLeft}>
-                <Ionicons name="information-circle-outline" size={24} color="#3b82f6" />
-                <Text style={styles.settingText}>{translations.about}</Text>
+                <View style={[styles.settingIconContainer, { backgroundColor: "#9B59B6" }]}>
+                  <Ionicons name="information-circle" size={20} color="#FFFFFF" />
+                </View>
+                <View>
+                  <Text style={styles.settingText}>{translations.about}</Text>
+                  <Text style={styles.settingSubtext}>App version and info</Text>
+                </View>
               </View>
-              <Ionicons name="chevron-forward" size={20} color="#9ca3af" />
-            </TouchableOpacity>
-
-            {/* Logout Button */}
-            <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
-              <Ionicons name="log-out-outline" size={20} color="white" />
-              <Text style={styles.logoutButtonText}>{translations.logout}</Text>
+              <Ionicons name="chevron-forward" size={20} color="#BDC3C7" />
             </TouchableOpacity>
           </View>
         </View>
 
+        {/* Logout Button */}
+        <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
+          <Ionicons name="log-out" size={24} color="#FFFFFF" />
+          <Text style={styles.logoutButtonText}>{translations.logout}</Text>
+        </TouchableOpacity>
+
         <View style={styles.versionContainer}>
-          <Text style={styles.versionText}>Version 1.0.0</Text>
+          <Text style={styles.versionText}>Gas Cylinder App v1.0.0</Text>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -176,212 +238,328 @@ const UserProfileScreen = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#f5f5f5",
+    backgroundColor: "#F8F9FA",
   },
   scrollView: {
     flex: 1,
-    padding: 16,
+    padding: 20,
   },
   loadingContainer: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
+    backgroundColor: "#F8F9FA",
   },
   loadingText: {
-    marginTop: 10,
-    fontSize: 16,
-    color: "#666",
+    marginTop: 15,
+    fontSize: 18,
+    color: "#7F8C8D",
+    fontWeight: "500",
   },
   profileHeader: {
     alignItems: "center",
-    backgroundColor: "white",
-    borderRadius: 10,
-    padding: 20,
-    marginBottom: 16,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 20,
+    padding: 30,
+    marginBottom: 20,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
+    shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
+    shadowRadius: 8,
+    elevation: 5,
   },
   avatarContainer: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: "#3b82f6",
+    width: 90,
+    height: 90,
+    borderRadius: 45,
+    backgroundColor: "#FF6B35",
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: 10,
+    marginBottom: 16,
+    shadowColor: "#FF6B35",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 5,
   },
   avatarText: {
-    fontSize: 32,
+    fontSize: 36,
     fontWeight: "bold",
-    color: "white",
+    color: "#FFFFFF",
   },
   userName: {
-    fontSize: 20,
+    fontSize: 24,
     fontWeight: "bold",
-    color: "#333",
-    marginBottom: 5,
+    color: "#2C3E50",
+    marginBottom: 6,
   },
   userEmail: {
+    fontSize: 16,
+    color: "#7F8C8D",
+    marginBottom: 12,
+  },
+  profileBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#27AE60",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+  },
+  profileBadgeText: {
+    fontSize: 12,
+    fontWeight: "bold",
+    color: "#FFFFFF",
+    marginLeft: 4,
+  },
+  quickStatsContainer: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: 20,
+  },
+  quickStatCard: {
+    flex: 1,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 16,
+    padding: 20,
+    alignItems: "center",
+    marginHorizontal: 5,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  quickStatValue: {
+    fontSize: 24,
+    fontWeight: "bold",
+    color: "#2C3E50",
+    marginVertical: 8,
+  },
+  quickStatLabel: {
     fontSize: 14,
-    color: "#666",
+    color: "#7F8C8D",
+    fontWeight: "500",
   },
   sectionContainer: {
-    marginBottom: 16,
+    marginBottom: 20,
   },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: "bold",
-    marginBottom: 8,
-    color: "#333",
-  },
-  inventoryTabsContainer: {
-    gap: 12,
-  },
-  inventoryCard: {
-    backgroundColor: "white",
-    borderRadius: 10,
-    padding: 16,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
-    marginBottom: 8,
-  },
-  inventoryTypeTitle: {
-    fontSize: 16,
-    fontWeight: "600",
-    marginBottom: 12,
-    color: "#333",
-  },
-  inventoryItem: {
+  sectionHeader: {
     flexDirection: "row",
     alignItems: "center",
     marginBottom: 12,
   },
-  inventoryIconContainer: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 15,
-  },
-  cylinderTypeSize: {
-    fontSize: 16,
-    fontWeight: "bold",
-    color: "#3b82f6",
-  },
-  inventoryValue: {
+  sectionTitle: {
     fontSize: 20,
     fontWeight: "bold",
-    color: "#333",
+    marginLeft: 10,
+    color: "#2C3E50",
+  },
+  inventoryContainer: {
+    gap: 12,
+  },
+  inventoryCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 16,
+    padding: 20,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  inventoryCardHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 16,
+  },
+  inventoryTypeTitle: {
+    fontSize: 18,
+    fontWeight: "600",
+    marginLeft: 8,
+    color: "#2C3E50",
+  },
+  inventoryItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 16,
+  },
+  inventoryIconContainer: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: "#FF6B35",
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: 16,
+    shadowColor: "#FF6B35",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  cylinderTypeSize: {
+    fontSize: 12,
+    fontWeight: "bold",
+    color: "#FFFFFF",
+    marginTop: 2,
+  },
+  inventoryDetails: {
+    flex: 1,
+  },
+  inventoryValue: {
+    fontSize: 24,
+    fontWeight: "bold",
+    color: "#2C3E50",
+    marginBottom: 4,
   },
   inventoryLabel: {
-    fontSize: 14,
-    color: "#666",
+    fontSize: 16,
+    color: "#7F8C8D",
+  },
+  emptyInventoryContainer: {
+    alignItems: "center",
+    paddingVertical: 30,
   },
   inventoryNote: {
+    fontSize: 18,
+    color: "#7F8C8D",
+    fontWeight: "600",
+    marginTop: 12,
+    marginBottom: 4,
+  },
+  inventorySubNote: {
     fontSize: 14,
-    color: "#666",
-    fontStyle: "italic",
-    textAlign: "center",
-    padding: 20,
+    color: "#BDC3C7",
   },
   agencyCard: {
-    backgroundColor: "white",
-    borderRadius: 10,
-    padding: 16,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 16,
+    padding: 20,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
+    shadowRadius: 8,
+    elevation: 3,
   },
   agencyItem: {
     flexDirection: "row",
     alignItems: "center",
   },
+  agencyIconContainer: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: "#27AE60",
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: 16,
+  },
+  agencyDetails: {
+    flex: 1,
+  },
   agencyName: {
-    fontSize: 16,
-    color: "#333",
-    marginLeft: 10,
+    fontSize: 18,
+    fontWeight: "600",
+    color: "#2C3E50",
+    marginBottom: 4,
+  },
+  agencySubtext: {
+    fontSize: 14,
+    color: "#7F8C8D",
   },
   settingsCard: {
-    backgroundColor: "white",
-    borderRadius: 10,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 16,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
+    shadowRadius: 8,
+    elevation: 3,
+    overflow: "hidden",
   },
   settingItem: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    padding: 16,
+    padding: 20,
     borderBottomWidth: 1,
-    borderBottomColor: "#f3f4f6",
+    borderBottomColor: "#F8F9FA",
   },
   settingLeft: {
     flexDirection: "row",
     alignItems: "center",
+    flex: 1,
+  },
+  settingIconContainer: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "#FF6B35",
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: 16,
   },
   settingText: {
     fontSize: 16,
-    color: "#333",
-    marginLeft: 10,
+    fontWeight: "600",
+    color: "#2C3E50",
+    marginBottom: 2,
+  },
+  settingSubtext: {
+    fontSize: 14,
+    color: "#7F8C8D",
   },
   languageToggle: {
     flexDirection: "row",
-    borderWidth: 1,
-    borderColor: "#e5e7eb",
-    borderRadius: 8,
+    borderWidth: 2,
+    borderColor: "#E9ECEF",
+    borderRadius: 12,
     overflow: "hidden",
   },
   languageButton: {
     paddingVertical: 8,
-    paddingHorizontal: 12,
-    backgroundColor: "#f9fafb",
+    paddingHorizontal: 16,
+    backgroundColor: "#F8F9FA",
   },
   languageButtonActive: {
-    backgroundColor: "#3b82f6",
+    backgroundColor: "#FF6B35",
   },
   languageButtonText: {
     fontSize: 14,
-    color: "#666",
+    fontWeight: "600",
+    color: "#7F8C8D",
   },
   languageButtonTextActive: {
-    color: "white",
-    fontWeight: "bold",
+    color: "#FFFFFF",
   },
   logoutButton: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#ef4444",
-    padding: 16,
-    borderBottomLeftRadius: 10,
-    borderBottomRightRadius: 10,
+    backgroundColor: "#E74C3C",
+    padding: 18,
+    borderRadius: 16,
+    marginBottom: 20,
+    shadowColor: "#E74C3C",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 5,
   },
   logoutButtonText: {
-    color: "white",
-    fontSize: 16,
+    color: "#FFFFFF",
+    fontSize: 18,
     fontWeight: "bold",
     marginLeft: 8,
   },
   versionContainer: {
     alignItems: "center",
-    marginTop: 20,
-    marginBottom: 20,
+    marginBottom: 30,
   },
   versionText: {
     fontSize: 14,
-    color: "#9ca3af",
+    color: "#BDC3C7",
   },
 })
 

@@ -3,7 +3,6 @@ const Order = require("../models/Order.model");
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
 const CylinderTransactionModel = require("../models/CylinderTransaction.model");
-const { default: mongoose } = require("mongoose");
 
 // Login Delivery Agent
 

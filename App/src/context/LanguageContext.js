@@ -13,7 +13,7 @@ const enTranslations = {
   cancel: "Cancel",
 
   // Dashboard
-  welcome: "Welcome to Gas Delivery",
+  welcome: " Welcomes you",
   totalCylinders: "Total Cylinders",
   totalOrders: "Total Orders",
   weeklyUsage: "Weekly Usage",
@@ -62,7 +62,7 @@ const hiTranslations = {
   cancel: "रद्द करें",
 
   // Dashboard
-  welcome: "गैस डिलीवरी में आपका स्वागत है",
+  welcome: " में आपका स्वागत है",
   totalCylinders: "कुल सिलेंडर",
   totalOrders: "कुल ऑर्डर",
   weeklyUsage: "साप्ताहिक उपयोग",

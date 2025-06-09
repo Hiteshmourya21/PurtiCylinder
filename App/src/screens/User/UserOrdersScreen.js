@@ -1,8 +1,17 @@
-
 "use client"
 
 import { useState } from "react"
-import { Modal,View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, FlatList, Alert } from "react-native"
+import {
+  Modal,
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  ActivityIndicator,
+  FlatList,
+  Alert,
+} from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 import { Ionicons } from "@expo/vector-icons"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
@@ -69,13 +78,12 @@ const UserOrdersScreen = ({ navigation }) => {
       queryClient.invalidateQueries({ queryKey: [queryKeys.dashboard] })
 
       // Show success message
-      Alert.alert(translations.success, translations.orderPlacedSuccess, [{ text: translations.ok }])
+      Alert.alert("Success! 🎉", "Your cylinder order has been placed successfully!", [{ text: "OK" }])
     },
     onError: (error) => {
-      Alert.alert(translations.error, error.message || translations.orderPlacedError, [{ text: translations.ok }])
+      Alert.alert("Order Failed ❌", error.message || "Failed to place order. Please try again.", [{ text: "OK" }])
     },
   })
-  
 
   const handleQuantityChange = (type, value) => {
     setCylinderQuantities((prev) => ({
@@ -85,36 +93,31 @@ const UserOrdersScreen = ({ navigation }) => {
   }
 
   const handlePlaceOrder = () => {
-    console.log("Cylinder Quantities:", cylinderQuantities)
     const totalQuantity = Object.values(cylinderQuantities).reduce((sum, qty) => sum + qty, 0)
-  
+
     if (totalQuantity <= 0) {
-      // You can use a Toast or a Snackbar instead of Alert here
-      Toast.show({
-        type: 'error',
-        text1: translations.error,
-        text2: translations.quantityError,
-      })
+      Alert.alert("No Cylinders Selected", "Please select at least one cylinder to place an order.", [{ text: "OK" }])
       return
     }
-  
-    const filtered = Object.fromEntries(
-      Object.entries(cylinderQuantities).filter(([_, qty]) => qty > 0)
-    )
+
+    const filtered = Object.fromEntries(Object.entries(cylinderQuantities).filter(([_, qty]) => qty > 0))
     setOrderQuantities(filtered)
     setModalVisible(true)
   }
-  
-  
+
+  const calculateTotal = () => {
+    return Object.entries(orderQuantities).reduce((total, [type, qty]) => {
+      return total + qty * (profile?.price[type] || 0)
+    }, 0)
+  }
 
   const renderOrderItem = ({ item }) => (
-    <TouchableOpacity
-      style={styles.orderItem}
-    >
+    <TouchableOpacity style={styles.orderItem}>
       <View style={styles.orderHeader}>
-        <Text style={styles.orderId}>
-          {translations.orderId}: {item._id.slice(-6)}
-        </Text>
+        <View style={styles.orderIdContainer}>
+          <Ionicons name="receipt" size={16} color="#FF6B35" />
+          <Text style={styles.orderId}>#{item._id.slice(-6)}</Text>
+        </View>
         <Text style={styles.orderDate}>{new Date(item.createdAt).toLocaleDateString()}</Text>
       </View>
       <View style={styles.orderDetails}>
@@ -124,19 +127,24 @@ const UserOrdersScreen = ({ navigation }) => {
               styles.statusDot,
               {
                 backgroundColor:
-                  item.status === "delivered" ? "#10b981" : item.status === "cancelled" ? "#ef4444" : "#f59e0b",
+                  item.status === "delivered" ? "#27AE60" : item.status === "cancelled" ? "#E74C3C" : "#F39C12",
               },
             ]}
           />
-          <Text style={styles.statusText}>{item.status || translations.pending}</Text>
+          <Text style={styles.statusText}>
+            {item.status === "delivered" ? "✅ Delivered" : item.status === "cancelled" ? "❌ Cancelled" : "⏳ Pending"}
+          </Text>
         </View>
         <View style={styles.cylindersList}>
           {item.originQuantity &&
             Object.entries(item.originQuantity).map(([type, qty]) =>
               qty > 0 ? (
-                <Text key={type} style={styles.cylinderItem}>
-                  {type}kg: {qty}
-                </Text>
+                <View key={type} style={styles.cylinderItemContainer}>
+                  <Ionicons name="flame" size={14} color="#FF6B35" />
+                  <Text style={styles.cylinderItem}>
+                    {qty}x {type}kg
+                  </Text>
+                </View>
               ) : null,
             )}
         </View>
@@ -149,37 +157,48 @@ const UserOrdersScreen = ({ navigation }) => {
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView style={styles.scrollView}>
+        {/* Header */}
+        <View style={styles.headerContainer}>
+          <Text style={styles.headerTitle}>🔥 Order Cylinders</Text>
+          <Text style={styles.headerSubtitle}>{translations.placeOrderDescription}</Text>
+        </View>
+
         {/* Order Form */}
         <View style={styles.orderFormContainer}>
-          <Text style={styles.sectionTitle}>{translations.placeNewOrder}</Text>
-          <Text style={styles.sectionDescription}>{translations.placeOrderDescription}</Text>
+          <View style={styles.sectionHeader}>
+            <Ionicons name="add-circle" size={24} color="#FF6B35" />
+            <Text style={styles.sectionTitle}>{translations.placeNewOrder}</Text>
+          </View>
 
           {isLoading ? (
-            <ActivityIndicator size="large" color="#3b82f6" style={styles.loader} />
+            <View style={styles.loadingContainer}>
+              <ActivityIndicator size="large" color="#FF6B35" />
+              <Text style={styles.loadingText}>Loading cylinders...</Text>
+            </View>
           ) : (
             <>
               <View style={styles.cylinderTypesContainer}>
                 {profile?.types.map((type) => (
+                  <>
+                  <View>
+                    <Text style={styles.cylinderPrice}>₹{profile?.price[type]} each</Text>
+                  </View>
                   <View key={type} style={styles.cylinderTypeRow}>
                     <View style={styles.cylinderTypeInfo}>
                       <View style={styles.cylinderTypeIconContainer}>
-                        <Text style={styles.cylinderTypeSize}>{type}</Text>
+                        <Ionicons name="flame" size={20} color="#FFFFFF" />
+                        <Text style={styles.cylinderTypeSize}>{type}kg</Text>
                       </View>
-                      <Text style={styles.cylinderTypeLabel}>
-                        {type}kg {translations.cylinder}
-                      </Text>
-
+                      
                     </View>
-                      <Text style={styles.cylinderTypeLabel}>
-                      ₹{profile?.price[type]}  
-                      </Text>
+
 
                     <View style={styles.quantityControls}>
                       <TouchableOpacity
                         style={styles.quantityButton}
                         onPress={() => handleQuantityChange(type, (cylinderQuantities[type] || 0) - 1)}
                       >
-                        <Ionicons name="remove" size={20} color="#3b82f6" />
+                        <Ionicons name="remove" size={20} color="#FF6B35" />
                       </TouchableOpacity>
 
                       <View style={styles.quantityValueContainer}>
@@ -190,11 +209,40 @@ const UserOrdersScreen = ({ navigation }) => {
                         style={styles.quantityButton}
                         onPress={() => handleQuantityChange(type, (cylinderQuantities[type] || 0) + 1)}
                       >
-                        <Ionicons name="add" size={20} color="#3b82f6" />
+                        <Ionicons name="add" size={20} color="#FF6B35" />
                       </TouchableOpacity>
                     </View>
+                  
                   </View>
+                  </>
                 ))}
+              </View>
+
+              {/* Order Summary */}
+              <View style={styles.orderSummary}>
+                <Text style={styles.summaryTitle}>Order Summary</Text>
+                {Object.entries(cylinderQuantities).map(([type, qty]) =>
+                  qty > 0 ? (
+                    <View key={type} style={styles.summaryItem}>
+                      <Text style={styles.summaryText}>
+                        {qty}x {type}kg {translations.cylinders}
+                      </Text>
+                      <Text style={styles.summaryPrice}>₹{qty * (profile?.price[type] || 0)}</Text>
+                    </View>
+                  ) : null,
+                )}
+                {Object.values(cylinderQuantities).some((qty) => qty > 0) && (
+                  <View style={styles.summaryTotal}>
+                    <Text style={styles.totalText}>Total Amount</Text>
+                    <Text style={styles.totalPrice}>
+                      ₹
+                      {Object.entries(cylinderQuantities).reduce(
+                        (total, [type, qty]) => total + qty * (profile?.price[type] || 0),
+                        0,
+                      )}
+                    </Text>
+                  </View>
+                )}
               </View>
 
               <TouchableOpacity
@@ -206,8 +254,8 @@ const UserOrdersScreen = ({ navigation }) => {
                   <ActivityIndicator color="white" />
                 ) : (
                   <>
-                    <Ionicons name="cart-outline" size={20} color="white" />
-                    <Text style={styles.placeOrderButtonText}>{translations.placeOrder}</Text>
+                    <Ionicons name="checkmark-circle" size={24} color="white" />
+                    <Text style={styles.placeOrderButtonText}>Place Order</Text>
                   </>
                 )}
               </TouchableOpacity>
@@ -217,10 +265,16 @@ const UserOrdersScreen = ({ navigation }) => {
 
         {/* Order History */}
         <View style={styles.orderHistoryContainer}>
-          <Text style={styles.sectionTitle}>{translations.orderHistory}</Text>
+          <View style={styles.sectionHeader}>
+            <Ionicons name="time" size={24} color="#FF6B35" />
+            <Text style={styles.sectionTitle}>{translations.orderHistory}</Text>
+          </View>
 
           {ordersLoading ? (
-            <ActivityIndicator size="large" color="#3b82f6" style={styles.loader} />
+            <View style={styles.loadingContainer}>
+              <ActivityIndicator size="large" color="#FF6B35" />
+              <Text style={styles.loadingText}>Loading orders...</Text>
+            </View>
           ) : orders && orders.length > 0 ? (
             <FlatList
               data={orders}
@@ -230,11 +284,14 @@ const UserOrdersScreen = ({ navigation }) => {
             />
           ) : (
             <View style={styles.emptyContainer}>
-              <Ionicons name="cart-outline" size={50} color="#d1d5db" />
-              <Text style={styles.emptyText}>{translations.noOrders}</Text>
+              <Ionicons name="cube-outline" size={60} color="#BDC3C7" />
+              <Text style={styles.emptyText}>No orders yet</Text>
+              <Text style={styles.emptySubtext}>Your order history will appear here</Text>
             </View>
           )}
         </View>
+
+        {/* Confirmation Modal */}
         <Modal
           animationType="fade"
           transparent={true}
@@ -243,22 +300,34 @@ const UserOrdersScreen = ({ navigation }) => {
         >
           <View style={styles.backdrop}>
             <View style={styles.modalContainer}>
-              <Text style={styles.modalTitle}>{translations.confirmOrder}</Text>
+              <View style={styles.modalHeader}>
+                <Ionicons name="checkmark-circle" size={32} color="#27AE60" />
+                <Text style={styles.modalTitle}>Confirm Your Order</Text>
+              </View>
 
-              <Text style={styles.modalMessage}>
-                {translations.orderConfirmMessage}{" "}
-                {Object.entries(orderQuantities)
-                  .map(([type, qty]) => `\n${qty} x ${type}kg= ₹${qty * profile?.price[type]}`)
-                  .join(", ")}
-                
-              </Text>
+              <View style={styles.modalContent}>
+                <Text style={styles.modalMessage}>Please confirm your cylinder order:</Text>
+
+                {Object.entries(orderQuantities).map(([type, qty]) => (
+                  <View key={type} style={styles.modalOrderItem}>
+                    <View style={styles.modalItemLeft}>
+                      <Ionicons name="flame" size={16} color="#FF6B35" />
+                      <Text style={styles.modalItemText}>
+                        {qty}x {type}kg Cylinder
+                      </Text>
+                    </View>
+                    <Text style={styles.modalItemPrice}>₹{qty * (profile?.price[type] || 0)}</Text>
+                  </View>
+                ))}
+
+                <View style={styles.modalTotal}>
+                  <Text style={styles.modalTotalText}>Total: ₹{calculateTotal()}</Text>
+                </View>
+              </View>
 
               <View style={styles.buttonContainer}>
-                <TouchableOpacity
-                  style={styles.cancelButton}
-                  onPress={() => setModalVisible(false)}
-                >
-                  <Text style={styles.cancelText}>{translations.cancel}</Text>
+                <TouchableOpacity style={styles.cancelButton} onPress={() => setModalVisible(false)}>
+                  <Text style={styles.cancelText}>Cancel</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -268,14 +337,13 @@ const UserOrdersScreen = ({ navigation }) => {
                     placeMutation.mutate({ quantity: orderQuantities })
                   }}
                 >
-                  <Text style={styles.confirmText}>{translations.placeOrder}</Text>
+                  <Ionicons name="checkmark" size={16} color="#FFFFFF" />
+                  <Text style={styles.confirmText}>Confirm Order</Text>
                 </TouchableOpacity>
               </View>
             </View>
           </View>
         </Modal>
-
-
       </ScrollView>
     </SafeAreaView>
   )
@@ -284,141 +352,245 @@ const UserOrdersScreen = ({ navigation }) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#f5f5f5",
+    backgroundColor: "#F8F9FA",
   },
   scrollView: {
     flex: 1,
-    padding: 16,
+    padding: 20,
+  },
+  headerContainer: {
+    marginBottom: 24,
+  },
+  headerTitle: {
+    fontSize: 28,
+    fontWeight: "bold",
+    color: "#2C3E50",
+    marginBottom: 4,
+  },
+  headerSubtitle: {
+    fontSize: 16,
+    color: "#7F8C8D",
   },
   orderFormContainer: {
-    backgroundColor: "white",
-    borderRadius: 10,
-    padding: 16,
-    marginBottom: 16,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 20,
+    padding: 24,
+    marginBottom: 20,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
+    shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
+    shadowRadius: 8,
+    elevation: 5,
+  },
+  sectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 20,
   },
   sectionTitle: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: "bold",
-    marginBottom: 8,
-    color: "#333",
+    marginLeft: 10,
+    color: "#2C3E50",
   },
-  sectionDescription: {
-    fontSize: 14,
-    color: "#666",
-    marginBottom: 16,
+  loadingContainer: {
+    alignItems: "center",
+    paddingVertical: 40,
   },
-  loader: {
-    marginVertical: 20,
+  loadingText: {
+    marginTop: 12,
+    fontSize: 16,
+    color: "#7F8C8D",
   },
   cylinderTypesContainer: {
-    marginBottom: 20,
+    marginBottom: 24,
   },
   cylinderTypeRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: "#f3f4f6",
+    paddingVertical: 20,
+    paddingHorizontal: 16,
+    marginBottom: 12,
+    backgroundColor: "#F8F9FA",
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: "#E9ECEF",
   },
   cylinderTypeInfo: {
-    flexDirection: "row",
-    alignItems: "center",
+  flexDirection: "row",
+  alignItems: "center",
+  flexShrink: 1,
   },
-  cylinderTypeIconContainer: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "#e6f0ff",
+    cylinderTypeIconContainer: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: "#FF6B35",
     justifyContent: "center",
     alignItems: "center",
-    marginRight: 10,
+    marginRight: 16,
+    shadowColor: "#FF6B35",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 3,
   },
   cylinderTypeSize: {
-    fontSize: 14,
+    fontSize: 10,
     fontWeight: "bold",
-    color: "#3b82f6",
+    color: "#FFFFFF",
+    marginTop: 2,
+  },
+  cylinderDetails: {
+    flex: 1,
   },
   cylinderTypeLabel: {
     fontSize: 16,
-    color: "#333",
+    fontWeight: "600",
+    color: "#2C3E50",
+    marginBottom: 4,
+  },
+  cylinderPrice: {
+    fontSize: 14,
+    color: "#27AE60",
+    fontWeight: "600",
+    textAlign: "center",
+    marginTop: 4,
   },
   quantityControls: {
     flexDirection: "row",
     alignItems: "center",
   },
   quantityButton: {
-    width: 36,
-    height: 36,
-    borderWidth: 1,
-    borderColor: "#e5e7eb",
-    borderRadius: 18,
+    width: 40,
+    height: 40,
+    borderWidth: 2,
+    borderColor: "#FF6B35",
+    borderRadius: 20,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "white",
+    backgroundColor: "#FFFFFF",
   },
   quantityValueContainer: {
-    width: 40,
-    height: 36,
+    width: 50,
+    height: 40,
     justifyContent: "center",
     alignItems: "center",
-    marginHorizontal: 8,
+    marginHorizontal: 12,
+    backgroundColor: "#FFF5F0",
+    borderRadius: 12,
   },
   quantityValue: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: "bold",
-    color: "#333",
+    color: "#2C3E50",
+  },
+  orderSummary: {
+    backgroundColor: "#F8F9FA",
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 24,
+    borderWidth: 2,
+    borderColor: "#E9ECEF",
+  },
+  summaryTitle: {
+    fontSize: 18,
+    fontWeight: "bold",
+    color: "#2C3E50",
+    marginBottom: 16,
+  },
+  summaryItem: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: 8,
+  },
+  summaryText: {
+    fontSize: 16,
+    color: "#2C3E50",
+  },
+  summaryPrice: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#27AE60",
+  },
+  summaryTotal: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingTop: 16,
+    marginTop: 16,
+    borderTopWidth: 2,
+    borderTopColor: "#E9ECEF",
+  },
+  totalText: {
+    fontSize: 18,
+    fontWeight: "bold",
+    color: "#2C3E50",
+  },
+  totalPrice: {
+    fontSize: 20,
+    fontWeight: "bold",
+    color: "#FF6B35",
   },
   placeOrderButton: {
-    backgroundColor: "#3b82f6",
-    borderRadius: 8,
-    paddingVertical: 12,
+    backgroundColor: "#FF6B35",
+    borderRadius: 16,
+    paddingVertical: 16,
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
+    shadowColor: "#FF6B35",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 5,
   },
   placeOrderButtonText: {
-    color: "white",
-    fontSize: 16,
+    color: "#FFFFFF",
+    fontSize: 18,
     fontWeight: "bold",
     marginLeft: 8,
   },
   orderHistoryContainer: {
-    backgroundColor: "white",
-    borderRadius: 10,
-    padding: 16,
-    marginBottom: 16,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 20,
+    padding: 24,
+    marginBottom: 20,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
+    shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
+    shadowRadius: 8,
+    elevation: 5,
   },
   orderItem: {
-    borderWidth: 1,
-    borderColor: "#e5e7eb",
-    borderRadius: 8,
-    padding: 12,
-    marginBottom: 10,
+    borderWidth: 2,
+    borderColor: "#F8F9FA",
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 12,
+    backgroundColor: "#FAFBFC",
   },
   orderHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginBottom: 8,
+    alignItems: "center",
+    marginBottom: 12,
+  },
+  orderIdContainer: {
+    flexDirection: "row",
+    alignItems: "center",
   },
   orderId: {
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: "bold",
-    color: "#333",
+    color: "#2C3E50",
+    marginLeft: 6,
   },
   orderDate: {
-    fontSize: 12,
-    color: "#666",
+    fontSize: 14,
+    color: "#7F8C8D",
   },
   orderDetails: {
     flexDirection: "row",
@@ -430,89 +602,150 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   statusDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginRight: 6,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    marginRight: 8,
   },
   statusText: {
     fontSize: 14,
-    color: "#666",
+    fontWeight: "600",
+    color: "#2C3E50",
   },
   cylindersList: {
     alignItems: "flex-end",
   },
+  cylinderItemContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 4,
+  },
   cylinderItem: {
     fontSize: 14,
-    color: "#3b82f6",
+    color: "#FF6B35",
     marginLeft: 4,
-    fontWeight: "500",
+    fontWeight: "600",
   },
   emptyContainer: {
     alignItems: "center",
-    padding: 20,
+    paddingVertical: 40,
   },
   emptyText: {
-    fontSize: 16,
-    color: "#666",
-    marginTop: 10,
+    fontSize: 18,
+    color: "#7F8C8D",
+    fontWeight: "600",
+    marginTop: 16,
+    marginBottom: 4,
+  },
+  emptySubtext: {
+    fontSize: 14,
+    color: "#BDC3C7",
   },
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: "rgba(0,0,0,0.6)",
+    justifyContent: "center",
+    alignItems: "center",
     padding: 20,
   },
   modalContainer: {
-    backgroundColor: '#fff',
-    borderRadius: 20,
-    padding: 20,
-    width: '100%',
+    backgroundColor: "#FFFFFF",
+    borderRadius: 24,
+    padding: 24,
+    width: "100%",
     maxWidth: 400,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.3,
-    shadowRadius: 6,
-    elevation: 8,
+    shadowRadius: 12,
+    elevation: 10,
+  },
+  modalHeader: {
+    alignItems: "center",
+    marginBottom: 20,
   },
   modalTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    marginBottom: 12,
-    color: '#333',
+    fontSize: 22,
+    fontWeight: "bold",
+    marginTop: 12,
+    color: "#2C3E50",
+  },
+  modalContent: {
+    marginBottom: 24,
   },
   modalMessage: {
     fontSize: 16,
-    color: '#555',
-    marginBottom: 20,
-    lineHeight: 22,
+    color: "#7F8C8D",
+    marginBottom: 16,
+    textAlign: "center",
+  },
+  modalOrderItem: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: 8,
+  },
+  modalItemLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  modalItemText: {
+    fontSize: 16,
+    color: "#2C3E50",
+    marginLeft: 8,
+  },
+  modalItemPrice: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#27AE60",
+  },
+  modalTotal: {
+    paddingTop: 16,
+    marginTop: 16,
+    borderTopWidth: 2,
+    borderTopColor: "#F8F9FA",
+    alignItems: "center",
+  },
+  modalTotalText: {
+    fontSize: 20,
+    fontWeight: "bold",
+    color: "#FF6B35",
   },
   buttonContainer: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
+    flexDirection: "row",
+    justifyContent: "space-between",
   },
   cancelButton: {
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderWidth: 1,
-    borderColor: '#999',
-    borderRadius: 8,
+    flex: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderWidth: 2,
+    borderColor: "#BDC3C7",
+    borderRadius: 12,
     marginRight: 10,
+    alignItems: "center",
   },
   cancelText: {
-    color: '#666',
-    fontWeight: '500',
+    color: "#7F8C8D",
+    fontWeight: "600",
+    fontSize: 16,
   },
   confirmButton: {
-    backgroundColor: '#22c55e',
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 8,
+    flex: 1,
+    backgroundColor: "#27AE60",
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 12,
+    marginLeft: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
   },
   confirmText: {
-    color: '#fff',
-    fontWeight: '600',
+    color: "#FFFFFF",
+    fontWeight: "600",
+    fontSize: 16,
+    marginLeft: 6,
   },
 })
 
