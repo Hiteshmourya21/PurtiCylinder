@@ -61,11 +61,13 @@ exports.getConsumerAnalytics = async (req, res) => {
 
     res.json({
       basicInfo: {
+        _id: consumer._id,
         name: consumer.name,
         phone: consumer.phone,
         email: consumer.email,
         address: consumer.address,
         agency: consumer.agency,
+        credit: consumer.credit
       },
       inventory: consumer.inventory,
       currentOrders,

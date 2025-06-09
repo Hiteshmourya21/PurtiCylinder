@@ -9,12 +9,15 @@ const {
   getConsumerUsageReport,
   registerUser,
   getInventoryHistory,
-  setOrderStatus
+  setOrderStatus,
+  
 } = require("../controllers/adminController");
 
 const {
   updateCylinderPrices,
-  getAllCustomerPrices
+  getAllCustomerPrices,
+  updateMaxCredit,
+  updateResetCredit
 } = require("../controllers/cylinder.controller");
 
 const { protect, authorize } = require("../middleware/authMiddleware");
@@ -43,6 +46,9 @@ router.get("/inventory/history", getInventoryHistory);
 router.put("/update-cylinder-prices", updateCylinderPrices);
 router.get("/all-customer-prices", getAllCustomerPrices);
 
+//Max Credit Management
+router.put("/update-max-credit", updateMaxCredit);
+router.put("/update-reset-credit", updateResetCredit);
 
 
 module.exports = router;

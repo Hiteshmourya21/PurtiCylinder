@@ -1,6 +1,6 @@
 const express = require("express");
 const { getDashboard, placeOrder, getOrders, getProfile } = require("../controllers/user.controller");
-const {getUserCylinderPrices} = require("../controllers/cylinder.controller");
+const {getUserCylinderPrices,updateCreditScore} = require("../controllers/cylinder.controller");
 const { protect } = require("../middleware/authMiddleware");
 const router = express.Router();
 
@@ -19,5 +19,8 @@ router.get("/orders", getOrders);
 router.get("/profile", getProfile);
 
 router.get("/user-cylinder-prices/:userId", getUserCylinderPrices);
+
+//Credit Management 
+router.put("/update-credit", updateCreditScore)
 
 module.exports = router;

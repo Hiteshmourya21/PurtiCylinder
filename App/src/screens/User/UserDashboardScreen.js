@@ -12,7 +12,7 @@ import {
   Image,
 } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
-import { useQuery } from "@tanstack/react-query"
+import { useQuery,useQueryClient } from "@tanstack/react-query"
 import { Ionicons } from "@expo/vector-icons"
 import { queryKeys } from "../../api/services"
 import api from "../../api/api"
@@ -50,6 +50,8 @@ const UserDashboardScreen = ({ navigation }) => {
   const [refreshing, setRefreshing] = useState(false)
   const { translations } = useLanguage()
 
+  const queryClient = useQueryClient()
+
   // Fetch dashboard data
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: [queryKeys.dashboard],
@@ -58,6 +60,7 @@ const UserDashboardScreen = ({ navigation }) => {
       return response.data
     },
   })
+
 
   // Sample data for charts (replace with actual data from API)
   const weeklyData = {
@@ -126,7 +129,17 @@ const UserDashboardScreen = ({ navigation }) => {
               <Text style={styles.statLabel}>{translations.totalOrders}</Text>
             </View>
           </View>
+
         </View>
+          <View style={[styles.statCard, {marginBottom: 10}]}>
+            <View style={styles.statIconContainer}>
+              <Ionicons name="cash-outline" size={24} color="#3b82f6" />
+            </View>
+            <View>
+              <Text style={styles.statValue}>{data?.credit?.current || 0}/{data?.credit?.max || 0}</Text>
+              <Text style={styles.statLabel}>Credits</Text>
+            </View>
+          </View>
 
         {/* Cylinder Types */}
         {data?.totalCylindersOrdered && Object.keys(data.totalCylindersOrdered).length > 0 && (

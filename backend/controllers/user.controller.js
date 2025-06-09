@@ -7,8 +7,15 @@ const getDashboard = async (req, res) => {
   try {
     const userId = req.user._id;
 
+    const existUser = await User.findOne({ _id: userId });
+    if (!existUser) {
+      return res.status(400).json({ message: "User doesn't exist" });
+    }
+
     // Fetch all orders of this user, sorted by most recent
     const allOrders = await Order.find({ consumer: userId }).sort({ createdAt: -1 });
+
+    
 
     const totalCylindersOrdered = {};
 
@@ -33,6 +40,7 @@ const getDashboard = async (req, res) => {
       totalOrders: allOrders.length,
       totalCylindersOrdered,
       recentOrders,
+      credit: existUser.credit
     });
 
   } catch (err) {

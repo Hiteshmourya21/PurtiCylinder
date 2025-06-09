@@ -2,9 +2,9 @@
 
 import { useState, useMemo } from "react"
 import { useParams } from "react-router-dom"
-import { useQuery } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { axiosInstance } from "../lib/axios"
-import { ArrowLeft, Calendar, MapPin, Phone, Mail, ChevronDown, Package, FileText, BarChart2 } from "lucide-react"
+import { ArrowLeft, Calendar, MapPin, Phone, Mail, ChevronDown, Package, FileText, BarChart2, Coins, PlusIcon, PlusCircleIcon, Loader2 } from "lucide-react"
 import { Link } from "react-router-dom"
 import {
   ResponsiveContainer,
@@ -21,10 +21,15 @@ import {
   LineChart,
   Line,
 } from "recharts"
+import { updateResetCredit } from "../api"
 
 export default function CustomerDetail() {
   const { id } = useParams()
   const [selectedMonth, setSelectedMonth] = useState("all")
+
+  const [newCredit, setNewCredit] = useState(0)
+
+  const queryClient = useQueryClient()
 
   const { data: customer, isLoading } = useQuery({
     queryKey: ["customer", id],
@@ -32,6 +37,15 @@ export default function CustomerDetail() {
       const res = await axiosInstance.get(`/analytics/consumer/${id}`)
       return res.data
     },
+  })
+
+
+  const resetCreditMutation = useMutation({
+     mutationFn: updateResetCredit,
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: ["customer", id] })
+          setNewCredit(0)
+        },
   })
 
   const isFetching = isLoading || !customer
@@ -168,6 +182,10 @@ const cylindersByMonth = useMemo(() => {
   // Colors for the pie chart
   const COLORS = ["#0088FE", "#00C49F", "#FFBB28", "#FF8042", "#8884D8", "#82CA9D"]
 
+  const handleResetCredit = async () => {
+    resetCreditMutation.mutate({ userId: customer.basicInfo._id, resetCredit: newCredit })
+  }
+
   if (isFetching) return loadingContent;
 
   return (
@@ -216,6 +234,21 @@ const cylindersByMonth = useMemo(() => {
                   })}
                 </span>
               </span>
+            </div>
+             <div className="flex items-start gap-3 p-3 bg-gray-50 rounded-lg">
+              <Coins className="w-5 h-5 text-blue-500 mt-0.5 flex-shrink-0" />
+              <strong>{customer?.basicInfo?.credit.current}/{customer?.basicInfo?.credit.max}</strong>
+              <span className="ml-2">Credits</span>
+              <div className="flex flex-col items-center ">
+              
+              <spam className="font-medium text-gray-900 ">Reset Credit: {newCredit}</spam>
+              <input type="range" value={newCredit} onChange={(e) => setNewCredit(e.target.value)} min="0" max={customer?.basicInfo?.credit.current} className="ml-2" />
+              {resetCreditMutation.isLoading ?(
+                <Loader2 className="w-5 h-5 text-blue-500 mt-0.5 flex-shrink-0" />
+              ):(
+             <PlusCircleIcon onClick={handleResetCredit} className="w-5 h-5 text-blue-500 mt-0.5 flex-shrink-0 cursor-pointer" />
+              )}
+              </div>
             </div>
           </div>
         </div>

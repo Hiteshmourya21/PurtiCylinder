@@ -16,6 +16,11 @@ const userSchema = new mongoose.Schema({
     default: {}
   },
 
+  credit:{
+    max: { type: Number, default: 0 },
+    current: { type: Number, default: 0 },
+  },
+
   createdAt: { type: Date, default: Date.now },
   inventory: {
     filled: { type: Map, of: Number, default: {} },

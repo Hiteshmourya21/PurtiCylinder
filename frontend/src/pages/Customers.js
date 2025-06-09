@@ -2,8 +2,8 @@
 
 import { useState } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
-import { getUsers, registerUser, updateCylinderPrice } from "../api"
-import { Phone, Mail, User, IndianRupee, Plus, Pencil, Lock, MapPin, Users, TrendingUp, Star } from "lucide-react"
+import { getUsers, registerUser, updateCylinderPrice, updateMaxCredit } from "../api"
+import { Phone, Mail, User, IndianRupee, Plus, Pencil, Lock, MapPin, Users, TrendingUp, Star, CoinsIcon } from "lucide-react"
 import { useNavigate } from "react-router-dom"
 
 const Customers = () => {
@@ -27,6 +27,11 @@ const Customers = () => {
     price: "",
   })
 
+
+  const [creditData, setCreditData] = useState({
+    consumerId: "",
+    maxCredit: "",
+  })
   // Fetch all users
   const {
     data: users,
@@ -66,6 +71,17 @@ const Customers = () => {
     },
   })
 
+  const updateMaxCreditMutation = useMutation({
+    mutationFn: updateMaxCredit,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["users"] })
+      setCreditData({
+        consumerId: "",
+        maxCredit: "",
+      })
+    },
+  })
+
   const admin = queryClient.getQueryData(["authAdmin"])
 
   const handleChange = (e) => {
@@ -88,6 +104,7 @@ const Customers = () => {
     }
   }
 
+
   const handleSubmit = (e) => {
     e.preventDefault()
     registerMutation.mutate(formData)
@@ -98,6 +115,14 @@ const Customers = () => {
     updatePriceMutation.mutate({
       userId: priceData.consumerId,
       cylinderPrices: priceData.prices,
+    })
+  }
+
+  const handleCreditSubmit = (e) => {
+    e.preventDefault()
+    updateMaxCreditMutation.mutate({
+      userId: creditData.consumerId,
+      maxCredit: creditData.maxCredit,
     })
   }
 
@@ -373,6 +398,92 @@ const Customers = () => {
             </div>
           </div>
         </div>
+
+
+        <div className="animate-fade-in-up delay-200">
+          <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+            {/* Price Form Header */}
+            <div className="bg-gradient-to-r from-orange-500 via-amber-500 to-yellow-500 p-6">
+              <div className="flex items-center space-x-3">
+                <div className="p-3 bg-white/20 rounded-xl backdrop-blur-sm">
+                  <Pencil className="h-6 w-6 text-white" />
+                </div>
+                <div>
+                  <h2 className="text-xl font-bold text-white">Update Max Credit</h2>
+                  <p className="text-orange-100">Manage customer-specific max credit</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-8">
+              {/* Price Status Messages */}
+              {updateMaxCreditMutation.isError && (
+                <div className="bg-red-50 dark:bg-red-900/20 border-l-4 border-red-400 dark:border-red-600 text-red-700 dark:text-red-300 p-4 rounded-lg mb-6">
+                  <p className="text-sm font-medium">Error updating credit. Please try again.</p>
+                </div>
+              )}
+
+              {updateMaxCreditMutation.isSuccess && (
+                <div className="bg-green-50 dark:bg-green-900/20 border-l-4 border-green-400 dark:border-green-600 text-green-700 dark:text-green-300 p-4 rounded-lg mb-6">
+                  <p className="text-sm font-medium">Max Credit updated successfully!</p>
+                </div>
+              )}
+
+              <form onSubmit={handleCreditSubmit} className="space-y-6">
+                {/* Horizontal Input Line */}
+                <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 items-end">
+                  {/* Customer Selection */}
+                  <div className="group">
+                    <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                      Customer
+                    </label>
+                    <select
+                      name="consumerId"
+                      value={creditData.consumerId}
+                      onChange={(e) => setCreditData((prev) => ({ ...prev, consumerId: e.target.value }))}
+                      className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 text-sm text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 transition-all duration-300 hover:border-orange-300 dark:hover:border-orange-600"
+                      required
+                    >
+                      <option value="">Select Customer</option>
+                      {users?.map((user) => (
+                        <option key={user._id} value={user._id}>
+                          {user.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Credit Input */}
+                  <div className="group">
+                    <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">Price</label>
+                    <div className="relative">
+                      <input
+                        type="number"
+                        value={creditData.maxCredit}
+                        onChange={(e) => setCreditData((prev) => ({ ...prev, maxCredit: e.target.value }))}
+                        className="w-full px-4 py-3 pr-12 border border-gray-300 dark:border-gray-600 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 text-sm text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 transition-all duration-300"
+                        placeholder="Enter Credit"
+                      />
+                      <div className="absolute inset-y-0 right-0 flex items-center pr-4 pointer-events-none">
+                        <CoinsIcon className="h-4 w-4 text-gray-500 dark:text-gray-400" />
+                      </div>
+                    </div>
+                  </div>
+                {/* Update Button */}
+                  <button
+                    type="submit"
+                    disabled={updatePriceMutation.isPending}
+                    className="px-8 py-4 bg-gradient-to-r from-orange-600 via-amber-600 to-yellow-600 hover:from-orange-700 hover:via-amber-700 hover:to-yellow-700 text-white rounded-xl shadow-lg hover:shadow-2xl font-semibold transform hover:scale-105 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {updateMaxCreditMutation.isPending ? "Updating..." : "Update Credit"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+
+
 
         {/* Enhanced Customers List */}
         <div className="animate-fade-in-up delay-300">

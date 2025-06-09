@@ -1,6 +1,6 @@
-"use client";
+"use client"
 
-import { useState, useEffect } from "react";
+import { useState, useEffect } from "react"
 import {
   View,
   Text,
@@ -13,25 +13,25 @@ import {
   Modal,
   Dimensions,
   Platform,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
-import { getOrderDetails, updateOrderStatus, queryKeys } from "../api/services";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { AnimatedCard, PulseAnimation } from "../components/AnimatedCard";
-import { useNotification } from "../components/NotificationManager";
+} from "react-native"
+import { SafeAreaView } from "react-native-safe-area-context"
+import { Ionicons } from "@expo/vector-icons"
+import { getOrderDetails, updateOrderStatus, queryKeys } from "../api/services"
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
+import { AnimatedCard, PulseAnimation } from "../components/AnimatedCard"
+import { useNotification } from "../components/NotificationManager"
 
-const { width, height } = Dimensions.get("window");
+const { width, height } = Dimensions.get("window")
 
 const SingleOrderScreen = ({ route, navigation }) => {
-  const { orderId } = route.params;
-  const queryClient = useQueryClient();
-  const notification = useNotification();
-  const [paymentMethod, setPaymentMethod] = useState("cash");
-  const [amountCollected, setAmountCollected] = useState("");
-  const [receiptNumber, setReceiptNumber] = useState("");
-  const [cylinderQuantities, setCylinderQuantities] = useState({});
-  const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const { orderId } = route.params
+  const queryClient = useQueryClient()
+  const notification = useNotification()
+  const [paymentMethod, setPaymentMethod] = useState("cash")
+  const [amountCollected, setAmountCollected] = useState("")
+  const [receiptNumber, setReceiptNumber] = useState("")
+  const [cylinderQuantities, setCylinderQuantities] = useState({})
+  const [showConfirmModal, setShowConfirmModal] = useState(false)
 
   const {
     data: order,
@@ -43,86 +43,73 @@ const SingleOrderScreen = ({ route, navigation }) => {
     queryKey: queryKeys.orderDetails(orderId),
     queryFn: () => getOrderDetails(orderId),
     onError: (error) => {
-      notification.error("Order Error", "Failed to load order details");
+      notification.error("Order Error", "Failed to load order details")
     },
-  });
+  })
 
   useEffect(() => {
     if (order?.quantity) {
-      setCylinderQuantities({ ...order.quantity });
+      setCylinderQuantities({ ...order.quantity })
     }
-  }, [order]);
+  }, [order])
 
   const updateStatusMutation = useMutation({
     mutationFn: updateOrderStatus,
     onSuccess: (data, variables) => {
-      queryClient.invalidateQueries({ queryKey: ["orderDetails", orderId] });
-      queryClient.invalidateQueries({ queryKey: [queryKeys.orders] });
-      queryClient.invalidateQueries({ queryKey: [queryKeys.dashboard] });
+      queryClient.invalidateQueries({ queryKey: ["orderDetails", orderId] })
+      queryClient.invalidateQueries({ queryKey: [queryKeys.orders] })
+      queryClient.invalidateQueries({ queryKey: [queryKeys.dashboard] })
 
-      notification.success(
-        "Status Updated",
-        `Order status updated to ${variables.status}`
-      );
+      notification.success("Status Updated", `Order status updated to ${variables.status}`)
     },
     onError: (error) => {
-      notification.error("Update Failed", "Failed to update order status");
+      notification.error("Update Failed", "Failed to update order status")
     },
-  });
+  })
 
   const handleCallCustomer = () => {
     if (order?.consumer?.phone) {
-      Linking.openURL(`tel:${order.consumer.phone}`);
-      notification.info("Calling", "Opening phone app...");
+      Linking.openURL(`tel:${order.consumer.phone}`)
+      notification.info("Calling", "Opening phone app...")
     } else {
-      notification.error("No Phone", "Phone number not available");
+      notification.error("No Phone", "Phone number not available")
     }
-  };
+  }
 
   const handleOpenMaps = () => {
     if (order?.consumer?.address) {
-      const mapUrl = `https://maps.google.com/?q=${encodeURIComponent(
-        order.consumer.address
-      )}`;
-      Linking.openURL(mapUrl);
-      notification.info("Navigation", "Opening maps...");
+      const mapUrl = `https://maps.google.com/?q=${encodeURIComponent(order.consumer.address)}`
+      Linking.openURL(mapUrl)
+      notification.info("Navigation", "Opening maps...")
     } else {
-      notification.error("No Address", "Address not available");
+      notification.error("No Address", "Address not available")
     }
-  };
+  }
 
   const handleCylinderQuantityChange = (category, value) => {
     setCylinderQuantities((prev) => ({
       ...prev,
       [category]: value ? Number.parseInt(value) : "",
-    }));
-  };
+    }))
+  }
 
   const handleUpdateDelivery = async () => {
-    const hasEmptyValues = Object.values(cylinderQuantities).some(
-      (val) => val === ""
-    );
+    const hasEmptyValues = Object.values(cylinderQuantities).some((val) => val === "")
     if (hasEmptyValues) {
-      notification.warning(
-        "Incomplete Data",
-        "Please enter all cylinder quantities"
-      );
-      return;
+      notification.warning("Incomplete Data", "Please enter all cylinder quantities")
+      return
     }
 
-    let hasExcessQuantity = false;
+    let hasExcessQuantity = false
     Object.keys(cylinderQuantities).forEach((category) => {
       if (cylinderQuantities[category] > order.quantity[category]) {
-        hasExcessQuantity = true;
+        hasExcessQuantity = true
       }
-    });
+    })
 
     if (hasExcessQuantity) {
-      notification.error(
-        "Invalid Quantity",
-        "Delivered quantity cannot exceed ordered quantity"
-      );
-      return;
+      notification.error("Invalid Quantity", "Delivered quantity cannot exceed ordered quantity")
+      return
     }
 
     try {
@@ -132,27 +119,24 @@ const SingleOrderScreen = ({ route, navigation }) => {
         data: {
           deliveredQuantity: cylinderQuantities,
         },
-      });
+      })
     } catch (error) {
-      console.error("Error updating delivery:", error);
+      console.error("Error updating delivery:", error)
     }
-  };
+  }
 
   const handleConfirmDelivery = () => {
-    setShowConfirmModal(true);
-  };
+    setShowConfirmModal(true)
+  }
 
   const handleUpdateStatus = async (newStatus) => {
     try {
-      let data = {};
+      let data = {}
 
       if (newStatus === "delivered") {
         if (!amountCollected) {
-          notification.warning(
-            "Missing Amount",
-            "Please enter the amount collected"
-          );
-          return;
+          notification.warning("Missing Amount", "Please enter the amount collected")
+          return
         }
 
         data = {
@@ -160,37 +144,38 @@ const SingleOrderScreen = ({ route, navigation }) => {
           amountCollected: Number.parseFloat(amountCollected),
           receiptNumber,
           deliveredQuantity: cylinderQuantities,
-        };
+        }
       }
 
+      // console.log(data)
       updateStatusMutation.mutate({
         orderId,
         status: newStatus,
         data,
-      });
+      })
 
-      setShowConfirmModal(false);
+      setShowConfirmModal(false)
     } catch (error) {
-      console.error("Error updating order status:", error);
+      console.error("Error updating order status:", error)
     }
-  };
+  }
 
   const getStatusColor = (status) => {
     switch (status) {
       case "assigned":
-        return "#f59e0b";
+        return "#f59e0b"
       case "in-transit":
-        return "#3b82f6";
+        return "#3b82f6"
       case "pickedup":
-        return "#8b5cf6";
+        return "#8b5cf6"
       case "partial-delivery":
-        return "#f97316";
+        return "#f97316"
       case "delivered":
-        return "#22c55e";
+        return "#22c55e"
       default:
-        return "#6b7280";
+        return "#6b7280"
     }
-  };
+  }
 
   if (isLoading) {
     return (
@@ -206,7 +191,7 @@ const SingleOrderScreen = ({ route, navigation }) => {
           </View>
         </PulseAnimation>
       </View>
-    );
+    )
   }
 
   if (isError) {
@@ -221,21 +206,19 @@ const SingleOrderScreen = ({ route, navigation }) => {
             <Ionicons name="alert-circle-outline" size={50} color="#ef4444" />
           </View>
           <Text style={styles.errorTitle}>Error Loading Order</Text>
-          <Text style={styles.errorText}>
-            {error?.message || "Failed to load order details."}
-          </Text>
+          <Text style={styles.errorText}>{error?.message || "Failed to load order details."}</Text>
           <TouchableOpacity
             style={styles.retryButton}
             onPress={() => {
-              refetch();
-              notification.info("Retrying", "Loading order details...");
+              refetch()
+              notification.info("Retrying", "Loading order details...")
             }}
           >
             <Text style={styles.retryButtonText}>Try Again</Text>
           </TouchableOpacity>
         </AnimatedCard>
       </View>
-    );
+    )
   }
 
   return (
@@ -247,34 +230,19 @@ const SingleOrderScreen = ({ route, navigation }) => {
         <View style={[styles.floatingShape, styles.shape4]} />
       </View>
 
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Order Header */}
         <AnimatedCard delay={0} style={styles.orderHeader}>
           <View style={styles.headerCard}>
             <View style={styles.orderIdContainer}>
               <Text style={styles.orderId}>Order #{order._id.slice(-6)}</Text>
-              <View
-                style={[
-                  styles.statusBadge,
-                  { backgroundColor: getStatusColor(order.status) + "20" },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.statusText,
-                    { color: getStatusColor(order.status) },
-                  ]}
-                >
+              <View style={[styles.statusBadge, { backgroundColor: getStatusColor(order.status) + "20" }]}>
+                <Text style={[styles.statusText, { color: getStatusColor(order.status) }]}>
                   {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
                 </Text>
               </View>
             </View>
-            <Text style={styles.orderDate}>
-              {new Date(order.createdAt).toLocaleDateString()}
-            </Text>
+            <Text style={styles.orderDate}>{new Date(order.createdAt).toLocaleDateString()}</Text>
           </View>
         </AnimatedCard>
 
@@ -286,19 +254,20 @@ const SingleOrderScreen = ({ route, navigation }) => {
               <PulseAnimation>
                 <View style={styles.customerAvatar}>
                   <Text style={styles.customerAvatarText}>
-                    {order.consumer?.name
-                      ? order.consumer.name.charAt(0).toUpperCase()
-                      : "C"}
+                    {order.consumer?.name ? order.consumer.name.charAt(0).toUpperCase() : "C"}
                   </Text>
                 </View>
               </PulseAnimation>
               <View style={styles.customerDetails}>
-                <Text style={styles.customerName}>
-                  {order.consumer?.name || "Unknown Customer"}
-                </Text>
-                <Text style={styles.customerId}>
-                  Customer ID: {order.consumer?._id.slice(-6) || "N/A"}
-                </Text>
+                <Text style={styles.customerName}>{order.consumer?.name || "Unknown Customer"}</Text>
+                <Text style={styles.customerId}>Customer ID: {order.consumer?._id.slice(-6) || "N/A"}</Text>
+                {order.consumer?.credit && (
+                  <View style={styles.creditBadge}>
+                    <Text style={styles.creditBadgeText}>
+                      Credit: {order.consumer.credit.current}/{order.consumer.credit.max} cylinder
+                    </Text>
+                  </View>
+                )}
               </View>
               <TouchableOpacity
                 style={styles.contactButton}
@@ -311,26 +280,19 @@ const SingleOrderScreen = ({ route, navigation }) => {
             </View>
 
             <View style={styles.contactActions}>
-              <TouchableOpacity
-                style={styles.contactButton}
-                onPress={handleCallCustomer}
-              >
+              <TouchableOpacity style={styles.contactButton} onPress={handleCallCustomer}>
                 <View style={styles.contactButtonGradient}>
                   <Ionicons name="call-outline" size={20} color="#fff" />
                   <Text style={styles.contactButtonText}>Call</Text>
                 </View>
               </TouchableOpacity>
 
-              <TouchableOpacity
-                style={styles.contactButton}
-                onPress={handleOpenMaps}
-              >
+              <TouchableOpacity style={styles.contactButton} onPress={handleOpenMaps}>
                 <View style={styles.contactButtonGradient}>
                   <Ionicons name="navigate-outline" size={20} color="#fff" />
                   <Text style={styles.contactButtonText}>Navigate</Text>
                 </View>
               </TouchableOpacity>
-
             </View>
           </View>
         </AnimatedCard>
@@ -345,9 +307,7 @@ const SingleOrderScreen = ({ route, navigation }) => {
               </View>
               <View style={styles.detailContent}>
                 <Text style={styles.detailLabel}>Delivery Address</Text>
-                <Text style={styles.detailText}>
-                  {order?.consumer?.address || "No address provided"}
-                </Text>
+                <Text style={styles.detailText}>{order?.consumer?.address || "No address provided"}</Text>
               </View>
             </View>
 
@@ -373,8 +333,7 @@ const SingleOrderScreen = ({ route, navigation }) => {
                 <Text style={styles.detailLabel}>Delivered Cylinders</Text>
                 {Object.keys(order.quantity).map((cylinder) => (
                   <Text key={cylinder} style={styles.detailText}>
-                    {cylinder}Kgs:{" "}
-                    {order.originQuantity[cylinder] - order.quantity[cylinder]}
+                    {cylinder}Kgs: {order.originQuantity[cylinder] - order.quantity[cylinder]}
                   </Text>
                 ))}
               </View>
@@ -383,22 +342,15 @@ const SingleOrderScreen = ({ route, navigation }) => {
         </AnimatedCard>
 
         {/* Cylinder Quantity Form */}
-        {(order.status.toLowerCase() === "pickedup" ||
-          order.status.toLowerCase() === "partial-delivery") && (
+        {(order.status.toLowerCase() === "pickedup" || order.status.toLowerCase() === "partial-delivery") && (
           <AnimatedCard delay={300} style={styles.sectionContainer}>
             <Text style={styles.sectionTitle}>Delivered Cylinders</Text>
             <View style={styles.cylinderCard}>
-              <Text style={styles.cylinderFormSubtitle}>
-                Confirm the actual quantity of cylinders delivered
-              </Text>
+              <Text style={styles.cylinderFormSubtitle}>Confirm the actual quantity of cylinders delivered</Text>
 
               <View style={styles.cylinderGrid}>
                 {Object.keys(order.quantity).map((category, index) => (
-                  <AnimatedCard
-                    key={category}
-                    delay={400 + index * 50}
-                    style={styles.cylinderItem}
-                  >
+                  <AnimatedCard key={category} delay={400 + index * 50} style={styles.cylinderItem}>
                     <View style={styles.cylinderLabelContainer}>
                       <View style={styles.cylinderIcon}>
                         <Ionicons name="cube" size={18} color="#fff" />
@@ -409,15 +361,12 @@ const SingleOrderScreen = ({ route, navigation }) => {
                       style={styles.cylinderInput}
                       value={cylinderQuantities[category]?.toString() || ""}
                       onChangeText={(value) => {
-                        const numericValue = Number.parseInt(value, 10);
+                        const numericValue = Number.parseInt(value, 10)
 
-                        if (
-                          !isNaN(numericValue) &&
-                          numericValue <= order.quantity[category]
-                        ) {
-                          handleCylinderQuantityChange(category, value);
+                        if (!isNaN(numericValue) && numericValue <= order.quantity[category]) {
+                          handleCylinderQuantityChange(category, value)
                         } else if (value === "") {
-                          handleCylinderQuantityChange(category, "");
+                          handleCylinderQuantityChange(category, "")
                         }
                       }}
                       keyboardType="numeric"
@@ -438,9 +387,7 @@ const SingleOrderScreen = ({ route, navigation }) => {
                       <ActivityIndicator color="#fff" size="small" />
                     ) : (
                       <>
-                        <Text style={styles.updateButtonText}>
-                          Update Partial Delivery
-                        </Text>
+                        <Text style={styles.updateButtonText}>Update Partial Delivery</Text>
                         <Ionicons name="arrow-forward" size={18} color="#fff" />
                       </>
                     )}
@@ -452,8 +399,7 @@ const SingleOrderScreen = ({ route, navigation }) => {
         )}
 
         {/* Payment Form */}
-        {(order.status === "partial-delivery" ||
-          order.status === "delivered") && (
+        {(order.status === "partial-delivery" || order.status === "delivered") && (
           <AnimatedCard delay={400} style={styles.sectionContainer}>
             <Text style={styles.sectionTitle}>Payment Information</Text>
             <View style={styles.paymentCard}>
@@ -461,61 +407,60 @@ const SingleOrderScreen = ({ route, navigation }) => {
                 <Text style={styles.paymentLabel}>Payment Method</Text>
                 <View style={styles.paymentOptions}>
                   <TouchableOpacity
-                    style={[
-                      styles.paymentOption,
-                      paymentMethod === "cash" && styles.paymentOptionActive,
-                    ]}
+                    style={[styles.paymentOption, paymentMethod === "cash" && styles.paymentOptionActive]}
                     onPress={() => setPaymentMethod("cash")}
                   >
                     <Text
-                      style={[
-                        styles.paymentOptionText,
-                        paymentMethod === "cash" &&
-                          styles.paymentOptionTextActive,
-                      ]}
+                      style={[styles.paymentOptionText, paymentMethod === "cash" && styles.paymentOptionTextActive]}
                     >
                       Cash
                     </Text>
                   </TouchableOpacity>
 
                   <TouchableOpacity
-                    style={[
-                      styles.paymentOption,
-                      paymentMethod === "upi" && styles.paymentOptionActive,
-                    ]}
+                    style={[styles.paymentOption, paymentMethod === "upi" && styles.paymentOptionActive]}
                     onPress={() => setPaymentMethod("upi")}
                   >
-                    <Text
-                      style={[
-                        styles.paymentOptionText,
-                        paymentMethod === "upi" &&
-                          styles.paymentOptionTextActive,
-                      ]}
-                    >
+                    <Text style={[styles.paymentOptionText, paymentMethod === "upi" && styles.paymentOptionTextActive]}>
                       UPI
                     </Text>
                   </TouchableOpacity>
 
                   <TouchableOpacity
-                    style={[
-                      styles.paymentOption,
-                      paymentMethod === "card" && styles.paymentOptionActive,
-                    ]}
-                    onPress={() => setPaymentMethod("card")}
+                    style={[styles.paymentOption, paymentMethod === "credit" && styles.paymentOptionActive]}
+                    onPress={() => setPaymentMethod("credit")}
                   >
                     <Text
-                      style={[
-                        styles.paymentOptionText,
-                        paymentMethod === "card" &&
-                          styles.paymentOptionTextActive,
-                      ]}
+                      style={[styles.paymentOptionText, paymentMethod === "credit" && styles.paymentOptionTextActive]}
                     >
-                      Card
+                      Credit
                     </Text>
                   </TouchableOpacity>
                 </View>
               </View>
+              {paymentMethod === "credit" && (
+                <View style={styles.inputContainer}>
+                  <Text style={styles.inputLabel}>Amount Collected</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder={`Enter up to ${order.consumer.credit.max} cylinders`}
+                    value={amountCollected}
+                    maxLength={6}
+                    keyboardType="numeric"
+                    onChangeText={(text) => {
+                      const numericValue = parseFloat(text);
+                      if (!isNaN(numericValue) && numericValue > (order.consumer.credit.max - order.consumer.credit.current)) {
+                        setAmountCollected((order.consumer.credit.max - order.consumer.credit.current).toString());
+                      } else {
+                        setAmountCollected(text);
+                      }
+                    }}
+                  />
+                </View>
+              )}
 
+              {paymentMethod !== "credit" && (
+                
               <View style={styles.inputContainer}>
                 <Text style={styles.inputLabel}>Amount Collected</Text>
                 <TextInput
@@ -526,6 +471,7 @@ const SingleOrderScreen = ({ route, navigation }) => {
                   keyboardType="numeric"
                 />
               </View>
+              )}
 
               <View style={styles.inputContainer}>
                 <Text style={styles.inputLabel}>Receipt Number (Optional)</Text>
@@ -553,12 +499,7 @@ const SingleOrderScreen = ({ route, navigation }) => {
                   <ActivityIndicator color="#fff" size="small" />
                 ) : (
                   <>
-                    <Ionicons
-                      name="bicycle-outline"
-                      size={20}
-                      color="#fff"
-                      style={styles.actionIcon}
-                    />
+                    <Ionicons name="bicycle-outline" size={20} color="#fff" style={styles.actionIcon} />
                     <Text style={styles.actionButtonText}>Start Delivery</Text>
                   </>
                 )}
@@ -577,15 +518,8 @@ const SingleOrderScreen = ({ route, navigation }) => {
                   <ActivityIndicator color="#fff" size="small" />
                 ) : (
                   <>
-                    <Ionicons
-                      name="cube-outline"
-                      size={20}
-                      color="#fff"
-                      style={styles.actionIcon}
-                    />
-                    <Text style={styles.actionButtonText}>
-                      Mark as Picked Up
-                    </Text>
+                    <Ionicons name="cube-outline" size={20} color="#fff" style={styles.actionIcon} />
+                    <Text style={styles.actionButtonText}>Mark as Picked Up</Text>
                   </>
                 )}
               </View>
@@ -603,15 +537,8 @@ const SingleOrderScreen = ({ route, navigation }) => {
                   <ActivityIndicator color="#fff" size="small" />
                 ) : (
                   <>
-                    <Ionicons
-                      name="checkmark-circle-outline"
-                      size={20}
-                      color="#fff"
-                      style={styles.actionIcon}
-                    />
-                    <Text style={styles.actionButtonText}>
-                      Complete Delivery
-                    </Text>
+                    <Ionicons name="checkmark-circle-outline" size={20} color="#fff" style={styles.actionIcon} />
+                    <Text style={styles.actionButtonText}>Complete Delivery</Text>
                   </>
                 )}
               </View>
@@ -648,37 +575,28 @@ const SingleOrderScreen = ({ route, navigation }) => {
             </View>
 
             <View style={styles.modalBody}>
-              <Text style={styles.modalSubtitle}>
-                Please verify the following details:
-              </Text>
+              <Text style={styles.modalSubtitle}>Please verify the following details:</Text>
 
               <View style={styles.modalSection}>
-                <Text style={styles.modalSectionTitle}>
-                  Cylinder Quantities:
-                </Text>
-                {Object.entries(order?.originQuantity).map(
-                  ([category, quantity]) => (
-                    <View key={category} style={styles.modalItem}>
-                      <Text style={styles.modalItemLabel}>{category}kg:</Text>
-                      <Text style={styles.modalItemValue}>
-                        {quantity - order?.quantity[category]}
-                      </Text>
-                    </View>
-                  )
-                )}
+                <Text style={styles.modalSectionTitle}>Cylinder Quantities:</Text>
+                {Object.entries(order?.originQuantity).map(([category, quantity]) => (
+                  <View key={category} style={styles.modalItem}>
+                    <Text style={styles.modalItemLabel}>{category}kg:</Text>
+                    <Text style={styles.modalItemValue}>{quantity - order?.quantity[category]}</Text>
+                  </View>
+                ))}
               </View>
 
               <View style={styles.modalSection}>
                 <Text style={styles.modalSectionTitle}>Payment Details:</Text>
                 <View style={styles.modalItem}>
                   <Text style={styles.modalItemLabel}>Method:</Text>
-                  <Text style={styles.modalItemValue}>
-                    {paymentMethod.toUpperCase()}
-                  </Text>
+                  <Text style={styles.modalItemValue}>{paymentMethod.toUpperCase()}</Text>
                 </View>
                 <View style={styles.modalItem}>
                   <Text style={styles.modalItemLabel}>Amount:</Text>
-                  <Text style={styles.modalItemValue}>₹{amountCollected}</Text>
+                  {paymentMethod !== "credit" && <Text style={styles.modalItemValue}>₹{amountCollected}</Text>}
+                  {paymentMethod === "credit" && <Text style={styles.modalItemValue}>{amountCollected} cylinders</Text>}
                 </View>
                 {receiptNumber && (
                   <View style={styles.modalItem}>
@@ -690,16 +608,10 @@ const SingleOrderScreen = ({ route, navigation }) => {
             </View>
 
             <View style={styles.modalFooter}>
-              <TouchableOpacity
-                style={styles.modalSecondaryButton}
-                onPress={() => setShowConfirmModal(false)}
-              >
+              <TouchableOpacity style={styles.modalSecondaryButton} onPress={() => setShowConfirmModal(false)}>
                 <Text style={styles.modalSecondaryButtonText}>Edit</Text>
               </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.modalPrimaryButton}
-                onPress={() => handleUpdateStatus("delivered")}
-              >
+              <TouchableOpacity style={styles.modalPrimaryButton} onPress={() => handleUpdateStatus("delivered")}>
                 <Text style={styles.modalPrimaryButtonText}>Confirm</Text>
               </TouchableOpacity>
             </View>
@@ -707,8 +619,8 @@ const SingleOrderScreen = ({ route, navigation }) => {
         </View>
       </Modal>
     </SafeAreaView>
-  );
-};
+  )
+}
 
 const styles = StyleSheet.create({
   container: {
@@ -1346,6 +1258,21 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: "#fff",
   },
-});
+  creditBadge: {
+    marginTop: 4,
+    backgroundColor: "#f0f9ff",
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 12,
+    alignSelf: "flex-start",
+    borderWidth: 1,
+    borderColor: "#bae6fd",
+  },
+  creditBadgeText: {
+    fontSize: 12,
+    color: "#0284c7",
+    fontWeight: "500",
+  },
+})
 
-export default SingleOrderScreen;
+export default SingleOrderScreen

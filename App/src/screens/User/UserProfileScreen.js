@@ -22,10 +22,7 @@ const UserProfileScreen = () => {
   })
 
   const handleLogout = () => {
-    Alert.alert(translations.logoutConfirm, translations.logoutMessage, [
-      { text: translations.cancel, style: "cancel" },
-      { text: translations.logout, onPress: logout, style: "destructive" },
-    ])
+    logout()
   }
 
   const toggleLanguage = () => {

@@ -46,6 +46,12 @@ export const assignDeliveryAgent = (data) =>
 export const updateCylinderPrice = ({userId, cylinderPrices}) =>
   api.put("/admin/update-cylinder-prices", { userId, cylinderPrices }).then((res) => res.data);
 
+export const updateMaxCredit = ({userId, maxCredit}) =>
+  api.put("/admin/update-max-credit", { userId, maxCredit }).then((res) => res.data);
+
+export const updateResetCredit = ({userId, resetCredit}) =>
+  api.put("/admin/update-reset-credit", { userId, resetCredit }).then((res) => res.data);
+
 // Reports API
 export const getDeliveryReport = () =>
   api.get("/admin/reports/delivery").then((res) => res.data);

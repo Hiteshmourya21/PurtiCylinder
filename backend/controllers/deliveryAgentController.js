@@ -124,97 +124,139 @@ exports.getAssignedOrders = async (req, res) => {
 // Update Order Status
 exports.updateOrderStatus = async (req, res) => {
   try {
-    const { orderId } = req.params;
-    const { status, data } = req.body;
-    const userId = req.user._id;
+    const { orderId } = req.params
+    const { status, data } = req.body
+    const userId = req.user._id
 
-    const validStatuses = ["pickedup", "in-transit", "delivered", "partial-delivery"];
+    const validStatuses = ["pickedup", "in-transit", "delivered", "partial-delivery"]
     if (!validStatuses.includes(status)) {
-      return res.status(400).json({ message: "Invalid status update" });
+      return res.status(400).json({ message: "Invalid status update" })
     }
 
-    const order = await Order.findById(orderId);
+    const order = await Order.findById(orderId)
     if (!order || order.deliveryAgent.toString() !== userId.toString()) {
-      return res.status(404).json({ message: "Order not found or unauthorized" });
+      return res.status(404).json({ message: "Order not found or unauthorized" })
     }
 
-    const deliveryAgent = await User.findById(userId);
+    const deliveryAgent = await User.findById(userId)
     if (!deliveryAgent) {
-      return res.status(404).json({ message: "Delivery agent not found" });
+      return res.status(404).json({ message: "Delivery agent not found" })
     }
 
-    const customer = await User.findById(order.consumer);
+    const customer = await User.findById(order.consumer)
     if (!customer) {
-      return res.status(404).json({ message: "Customer not found" });
+      return res.status(404).json({ message: "Customer not found" })
     }
 
     if (status === "partial-delivery") {
-      const { deliveredQuantity } = data || {};
+      const { deliveredQuantity } = data || {}
 
       if (!deliveredQuantity) {
-        return res.status(400).json({ message: "Delivered quantity required" });
+        return res.status(400).json({ message: "Delivered quantity required" })
       }
 
       // Check inventory
       for (const [category, quantity] of Object.entries(deliveredQuantity)) {
-        const agentStock = deliveryAgent.inventory.filled.get(category) || 0;
+        const agentStock = deliveryAgent.inventory.filled.get(category) || 0
         if (quantity > agentStock) {
           return res.status(400).json({
             message: `Insufficient ${category} cylinders in inventory. Available: ${agentStock}, Trying to deliver: ${quantity}`,
-          });
+          })
         }
       }
 
       // Update order quantities
       for (const [category, quantity] of Object.entries(deliveredQuantity)) {
         if (order.quantity.has(category)) {
-          const currentQty = order.quantity.get(category);
-          order.quantity.set(category, Math.max(0, currentQty - quantity));
+          const currentQty = order.quantity.get(category)
+          order.quantity.set(category, Math.max(0, currentQty - quantity))
         }
       }
-      order.markModified("quantity");
+      order.markModified("quantity")
 
       // Update delivery agent inventory
       for (const [category, quantity] of Object.entries(deliveredQuantity)) {
         if (deliveryAgent.inventory.filled.has(category)) {
-          deliveryAgent.inventory.filled.set(
-            category,
-            deliveryAgent.inventory.filled.get(category) - quantity
-          );
+          deliveryAgent.inventory.filled.set(category, deliveryAgent.inventory.filled.get(category) - quantity)
         }
       }
-      deliveryAgent.markModified("inventory.filled");
+      deliveryAgent.markModified("inventory.filled")
 
       // Update customer inventory
       for (const [category, quantity] of Object.entries(deliveredQuantity)) {
         if (customer.inventory.filled.has(category)) {
-          customer.inventory.filled.set(
-            category,
-            customer.inventory.filled.get(category) + quantity
-          );
+          customer.inventory.filled.set(category, customer.inventory.filled.get(category) + quantity)
         }
       }
-      customer.markModified("inventory.filled");
+      customer.markModified("inventory.filled")
 
       // Set order status
-      order.status = "partial-delivery";
-    } 
+      order.status = "partial-delivery"
+    } else if (status === "delivered") {
+      const { paymentMethod, amountCollected, receiptNumber } = data || {}
 
-    else if (status === "delivered") {
-      const { paymentMethod, amountCollected, receiptNumber } = data || {};
-
-      if (!paymentMethod || typeof amountCollected !== "number") {
-        return res.status(400).json({ message: "Payment method and amount collected required" });
+      if (!paymentMethod) {
+        return res.status(400).json({ message: "Payment method required" })
       }
 
-      // Set payment details
-      order.paymentStatus = "paid";
-      order.payment = {
-        method: paymentMethod,
-        amount: amountCollected,
-        receiptNumber: receiptNumber || "",
-      };
-      order.status = "delivered";
+      // Handle different payment methods
+      if (paymentMethod === "credit") {
+        // Check if customer has sufficient credit
+        if (
+          !customer.credit ||
+          typeof customer.credit.current !== "number" ||
+          typeof customer.credit.max !== "number"
+        ) {
+          return res.status(400).json({ message: "Customer credit information not available" })
+        }
+
+      
+          // Calculate actual delivered cylinder count
+          let totalCylindersDelivered = 0;
+
+          for (const [category, originalQty] of Object.entries(order.originQuantity)) {
+            const remainingQty = order.quantity[category] || 0;
+            const deliveredQty = originalQty - remainingQty;
+            totalCylindersDelivered += deliveredQty;
+          }
+
+        // Check if customer has enough credit
+        if (amountCollected <= 0 || amountCollected > customer.credit.max - customer.credit.current || amountCollected < totalCylindersDelivered) {
+          return res.status(400).json({
+            message: "Insufficient credit limit",
+            currentCredit: customer.credit.max - customer.credit.current,
+            maxCredit: customer.credit.max,
+            deliveredCylinders: totalCylindersDelivered,
+          })
+        }
+
+        // Update customer credit
+        customer.credit.current += amountCollected
+        customer.markModified("credit")
+
+        // Set payment details
+        order.paymentStatus = "paid"
+        order.payment = {
+          method: "credit",
+          amount: amountCollected,
+          receiptNumber: receiptNumber || "",
+        }
+      } else {
+        // Cash, UPI, or card payment
+        if (typeof amountCollected !== "number") {
+          return res.status(400).json({ message: "Amount collected required" })
+        }
+
+        // Set payment details
+        order.paymentStatus = "paid"
+        order.payment = {
+          method: paymentMethod,
+          amount: amountCollected,
+          receiptNumber: receiptNumber || "",
+        }
+      }
+
+      order.status = "delivered"
 
       // Calculate actual delivered quantity
       const actualDeliveredQuantity = {};
@@ -224,36 +266,34 @@ exports.updateOrderStatus = async (req, res) => {
         actualDeliveredQuantity[category] = originalQty - remainingQty;
       }
 
+
       // Create Cylinder Transaction
       const newTransaction = await CylinderTransactionModel.create({
         type: "drop",
         from: deliveryAgent._id,
         to: customer._id,
         agency: order.agency,
-        cylinders:actualDeliveredQuantity ,
-      });
+        cylinders: actualDeliveredQuantity,
+      })
 
       if (!newTransaction) {
-        return res.status(500).json({ message: "Error creating cylinder transaction" });
+        return res.status(500).json({ message: "Error creating cylinder transaction" })
       }
-    } 
-    
-    else {
+    } else {
       // For pickedup, in-transit
-      order.status = status;
+      order.status = status
     }
 
-    await deliveryAgent.save();
-    await customer.save();
-    await order.save();
+    await deliveryAgent.save()
+    await customer.save()
+    await order.save()
 
-    res.json({ message: "Order updated", order });
+    res.json({ message: "Order updated", order })
   } catch (error) {
-    console.error("Order status update error:", error);
-    res.status(500).json({ message: "Server error" });
+    console.error("Order status update error:", error)
+    res.status(500).json({ message: "Server error" })
   }
-};
-
+}
 
 
 // Get Delivery History
@@ -397,7 +437,7 @@ exports.getOrderDetails = async (req,res) => {
     const {orderId} = req.params
 
     const order = await Order.findById(orderId)
-      .populate("consumer", "name address phone")
+      .populate("consumer", "name address phone credit")
       .populate("agency", "name");
 
     if(!order) {

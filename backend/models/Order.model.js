@@ -19,7 +19,7 @@ const orderSchema = new mongoose.Schema({
   payment:{
     method: {
       type: String,
-      enum: ["cash", "upi"],
+      enum: ["cash", "upi","credit"],
       default: "cash",
     },
     amount: Number,

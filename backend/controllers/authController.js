@@ -182,7 +182,8 @@ const login = async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
-        cylinderPrices: user.cylinderPrices
+        cylinderPrices: user.cylinderPrices,
+        credit: user.credit
       } 
     });
   } catch (error) {
