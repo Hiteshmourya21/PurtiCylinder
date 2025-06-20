@@ -22,7 +22,24 @@ dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// app.use(cors());
+app.use(cors({
+  origin: (origin, callback) => {
+    const allowedOrigins = [
+      "https://purti.mallyatra.com",         // Web app
+      "exp://127.0.0.1:19000",               // Expo Go
+      "http://localhost:19006",              // Expo web
+      "http://192.168.1.X:19006",            // LAN IP (Expo client on device)
+      undefined                              // Allow mobile apps with no Origin
+    ];
+    if (allowedOrigins.includes(origin) || !origin) {
+      callback(null, true);
+    } else {
+      callback(new Error("Not allowed by CORS"));
+    }
+  },
+  credentials: true,
+}));
+
 
 
 app.use(express.json({ limit: "5mb"})); //parse JSON request body
