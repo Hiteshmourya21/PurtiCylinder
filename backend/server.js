@@ -12,11 +12,12 @@ const customerRoutes = require("./routes/customer.Routes");
 const userRoutes = require("./routes/user.Routes");
 const analyticsRoutes = require("./routes/analytics.Routes");
 
-const { connectDB } = require("./lib/db");
-
-
+const connectDB = require("./lib/db");
 
 dotenv.config();
+
+
+
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -52,16 +53,6 @@ app.use("/api/customers", customerRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/analytics", analyticsRoutes);
 
-// app.get("/test/order", async (req, res) => {
-//   const user = await UserModel.findOne({ email: "hiteshmourya2024@gmail.com" });
-//   const newOrder =await OrderModel.create({
-//     consumer: user._id,
-//     agency: user.agency,
-//     quantity: 51
-//   })
-//   await newOrder.save();
-//   res.json(newOrder);
-// });
 
 app.listen(PORT,()=>{
     console.log(`Server running on port ${PORT}`)
