@@ -26,7 +26,7 @@ app.use(cors({
   origin: (origin, callback) => {
     const allowedOrigins = [
       "https://purti.mallyatra.com", 
-      "https://purti-cylinder-ogfc2xtbg-hiteshmourya21s-projects.vercel.app"// Web app
+      "https://purti-cylinder-ogfc2xtbg-hiteshmourya21s-projects.vercel.app",// Web app
       "exp://127.0.0.1:19000",               // Expo Go
       "http://localhost:19006",              // Expo web
       "http://192.168.1.X:19006",            // LAN IP (Expo client on device)
