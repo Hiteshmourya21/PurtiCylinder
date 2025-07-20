@@ -172,20 +172,33 @@ const getProfile = async (req, res) => {
   try {
     const user = await User.findById(req.user._id).populate("agency");
 
+    if (!user || !user.agency) {
+      return res.status(404).json({ message: "User or agency not found" });
+    }
+
+    const normalizeInventory = (inv = {}) => {
+      if (inv instanceof Map) {
+        return Object.fromEntries([...inv.entries()].map(([k, v]) => [String(k), v]));
+      }
+      return Object.fromEntries(Object.entries(inv).map(([k, v]) => [String(k), v]));
+    };
+
+    const filled = normalizeInventory(user.inventory?.filled);
+    const empty = normalizeInventory(user.inventory?.empty);
+
     const inventory = { filled: {}, empty: {} };
 
-    const types = user.agency?.cylinderTypes.map(t => String(t)) || [];
-
-    types.forEach(type => {
-      inventory.filled[type] = user.inventory?.filled?.[type] || 0;
-      inventory.empty[type] = user.inventory?.empty?.[type] || 0;
+    user.agency.cylinderTypes.forEach(type => {
+      const typeString = String(type);
+      inventory.filled[typeString] = filled[typeString] ?? 0;
+      inventory.empty[typeString] = empty[typeString] ?? 0;
     });
 
     res.json({
       name: user.name,
       email: user.email,
-      agency: user.agency?.name,
-      types: types,
+      agency: user.agency.name,
+      types: user.agency.cylinderTypes,
       price: user.cylinderPrices,
       inventory,
     });
@@ -193,6 +206,7 @@ const getProfile = async (req, res) => {
     res.status(500).json({ message: "Failed to fetch profile", error: err.message });
   }
 };
+
 
 
 module.exports = {
