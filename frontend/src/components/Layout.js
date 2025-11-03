@@ -86,12 +86,13 @@ const Layout = ({ authAdmin }) => {
 
       {/* Sidebar */}
       <div
-        className={`fixed inset-y-0 left-0 z-20 w-64 transform shadow-lg transition-transform duration-300 ease-in-out lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-20 w-64 transform shadow-lg transition-transform duration-300 ease-in-out lg:static lg:translate-x-0 flex flex-col ${
           darkMode ? "bg-[#2D3748]" : "bg-white"
         } ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}`}
       >
+        {/* Header - Fixed */}
         <div
-          className={`flex h-16 items-center justify-between px-4 border-b ${
+          className={`flex h-16 items-center justify-between px-4 border-b flex-shrink-0 ${
             darkMode ? "border-[#4A5568]" : "border-[#D1D5DB]"
           }`}
         >
@@ -111,7 +112,8 @@ const Layout = ({ authAdmin }) => {
           </button>
         </div>
         
-        <nav className="mt-6 px-2">
+        {/* Navigation - Scrollable */}
+        <nav className="flex-1 overflow-y-auto px-2 mt-6">
           {/* Dashboard - No submenu */}
           <NavLink
             to="/"
@@ -369,7 +371,6 @@ const Layout = ({ authAdmin }) => {
                       : "text-[#6B7280] hover:bg-gray-100"
                   }`}
                 >
-                  
                   Inventory Management
                 </Link>
                 <Link
@@ -397,8 +398,9 @@ const Layout = ({ authAdmin }) => {
           </div>
         </nav>
 
+        {/* Logout Button - Fixed at Bottom */}
         <div
-          className={`mt-6 px-2 border-t py-3 ${
+          className={`px-2 border-t py-3 flex-shrink-0 ${
             darkMode ? "border-[#4A5568]" : "border-[#D1D5DB]"
           }`}
         >
