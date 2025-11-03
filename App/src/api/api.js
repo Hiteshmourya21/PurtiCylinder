@@ -2,8 +2,11 @@ import axios from "axios";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const api = axios.create({
-  baseURL: "http://localhost:5000/api", // Replace with your actual API URL
+  // baseURL: "http://localhost:5000/api", // Replace with your actual API URL
   // baseURL: "http://192.168.29.154:5000/api", // Replace with your actual API URL
+  // baseURL: "https://mallyatra.com/api",
+  // baseURL: "https://purticylinder-backend.onrender.com/api",
+  baseURL: "https://purticylinder-production.up.railway.app/api",
   headers: {
     "Content-Type": "application/json",
   },

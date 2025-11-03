@@ -19,6 +19,7 @@ import { Picker } from "@react-native-picker/picker"
 import { queryKeys } from "../../api/services"
 import api from "../../api/api"
 import { useLanguage } from "../../context/LanguageContext"
+import { Svg, Path, Circle } from 'react-native-svg'
 
 const { width } = Dimensions.get("window")
 
@@ -132,20 +133,27 @@ const LineChart = ({ data, title, viewType, onViewTypeChange }) => {
 
           {/* Line path */}
           {points.length > 1 && (
-            <svg width={chartWidth} height={140} style={styles.svgContainer}>
-              <path
-                d={pathData}
-                stroke="#FF6B35"
-                strokeWidth="3"
-                fill="none"
-                strokeLinecap="round"
-                strokeLinejoin="round"
+            <Svg width={chartWidth} height={140} style={styles.svgContainer}>
+            <Path
+              d={pathData}
+              stroke="#FF6B35"
+              strokeWidth={3}
+              fill="none"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            {points.map((point, index) => (
+              <Circle
+                key={index}
+                cx={point.x}
+                cy={point.y}
+                r={5}
+                fill="#FF6B35"
+                stroke="#fff"
+                strokeWidth={3}
               />
-              {/* Data points */}
-              {points.map((point, index) => (
-                <circle key={index} cx={point.x} cy={point.y} r="5" fill="#FF6B35" stroke="#fff" strokeWidth="3" />
-              ))}
-            </svg>
+            ))}
+          </Svg>
           )}
 
           {/* Labels and values */}

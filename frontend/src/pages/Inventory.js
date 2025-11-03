@@ -101,7 +101,7 @@ const Inventory = () => {
     <div className="min-h-screen bg-gradient-to-br from-gray-50 via-blue-50 to-indigo-100 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 transition-all duration-500">
       <div className="p-6 space-y-8">
         {/* Enhanced Header */}
-        <div className="animate-fade-in-down">
+        <div className="animate-fade-in-down" id="inventory">
           <div className="flex items-center space-x-4 mb-2">
             <div className="relative">
               <div className="p-4 bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-600 rounded-2xl shadow-xl">
@@ -226,6 +226,7 @@ const Inventory = () => {
                     : "bg-gradient-to-r from-gray-500 to-gray-600"
               }`}
               onClick={() => setIsFormOpen(!isFormOpen)}
+              id="stock-management"
             >
               <div className="flex justify-between items-center">
                 <div className="flex items-center space-x-3">
@@ -415,7 +416,7 @@ const Inventory = () => {
         </div>
 
         {/* Enhanced Order History */}
-        <div className="animate-fade-in-up delay-300">
+        <div className="animate-fade-in-up delay-300" id="order-history">
           <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
             {/* History Header */}
             <div className="bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-700 dark:to-gray-800 px-8 py-6 border-b border-gray-200 dark:border-gray-700">

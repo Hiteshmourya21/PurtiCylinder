@@ -11,7 +11,9 @@
       "resizeMode": "contain",
       "backgroundColor": "#ffffff"
     },
-    "assetBundlePatterns": ["**/*"],
+    "assetBundlePatterns": [
+      "**/*"
+    ],
     "ios": {
       "supportsTablet": true,
       "runtimeVersion": {
@@ -22,6 +24,18 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
+      },
+      "package": "com.hitesh_mourya.purtiCylinder"
+    },
+    "updates": {
+      "runtimeVersion": {
+        "policy": "appVersion"
+      }
+    },
+    "owner": "hitesh_mourya",
+    "extra": {
+      "eas": {
+        "projectId": "ba3aab46-bd24-4d2a-9c03-37d39647a3a4"
       }
     }
   }

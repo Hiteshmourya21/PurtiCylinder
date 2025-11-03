@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import React, { useState } from "react"
 import {
   Modal,
   View,
@@ -179,11 +179,11 @@ const UserOrdersScreen = ({ navigation }) => {
             <>
               <View style={styles.cylinderTypesContainer}>
                 {profile?.types.map((type) => (
-                  <>
+                  <React.Fragment key={type}>
                   <View>
                     <Text style={styles.cylinderPrice}>₹{profile?.price[type]} each</Text>
                   </View>
-                  <View key={type} style={styles.cylinderTypeRow}>
+                  <View style={styles.cylinderTypeRow}>
                     <View style={styles.cylinderTypeInfo}>
                       <View style={styles.cylinderTypeIconContainer}>
                         <Ionicons name="flame" size={20} color="#FFFFFF" />
@@ -214,7 +214,7 @@ const UserOrdersScreen = ({ navigation }) => {
                     </View>
                   
                   </View>
-                  </>
+                  </React.Fragment>
                 ))}
               </View>
 

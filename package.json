@@ -2,7 +2,7 @@
   "name": "purticylinder",
   "version": "1.0.0",
   "main": "server.js",
-"scripts": {
+  "scripts": {
     "start": "node backend/server.js",
     "dev": "set NODE_ENV=development&& nodemon backend/server.js",
     "build": "npm install && npm install --prefix frontend && npm run build --prefix frontend"
@@ -18,7 +18,7 @@
     "dotenv": "^16.4.7",
     "express": "^4.21.1",
     "jsonwebtoken": "^9.0.2",
-    "mongoose": "^8.8.0",
+    "mongoose": "^8.16.0",
     "nodemailer": "^6.10.0"
   },
   "devDependencies": {

@@ -10,7 +10,8 @@ env
 /coverage
 
 # production
-/build
+build
+build.zip
 
 # misc
 .DS_Store
@@ -22,3 +23,41 @@ env
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+
+# Node modules
+node_modules/
+
+# Expo build artifacts
+.expo/
+web-build/
+dist/
+android/build/
+ios/build/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Environment variables
+.env
+.env.*.local
+.env.local
+
+# IDE and editor files
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# macOS files
+.DS_Store
+
+# Windows files
+Thumbs.db
+
+# Expo-specific files
+app.json.local
+eas.json.local

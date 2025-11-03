@@ -56,9 +56,9 @@ const SingleOrderScreen = ({ route, navigation }) => {
   const updateStatusMutation = useMutation({
     mutationFn: updateOrderStatus,
     onSuccess: (data, variables) => {
-      queryClient.invalidateQueries({ queryKey: ["orderDetails", orderId] })
-      queryClient.invalidateQueries({ queryKey: [queryKeys.orders] })
-      queryClient.invalidateQueries({ queryKey: [queryKeys.dashboard] })
+      queryClient.invalidateQueries({ queryKey: queryKeys.orderDetails(orderId) })
+      queryClient.invalidateQueries({ queryKey: queryKeys.orders })
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard })
 
       notification.success("Status Updated", `Order status updated to ${variables.status}`)
     },
@@ -231,6 +231,18 @@ const SingleOrderScreen = ({ route, navigation }) => {
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", marginBottom: 20 }}>
+
+        <TouchableOpacity
+            style={styles.retryButton}
+            onPress={() => {
+              refetch()
+              notification.info("Retrying", "Loading order details...")
+            }}
+          >
+            <Text style={styles.retryButtonText}>Try Again</Text>
+          </TouchableOpacity>
+        </View>
         {/* Order Header */}
         <AnimatedCard delay={0} style={styles.orderHeader}>
           <View style={styles.headerCard}>

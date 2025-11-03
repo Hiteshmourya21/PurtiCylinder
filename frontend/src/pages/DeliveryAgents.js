@@ -79,7 +79,7 @@ const DeliveryAgents = () => {
         </div>
 
         {/* Enhanced Registration Form */}
-        <div className="animate-fade-in-up delay-100">
+        <div className="animate-fade-in-up delay-100" id="registor-new-delivery-agent">
           <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
             {/* Form Header */}
             <div className="bg-gradient-to-r from-blue-500 via-purple-500 to-indigo-600 p-6">
@@ -176,7 +176,7 @@ const DeliveryAgents = () => {
         </div>
 
         {/* Enhanced Agents List */}
-        <div className="animate-fade-in-up delay-200">
+        <div className="animate-fade-in-up delay-200" id="all-agents">
           <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
             {/* List Header */}
             <div className="bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-700 dark:to-gray-800 px-8 py-6 border-b border-gray-200 dark:border-gray-700">

@@ -153,7 +153,7 @@ const Orders = () => {
         </div>
 
         {/* Enhanced Create Manual Order Form */}
-        <div className="animate-fade-in-up delay-100">
+        <div className="animate-fade-in-up delay-100" id="create-manual-order">
           <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
             {/* Form Header */}
             <div className="bg-gradient-to-r from-green-500 via-emerald-500 to-teal-600 p-6">
@@ -330,7 +330,7 @@ const Orders = () => {
         </div>
 
         {/* Enhanced Assign Delivery Agent Form */}
-        <div className="animate-fade-in-up delay-200">
+        <div className="animate-fade-in-up delay-200" id="assign-delivery-agent">
           <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
             {/* Assignment Header */}
             <div className="bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 p-6">
@@ -427,7 +427,7 @@ const Orders = () => {
         </div>
 
         {/* Enhanced Orders Table */}
-        <div className="animate-fade-in-up delay-300">
+        <div className="animate-fade-in-up delay-300" id="all-orders">
           <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
             {/* Table Header */}
             <div className="bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-700 dark:to-gray-800 px-8 py-6 border-b border-gray-200 dark:border-gray-700">

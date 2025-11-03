@@ -2,8 +2,8 @@ import api from "./api"
 
 // Query keys
 export const queryKeys = {
-  dashboard: "dashboard",
-  orders: "orders",
+  dashboard: ['dashboard'],
+  orders: ['orders'],
   orderHistory: "orderHistory",
   orderDetails: (id) => ["orderDetails", id],
   profile: "profile",

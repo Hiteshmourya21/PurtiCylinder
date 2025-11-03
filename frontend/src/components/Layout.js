@@ -13,15 +13,21 @@ import {
   Sun,
   Moon,
   LogOut,
-  User,
+  ChevronDown,
 } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { axiosInstance } from "../lib/axios";
-import ThemeToggle from "../components/ThemeToggle"; // <-- Import the toggle
+import { Link } from "react-router-dom";
 
 const Layout = ({ authAdmin }) => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
+  
+  // State for each expandable menu
+  const [customersExpanded, setCustomersExpanded] = useState(false);
+  const [deliveryAgentsExpanded, setDeliveryAgentsExpanded] = useState(false);
+  const [ordersExpanded, setOrdersExpanded] = useState(false);
+  const [inventoryExpanded, setInventoryExpanded] = useState(false);
 
   const queryClient = useQueryClient();
   const { data: user } = useQuery({
@@ -104,7 +110,9 @@ const Layout = ({ authAdmin }) => {
             <X size={24} />
           </button>
         </div>
+        
         <nav className="mt-6 px-2">
+          {/* Dashboard - No submenu */}
           <NavLink
             to="/"
             className={({ isActive }) =>
@@ -126,86 +134,267 @@ const Layout = ({ authAdmin }) => {
             />
             Dashboard
           </NavLink>
-          <NavLink
-            to="/delivery-agents"
-            className={({ isActive }) =>
-              `flex items-center px-4 py-3 rounded-md mb-2 text-sm font-medium ${
-                isActive
-                  ? darkMode
-                    ? "bg-[#4A5568] text-white"
-                    : "bg-[#E0F2F7] text-[#1E3A8A]"
-                  : darkMode
+
+          {/* Delivery Agents with Expandable Submenu */}
+          <div className="mb-2">
+            <div
+              className={`flex items-center justify-between px-4 py-3 rounded-md cursor-pointer text-sm font-medium ${
+                darkMode
                   ? "text-[#A0AEC0] hover:bg-[#4A5568]"
                   : "text-[#4B5563] hover:bg-gray-100"
-              }`
-            }
-          >
-            <Truck
-              className={`mr-3 ${darkMode ? "text-[#CBD5E0]" : "text-[#6B7280]"}`}
-              size={20}
-            />
-            Delivery Agents
-          </NavLink>
-          <NavLink
-            to="/customers"
-            className={({ isActive }) =>
-              `flex items-center px-4 py-3 rounded-md mb-2 text-sm font-medium ${
-                isActive
-                  ? darkMode
-                    ? "bg-[#4A5568] text-white"
-                    : "bg-[#E0F2F7] text-[#1E3A8A]"
-                  : darkMode
+              }`}
+              onClick={() => setDeliveryAgentsExpanded(!deliveryAgentsExpanded)}
+            >
+              <div className="flex items-center">
+                <Truck
+                  className={`mr-3 ${darkMode ? "text-[#CBD5E0]" : "text-[#6B7280]"}`}
+                  size={20}
+                />
+                <span>Delivery Agents</span>
+              </div>
+              <ChevronDown
+                className={`transition-transform duration-300 ${
+                  deliveryAgentsExpanded ? "rotate-180" : ""
+                }`}
+                size={18}
+              />
+            </div>
+
+            <div
+              className={`overflow-hidden transition-all duration-300 ease-in-out ${
+                deliveryAgentsExpanded ? "max-h-40 opacity-100" : "max-h-0 opacity-0"
+              }`}
+            >
+              <div className={`pl-11 pt-1 space-y-1`}>
+                <Link
+                  to="/delivery-agents#all-agents"
+                  className={`block px-4 py-2 rounded-md text-xs ${
+                    darkMode
+                      ? "text-[#A0AEC0] hover:bg-[#4A5568]"
+                      : "text-[#6B7280] hover:bg-gray-100"
+                  }`}
+                >
+                  All Agents
+                </Link>
+                <Link
+                  to="/delivery-agents#registor-new-delivery-agent"
+                  className={`block px-4 py-2 rounded-md text-xs ${
+                    darkMode
+                      ? "text-[#A0AEC0] hover:bg-[#4A5568]"
+                      : "text-[#6B7280] hover:bg-gray-100"
+                  }`}
+                >
+                  Add Agent
+                </Link>
+              </div>
+            </div>
+          </div>
+
+          {/* Customers with Expandable Submenu */}
+          <div className="mb-2">
+            <div
+              className={`flex items-center justify-between px-4 py-3 rounded-md cursor-pointer text-sm font-medium ${
+                darkMode
                   ? "text-[#A0AEC0] hover:bg-[#4A5568]"
                   : "text-[#4B5563] hover:bg-gray-100"
-              }`
-            }
-          >
-            <Users
-              className={`mr-3 ${darkMode ? "text-[#CBD5E0]" : "text-[#6B7280]"}`}
-              size={20}
-            />
-            Customers
-          </NavLink>
-          <NavLink
-            to="/orders"
-            className={({ isActive }) =>
-              `flex items-center px-4 py-3 rounded-md mb-2 text-sm font-medium ${
-                isActive
-                  ? darkMode
-                    ? "bg-[#4A5568] text-white"
-                    : "bg-[#E0F2F7] text-[#1E3A8A]"
-                  : darkMode
+              }`}
+              onClick={() => setCustomersExpanded(!customersExpanded)}
+            >
+              <div className="flex items-center">
+                <Users
+                  className={`mr-3 ${darkMode ? "text-[#CBD5E0]" : "text-[#6B7280]"}`}
+                  size={20}
+                />
+                <span>Customers</span>
+              </div>
+              <ChevronDown
+                className={`transition-transform duration-300 ${
+                  customersExpanded ? "rotate-180" : ""
+                }`}
+                size={18}
+              />
+            </div>
+
+            <div
+              className={`overflow-hidden transition-all duration-300 ease-in-out ${
+                customersExpanded ? "max-h-48 opacity-100" : "max-h-0 opacity-0"
+              }`}
+            >
+              <div className={`pl-11 pt-1 space-y-1`}>
+                <Link
+                  to="/customers#all-customers"
+                  className={`block px-4 py-2 rounded-md text-xs ${
+                    darkMode
+                      ? "text-[#A0AEC0] hover:bg-[#4A5568]"
+                      : "text-[#6B7280] hover:bg-gray-100"
+                  }`}
+                >
+                  All Customers
+                </Link>
+                <Link
+                  to="/customers#register-new-customer"
+                  className={`block px-4 py-2 rounded-md text-xs ${
+                    darkMode
+                      ? "text-[#A0AEC0] hover:bg-[#4A5568]"
+                      : "text-[#6B7280] hover:bg-gray-100"
+                  }`}
+                >
+                  Register New Customer
+                </Link>
+                <Link
+                  to="/customers#update-cylinder-pricing"
+                  className={`block px-4 py-2 rounded-md text-xs ${
+                    darkMode
+                      ? "text-[#A0AEC0] hover:bg-[#4A5568]"
+                      : "text-[#6B7280] hover:bg-gray-100"
+                  }`}
+                >
+                  Update Cylinder Pricing
+                </Link>
+                <Link
+                  to="/customers#update-max-credit"
+                  className={`block px-4 py-2 rounded-md text-xs ${
+                    darkMode
+                      ? "text-[#A0AEC0] hover:bg-[#4A5568]"
+                      : "text-[#6B7280] hover:bg-gray-100"
+                  }`}
+                >
+                  Update Max Credit
+                </Link>
+              </div>
+            </div>
+          </div>
+
+          {/* Orders with Expandable Submenu */}
+          <div className="mb-2">
+            <div
+              className={`flex items-center justify-between px-4 py-3 rounded-md cursor-pointer text-sm font-medium ${
+                darkMode
                   ? "text-[#A0AEC0] hover:bg-[#4A5568]"
                   : "text-[#4B5563] hover:bg-gray-100"
-              }`
-            }
-          >
-            <ShoppingCart
-              className={`mr-3 ${darkMode ? "text-[#CBD5E0]" : "text-[#6B7280]"}`}
-              size={20}
-            />
-            Orders
-          </NavLink>
-          <NavLink
-            to="/inventory"
-            className={({ isActive }) =>
-              `flex items-center px-4 py-3 rounded-md mb-2 text-sm font-medium ${
-                isActive
-                  ? darkMode
-                    ? "bg-[#4A5568] text-white"
-                    : "bg-[#E0F2F7] text-[#1E3A8A]"
-                  : darkMode
+              }`}
+              onClick={() => setOrdersExpanded(!ordersExpanded)}
+            >
+              <div className="flex items-center">
+                <ShoppingCart
+                  className={`mr-3 ${darkMode ? "text-[#CBD5E0]" : "text-[#6B7280]"}`}
+                  size={20}
+                />
+                <span>Orders</span>
+              </div>
+              <ChevronDown
+                className={`transition-transform duration-300 ${
+                  ordersExpanded ? "rotate-180" : ""
+                }`}
+                size={18}
+              />
+            </div>
+
+            <div
+              className={`overflow-hidden transition-all duration-300 ease-in-out ${
+                ordersExpanded ? "max-h-40 opacity-100" : "max-h-0 opacity-0"
+              }`}
+            >
+              <div className={`pl-11 pt-1 space-y-1`}>
+                <Link
+                  to="/orders#all-orders"
+                  className={`block px-4 py-2 rounded-md text-xs ${
+                    darkMode
+                      ? "text-[#A0AEC0] hover:bg-[#4A5568]"
+                      : "text-[#6B7280] hover:bg-gray-100"
+                  }`}
+                >
+                  All Orders
+                </Link>
+                <Link
+                  to="/orders#create-manual-order"
+                  className={`block px-4 py-2 rounded-md text-xs ${
+                    darkMode
+                      ? "text-[#A0AEC0] hover:bg-[#4A5568]"
+                      : "text-[#6B7280] hover:bg-gray-100"
+                  }`}
+                >
+                  Create Manual Order
+                </Link>
+                <Link
+                  to="/orders#assign-delivery-agent"
+                  className={`block px-4 py-2 rounded-md text-xs ${
+                    darkMode
+                      ? "text-[#A0AEC0] hover:bg-[#4A5568]"
+                      : "text-[#6B7280] hover:bg-gray-100"
+                  }`}
+                >
+                  Assign Delivery Agent
+                </Link>
+              </div>
+            </div>
+          </div>
+
+          {/* Inventory with Expandable Submenu */}
+          <div className="mb-2">
+            <div
+              className={`flex items-center justify-between px-4 py-3 rounded-md cursor-pointer text-sm font-medium ${
+                darkMode
                   ? "text-[#A0AEC0] hover:bg-[#4A5568]"
                   : "text-[#4B5563] hover:bg-gray-100"
-              }`
-            }
-          >
-            <Package2
-              className={`mr-3 ${darkMode ? "text-[#CBD5E0]" : "text-[#6B7280]"}`}
-              size={20}
-            />
-            Inventory
-          </NavLink>
+              }`}
+              onClick={() => setInventoryExpanded(!inventoryExpanded)}
+            >
+              <div className="flex items-center">
+                <Package2
+                  className={`mr-3 ${darkMode ? "text-[#CBD5E0]" : "text-[#6B7280]"}`}
+                  size={20}
+                />
+                <span>Inventory</span>
+              </div>
+              <ChevronDown
+                className={`transition-transform duration-300 ${
+                  inventoryExpanded ? "rotate-180" : ""
+                }`}
+                size={18}
+              />
+            </div>
+
+            <div
+              className={`overflow-hidden transition-all duration-300 ease-in-out ${
+                inventoryExpanded ? "max-h-40 opacity-100" : "max-h-0 opacity-0"
+              }`}
+            >
+              <div className={`pl-11 pt-1 space-y-1`}>
+                <Link
+                  to="/inventory#inventory"
+                  className={`block px-4 py-2 rounded-md text-xs ${
+                    darkMode
+                      ? "text-[#A0AEC0] hover:bg-[#4A5568]"
+                      : "text-[#6B7280] hover:bg-gray-100"
+                  }`}
+                >
+                  
+                  Inventory Management
+                </Link>
+                <Link
+                  to="/inventory#stock-management"
+                  className={`block px-4 py-2 rounded-md text-xs ${
+                    darkMode
+                      ? "text-[#A0AEC0] hover:bg-[#4A5568]"
+                      : "text-[#6B7280] hover:bg-gray-100"
+                  }`}
+                >
+                  Warehouse Management
+                </Link>
+                <Link
+                  to="/inventory#order-history"
+                  className={`block px-4 py-2 rounded-md text-xs ${
+                    darkMode
+                      ? "text-[#A0AEC0] hover:bg-[#4A5568]"
+                      : "text-[#6B7280] hover:bg-gray-100"
+                  }`}
+                >
+                  Order History
+                </Link>
+              </div>
+            </div>
+          </div>
         </nav>
 
         <div
@@ -240,7 +429,6 @@ const Layout = ({ authAdmin }) => {
           </div>
 
           <div className="flex items-center space-x-4">
-            {/* Dark Mode Toggle */}
             <button
               onClick={toggleTheme}
               className={`p-2 rounded-full hover:bg-opacity-20 transition-colors ${
@@ -255,7 +443,6 @@ const Layout = ({ authAdmin }) => {
               )}
             </button>
 
-            {/* Logout Button */}
             <button
               onClick={handleLogout}
               className="p-2 text-red-500 rounded-full hover:bg-red-100 dark:hover:bg-red-900/20 transition-colors"

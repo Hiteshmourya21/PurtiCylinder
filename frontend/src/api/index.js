@@ -1,7 +1,11 @@
 import axios from "axios";
 
 // Create an axios instance
-const api = axios.create({
+export const api = axios.create({
+  // baseURL: "http://localhost:5000/api",
+  // baseURL : "http://innov.ltd/api",
+  // baseURL: "https://mallyatra.com/api",
+  // baseURL: "https://purticylinder-backend.onrender.com/api",
   baseURL: "https://purticylinder-production.up.railway.app/api",
   withCredentials: true,
   headers: {
@@ -12,7 +16,7 @@ const api = axios.create({
 // Add a request interceptor to include the token in all requests
 api.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem("token");
+    const token = localStorage.getItem("token")||localStorage.getItem("accessToken");
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }

@@ -1,10 +1,10 @@
 "use client"
 
-import { useState } from "react"
+import {  useState } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { getUsers, registerUser, updateCylinderPrice, updateMaxCredit } from "../api"
 import { Phone, Mail, User, IndianRupee, Plus, Pencil, Lock, MapPin, Users, TrendingUp, Star, CoinsIcon } from "lucide-react"
-import { useNavigate } from "react-router-dom"
+import {  useNavigate } from "react-router-dom"
 
 const Customers = () => {
   const navigate = useNavigate()
@@ -155,7 +155,7 @@ const Customers = () => {
         <div className="animate-fade-in-up delay-100">
           <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
             {/* Form Header */}
-            <div className="bg-gradient-to-r from-green-500 via-emerald-500 to-teal-600 p-6">
+            <div id="register-new-customer" className="bg-gradient-to-r from-green-500 via-emerald-500 to-teal-600 p-6">
               <div className="flex items-center space-x-3">
                 <div className="p-3 bg-white/20 rounded-xl backdrop-blur-sm">
                   <Plus className="h-6 w-6 text-white" />
@@ -237,7 +237,7 @@ const Customers = () => {
         </div>
 
         {/* Enhanced Price Update Form */}
-        <div className="animate-fade-in-up delay-200">
+        <div className="animate-fade-in-up delay-200" id="update-cylinder-pricing">
           <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
             {/* Price Form Header */}
             <div className="bg-gradient-to-r from-orange-500 via-amber-500 to-yellow-500 p-6">
@@ -400,7 +400,7 @@ const Customers = () => {
         </div>
 
 
-        <div className="animate-fade-in-up delay-200">
+        <div className="animate-fade-in-up delay-200" id="update-max-credit">
           <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
             {/* Price Form Header */}
             <div className="bg-gradient-to-r from-orange-500 via-amber-500 to-yellow-500 p-6">
@@ -486,7 +486,7 @@ const Customers = () => {
 
 
         {/* Enhanced Customers List */}
-        <div className="animate-fade-in-up delay-300">
+        <div className="animate-fade-in-up delay-300" id="all-customer">
           <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
             {/* List Header */}
             <div className="bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-700 dark:to-gray-800 px-8 py-6 border-b border-gray-200 dark:border-gray-700">

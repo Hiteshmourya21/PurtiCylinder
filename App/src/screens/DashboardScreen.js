@@ -45,12 +45,13 @@ const DashboardScreen = ({ navigation }) => {
   });
 
   const { data: customerData = [], isLoading: customerLoading } = useQuery({
-    queryKeys: [queryKeys.customer],
-    queryFn: getCustomerData,
-    onError: (error) => {
-      notification.error("Customer Error", "Failed to load customer data");
-    },
-  });
+  queryKey: [queryKeys.customer], // ✅ fixed key name
+  queryFn: getCustomerData,
+  onError: (error) => {
+    notification.error("Customer Error", "Failed to load customer data");
+  },
+});
+
 
   useEffect(() => {
     if (dashboardData && !isLoading) {

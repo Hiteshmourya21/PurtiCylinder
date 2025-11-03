@@ -2,7 +2,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import React, { useState } from "react";
 import toast from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
-import { axiosInstance } from "../../lib/axios";
+// import { api } from "../../api/index";
+import { axiosInstance as api   } from "../../lib/axios";
 
 const AdminLoginPage = () => {
   const [email, setemail] = useState("");
@@ -13,11 +14,11 @@ const AdminLoginPage = () => {
   const queryClient = useQueryClient();
 
   const { mutate: adminLoginMutation, isLoading } = useMutation({
-    mutationFn: (adminData) => axiosInstance.post("/auth/login", adminData),
+    mutationFn: (adminData) => api.post("/auth/login", adminData),
     onSuccess: (response) => {
       localStorage.setItem("accessToken", response.data.accessToken);
       localStorage.setItem("refreshToken", response.data.refreshToken);
-
+      localStorage.setItem("token", response.data.token);
       queryClient.setQueryData("authAdmin", { isLoggedIn: true });
 
       toast.success("Admin logged in successfully");

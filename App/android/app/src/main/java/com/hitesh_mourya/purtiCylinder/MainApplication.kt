@@ -1,4 +1,4 @@
-package com.hitesh_mourya.seekyz
+package com.hitesh_mourya.purtiCylinder
 
 import android.app.Application
 import android.content.res.Configuration
