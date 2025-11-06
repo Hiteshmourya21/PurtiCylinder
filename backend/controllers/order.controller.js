@@ -25,9 +25,9 @@ const storeOrder = async (req, res) => {
             agency: existUser.agency,
             quantity,
             originQuantity: quantity,
-            totalAmount
+            totalAmount,
+            amountRemaining: totalAmount
         })
-        console.log(cylinderPrices,quantity,totalAmount);
 
         await newOrder.save();
         res.json(newOrder);

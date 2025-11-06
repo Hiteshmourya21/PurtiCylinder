@@ -452,7 +452,7 @@ export default function DeliveryAgentDetail() {
                             <div className="flex items-center space-x-1">
                               <span className="text-lg font-bold text-green-600 dark:text-green-400">₹</span>
                               <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">
-                                {order.payment.amount?.toLocaleString() || "N/A"}
+                                {order.amountCollected?.toLocaleString() || "N/A"}
                               </span>
                             </div>
                           </td>

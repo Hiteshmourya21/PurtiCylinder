@@ -577,7 +577,7 @@ const cylindersByMonth = useMemo(() => {
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                      ₹{order.payment.amount?.toLocaleString() || "N/A"}
+                      ₹{order.amountCollected?.toLocaleString() || "N/A"}
                     </td>
                     {cylinderSizes.map((size) => (
                       <td key={size} className="px-6 py-4 text-black whitespace-nowrap text-sm text-center font-medium">

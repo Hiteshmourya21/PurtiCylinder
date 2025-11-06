@@ -19,9 +19,9 @@ exports.getAgentAnalytics = async (req, res) => {
     if (!agent || agent.role !== "delivery_agent")
       return res.status(404).json({ message: "Delivery agent not found" });
 
-    const orders = await Order.find({ deliveryAgent: agent._id }).populate("consumer", "name").sort({ createdAt: -1 }).lean();
-    const currentOrders = orders.filter(o => !o.isDone && o.status !== "cancelled");
-    const previousOrders = orders.filter(o => o.isDone || o.status === "cancelled");
+    const orders = await Order.find({ deliveryAgent: agent._id }).populate("consumer", "name").sort({ createdAt: -1 }).lean().limit(20);
+    const currentOrders = orders.filter(o => !o.isDone &&  ["pending", "assigned", "pickedup", "in-transit", "partial-delivery"].includes(o.status));
+    const previousOrders = orders.filter(o => o.isDone || ["delivered", "cancelled"].includes(o.status));
 
     const graphData = groupByMonth(orders);
 
@@ -49,13 +49,13 @@ exports.getConsumerAnalytics = async (req, res) => {
     if (!consumer || consumer.role !== "consumer")
       return res.status(404).json({ message: "Consumer not found" });
 
-    const orders = await Order.find({ consumer: consumer._id }).sort({ createdAt: -1 }).lean();
+    const orders = await Order.find({ consumer: consumer._id }).sort({ createdAt: -1 }).lean().limit(20);
     const transactions = await CylinderTransaction.find({
       $or: [{ from: consumer._id }, { to: consumer._id }],
-    }).sort({ createdAt: -1 }).lean();
+    }).sort({ createdAt: -1 }).lean().limit(50);
 
-    const currentOrders = orders.filter(o => !o.isDone && o.status !== "cancelled");
-    const previousOrders = orders.filter(o => o.isDone || o.status === "cancelled");
+    const currentOrders = orders.filter(o => !o.isDone &&  ["pending", "assigned", "pickedup", "in-transit", "partial-delivery"].includes(o.status));
+    const previousOrders = orders.filter(o => o.isDone || ["delivered", "cancelled"].includes(o.status));
 
     const graphData = groupByMonth(transactions);
 

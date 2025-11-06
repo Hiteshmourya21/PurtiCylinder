@@ -22,12 +22,62 @@ const getDashboard = async (req, res) => {
   try {
     const agencyId = req.user.agency;
 
+    // Get order counts
     const totalOrders = await Order.countDocuments({ agency: agencyId });
     const pendingOrders = await Order.countDocuments({ agency: agencyId, isDone: false });
-    const completedOrders = await Order.countDocuments({ agency: agencyId, status: "delivered", isDone: true });
+    const completedOrders = await Order.countDocuments({ 
+      agency: agencyId, 
+      isDone: true 
+    });
 
-    res.json({ inventory:req.user.inventory, totalOrders, pendingOrders, completedOrders });
+    // Get recent orders by status (10 each)
+    const statuses = ["pending", "assigned", "pickedup", "in-transit", "partial-delivery", "delivered"];
+    const recentOrdersByStatus = {};
+
+    // Fetch 10 recent orders for each status
+    for (const status of statuses) {
+      const orders = await Order.find({ 
+        agency: agencyId, 
+        status: status,
+        isDone: false
+      })
+        .populate("consumer deliveryAgent", "name email phone address")
+        .sort({ createdAt: -1 })
+        .limit(10)
+        .lean();
+      
+      recentOrdersByStatus[status] = orders;
+    }
+
+    // Get completed orders (isDone: true)
+    const completedOrdersList = await Order.find({ 
+      agency: agencyId, 
+      isDone: true 
+    })
+      .populate("consumer deliveryAgent", "name email phone address")
+      .sort({ createdAt: -1 })
+      .limit(10)
+      .lean();
+
+    recentOrdersByStatus["completed"] = completedOrdersList;
+
+    // Get all recent orders (combined, most recent 20)
+    const allRecentOrders = await Order.find({ agency: agencyId })
+      .populate("consumer deliveryAgent", "name email phone address")
+      .sort({ createdAt: -1 })
+      .limit(20)
+      .lean();
+
+    res.json({ 
+      inventory: req.user.inventory, 
+      totalOrders, 
+      pendingOrders, 
+      completedOrders,
+      recentOrdersByStatus,
+      allRecentOrders
+    });
   } catch (error) {
+    console.error("Dashboard error:", error);
     res.status(500).json({ message: "Server error", error });
   }
 };
@@ -39,8 +89,31 @@ const getDashboard = async (req, res) => {
 const getUsers = async (req, res) => {
   try {
     const agencyId = req.user.agency;
-    const users = await User.find({ agency: agencyId }).select("-password");
-    res.json(users);
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 15;
+    const skip = (page - 1) * limit;
+    
+    // Optional role filter
+    const role = req.query.role; // 'consumer' or 'delivery_agent'
+    const filter = { agency: agencyId };
+    
+    if (role) {
+      filter.role = role;
+    }
+
+    const total = await User.countDocuments(filter);
+    const users = await User.find(filter)
+      .select("-password")
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit);
+
+    res.json({
+      users,
+      total,
+      page,
+      totalPages: Math.ceil(total / limit),
+    });
   } catch (error) {
     res.status(500).json({ message: "Server error", error });
   }
@@ -51,9 +124,36 @@ const getUsers = async (req, res) => {
 const getOrders = async (req, res) => {
   try {
     const agencyId = req.user.agency;
-    const orders = await Order.find({ agency: agencyId, status: { $in: ["pending", "assigned", "pickedup", "in-transit", "partial-delivery", "delivered"] } }).populate("consumer deliveryAgent agency", "name email phone address").sort({ createdAt: -1 });
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 15;
+    const skip = (page - 1) * limit;
+
+    // Optional status filter
+    const status = req.query.status;
+    const filter = { agency: agencyId };
     
-    res.json(orders);
+    if (status) {
+      filter.status = status;
+    } else {
+      // Default: show all except cancelled
+      filter.status = {
+        $in: ["pending", "assigned", "pickedup", "in-transit", "partial-delivery", "delivered"],
+      };
+    }
+
+    const total = await Order.countDocuments(filter);
+    const orders = await Order.find(filter)
+      .populate("consumer deliveryAgent agency", "name email phone address")
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit);
+
+    res.json({
+      orders,
+      total,
+      page,
+      totalPages: Math.ceil(total / limit),
+    });
   } catch (error) {
     res.status(500).json({ message: "Server error", error });
   }
@@ -238,7 +338,6 @@ const getInventoryHistory = async (req, res) => {
 const setOrderStatus = async (req, res) => {
   try {
     const { orderId, status } = req.body;
-    console.log(req.body);
     const order = await Order.findById(orderId);
     if (!order) {
       return res.status(404).json({ message: "Order not found" });
@@ -255,6 +354,11 @@ const setOrderStatus = async (req, res) => {
     if(status === "unassigned"){
       order.status = "pending";
       order.deliveryAgent = null;
+    }
+
+    if(status === "delivered"){
+      order.paymentStatus = "paid";
+      order.status = "delivered";
     }
 
     await order.save();

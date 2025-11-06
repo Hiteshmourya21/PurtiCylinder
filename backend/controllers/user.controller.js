@@ -7,44 +7,72 @@ const CylinderTransaction = require("../models/CylinderTransaction.model");
 const getDashboard = async (req, res) => {
   try {
     const userId = req.user._id;
-    const existUser = await User.findById(userId).populate("agency name");
-    if (!existUser) return res.status(400).json({ message: "User doesn't exist" });
 
-    const allOrders = await Order.find({ consumer: userId }).sort({ createdAt: -1 });
+    // Fetch user with agency name
+    const existUser = await User.findById(userId).populate("agency", "name");
+    if (!existUser) {
+      return res.status(400).json({ message: "User doesn't exist" });
+    }
 
+    // === Fetch recent 5 orders only ===
+    const recentOrders = await Order.find({ consumer: userId })
+      .sort({ createdAt: -1 })
+      .limit(5)
+      .select("status paymentStatus payment originQuantity createdAt")
+      .lean();
+
+    // === Aggregate total orders and total cylinders correctly ===
+    const totalCylindersAgg = await Order.aggregate([
+      { $match: { consumer: userId } },
+      { $project: { cylindersArray: { $objectToArray: "$originQuantity" } } },
+      { $unwind: "$cylindersArray" },
+      {
+        $group: {
+          _id: "$cylindersArray.k",
+          total: { $sum: "$cylindersArray.v" },
+        },
+      },
+    ]);
+
+    // Convert aggregation result to object
     const totalCylindersOrdered = {};
-    allOrders.forEach(order => {
-      const fulfilledQty = order.originQuantity || {};
-      for (const [type, qty] of fulfilledQty.entries?.() || Object.entries(fulfilledQty)) {
-        totalCylindersOrdered[type] = (totalCylindersOrdered[type] || 0) + qty;
-      }
+    totalCylindersAgg.forEach(c => {
+      totalCylindersOrdered[c._id] = c.total;
     });
 
-    const recentOrders = allOrders.slice(0, 5).map(order => ({
-      _id: order._id,
-      status: order.status,
-      paymentStatus: order.paymentStatus,
-      payment: order.payment,
-      quantity: Object.fromEntries(order.originQuantity || {}),
-      createdAt: order.createdAt,
-    }));
+    const totalOrders = await Order.countDocuments({ consumer: userId });
 
-    // === Monthly Orders Count by Year ===
+    // === Monthly order count per year ===
+    const orderStatsAgg = await Order.aggregate([
+      { $match: { consumer: userId } },
+      {
+        $group: {
+          _id: {
+            year: { $year: "$createdAt" },
+            month: { $month: "$createdAt" },
+          },
+          count: { $sum: 1 },
+        },
+      },
+      { $sort: { "_id.year": 1, "_id.month": 1 } },
+    ]);
+
     const orderStats = {};
-    allOrders.forEach(order => {
-      const date = new Date(order.createdAt);
-      const year = date.getFullYear();
-      const month = date.getMonth(); // 0-based
-
-      if (!orderStats[year]) orderStats[year] = Array(12).fill(0);
-      orderStats[year][month] += 1;
+    orderStatsAgg.forEach(({ _id, count }) => {
+      if (!orderStats[_id.year]) orderStats[_id.year] = Array(12).fill(0);
+      orderStats[_id.year][_id.month - 1] = count;
     });
 
-    // === Weekly and Monthly Cylinder Usage ===
-    const transactions = await CylinderTransaction.find({ to: userId, type: "drop" });
+    // === Fetch drop transactions for usage calculations ===
+    const transactions = await CylinderTransaction.find({
+      to: userId,
+      type: "drop",
+    })
+      .select("cylinders createdAt")
+      .lean();
 
-    const usageWeekly = {}; // key: YYYY-WW, value: total
-    const usageMonthly = {}; // key: YYYY-MM, value: total
+    const usageWeekly = {};
+    const usageMonthly = {};
 
     transactions.forEach(txn => {
       const date = new Date(txn.createdAt);
@@ -52,54 +80,42 @@ const getDashboard = async (req, res) => {
       const month = (date.getMonth() + 1).toString().padStart(2, "0");
       const week = getWeekOfYear(date);
 
-      let totalCyl = 0;
-      for (const [_, val] of txn.cylinders.entries?.() || Object.entries(txn.cylinders)) {
-        totalCyl += val;
-      }
-
       const monthKey = `${year}-${month}`;
       const weekKey = `${year}-W${week.toString().padStart(2, "0")}`;
+      const totalCyl = Object.values(txn.cylinders || {}).reduce((a, b) => a + b, 0);
 
       usageMonthly[monthKey] = (usageMonthly[monthKey] || 0) + totalCyl;
       usageWeekly[weekKey] = (usageWeekly[weekKey] || 0) + totalCyl;
     });
 
+    // === Daily usage for last 7 days ===
+    const getDayOfWeek = date =>
+      date.toLocaleDateString("en-US", { weekday: "short" });
 
-    // === Daily Usage for Previous Week ===
-    const getDayOfWeek = (date) => date.toLocaleDateString("en-US", { weekday: "short" }) // Mon, Tue, ...
-    const getLastWeekDates = () => {
-      const today = new Date()
-      const lastSunday = new Date(today.setDate(today.getDate() - today.getDay()))
-      const weekDates = []
-      for (let i = 0; i < 7; i++) {
-        const d = new Date(lastSunday)
-        d.setDate(lastSunday.getDate() - 6 + i) // previous Mon to Sun
-        weekDates.push(d.toISOString().slice(0, 10)) // YYYY-MM-DD
-      }
-      return weekDates
-    }
+    const today = new Date();
+    const lastWeekDates = Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(today);
+      d.setDate(today.getDate() - 6 + i);
+      return d.toISOString().slice(0, 10);
+    });
 
-    const lastWeekDates = getLastWeekDates()
     const usageDailyLastWeek = {
       Mon: 0, Tue: 0, Wed: 0, Thu: 0, Fri: 0, Sat: 0, Sun: 0
-    }
+    };
 
     transactions.forEach(txn => {
-      const txnDate = new Date(txn.createdAt)
-      const dateKey = txnDate.toISOString().slice(0, 10)
+      const txnDate = new Date(txn.createdAt);
+      const dateKey = txnDate.toISOString().slice(0, 10);
       if (lastWeekDates.includes(dateKey)) {
-        const weekday = getDayOfWeek(txnDate)
-        let total = 0
-        for (const [_, val] of txn.cylinders.entries?.() || Object.entries(txn.cylinders)) {
-          total += val
-        }
-        usageDailyLastWeek[weekday] += total
+        const weekday = getDayOfWeek(txnDate);
+        const total = Object.values(txn.cylinders || {}).reduce((a, b) => a + b, 0);
+        usageDailyLastWeek[weekday] += total;
       }
-    })
+    });
 
-
+    // === Respond with dashboard data ===
     res.json({
-      totalOrders: allOrders.length,
+      totalOrders,
       totalCylindersOrdered,
       recentOrders,
       credit: existUser.credit,
@@ -107,7 +123,7 @@ const getDashboard = async (req, res) => {
       usageMonthly,
       usageWeekly,
       usageDailyLastWeek,
-      agency: existUser.agency.name
+      agency: existUser.agency.name,
     });
 
   } catch (err) {
@@ -115,6 +131,8 @@ const getDashboard = async (req, res) => {
     res.status(500).json({ message: "Failed to fetch dashboard", error: err.message });
   }
 };
+
+
 
 // Helper function to get week number of year
 function getWeekOfYear(date) {
@@ -158,7 +176,8 @@ const placeOrder = async (req, res) => {
       agency: user.agency._id,
       quantity,
       originQuantity: quantity,
-      totalAmount
+      totalAmount,
+      amountRemaining: totalAmount
     });
 
     res.json(order);
@@ -171,7 +190,7 @@ const placeOrder = async (req, res) => {
 // Get all orders
 const getOrders = async (req, res) => {
   try {
-    const orders = await Order.find({ consumer: req.user._id }).sort({ createdAt: -1 });
+    const orders = await Order.find({ consumer: req.user._id }).sort({ createdAt: -1 }).limit(20);
     res.json(orders);
   } catch (err) {
     res.status(500).json({ message: "Failed to fetch orders", error: err.message });

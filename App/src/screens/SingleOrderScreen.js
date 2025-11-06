@@ -98,37 +98,53 @@ const SingleOrderScreen = ({ route, navigation }) => {
     }))
   }
 
-  const handleUpdateDelivery = async () => {
-    const hasEmptyValues = Object.values(cylinderQuantities).some((val) => val === "")
+ const handleUpdateDelivery = async () => {
+    const hasEmptyValues = Object.values(cylinderQuantities).some((val) => val === "");
     if (hasEmptyValues) {
-      notification.warning("Incomplete Data", "Please enter all cylinder quantities")
-      return
+      notification.warning("Incomplete Data", "Please enter all cylinder quantities");
+      return;
     }
 
-    let hasExcessQuantity = false
+    let hasExcessQuantity = false;
     Object.keys(cylinderQuantities).forEach((category) => {
       if (cylinderQuantities[category] > order.quantity[category]) {
-        hasExcessQuantity = true
+        hasExcessQuantity = true;
       }
-    })
+    });
 
     if (hasExcessQuantity) {
-      notification.error("Invalid Quantity", "Delivered quantity cannot exceed ordered quantity")
-      return
+      notification.error("Invalid Quantity", "Delivered quantity cannot exceed ordered quantity");
+      return;
+    }
+
+    // Prepare data with optional payment
+    const updateData = {
+      deliveredQuantity: cylinderQuantities,
+    };
+
+    // Add payment data if amount is provided
+    if (partialPaymentAmount && parseFloat(partialPaymentAmount) > 0) {
+      updateData.paymentData = {
+        paymentMethod: partialPaymentMethod,
+        amountCollected: parseFloat(partialPaymentAmount),
+        receiptNumber: partialReceiptNumber,
+      };
     }
 
     try {
       updateStatusMutation.mutate({
         orderId,
         status: "partial-delivery",
-        data: {
-          deliveredQuantity: cylinderQuantities,
-        },
-      })
+        data: updateData,
+      });
+
+      // Reset payment fields after successful update
+      setPartialPaymentAmount("");
+      setPartialReceiptNumber("");
     } catch (error) {
-      console.error("Error updating delivery:", error)
+      console.error("Error updating delivery:", error);
     }
-  }
+  };
 
   const handleConfirmDelivery = () => {
     setShowConfirmModal(true)
@@ -139,7 +155,7 @@ const SingleOrderScreen = ({ route, navigation }) => {
       let data = {}
 
       if (newStatus === "delivered") {
-        if (!amountCollected) {
+        if (order.amountRemaining > 0) {
           notification.warning("Missing Amount", "Please enter the amount collected")
           return
         }
@@ -377,7 +393,7 @@ const SingleOrderScreen = ({ route, navigation }) => {
                     Collected: ₹{order.amountCollected || 0}
                   </Text>
                   <Text style={[styles.detailText, { color: "#f59e0b", fontWeight: "700" }]}>
-                    Remaining: ₹{order.amountRemaining || order.totalAmount || 0}
+                    Remaining: ₹{order.amountRemaining}
                   </Text>
                 </View>
               </View>
@@ -403,7 +419,7 @@ const SingleOrderScreen = ({ route, navigation }) => {
         </View>
 
         {/* Cylinder Quantity Form with Partial Payment */}
-        {(order.status.toLowerCase() === "pickedup" || order.status.toLowerCase() === "partial-delivery") && (
+        {(order.status.toLowerCase() === "pickedup" || order.status.toLowerCase() === "partial-delivery") && order.amountRemaining > 0 && (
           <View style={styles.sectionContainer}>
             <Text style={styles.sectionTitle}>Update Delivery & Payment</Text>
             <AnimatedCard delay={200}>
@@ -444,7 +460,7 @@ const SingleOrderScreen = ({ route, navigation }) => {
                 <View style={styles.paymentSection}>
                   <Text style={styles.paymentSectionTitle}>Partial Payment (Optional)</Text>
                   <Text style={styles.paymentSectionSubtitle}>
-                    Remaining: ₹{order.amountRemaining || order.totalAmount || 0}
+                    Remaining: ₹{order.amountRemaining}
                   </Text>
 
                   {/* Payment Method */}
@@ -556,94 +572,6 @@ const SingleOrderScreen = ({ route, navigation }) => {
           </View>
         )}
 
-        {/* Payment Form */}
-        {(order.status === "partial-delivery" || order.status === "delivered") && (
-          <AnimatedCard delay={400} style={styles.sectionContainer}>
-            <Text style={styles.sectionTitle}>Payment Information</Text>
-            <View style={styles.paymentCard}>
-              <View style={styles.paymentMethod}>
-                <Text style={styles.paymentLabel}>Payment Method</Text>
-                <View style={styles.paymentOptions}>
-                  <TouchableOpacity
-                    style={[styles.paymentOption, paymentMethod === "cash" && styles.paymentOptionActive]}
-                    onPress={() => setPaymentMethod("cash")}
-                  >
-                    <Text
-                      style={[styles.paymentOptionText, paymentMethod === "cash" && styles.paymentOptionTextActive]}
-                    >
-                      Cash
-                    </Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={[styles.paymentOption, paymentMethod === "upi" && styles.paymentOptionActive]}
-                    onPress={() => setPaymentMethod("upi")}
-                  >
-                    <Text style={[styles.paymentOptionText, paymentMethod === "upi" && styles.paymentOptionTextActive]}>
-                      UPI
-                    </Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={[styles.paymentOption, paymentMethod === "credit" && styles.paymentOptionActive]}
-                    onPress={() => setPaymentMethod("credit")}
-                  >
-                    <Text
-                      style={[styles.paymentOptionText, paymentMethod === "credit" && styles.paymentOptionTextActive]}
-                    >
-                      Credit
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-              {paymentMethod === "credit" && (
-                <View style={styles.inputContainer}>
-                  <Text style={styles.inputLabel}>Amount Collected</Text>
-                  <TextInput
-                    style={styles.input}
-                    placeholder={`Enter up to ${order.consumer.credit.max} cylinders`}
-                    value={amountCollected}
-                    maxLength={6}
-                    keyboardType="numeric"
-                    onChangeText={(text) => {
-                      const numericValue = parseFloat(text);
-                      if (!isNaN(numericValue) && numericValue > (order.consumer.credit.max - order.consumer.credit.current)) {
-                        setAmountCollected((order.consumer.credit.max - order.consumer.credit.current).toString());
-                      } else {
-                        setAmountCollected(text);
-                      }
-                    }}
-                  />
-                </View>
-              )}
-
-              {paymentMethod !== "credit" && (
-                
-              <View style={styles.inputContainer}>
-                <Text style={styles.inputLabel}>Amount Collected</Text>
-                <TextInput
-                  style={styles.input}
-                  placeholder="Enter amount"
-                  value={amountCollected}
-                  onChangeText={setAmountCollected}
-                  keyboardType="numeric"
-                />
-              </View>
-              )}
-
-              <View style={styles.inputContainer}>
-                <Text style={styles.inputLabel}>Receipt Number (Optional)</Text>
-                <TextInput
-                  style={styles.input}
-                  placeholder="Enter receipt number"
-                  value={receiptNumber}
-                  onChangeText={setReceiptNumber}
-                />
-              </View>
-            </View>
-          </AnimatedCard>
-        )}
-
         {/* Action Buttons */}
         <AnimatedCard delay={500} style={styles.actionContainer}>
           {order.status === "assigned" && (
@@ -686,9 +614,9 @@ const SingleOrderScreen = ({ route, navigation }) => {
 
           {order.status === "partial-delivery" && (
             <TouchableOpacity
-              style={styles.actionButton}
+              style={order.amountRemaining > 0 ? styles.actionButtonDisabled : styles.actionButton }
               onPress={handleConfirmDelivery}
-              disabled={updateStatusMutation.isPending}
+              disabled={updateStatusMutation.isPending || order.amountRemaining > 0}
             >
               <View style={styles.actionButtonContent}>
                 {updateStatusMutation.isPending ? (
@@ -753,8 +681,7 @@ const SingleOrderScreen = ({ route, navigation }) => {
                 </View>
                 <View style={styles.modalItem}>
                   <Text style={styles.modalItemLabel}>Amount:</Text>
-                  {paymentMethod !== "credit" && <Text style={styles.modalItemValue}>₹{amountCollected}</Text>}
-                  {paymentMethod === "credit" && <Text style={styles.modalItemValue}>{amountCollected} cylinders</Text>}
+                  <Text style={styles.modalItemValue}>₹{order.amountCollected}</Text>
                 </View>
                 {receiptNumber && (
                   <View style={styles.modalItem}>
@@ -1261,6 +1188,20 @@ const styles = StyleSheet.create({
   },
   actionContainer: {
     marginBottom: 24,
+  },
+  actionButtonDisabled:{
+    backgroundColor: "#6366f1",
+    opacity: 0.5,
+    borderRadius: 16,
+    paddingVertical: 16,
+    shadowColor: "#6366f1",
+    shadowOffset: {
+      width: 0,
+      height: 8,
+    },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 8,
   },
   actionButton: {
     backgroundColor: "#6366f1",

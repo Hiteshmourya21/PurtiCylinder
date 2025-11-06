@@ -137,7 +137,7 @@ const UserOrdersScreen = ({ navigation }) => {
         </View>
         <View style={styles.cylindersList}>
           {item.originQuantity &&
-            Object.entries(item.originQuantity).map(([type, qty]) =>
+            Object.entries(item.originQuantity)?.map(([type, qty]) =>
               qty > 0 ? (
                 <View key={type} style={styles.cylinderItemContainer}>
                   <Ionicons name="flame" size={14} color="#FF6B35" />
@@ -178,7 +178,7 @@ const UserOrdersScreen = ({ navigation }) => {
           ) : (
             <>
               <View style={styles.cylinderTypesContainer}>
-                {profile?.types.map((type) => (
+                {profile?.types?.map((type) => (
                   <React.Fragment key={type}>
                   <View>
                     <Text style={styles.cylinderPrice}>₹{profile?.price[type]} each</Text>
@@ -221,7 +221,7 @@ const UserOrdersScreen = ({ navigation }) => {
               {/* Order Summary */}
               <View style={styles.orderSummary}>
                 <Text style={styles.summaryTitle}>Order Summary</Text>
-                {Object.entries(cylinderQuantities).map(([type, qty]) =>
+                {Object.entries(cylinderQuantities)?.map(([type, qty]) =>
                   qty > 0 ? (
                     <View key={type} style={styles.summaryItem}>
                       <Text style={styles.summaryText}>
@@ -308,7 +308,7 @@ const UserOrdersScreen = ({ navigation }) => {
               <View style={styles.modalContent}>
                 <Text style={styles.modalMessage}>Please confirm your cylinder order:</Text>
 
-                {Object.entries(orderQuantities).map(([type, qty]) => (
+                {Object.entries(orderQuantities)?.map(([type, qty]) => (
                   <View key={type} style={styles.modalOrderItem}>
                     <View style={styles.modalItemLeft}>
                       <Ionicons name="flame" size={16} color="#FF6B35" />

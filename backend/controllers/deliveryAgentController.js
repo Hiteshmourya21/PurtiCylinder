@@ -254,51 +254,6 @@ exports.updateOrderStatus = async (req, res) => {
     }
     // FULL DELIVERY LOGIC
     else if (status === "delivered") {
-      const { paymentMethod, amountCollected, receiptNumber } = data || {};
-
-      // Handle final payment
-      if (order.amountRemaining > 0) {
-        if (!paymentMethod || !amountCollected) {
-          return res.status(400).json({ message: "Payment method and amount required" });
-        }
-
-        // Validate payment amount
-        if (amountCollected !== order.amountRemaining) {
-          return res.status(400).json({
-            message: `Amount collected (${amountCollected}) must equal remaining amount (${order.amountRemaining})`,
-          });
-        }
-
-        // Handle credit payment
-        if (paymentMethod === "credit") {
-          if (!customer.credit || typeof customer.credit.current !== "number") {
-            return res.status(400).json({ message: "Customer credit information not available" });
-          }
-
-          const availableCredit = customer.credit.max - customer.credit.current;
-          if (amountCollected > availableCredit) {
-            return res.status(400).json({
-              message: "Insufficient credit limit",
-              availableCredit,
-              requestedAmount: amountCollected,
-            });
-          }
-
-          customer.credit.current += amountCollected;
-          customer.markModified("credit");
-        }
-
-        // Record final payment
-        order.paymentHistory.push({
-          amount: amountCollected,
-          method: paymentMethod,
-          receiptNumber: receiptNumber || "",
-          collectedAt: new Date(),
-        });
-
-        order.amountCollected += amountCollected;
-        order.amountRemaining = 0;
-      }
 
       order.paymentStatus = "paid";
       order.status = "delivered";
@@ -318,10 +273,6 @@ exports.updateOrderStatus = async (req, res) => {
         agency: order.agency,
         cylinders: actualDeliveredQuantity,
       });
-
-      if (!newTransaction) {
-        return res.status(500).json({ message: "Error creating cylinder transaction" });
-      }
     } else {
       // For pickedup, in-transit
       order.status = status;
