@@ -3,6 +3,7 @@
     "name": "PurtiCylinder",
     "slug": "purtiCylinder",
     "version": "1.0.0",
+    "runtimeVersion": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/image.png",
     "userInterfaceStyle": "light",
@@ -10,9 +11,6 @@
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
       "backgroundColor": "#ffffff"
-    },
-    "runtimeVersion": {
-      "policy": "sdkVersion"
     },
     "updates": {
       "url": "https://u.expo.dev/cd074639-c5d5-489d-b3d8-81996c551d40"
