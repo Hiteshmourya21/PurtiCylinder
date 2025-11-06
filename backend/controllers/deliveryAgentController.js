@@ -298,7 +298,7 @@ exports.getDeliveryHistory = async (req, res) => {
 
     const history = await Order.find({ deliveryAgent: deliveryAgentId, status: "delivered" })
       .populate("consumer", "name address")
-      .populate("agency", "name");
+      .populate("agency", "name").limit(30);
 
     
     res.json(history);
