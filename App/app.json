@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "PurtiCylinder",
-    "slug": "purticylinder",
+    "slug": "purtiCylinder",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/image.png",
