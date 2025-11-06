@@ -86,9 +86,9 @@ android {
     buildToolsVersion rootProject.ext.buildToolsVersion
     compileSdk rootProject.ext.compileSdkVersion
 
-    namespace 'com.hitesh_mourya.purtiCylinder'
+    namespace 'com.hitesh_mourya.purticylinder'
     defaultConfig {
-        applicationId 'com.hitesh_mourya.purtiCylinder'
+        applicationId 'com.hitesh_mourya.purticylinder'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1

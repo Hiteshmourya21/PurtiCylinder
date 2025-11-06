@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "purtiCylinder",
-    "slug": "purtiCylinder",
+    "name": "PurtiCylinder",
+    "slug": "purticylinder",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/image.png",
@@ -11,24 +11,28 @@
       "resizeMode": "contain",
       "backgroundColor": "#ffffff"
     },
-    "assetBundlePatterns": ["**/*"],
+    "runtimeVersion": {
+      "policy": "sdkVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/cd074639-c5d5-489d-b3d8-81996c551d40"
+    },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
     "ios": {
       "supportsTablet": true,
-      "runtimeVersion": {
-        "policy": "appVersion"
-      }
+      "bundleIdentifier": "com.hitesh_mourya.purticylinder"
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "package": "com.hitesh_mourya.purtiCylinder"
+      "package": "com.hitesh_mourya.purticylinder"
     },
-    "updates": {
-      "runtimeVersion": {
-        "policy": "appVersion"
-      }
+    "web": {
+      "favicon": "./assets/favicon.png"
     },
     "owner": "hitesh_mourya",
     "extra": {
