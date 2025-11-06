@@ -20,6 +20,7 @@ import { getOrderDetails, updateOrderStatus, queryKeys } from "../api/services"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { AnimatedCard, PulseAnimation } from "../components/AnimatedCard"
 import { useNotification } from "../components/NotificationManager"
+import Toast from "react-native-toast-message"; 
 
 const { width, height } = Dimensions.get("window")
 
@@ -48,7 +49,11 @@ const SingleOrderScreen = ({ route, navigation }) => {
     queryKey: queryKeys.orderDetails(orderId),
     queryFn: () => getOrderDetails(orderId),
     onError: (error) => {
-      notification.error("Order Error", "Failed to load order details")
+      Toast.show({
+        type: "error",
+        text1: "Order Error",
+        text2: error?.message || "Failed to load order details",
+      })
     },
   })
 
@@ -65,19 +70,35 @@ const SingleOrderScreen = ({ route, navigation }) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.orders })
       queryClient.invalidateQueries({ queryKey: queryKeys.dashboard })
 
-      notification.success("Status Updated", `Order status updated to ${variables.status}`)
+      Toast.show({
+        type: "success",
+        text1: "Status Updated",
+        text2: "Order status has been updated successfully",
+      })
     },
     onError: (error) => {
-      notification.error("Update Failed", "Failed to update order status")
+      Toast.show({
+        type: "error",
+        text1: "Status Error",
+        text2: error.message || "Failed to update order status",
+      })
     },
   })
 
   const handleCallCustomer = () => {
     if (order?.consumer?.phone) {
       Linking.openURL(`tel:${order.consumer.phone}`)
-      notification.info("Calling", "Opening phone app...")
+      Toast.show({
+        type: "info",
+        text1: "Calling Customer",
+        text2: "Calling customer's phone number",
+      })
     } else {
-      notification.error("No Phone", "Phone number not available")
+      Toast.show({
+        type: "error",
+        text1: "No Phone Number",
+        text2: "Customer phone number not available",
+      })
     }
   }
 
@@ -85,9 +106,17 @@ const SingleOrderScreen = ({ route, navigation }) => {
     if (order?.consumer?.address) {
       const mapUrl = `https://maps.google.com/?q=${encodeURIComponent(order.consumer.address)}`
       Linking.openURL(mapUrl)
-      notification.info("Navigation", "Opening maps...")
+      Toast.show({
+        type: "info",
+        text1: "Opening Maps",
+        text2: "Opening maps to customer's address",
+      })
     } else {
-      notification.error("No Address", "Address not available")
+      Toast.show({
+        type: "error",
+        text1: "No Address",
+        text2: "Customer address not available",
+      })
     }
   }
 
@@ -101,7 +130,11 @@ const SingleOrderScreen = ({ route, navigation }) => {
  const handleUpdateDelivery = async () => {
     const hasEmptyValues = Object.values(cylinderQuantities).some((val) => val === "");
     if (hasEmptyValues) {
-      notification.warning("Incomplete Data", "Please enter all cylinder quantities");
+      Toast.show({
+        type: "error",
+        text1: "Missing Fields",
+        text2: "Please fill in all cylinder quantities",
+      })
       return;
     }
 
@@ -113,7 +146,11 @@ const SingleOrderScreen = ({ route, navigation }) => {
     });
 
     if (hasExcessQuantity) {
-      notification.error("Invalid Quantity", "Delivered quantity cannot exceed ordered quantity");
+      Toast.show({
+        type: "error",
+        text1: "Excess Quantity",
+        text2: "Some cylinder quantities exceed the order quantity",
+      })
       return;
     }
 
@@ -156,7 +193,11 @@ const SingleOrderScreen = ({ route, navigation }) => {
 
       if (newStatus === "delivered") {
         if (order.amountRemaining > 0) {
-          notification.warning("Missing Amount", "Please enter the amount collected")
+          Toast.show({
+            type: "error",
+            text1: "Missing Fields",
+            text2: "Please fill in all cylinder quantities",
+          })
           return
         }
 

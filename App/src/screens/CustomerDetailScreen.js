@@ -22,6 +22,7 @@ import {
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AnimatedCard, PulseAnimation } from "../components/AnimatedCard";
 import { useNotification } from "../components/NotificationManager";
+import Toast from "react-native-toast-message";
 
 const { width, height } = Dimensions.get("window");
 
@@ -43,7 +44,11 @@ const CustomerDetailScreen = ({ route, navigation }) => {
     queryKey: [queryKeys.customerDetails, customerId],
     queryFn: () => getCustomerById(customerId),
     onError: (error) => {
-      notification.error("Customer Error", "Failed to load customer details");
+      Toast.show({
+        type: "error",
+        text1: "Customer Error",
+        text2: error?.message || "Failed to load customer details",
+      })
     },
   });
 
@@ -52,16 +57,19 @@ const CustomerDetailScreen = ({ route, navigation }) => {
     onSuccess: () => {
       refetch();
       queryClient.invalidateQueries({ queryKey: [queryKeys.dashboard] });
-      notification.success(
-        "Pickup Updated",
-        "Pickup inventory updated successfully"
-      );
+
+      Toast.show({
+        type: "success",
+        text1: "Pickup Updated",
+        text2: "Pickup inventory has been updated successfully",
+      });
     },
     onError: (error) => {
-      notification.error(
-        "Update Failed",
-        error?.message || "Failed to update pickup inventory"
-      );
+      Toast.show({
+        type: "error",
+        text1: "Pickup Error",
+        text2: error?.message || "Failed to update pickup inventory",
+      })
     },
   });
 
@@ -79,10 +87,11 @@ const CustomerDetailScreen = ({ route, navigation }) => {
     );
 
     if (totalCylinders === 0) {
-      notification.warning(
-        "No Cylinders",
-        "Please enter at least one cylinder to pick up"
-      );
+      Toast.show({
+        type: "error",
+        text1: "No Cylinders Selected",
+        text2: "Please select at least one cylinder to update the pickup",
+      });
       return;
     }
 

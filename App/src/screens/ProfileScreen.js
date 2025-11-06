@@ -19,6 +19,7 @@ import { getProfile, updateInventory, queryKeys } from "../api/services";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AnimatedCard, PulseAnimation } from "../components/AnimatedCard";
 import { useNotification } from "../components/NotificationManager";
+import Toast from "react-native-toast-message";
 
 const { width, height } = Dimensions.get("window");
 
@@ -42,7 +43,11 @@ const ProfileScreen = () => {
     queryKey: [queryKeys.profile],
     queryFn: getProfile,
     onError: (error) => {
-      notification.error("Profile Error", "Failed to load profile data");
+      Toast.show({
+        type: "error",
+        text1: "Profile Error",
+        text2: error?.message || "Failed to load profile",
+      })
     },
   });
 
@@ -80,19 +85,18 @@ const ProfileScreen = () => {
         empty: {},
       });
 
-      notification.success(
-        "Inventory Updated",
-        "Your inventory has been updated successfully"
-      );
+      Toast.show({
+        type: "success",
+        text1: "Inventory Updated",
+        text2: "Inventory has been updated successfully",
+      });
     },
     onError: (error) => {
-      console.error("Inventory update error:", error);
-      notification.error(
-        "Update Failed",
-        error?.response?.data?.message ||
-          error?.message ||
-          "Failed to update inventory"
-      );
+      Toast.show({
+        type: "error",
+        text1: "Inventory Error",
+        text2: error?.message || "Failed to update inventory",
+      })
     },
   });
 

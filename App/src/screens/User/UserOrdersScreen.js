@@ -18,6 +18,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { queryKeys } from "../../api/services"
 import api from "../../api/api"
 import { useLanguage } from "../../context/LanguageContext"
+import Toast from "react-native-toast-message"
 
 const UserOrdersScreen = ({ navigation }) => {
   const [cylinderQuantities, setCylinderQuantities] = useState({})
@@ -38,6 +39,13 @@ const UserOrdersScreen = ({ navigation }) => {
       const response = await api.get("/users/orders")
       return response.data
     },
+    onError: (error) => {
+      Toast.show({
+        type: "error",
+        text1: "Orders Error",
+        text2: error?.message || "Failed to load orders",
+      })
+    },
   })
 
   // Fetch profile to get agency cylinder types
@@ -56,6 +64,13 @@ const UserOrdersScreen = ({ navigation }) => {
         })
         setCylinderQuantities(initialQuantities)
       }
+    },
+    onError: (error) => {
+      Toast.show({
+        type: "error",
+        text1: "Profile Error",
+        text2: error?.message || "Failed to load profile",
+      })
     },
   })
 
@@ -81,7 +96,11 @@ const UserOrdersScreen = ({ navigation }) => {
       Alert.alert("Success! 🎉", "Your cylinder order has been placed successfully!", [{ text: "OK" }])
     },
     onError: (error) => {
-      Alert.alert("Order Failed ❌", error.message || "Failed to place order. Please try again.", [{ text: "OK" }])
+      Toast.show({
+        type: "error",
+        text1: "Order Error",
+        text2: error?.message || "Failed to place order",
+      })
     },
   })
 
@@ -96,7 +115,11 @@ const UserOrdersScreen = ({ navigation }) => {
     const totalQuantity = Object.values(cylinderQuantities).reduce((sum, qty) => sum + qty, 0)
 
     if (totalQuantity <= 0) {
-      Alert.alert("No Cylinders Selected", "Please select at least one cylinder to place an order.", [{ text: "OK" }])
+      Toast.show({
+        type: "error",
+        text1: "No Cylinders Selected",
+        text2: "Please select at least one cylinder to place the order",
+      })
       return
     }
 

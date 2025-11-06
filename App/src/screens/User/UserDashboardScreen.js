@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import {
   View,
   Text,
@@ -20,6 +20,7 @@ import { queryKeys } from "../../api/services"
 import api from "../../api/api"
 import { useLanguage } from "../../context/LanguageContext"
 import { Svg, Path, Circle } from 'react-native-svg'
+import Toast from "react-native-toast-message"
 
 const { width } = Dimensions.get("window")
 
@@ -193,6 +194,17 @@ const UserDashboardScreen = ({ navigation }) => {
     await refetch()
     setRefreshing(false)
   }
+
+  useEffect(() => {
+    if(!isLoading && error) {
+      Toast.show({
+        type: "error",
+        text1: "Dashboard Error",
+        text2: error?.message || "Failed to load dashboard data",
+      })
+    }
+    
+  }, [isLoading])
 
   // Process orders per month data
   const getOrdersPerMonthData = () => {

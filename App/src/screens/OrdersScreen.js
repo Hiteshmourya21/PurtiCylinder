@@ -14,6 +14,7 @@ import { getAssignedOrders, queryKeys } from "../api/services";
 import { useQuery } from "@tanstack/react-query";
 import { AnimatedCard, PulseAnimation } from "../components/AnimatedCard";
 import { useNotification } from "../components/NotificationManager";
+import Toast from "react-native-toast-message";
 
 const { width, height } = Dimensions.get("window");
 
@@ -31,7 +32,11 @@ const OrdersScreen = ({ navigation }) => {
     queryKey: [queryKeys.orders],
     queryFn: getAssignedOrders,
     onError: (error) => {
-      notification.error("Orders Error", "Failed to load orders");
+      Toast.show({
+        type: "error",
+        text1: "Orders Error",
+        text2: error?.message || "Failed to load orders",
+      })
     },
   });
 

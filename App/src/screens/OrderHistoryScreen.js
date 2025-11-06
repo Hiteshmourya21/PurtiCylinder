@@ -15,7 +15,7 @@ import { getOrderHistory, queryKeys } from "../api/services";
 import { useQuery } from "@tanstack/react-query";
 import { AnimatedCard, PulseAnimation } from "../components/AnimatedCard";
 import { useNotification } from "../components/NotificationManager";
-
+import Toast from "react-native-toast-message";
 const { width, height } = Dimensions.get("window");
 
 const OrderHistoryScreen = ({ navigation }) => {
@@ -32,7 +32,11 @@ const OrderHistoryScreen = ({ navigation }) => {
     queryKey: [queryKeys.orderHistory],
     queryFn: getOrderHistory,
     onError: (error) => {
-      notification.error("History Error", "Failed to load order history");
+      Toast.show({
+        type: "error",
+        text1: "Order History Error",
+        text2: error?.message || "Failed to load order history",
+      })
     },
   });
 

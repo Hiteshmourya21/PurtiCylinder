@@ -7,6 +7,7 @@ import { queryKeys } from "../../api/services"
 import api from "../../api/api"
 import { useAuth } from "../../context/AuthContext"
 import { useLanguage } from "../../context/LanguageContext"
+import Toast from "react-native-toast-message"
 
 const UserProfileScreen = () => {
   const { user, logout } = useAuth()
@@ -19,6 +20,13 @@ const UserProfileScreen = () => {
       const response = await api.get("/users/profile")
       return response.data
     },
+    onError : (error) => {
+      Toast.show({
+        type: "error",
+        text1: "Profile Error",
+        text2: error?.message || "Failed to load profile",
+      })
+    }
   })
 
   const handleLogout = () => {

@@ -23,6 +23,8 @@ import { AnimatedCard, PulseAnimation } from "../components/AnimatedCard";
 import { useNotification } from "../components/NotificationManager";
 import { useEffect } from "react";
 
+import Toast from "react-native-toast-message";
+
 const { width, height } = Dimensions.get("window");
 
 const DashboardScreen = ({ navigation }) => {
@@ -40,7 +42,11 @@ const DashboardScreen = ({ navigation }) => {
     queryKey: [queryKeys.dashboard],
     queryFn: getDashboardData,
     onError: (error) => {
-      notification.error("Dashboard Error", "Failed to load dashboard data");
+      Toast.show({
+        type: "error",
+        text1: "Dashboard Error",
+        text2: error?.message || "Failed to load dashboard data",
+      })
     },
   });
 
@@ -48,17 +54,22 @@ const DashboardScreen = ({ navigation }) => {
   queryKey: [queryKeys.customer], // ✅ fixed key name
   queryFn: getCustomerData,
   onError: (error) => {
-    notification.error("Customer Error", "Failed to load customer data");
+    Toast.show({
+      type: "error",
+      text1: "Customer Error",
+      text2: error?.message || "Failed to load customer data",
+    })
   },
 });
 
 
   useEffect(() => {
     if (dashboardData && !isLoading) {
-      notification.success(
-        "Dashboard Loaded",
-        "Welcome back to your dashboard!"
-      );
+      Toast.show({
+        type: "success",
+        text1: "Dashboard Loaded",
+        text2: "Dashboard data loaded successfully",
+      })
     }
   }, [dashboardData, isLoading]);
 
