@@ -142,12 +142,23 @@ const placeOrder = async (req, res) => {
         return res.status(400).json({ message: `Invalid cylinder type: ${key}` });
       }
     }
+    const cylinderPrices = user.cylinderPrices
+    let totalAmount = 0;
+    for (const key in quantity) {
+      if (cylinderPrices[key] !== undefined) {
+          totalAmount += cylinderPrices[key]* quantity[key];
+      }
+      else{
+          totalAmount += (key*100)* quantity[key];
+      }
+    }
 
     const order = await Order.create({
       consumer: user._id,
       agency: user.agency._id,
       quantity,
       originQuantity: quantity,
+      totalAmount
     });
 
     res.json(order);

@@ -29,8 +29,11 @@ app.use(cors({
       "https://purti-cylinder.vercel.app",
       "https://purti-cylinder-ogfc2xtbg-hiteshmourya21s-projects.vercel.app",// Web app
       "exp://127.0.0.1:19000",               // Expo Go
-      "http://localhost:19006",              // Expo web
+      "http://localhost:19006", 
+      "http://localhost:8081",
+      "http://localhost:3000",                // Expo web
       "http://192.168.1.X:19006",            // LAN IP (Expo client on device)
+      "exp://172.18.217.64:8081",
       undefined                              // Allow mobile apps with no Origin
     ];
     if (allowedOrigins.includes(origin) || !origin) {

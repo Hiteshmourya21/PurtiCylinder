@@ -123,148 +123,192 @@ exports.getAssignedOrders = async (req, res) => {
 // Update Order Status
 exports.updateOrderStatus = async (req, res) => {
   try {
-    const { orderId } = req.params
-    const { status, data } = req.body
-    const userId = req.user._id
+    const { orderId } = req.params;
+    const { status, data } = req.body;
+    const userId = req.user._id;
 
-    const validStatuses = ["pickedup", "in-transit", "delivered", "partial-delivery"]
+    const validStatuses = ["pickedup", "in-transit", "delivered", "partial-delivery"];
     if (!validStatuses.includes(status)) {
-      return res.status(400).json({ message: "Invalid status update" })
+      return res.status(400).json({ message: "Invalid status update" });
     }
 
-    const order = await Order.findById(orderId)
+    const order = await Order.findById(orderId);
     if (!order || order.deliveryAgent.toString() !== userId.toString()) {
-      return res.status(404).json({ message: "Order not found or unauthorized" })
+      return res.status(404).json({ message: "Order not found or unauthorized" });
     }
 
-    const deliveryAgent = await User.findById(userId)
+    const deliveryAgent = await User.findById(userId);
     if (!deliveryAgent) {
-      return res.status(404).json({ message: "Delivery agent not found" })
+      return res.status(404).json({ message: "Delivery agent not found" });
     }
 
-    const customer = await User.findById(order.consumer)
+    const customer = await User.findById(order.consumer);
     if (!customer) {
-      return res.status(404).json({ message: "Customer not found" })
+      return res.status(404).json({ message: "Customer not found" });
     }
 
+    // PARTIAL DELIVERY LOGIC
     if (status === "partial-delivery") {
-      const { deliveredQuantity } = data || {}
+      const { deliveredQuantity, paymentData } = data || {};
 
       if (!deliveredQuantity) {
-        return res.status(400).json({ message: "Delivered quantity required" })
+        return res.status(400).json({ message: "Delivered quantity required" });
       }
 
       // Check inventory
       for (const [category, quantity] of Object.entries(deliveredQuantity)) {
-        const agentStock = deliveryAgent.inventory.filled.get(category) || 0
+        const agentStock = deliveryAgent.inventory.filled.get(category) || 0;
         if (quantity > agentStock) {
           return res.status(400).json({
             message: `Insufficient ${category} cylinders in inventory. Available: ${agentStock}, Trying to deliver: ${quantity}`,
-          })
+          });
         }
       }
 
       // Update order quantities
       for (const [category, quantity] of Object.entries(deliveredQuantity)) {
         if (order.quantity.has(category)) {
-          const currentQty = order.quantity.get(category)
-          order.quantity.set(category, Math.max(0, currentQty - quantity))
+          const currentQty = order.quantity.get(category);
+          order.quantity.set(category, Math.max(0, currentQty - quantity));
         }
       }
-      order.markModified("quantity")
+      order.markModified("quantity");
 
       // Update delivery agent inventory
       for (const [category, quantity] of Object.entries(deliveredQuantity)) {
         if (deliveryAgent.inventory.filled.has(category)) {
-          deliveryAgent.inventory.filled.set(category, deliveryAgent.inventory.filled.get(category) - quantity)
+          deliveryAgent.inventory.filled.set(
+            category,
+            deliveryAgent.inventory.filled.get(category) - quantity
+          );
         }
       }
-      deliveryAgent.markModified("inventory.filled")
+      deliveryAgent.markModified("inventory.filled");
 
       // Update customer inventory
       for (const [category, quantity] of Object.entries(deliveredQuantity)) {
         if (customer.inventory.filled.has(category)) {
-          customer.inventory.filled.set(category, customer.inventory.filled.get(category) + quantity)
+          customer.inventory.filled.set(
+            category,
+            customer.inventory.filled.get(category) + quantity
+          );
         }
       }
-      customer.markModified("inventory.filled")
+      customer.markModified("inventory.filled");
 
-      // Set order status
-      order.status = "partial-delivery"
-    } else if (status === "delivered") {
-      const { paymentMethod, amountCollected, receiptNumber } = data || {}
-
-      if (!paymentMethod) {
-        return res.status(400).json({ message: "Payment method required" })
-      }
-
-      // Handle different payment methods
-      if (paymentMethod === "credit") {
-        // Check if customer has sufficient credit
-        if (
-          !customer.credit ||
-          typeof customer.credit.current !== "number" ||
-          typeof customer.credit.max !== "number"
-        ) {
-          return res.status(400).json({ message: "Customer credit information not available" })
-        }
-
-      
-          // Calculate actual delivered cylinder count
-          let totalCylindersDelivered = 0;
-
-          for (const [category, originalQty] of Object.entries(order.originQuantity)) {
-            const remainingQty = order.quantity[category] || 0;
-            const deliveredQty = originalQty - remainingQty;
-            totalCylindersDelivered += deliveredQty;
+      // HANDLE PARTIAL PAYMENT
+      if (paymentData) {
+        const { paymentMethod, amountCollected, receiptNumber } = paymentData;
+        
+        if (amountCollected && amountCollected > 0) {
+          // Validate payment amount
+          if (amountCollected > order.amountRemaining) {
+            return res.status(400).json({
+              message: `Amount collected (${amountCollected}) exceeds remaining amount (${order.amountRemaining})`,
+            });
           }
 
-        // Check if customer has enough credit
-        if (amountCollected <= 0 || amountCollected > customer.credit.max - customer.credit.current || amountCollected < totalCylindersDelivered) {
-          return res.status(400).json({
-            message: "Insufficient credit limit",
-            currentCredit: customer.credit.max - customer.credit.current,
-            maxCredit: customer.credit.max,
-            deliveredCylinders: totalCylindersDelivered,
-          })
-        }
+          // Handle credit payment
+          if (paymentMethod === "credit") {
+            if (!customer.credit || typeof customer.credit.current !== "number") {
+              return res.status(400).json({ message: "Customer credit information not available" });
+            }
 
-        // Update customer credit
-        customer.credit.current += amountCollected
-        customer.markModified("credit")
+            const availableCredit = customer.credit.max - customer.credit.current;
+            if (amountCollected > availableCredit) {
+              return res.status(400).json({
+                message: "Insufficient credit limit",
+                availableCredit,
+                requestedAmount: amountCollected,
+              });
+            }
 
-        // Set payment details
-        order.paymentStatus = "paid"
-        order.payment = {
-          method: "credit",
-          amount: amountCollected,
-          receiptNumber: receiptNumber || "",
-        }
-      } else {
-        // Cash, UPI, or card payment
-        if (typeof amountCollected !== "number") {
-          return res.status(400).json({ message: "Amount collected required" })
-        }
+            // Update customer credit
+            customer.credit.current += amountCollected;
+            customer.markModified("credit");
+          }
 
-        // Set payment details
-        order.paymentStatus = "paid"
-        order.payment = {
-          method: paymentMethod,
-          amount: amountCollected,
-          receiptNumber: receiptNumber || "",
+          // Record payment in history
+          order.paymentHistory.push({
+            amount: amountCollected,
+            method: paymentMethod,
+            receiptNumber: receiptNumber || "",
+            collectedAt: new Date(),
+          });
+
+          // Update payment totals
+          order.amountCollected += amountCollected;
+          order.amountRemaining = order.totalAmount - order.amountCollected;
+
+          // Update payment status
+          if (order.amountRemaining === 0) {
+            order.paymentStatus = "paid";
+          } else if (order.amountCollected > 0) {
+            order.paymentStatus = "partial-paid";
+          }
         }
       }
 
-      order.status = "delivered"
+      // Set order status
+      order.status = "partial-delivery";
+    }
+    // FULL DELIVERY LOGIC
+    else if (status === "delivered") {
+      const { paymentMethod, amountCollected, receiptNumber } = data || {};
+
+      // Handle final payment
+      if (order.amountRemaining > 0) {
+        if (!paymentMethod || !amountCollected) {
+          return res.status(400).json({ message: "Payment method and amount required" });
+        }
+
+        // Validate payment amount
+        if (amountCollected !== order.amountRemaining) {
+          return res.status(400).json({
+            message: `Amount collected (${amountCollected}) must equal remaining amount (${order.amountRemaining})`,
+          });
+        }
+
+        // Handle credit payment
+        if (paymentMethod === "credit") {
+          if (!customer.credit || typeof customer.credit.current !== "number") {
+            return res.status(400).json({ message: "Customer credit information not available" });
+          }
+
+          const availableCredit = customer.credit.max - customer.credit.current;
+          if (amountCollected > availableCredit) {
+            return res.status(400).json({
+              message: "Insufficient credit limit",
+              availableCredit,
+              requestedAmount: amountCollected,
+            });
+          }
+
+          customer.credit.current += amountCollected;
+          customer.markModified("credit");
+        }
+
+        // Record final payment
+        order.paymentHistory.push({
+          amount: amountCollected,
+          method: paymentMethod,
+          receiptNumber: receiptNumber || "",
+          collectedAt: new Date(),
+        });
+
+        order.amountCollected += amountCollected;
+        order.amountRemaining = 0;
+      }
+
+      order.paymentStatus = "paid";
+      order.status = "delivered";
 
       // Calculate actual delivered quantity
       const actualDeliveredQuantity = {};
-
       for (const [category, originalQty] of order.originQuantity.entries()) {
-        const remainingQty = order.quantity.get(category) || 0; // fallback to 0 if missing
+        const remainingQty = order.quantity.get(category) || 0;
         actualDeliveredQuantity[category] = originalQty - remainingQty;
       }
-
 
       // Create Cylinder Transaction
       const newTransaction = await CylinderTransactionModel.create({
@@ -273,26 +317,27 @@ exports.updateOrderStatus = async (req, res) => {
         to: customer._id,
         agency: order.agency,
         cylinders: actualDeliveredQuantity,
-      })
+      });
 
       if (!newTransaction) {
-        return res.status(500).json({ message: "Error creating cylinder transaction" })
+        return res.status(500).json({ message: "Error creating cylinder transaction" });
       }
     } else {
       // For pickedup, in-transit
-      order.status = status
+      order.status = status;
     }
 
-    await deliveryAgent.save()
-    await customer.save()
-    await order.save()
+    await deliveryAgent.save();
+    await customer.save();
+    await order.save();
 
-    res.json({ message: "Order updated", order })
+    res.json({ message: "Order updated", order });
   } catch (error) {
-    console.error("Order status update error:", error)
-    res.status(500).json({ message: "Server error" })
+    console.error("Order status update error:", error);
+    res.status(500).json({ message: "Server error" });
   }
-}
+};
+
 
 
 // Get Delivery History

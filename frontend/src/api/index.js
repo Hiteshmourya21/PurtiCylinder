@@ -2,11 +2,11 @@ import axios from "axios";
 
 // Create an axios instance
 export const api = axios.create({
-  // baseURL: "http://localhost:5000/api",
+  baseURL: "http://localhost:5000/api",
   // baseURL : "http://innov.ltd/api",
   // baseURL: "https://mallyatra.com/api",
   // baseURL: "https://purticylinder-backend.onrender.com/api",
-  baseURL: "https://purticylinder-production.up.railway.app/api",
+  // baseURL: "https://purticylinder-production.up.railway.app/api",
   withCredentials: true,
   headers: {
     "Content-Type": "application/json",

@@ -51,7 +51,7 @@ const getUsers = async (req, res) => {
 const getOrders = async (req, res) => {
   try {
     const agencyId = req.user.agency;
-    const orders = await Order.find({ agency: agencyId }).populate("consumer deliveryAgent agency", "name email phone address").sort({ createdAt: -1 });
+    const orders = await Order.find({ agency: agencyId, status: { $in: ["pending", "assigned", "pickedup", "in-transit", "partial-delivery", "delivered"] } }).populate("consumer deliveryAgent agency", "name email phone address").sort({ createdAt: -1 });
     
     res.json(orders);
   } catch (error) {

@@ -24,14 +24,19 @@ import { useNotification } from "../components/NotificationManager"
 const { width, height } = Dimensions.get("window")
 
 const SingleOrderScreen = ({ route, navigation }) => {
-  const { orderId } = route.params
-  const queryClient = useQueryClient()
-  const notification = useNotification()
-  const [paymentMethod, setPaymentMethod] = useState("cash")
-  const [amountCollected, setAmountCollected] = useState("")
-  const [receiptNumber, setReceiptNumber] = useState("")
-  const [cylinderQuantities, setCylinderQuantities] = useState({})
+  const { orderId } = route.params;
+  const queryClient = useQueryClient();
+  const notification = useNotification();
+
+  // Existing state
+  const [paymentMethod, setPaymentMethod] = useState("cash");
+  const [amountCollected, setAmountCollected] = useState("");
+  const [receiptNumber, setReceiptNumber] = useState("");
+  const [cylinderQuantities, setCylinderQuantities] = useState({});
   const [showConfirmModal, setShowConfirmModal] = useState(false)
+  const [partialPaymentAmount, setPartialPaymentAmount] = useState("");
+  const [partialPaymentMethod, setPartialPaymentMethod] = useState("cash");
+  const [partialReceiptNumber, setPartialReceiptNumber] = useState("");
 
   const {
     data: order,
@@ -221,8 +226,9 @@ const SingleOrderScreen = ({ route, navigation }) => {
     )
   }
 
-  return (
+   return (
     <SafeAreaView style={styles.container} edges={["right", "left", "bottom"]}>
+      <ScrollView style={styles.scrollContent}>
       <View style={styles.backgroundContainer}>
         <View style={[styles.floatingShape, styles.shape1]} />
         <View style={[styles.floatingShape, styles.shape2]} />
@@ -309,11 +315,12 @@ const SingleOrderScreen = ({ route, navigation }) => {
           </View>
         </AnimatedCard>
 
-        {/* Delivery Details */}
-        <AnimatedCard delay={200} style={styles.sectionContainer}>
-          <Text style={styles.sectionTitle}>Delivery Details</Text>
-          <View style={styles.detailsCard}>
-            <View style={styles.detailRow}>
+        {/* Delivery Details with Payment Info */}
+        <View style={styles.sectionContainer}>
+          <Text style={styles.sectionTitle}>Delivery & Payment Details</Text>
+          <AnimatedCard delay={100}>
+            <View style={styles.detailsCard}>
+              <View style={styles.detailRow}>
               <View style={styles.detailIconContainer}>
                 <Ionicons name="location-outline" size={20} color="#6366f1" />
               </View>
@@ -323,91 +330,230 @@ const SingleOrderScreen = ({ route, navigation }) => {
               </View>
             </View>
 
-            <View style={styles.detailRow}>
-              <View style={styles.detailIconContainer}>
-                <Ionicons name="cube-outline" size={20} color="#6366f1" />
+              {/* Remaining Cylinders */}
+              <View style={styles.detailRow}>
+                <View style={styles.detailIconContainer}>
+                  <Ionicons name="flame" size={20} color="#6366f1" />
+                </View>
+                <View style={styles.detailContent}>
+                  <Text style={styles.detailLabel}>Remaining Cylinders</Text>
+                  {Object.keys(order.quantity).map((cylinder) => (
+                    <Text key={cylinder} style={styles.detailText}>
+                      {cylinder}Kgs: {order.quantity[cylinder]}
+                    </Text>
+                  ))}
+                </View>
               </View>
-              <View style={styles.detailContent}>
-                <Text style={styles.detailLabel}>Remaining Cylinders</Text>
-                {Object.keys(order.quantity).map((cylinder) => (
-                  <Text key={cylinder} style={styles.detailText}>
-                    {cylinder}Kgs: {order.quantity[cylinder]}
-                  </Text>
-                ))}
-              </View>
-            </View>
 
-            <View style={styles.detailRow}>
-              <View style={styles.detailIconContainer}>
-                <Ionicons name="cube-outline" size={20} color="#6366f1" />
+              {/* Delivered Cylinders */}
+              <View style={styles.detailRow}>
+                <View style={styles.detailIconContainer}>
+                  <Ionicons name="checkmark-circle" size={20} color="#22c55e" />
+                </View>
+                <View style={styles.detailContent}>
+                  <Text style={styles.detailLabel}>Delivered Cylinders</Text>
+                  {Object.keys(order.quantity).map((cylinder) => (
+                    <Text key={cylinder} style={styles.detailText}>
+                      {cylinder}Kgs: {order.originQuantity[cylinder] - order.quantity[cylinder]}
+                    </Text>
+                  ))}
+                </View>
               </View>
-              <View style={styles.detailContent}>
-                <Text style={styles.detailLabel}>Delivered Cylinders</Text>
-                {Object.keys(order.quantity).map((cylinder) => (
-                  <Text key={cylinder} style={styles.detailText}>
-                    {cylinder}Kgs: {order.originQuantity[cylinder] - order.quantity[cylinder]}
-                  </Text>
-                ))}
-              </View>
-            </View>
-          </View>
-        </AnimatedCard>
 
-        {/* Cylinder Quantity Form */}
+              {/* Payment Information */}
+              <View style={styles.detailRow}>
+                <View style={styles.detailIconContainer}>
+                  <Ionicons name="cash" size={20} color="#f59e0b" />
+                </View>
+                <View style={styles.detailContent}>
+                  <Text style={styles.detailLabel}>Payment Status</Text>
+                  <Text style={styles.detailText}>
+                    Status: {order.paymentStatus.toUpperCase()}
+                  </Text>
+                  <Text style={styles.detailText}>
+                    Total: ₹{order.totalAmount || 0}
+                  </Text>
+                  <Text style={styles.detailText}>
+                    Collected: ₹{order.amountCollected || 0}
+                  </Text>
+                  <Text style={[styles.detailText, { color: "#f59e0b", fontWeight: "700" }]}>
+                    Remaining: ₹{order.amountRemaining || order.totalAmount || 0}
+                  </Text>
+                </View>
+              </View>
+
+              {/* Payment History */}
+              {order.paymentHistory && order.paymentHistory.length > 0 && (
+                <View style={styles.detailRow}>
+                  <View style={styles.detailIconContainer}>
+                    <Ionicons name="list" size={20} color="#8b5cf6" />
+                  </View>
+                  <View style={styles.detailContent}>
+                    <Text style={styles.detailLabel}>Payment History</Text>
+                    {order.paymentHistory.map((payment, index) => (
+                      <Text key={index} style={styles.detailText}>
+                        ₹{payment.amount} - {payment.method} ({new Date(payment.collectedAt).toLocaleDateString()})
+                      </Text>
+                    ))}
+                  </View>
+                </View>
+              )}
+            </View>
+          </AnimatedCard>
+        </View>
+
+        {/* Cylinder Quantity Form with Partial Payment */}
         {(order.status.toLowerCase() === "pickedup" || order.status.toLowerCase() === "partial-delivery") && (
-          <AnimatedCard delay={300} style={styles.sectionContainer}>
-            <Text style={styles.sectionTitle}>Delivered Cylinders</Text>
-            <View style={styles.cylinderCard}>
-              <Text style={styles.cylinderFormSubtitle}>Confirm the actual quantity of cylinders delivered</Text>
+          <View style={styles.sectionContainer}>
+            <Text style={styles.sectionTitle}>Update Delivery & Payment</Text>
+            <AnimatedCard delay={200}>
+              <View style={styles.cylinderCard}>
+                <Text style={styles.cylinderFormSubtitle}>
+                  Enter cylinders delivered and optional payment
+                </Text>
 
-              <View style={styles.cylinderGrid}>
-                {Object.keys(order.quantity).map((category, index) => (
-                  <AnimatedCard key={category} delay={400 + index * 50} style={styles.cylinderItem}>
-                    <View style={styles.cylinderLabelContainer}>
-                      <View style={styles.cylinderIcon}>
-                        <Ionicons name="cube" size={18} color="#fff" />
+                {/* Cylinder Inputs */}
+                <View style={styles.cylinderGrid}>
+                  {Object.keys(order.quantity).map((category, index) => (
+                    <View key={index} style={styles.cylinderItem}>
+                      <View style={styles.cylinderLabelContainer}>
+                        <View style={styles.cylinderIcon}>
+                          <Ionicons name="flame" size={12} color="#fff" />
+                        </View>
+                        <Text style={styles.cylinderLabel}>{category}kg</Text>
                       </View>
-                      <Text style={styles.cylinderLabel}>{category}kg</Text>
+                      <TextInput
+                        style={styles.cylinderInput}
+                        value={cylinderQuantities[category]?.toString() || ""}
+                        onChangeText={(value) => {
+                          const numericValue = Number.parseInt(value, 10);
+                          if (!isNaN(numericValue) && numericValue <= order.quantity[category]) {
+                            handleCylinderQuantityChange(category, value);
+                          } else if (value === "") {
+                            handleCylinderQuantityChange(category, "");
+                          }
+                        }}
+                        keyboardType="numeric"
+                        placeholder={order.quantity[category]?.toString() || "0"}
+                      />
                     </View>
-                    <TextInput
-                      style={styles.cylinderInput}
-                      value={cylinderQuantities[category]?.toString() || ""}
-                      onChangeText={(value) => {
-                        const numericValue = Number.parseInt(value, 10)
+                  ))}
+                </View>
 
-                        if (!isNaN(numericValue) && numericValue <= order.quantity[category]) {
-                          handleCylinderQuantityChange(category, value)
-                        } else if (value === "") {
-                          handleCylinderQuantityChange(category, "")
+                {/* Partial Payment Section */}
+                <View style={styles.paymentSection}>
+                  <Text style={styles.paymentSectionTitle}>Partial Payment (Optional)</Text>
+                  <Text style={styles.paymentSectionSubtitle}>
+                    Remaining: ₹{order.amountRemaining || order.totalAmount || 0}
+                  </Text>
+
+                  {/* Payment Method */}
+                  <View style={styles.paymentMethod}>
+                    <Text style={styles.paymentLabel}>Payment Method</Text>
+                    <View style={styles.paymentOptions}>
+                      <TouchableOpacity
+                        style={[
+                          styles.paymentOption,
+                          partialPaymentMethod === "cash" && styles.paymentOptionActive,
+                        ]}
+                        onPress={() => setPartialPaymentMethod("cash")}
+                      >
+                        <Text
+                          style={[
+                            styles.paymentOptionText,
+                            partialPaymentMethod === "cash" && styles.paymentOptionTextActive,
+                          ]}
+                        >
+                          Cash
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[
+                          styles.paymentOption,
+                          partialPaymentMethod === "upi" && styles.paymentOptionActive,
+                        ]}
+                        onPress={() => setPartialPaymentMethod("upi")}
+                      >
+                        <Text
+                          style={[
+                            styles.paymentOptionText,
+                            partialPaymentMethod === "upi" && styles.paymentOptionTextActive,
+                          ]}
+                        >
+                          UPI
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[
+                          styles.paymentOption,
+                          partialPaymentMethod === "credit" && styles.paymentOptionActive,
+                        ]}
+                        onPress={() => setPartialPaymentMethod("credit")}
+                      >
+                        <Text
+                          style={[
+                            styles.paymentOptionText,
+                            partialPaymentMethod === "credit" && styles.paymentOptionTextActive,
+                          ]}
+                        >
+                          Credit
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+
+                  {/* Amount Input */}
+                  <View style={styles.inputContainer}>
+                    <Text style={styles.inputLabel}>Amount to Collect</Text>
+                    <TextInput
+                      style={styles.input}
+                      value={partialPaymentAmount}
+                      onChangeText={(text) => {
+                        const numericValue = parseFloat(text);
+                        const maxAmount = order.amountRemaining || order.totalAmount || 0;
+                        if (!isNaN(numericValue) && numericValue <= maxAmount) {
+                          setPartialPaymentAmount(text);
+                        } else if (text === "") {
+                          setPartialPaymentAmount("");
                         }
                       }}
                       keyboardType="numeric"
-                      placeholder={order.quantity[category]?.toString() || "0"}
+                      placeholder="0"
                     />
-                  </AnimatedCard>
-                ))}
-              </View>
-
-              <View style={styles.buttonContainer}>
-                <TouchableOpacity
-                  style={styles.updateButton}
-                  onPress={handleUpdateDelivery}
-                  disabled={updateStatusMutation.isPending}
-                >
-                  <View style={styles.updateButtonContent}>
-                    {updateStatusMutation.isPending ? (
-                      <ActivityIndicator color="#fff" size="small" />
-                    ) : (
-                      <>
-                        <Text style={styles.updateButtonText}>Update Partial Delivery</Text>
-                        <Ionicons name="arrow-forward" size={18} color="#fff" />
-                      </>
-                    )}
                   </View>
-                </TouchableOpacity>
+
+                  {/* Receipt Number */}
+                  <View style={styles.inputContainer}>
+                    <Text style={styles.inputLabel}>Receipt Number (Optional)</Text>
+                    <TextInput
+                      style={styles.input}
+                      value={partialReceiptNumber}
+                      onChangeText={setPartialReceiptNumber}
+                      placeholder="Enter receipt number"
+                    />
+                  </View>
+                </View>
+
+                {/* Update Button */}
+                <View style={styles.buttonContainer}>
+                  <TouchableOpacity
+                    style={styles.updateButton}
+                    onPress={handleUpdateDelivery}
+                    disabled={updateStatusMutation.isPending}
+                  >
+                    {updateStatusMutation.isPending ? (
+                      <ActivityIndicator color="#fff" />
+                    ) : (
+                      <View style={styles.updateButtonContent}>
+                        <Ionicons name="checkmark-circle" size={20} color="#fff" />
+                        <Text style={styles.updateButtonText}>Update Delivery & Payment</Text>
+                      </View>
+                    )}
+                  </TouchableOpacity>
+                </View>
               </View>
-            </View>
-          </AnimatedCard>
+            </AnimatedCard>
+          </View>
         )}
 
         {/* Payment Form */}
@@ -630,6 +776,7 @@ const SingleOrderScreen = ({ route, navigation }) => {
           </AnimatedCard>
         </View>
       </Modal>
+       </ScrollView>
     </SafeAreaView>
   )
 }
