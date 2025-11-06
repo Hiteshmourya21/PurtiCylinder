@@ -24,8 +24,8 @@ import Toast from "react-native-toast-message";
 const { width, height } = Dimensions.get("window");
 
 const LoginScreen = ({ navigation }) => {
-  const [email, setEmail] = useState("hitesh@delivery.com");
-  const [password, setPassword] = useState("123456");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [role, setRole] = useState("delivery_agent");
   const [showPassword, setShowPassword] = useState(false);
   const [emailFocused, setEmailFocused] = useState(false);
