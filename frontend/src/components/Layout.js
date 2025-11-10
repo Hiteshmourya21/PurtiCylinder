@@ -50,6 +50,11 @@ const Layout = ({ authAdmin }) => {
     }
   }, []);
 
+  useEffect(() => {
+    const firstName = user?.name.split(" ")[0];
+    document.title = `${firstName}'s Cylinders`;
+  }, [user]);
+
   const toggleSidebar = () => {
     setSidebarOpen(!sidebarOpen);
   };
