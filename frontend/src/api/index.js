@@ -76,5 +76,5 @@ export const getConsumerUsageReport = () =>
 export const setOrderCompleteStatus = (orderId, status) =>
   api.post("/admin/orders/status", { orderId, status }).then((res) => res.data);
 
-export const placeNewOrder = (quantity, consumerId) =>
-  api.post("/users/order", { quantity, consumerId }).then((res) => res.data);
+export const placeNewOrder = (data) =>
+  api.post("/users/order", data).then((res) => res.data);
