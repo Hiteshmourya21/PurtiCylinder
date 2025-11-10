@@ -1,26 +1,7 @@
-<<<<<<< Updated upstream
-import "./App.css"
-import { useQuery } from "@tanstack/react-query"
-import { Toaster } from "react-hot-toast"
-import { Navigate, Route, Routes, useLocation } from "react-router-dom"
-
-import Layout from "./components/Layout"
-import Dashboard from "./pages/Dashboard"
-import DeliveryAgents from "./pages/DeliveryAgents"
-import Customers from "./pages/Customers"
-import Orders from "./pages/Orders"
-import Inventory from "./pages/Inventory"
-import CustomerDetail from "./pages/CustomerDetail"
-import DeliveryAgentDetail from "./pages/DeliveryAgentDetail"
-// import { api } from "./api/index"
-import { axiosInstance as api   } from "./lib/axios";
-import AdminLoginPage from "./pages/auth/AdminLoginPage"
-import { useEffect } from "react"
-=======
 import "./App.css";
 import { useQuery } from "@tanstack/react-query";
 import { Toaster } from "react-hot-toast";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 
 import Layout from "./components/Layout";
 import Dashboard from "./pages/Dashboard";
@@ -33,19 +14,14 @@ import DeliveryAgentDetail from "./pages/DeliveryAgentDetail";
 import { axiosInstance } from "./lib/axios";
 import AdminLoginPage from "./pages/auth/AdminLoginPage";
 import Home from "./pages/Home";
->>>>>>> Stashed changes
+import { useEffect } from "react";
 
 function App() {
   const { data: authAdmin, isLoading } = useQuery({
     queryKey: ["authAdmin"],
     queryFn: async () => {
-<<<<<<< Updated upstream
-      const res = await api.get("/auth/me")
-      return res.data
-=======
       const res = await axiosInstance.get("/auth/me");
       return res.data;
->>>>>>> Stashed changes
     },
     retry: false,
   });
