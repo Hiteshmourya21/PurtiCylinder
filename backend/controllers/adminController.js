@@ -130,7 +130,7 @@ const getOrders = async (req, res) => {
 
     // Optional status filter
     const status = req.query.status;
-    const filter = { agency: agencyId };
+    const filter = { agency: agencyId, isDone: false };
     
     if (status) {
       filter.status = status;
