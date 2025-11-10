@@ -8,7 +8,7 @@ import { axiosInstance as api   } from "../../lib/axios";
 const AdminLoginPage = () => {
   const [email, setemail] = useState("");
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false); // For toggling password visibility
+  const [showPassword, setShowPassword] = useState(false);
   const navigate = useNavigate();
 
   const queryClient = useQueryClient();
@@ -30,7 +30,8 @@ const AdminLoginPage = () => {
     },
   });
 
-  const handleLogin = () => {
+  const handleLogin = (e) => {
+    if (e && e.preventDefault) e.preventDefault();
     if (!email || !password) {
       toast.error("email and password are required");
       return;
@@ -39,37 +40,45 @@ const AdminLoginPage = () => {
   };
 
   return (
-    <div className="flex items-center justify-center min-h-screen bg-gray-50">
-      <div className="w-full max-w-sm p-6 bg-white rounded-lg shadow-md">
-        <h2 className="text-2xl font-semibold text-center mb-6">Admin Login</h2>
+    <div className="flex items-center justify-center min-h-screen relative overflow-hidden">
+      {/* Clean background without any text */}
+      <div className="absolute inset-0 bg-gradient-to-br from-[#002b43] via-[#003b55] to-[#001c2c] opacity-90"></div>
+
+      <div className="w-full max-w-sm p-8 rounded-2xl backdrop-blur-md bg-white/10 border border-white/20 shadow-xl">
+        <h2 className="text-3xl font-bold text-center mb-6 text-orange-400 tracking-wide">
+          Cylinder Admin Login
+        </h2>
+
         <input
           type="text"
-          placeholder="email"
+          placeholder="Admin Email"
           value={email}
           onChange={(e) => setemail(e.target.value)}
-          className="w-full p-3 mb-4 border border-gray-300 rounded-md"
+          className="w-full p-3 mb-4 border border-white/30 bg-white/10 rounded-md text-white placeholder-gray-300 focus:border-orange-400 focus:outline-none"
         />
-        <div className="relative mb-4">
+
+        <div className="relative mb-6">
           <input
             type={showPassword ? "text" : "password"}
             placeholder="Password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-full p-3 border border-gray-300 rounded-md"
+            className="w-full p-3 border border-white/30 bg-white/10 rounded-md text-white placeholder-gray-300 focus:border-orange-400 focus:outline-none"
           />
           <button
             type="button"
             onClick={() => setShowPassword(!showPassword)}
-            className="absolute right-3 top-3 text-gray-600"
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-orange-300 hover:text-orange-400 text-sm"
           >
             {showPassword ? "Hide" : "Show"}
           </button>
         </div>
+
         <button
           onClick={handleLogin}
           disabled={isLoading}
-          className={`w-full py-3 rounded-md text-white ${
-            isLoading ? "bg-gray-400" : "bg-blue-600"
+          className={`w-full py-3 rounded-md text-gray-900 font-semibold transition-all ${
+            isLoading ? "bg-gray-400" : "bg-orange-400 hover:bg-orange-500"
           }`}
         >
           {isLoading ? "Logging in..." : "Login"}
