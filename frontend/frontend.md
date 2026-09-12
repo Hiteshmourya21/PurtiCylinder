@@ -1,6 +1,6 @@
 # PurtiCylinder Frontend — Architecture & Features
 
-_Rewritten 2026-09-12 as part of the SaaS revamp (Phase 3: foundation, Phase 4: admin portal + remote theming). This replaced the original Create React App admin-only frontend in place — see git history before this date for the old implementation. Kept up to date as later phases land — see the "Progress so far" note in `futureImprovement.md` for the current phase._
+_Rewritten 2026-09-12 as part of the SaaS revamp (Phase 3: foundation, Phase 4: admin portal + remote theming). Phase 4b–4e (same week) built out the demo-readiness feature set: search/filters/pagination everywhere, notifications, order timeline + live tracking, on-demand invoices, inventory-movement audit trail, an admin-wide transactions ledger, a BI-style dashboard, an admin live-tracking map, and — the big one — the `/user` (customer) and `/delivery` (agent) portals from scratch. This replaced the original Create React App admin-only frontend in place — see git history before 2026-09-12 for the old implementation. Kept up to date as later phases land — see the "Progress so far" note in `futureImprovement.md` for the current phase._
 
 ## 1. Tech Stack
 
@@ -9,12 +9,14 @@ _Rewritten 2026-09-12 as part of the SaaS revamp (Phase 3: foundation, Phase 4: 
 | Framework | Next.js 16 (App Router), TypeScript, Turbopack |
 | UI | Tailwind CSS v4, shadcn/ui (Radix UI primitives, "Nova" preset) |
 | Icons | lucide-react |
+| Charts | recharts (dashboard) |
+| Maps | react-leaflet + OpenStreetMap tiles (admin live tracking) |
 | Server state | TanStack Query v5 |
 | Client/session state | Redux Toolkit — one slice per portal's session |
 | Forms | React Hook Form + Zod |
-| HTTP | axios |
+| HTTP | axios — one instance per portal (see §5) |
 | Toasts | sonner |
-| Theme | next-themes (light/dark, class-based) |
+| Theme | next-themes (light/dark, class-based) + remote per-agency branding (§8) |
 
 ## 2. Why This Was Rewritten
 
@@ -22,9 +24,11 @@ The original CRA admin frontend had two duplicate axios clients, no shared UI pr
 
 ## 3. Portal Architecture
 
-**One URL prefix per portal, each fully isolated**: its own auth wrapper, its own Redux slice, its own token storage keys. Today only the `/admin` portal exists (Phase 3 = foundation); `/user`, `/delivery`, `/utility` follow the identical pattern in later phases — copy `AdminAuthWrapper.tsx` → `UserAuthWrapper.tsx`, `adminUserSlice.ts` → `userPortalSlice.ts`, `tokenStorage.ts`'s key prefixes, and a new `(protected)/layout.tsx` under that portal's route.
+**One URL prefix per portal, each fully isolated**: its own auth wrapper, its own Redux slice, its own token storage keys, its own axios instance. `/admin`, `/user` (customer), and `/delivery` (delivery agent) are all built as of Phase 4d; `/utility` (agency/plan management) is not yet built — see `futureImprovement.md`.
 
-**Deliberate simplification vs. the reference project**: the reference project gates portal isolation via a manual `pathname.startsWith(...)` branch inside one global `providers.tsx`, because their setup needed the whole provider tree to conditionally mount. We use Next.js App Router's native nested layouts instead (`app/admin/(protected)/layout.tsx` wraps only admin's protected routes in `AdminAuthWrapper`) — the reference's manual-branch pattern was a workaround for a constraint we don't have, not a deliberate architectural win worth copying.
+This isolation is not just architectural tidiness — it's load-bearing for the product's actual use case. An admin, a customer, and a delivery agent are frequently the same person testing a demo (or three different people) in the same browser, in different tabs, at the same time. Because each portal's token lives under its own `localStorage` key (`pc_admin_*`, `pc_user_*`, `pc_delivery_*`) and goes through its own axios instance, logging into `/delivery` in one tab never clobbers an active `/admin` session in another.
+
+**Deliberate simplification vs. the reference project**: the reference project gates portal isolation via a manual `pathname.startsWith(...)` branch inside one global `providers.tsx`, because their setup needed the whole provider tree to conditionally mount. We use Next.js App Router's native nested layouts instead (`app/admin/(protected)/layout.tsx` wraps only admin's protected routes in `AdminAuthWrapper`, and `/user`, `/delivery` mirror that exactly) — the reference's manual-branch pattern was a workaround for a constraint we don't have, not a deliberate architectural win worth copying.
 
 ```
 src/app/
@@ -38,9 +42,29 @@ src/app/
       dashboard/page.tsx
       customers/page.tsx, customers/[id]/page.tsx
       delivery-agents/page.tsx, delivery-agents/[id]/page.tsx
-      orders/page.tsx
-      warehouses/page.tsx
+      orders/page.tsx, orders/[id]/page.tsx
+      warehouses/page.tsx           tabs: warehouse grid + inventory movements
+      transactions/page.tsx
+      tracking/page.tsx             live map of active delivery agents
       settings/page.tsx
+  user/
+    page.tsx                 "/user" — redirects to /user/login or /user/dashboard
+    login/page.tsx
+    (protected)/
+      layout.tsx            UserAuthWrapper (+ RemoteThemeApplier) + UserShell
+      dashboard/page.tsx
+      order/page.tsx                browse cylinder types + place an order
+      orders/page.tsx, orders/[id]/page.tsx
+      udhar/page.tsx
+      account/page.tsx
+  delivery/
+    page.tsx                 "/delivery" — redirects to /delivery/login or /delivery/orders
+    login/page.tsx
+    (protected)/
+      layout.tsx            DeliveryAuthWrapper (+ RemoteThemeApplier) + DeliveryShell
+      orders/page.tsx, orders/[id]/page.tsx
+      nearby/page.tsx
+      account/page.tsx
 ```
 
 `app/page.tsx` is a placeholder redirect, not a real landing page — once a public marketing page exists (see `futureImprovement.md`) it replaces this.
@@ -52,55 +76,86 @@ Copied directly from the reference project as the single most important structur
 ```
 src/module/
   auth/
-    util/loginSchema.ts       Zod schema
-    component/LoginForm.tsx
+    util/loginSchema.ts       Zod schema, shared by all three portals
+    component/LoginForm.tsx, UserLoginForm.tsx, DeliveryLoginForm.tsx
   dashboard/
-    component/DashboardOverview.tsx
+    component/DashboardOverview.tsx, DashboardCharts.tsx (recharts), DashboardTables.tsx,
+              QuickActions.tsx, RecentOrdersCard.tsx
   customers/
-    component/CustomersTable.tsx, CustomerDetail.tsx, LedgerStatementCard.tsx,
+    component/CustomersTable.tsx, CustomerDetail.tsx (Customer 360: KPIs, cylinders at
+              home, udhar statement, full order history), LedgerStatementCard.tsx,
               UdharActions.tsx, PriceOverridesForm.tsx
   deliveryAgents/
     component/DeliveryAgentsTable.tsx, DeliveryAgentDetail.tsx
   orders/
-    component/OrdersTable.tsx, PlaceOrderDialog.tsx, AssignAgentDialog.tsx, StatusBadge.tsx
-    util/statusStyles.ts       shared order/payment status -> label+color map
+    component/OrdersTable.tsx (search/filters/pagination/export), OrderDetail.tsx
+              (activity timeline + live tracking + invoice), OrderInvoice.tsx
+              (browser-print/Save-as-PDF, never stored server-side), PlaceOrderDialog.tsx,
+              AssignAgentDialog.tsx, StatusBadge.tsx
+    util/statusStyles.ts       shared order/payment status -> label+color map, reused by
+                                every portal's status badges
   warehouses/
     component/WarehousesGrid.tsx, CreateWarehouseDialog.tsx, WarehouseActions.tsx
+              (factory in/out, transfer, manual adjustment), MovementsTable.tsx
+              (inventory audit trail: filter/paginate/export)
+  transactions/
+    component/TransactionsTable.tsx   agency-wide ledger view over /ledger/transactions
+  deliveryTracking/
+    component/LiveTrackingMap.tsx, AgentsMapInner.tsx (react-leaflet, dynamically
+              imported with ssr:false)
   settings/
     component/SettingsPage.tsx, AgencyConfigForm.tsx, BrandingSettings.tsx
   users/                       shared by Customers + Delivery Agents (same create-user shape)
     util/createTenantUserSchema.ts
     component/CreateTenantUserDialog.tsx
   shell/
-    constant/navigation.ts    ADMIN_NAV_ITEMS (real routes as of Phase 4)
-    component/AdminShell.tsx (sidebar + mobile Sheet drawer + active-link highlight),
-              LanguageToggle.tsx, ThemeToggle.tsx
+    constant/navigation.ts, userNavigation.ts, deliveryNavigation.ts
+    component/AdminShell.tsx, UserShell.tsx, DeliveryShell.tsx (each: sidebar + mobile
+              Sheet drawer + active-link highlight), LanguageToggle.tsx, ThemeToggle.tsx,
+              NotificationsBell.tsx / UserNotificationsBell.tsx / DeliveryNotificationsBell.tsx
+              (thin wrappers over the shared NotificationsBellView), AvailabilityToggle.tsx
+              (delivery-only: online/off-duty switch)
+  userPortal/                  customer-facing screens
+    component/UserDashboard.tsx, OrderCylindersForm.tsx, UserOrdersList.tsx,
+              UserOrderDetail.tsx, UdharStatement.tsx, UserAccountForm.tsx
+  deliveryPortal/               delivery-agent-facing screens
+    component/DeliveryOrdersList.tsx, DeliveryOrderDetail.tsx, CompleteDeliveryDialog.tsx,
+              DeliveryNearbyOrders.tsx, DeliveryAccountForm.tsx
 
-src/components/                 generic, cross-feature only (not portal- or entity-specific)
+src/components/                 generic, cross-feature, cross-portal (not entity-specific)
   CylinderQuantityFields.tsx    one numeric input per agency cylinder type — the shared
                                  building block for order-quantity, price-override, and
                                  factory-movement-quantity forms (was copy-pasted per-page
-                                 in the old frontend)
+                                 in the old frontend). Supports an `allowNegative` flag for
+                                 manual stock adjustments (recounts, breakage).
+  PageHeader.tsx, EmptyState.tsx, KpiCard.tsx, SearchInput.tsx, DateRangeFilter.tsx,
+  DataTablePagination.tsx, ExportCsvButton.tsx, NotificationsBellView.tsx
+                                 the design-system primitives every list/detail page in
+                                 every portal is built from — see §10.
 ```
 
 ## 5. API Layer
 
 ```
 useXyzApi()  ->  useApiQuery / useApiMutation  ->  request()  ->  axiosInstance
+                  (each bound to one portal's client — see below)
 ```
 
-- `src/utils/api/axiosInstance.ts` — the admin portal's axios instance. Request interceptor attaches `Authorization: Bearer <token>` from `tokenStorage`. Response interceptor does single-flight refresh-on-401 (concurrent 401s trigger exactly one `/auth/refresh` call) and hard-redirects to `/admin/login` on refresh failure.
-- `src/utils/api/tokenStorage.ts` — localStorage-backed access+refresh token store, keyed `pc_admin_*`. The backend returns tokens in the JSON body (not cookies) so the same flow works for this web app, the future WebView-wrapped mobile app, and Swagger — see `backend/backend.md` §4.
-- `src/utils/api/request.ts` — wraps axios, de-dupes identical in-flight GETs, throws a typed `RequestError` (`code`, `statusCode`, `errors[]`) matching the backend's `AllExceptionsFilter` response shape.
-- `src/hooks/utilities/useApiQuery.ts` / `useApiMutation.ts` — project-wide TanStack Query defaults (`staleTime: 30s`, `retry: 1`, no refetch-on-focus) plus automatic error-toast on mutations. **Deliberately flatter than the reference project's 4-layer stack** (`useApiQuery → useQueryUtility → react-query`) — we don't yet need its mock-mode/dedup-toast machinery at this scale, so two layers suffice. Revisit if that complexity is actually needed later. `useApiMutation` also takes an optional `body` transform — **required** whenever the mutation's variables carry a field used only to build the URL (e.g. an `id`, or a source-side `warehouseId`), since the backend runs with `forbidNonWhitelisted: true` and a DTO-typed `@Body()` will 400 on any field it doesn't recognize. See `useUpdateUserApi`/`useFactoryMovementApi`/`useTransferStockApi` for the pattern.
+**Per-portal isolation, not a single global client.** `src/utils/api/{tokenStorage,axiosInstance,request}.ts` each export a **factory** (`createTokenStorage(portal)`, `createApiClient(tokenStorage, loginPath)`, `createRequest(client)`) plus three pre-built instances — `admin*`, `user*`, `delivery*`. `hooks/utilities/useApiQuery.ts`/`useApiMutation.ts` similarly export `createApiQueryHook`/`createApiMutationHook` factories, with the top-level `useApiQuery`/`useApiMutation` bound to the **admin** client for zero churn on the (large) existing admin hook set; `hooks/utilities/user/` and `hooks/utilities/delivery/` re-export the same names bound to their own client. **Every new hook file must import from the matching portal's `hooks/utilities/<portal>/useApiQuery` — importing the bare admin-bound version from a `/user` or `/delivery` hook is a bug that silently sends the wrong bearer token.**
+
+- `src/utils/api/tokenStorage.ts` — localStorage-backed access+refresh token store. Each portal gets its own key prefix (`pc_admin_*`, `pc_user_*`, `pc_delivery_*`) so an admin, a customer, and a delivery agent can be logged in simultaneously in the same browser (different tabs) without clobbering each other — this matters for live demos where all three roles interact in one session. The backend returns tokens in the JSON body (not cookies) so the same flow works for this web app, the future WebView-wrapped mobile app, and Swagger — see `backend/backend.md` §4.
+- `src/utils/api/axiosInstance.ts` — one axios instance per portal. Request interceptor attaches `Authorization: Bearer <token>` from that portal's token storage. Response interceptor does single-flight refresh-on-401 (concurrent 401s trigger exactly one `/auth/refresh` call) and hard-redirects to that portal's own login page on refresh failure.
+- `src/utils/api/request.ts` — wraps axios, de-dupes identical in-flight GETs (keyed per-client so two portals' identical-looking requests never collide), throws a typed `RequestError` (`code`, `statusCode`, `errors[]`) matching the backend's `AllExceptionsFilter` response shape.
+- `src/hooks/utilities/useApiQuery.ts` / `useApiMutation.ts` (and their `user/`, `delivery/` siblings) — project-wide TanStack Query defaults (`staleTime: 30s`, `retry: 1`, no refetch-on-focus) plus automatic error-toast on mutations. **Deliberately flatter than the reference project's 4-layer stack** (`useApiQuery → useQueryUtility → react-query`) — we don't yet need its mock-mode/dedup-toast machinery at this scale, so two layers suffice. Revisit if that complexity is actually needed later. `useApiMutation` also takes an optional `body` transform — **required** whenever the mutation's variables carry a field used only to build the URL (e.g. an `id`, or a source-side `warehouseId`), since the backend runs with `forbidNonWhitelisted: true` and a DTO-typed `@Body()` will 400 on any field it doesn't recognize. See `useUpdateUserApi`/`useFactoryMovementApi`/`useTransferStockApi` for the pattern.
+- The **backend endpoints themselves are role-agnostic** (`/auth/login`, `/orders`, `/ledger/customers/:id`, etc.) — role-based scoping (a consumer only ever sees their own orders, a delivery agent only their assigned ones) lives entirely in the backend service layer, not in which URL the frontend calls. So a "user-portal" hook and an "admin-portal" hook often call the exact same path — the difference is purely which axios client (and therefore which bearer token) makes the call. See `backend/backend.md` for `OrdersService.listForUser`'s role-branching.
 - `src/hooks/api/<domain>/useXyzApi.ts` — one small hook per endpoint (`auth/useLoginApi.ts`, `auth/useMeApi.ts`, `dashboard/useDashboardApi.ts` so far).
 - `src/config/apiUrls.ts` — every backend endpoint path declared once, as typed functions. Never inline a URL elsewhere.
 
 ## 6. State Management
 
 - Redux Toolkit with modern `createSlice` (not the reference project's manual actionTypes/actions/reducer split — that split is an inconsistency in the reference, not a pattern worth copying).
-- `redux/slices/adminUser/` — the admin portal's session (`user`, `isAuthChecked`).
-- `redux/slices/locale/` — current locale, read by `useTranslation`/`useLocale`.
+- `redux/slices/adminUser/`, `redux/slices/userPortalUser/`, `redux/slices/deliveryPortalUser/` — one session slice per portal (`user`, `isAuthChecked`), populated by that portal's own `*AuthWrapper` from `GET /auth/me` called through that portal's own axios client.
+- `redux/slices/locale/` — current locale, read by `useTranslation`/`useLocale`. Shared across all three portals (locale is a per-browser UX preference, not a per-portal auth concern).
 - Theme (light/dark) is **not** in Redux — `next-themes` already manages it via its own context + `localStorage`, so a slice would be redundant.
 
 ## 7. i18n — Hindi + English
@@ -108,7 +163,7 @@ useXyzApi()  ->  useApiQuery / useApiMutation  ->  request()  ->  axiosInstance
 Copied directly from the reference project's approach: **no i18n library**, a flat literal-English-key dictionary with a guaranteed fallback.
 
 - `src/constant/locale.ts` — `Locale = "en" | "hi"`, `SUPPORTED_LOCALES`.
-- `src/constant/translations/hi.ts` — `HI_TRANSLATIONS: Record<string, string>`, keyed by the literal English source string (not namespaced keys). Grows incrementally as screens are built.
+- `src/constant/translations/hi.ts` — `HI_TRANSLATIONS: Record<string, string>`, keyed by the literal English source string (not namespaced keys). The `/user` (customer) portal is a hard requirement to be **fully** bilingual — every string in `module/userPortal/`, plus the shared components it renders (`OrderInvoice`, `NotificationsBellView`, order-status/payment-status labels, order-activity event labels, payment-method labels, login-form Zod validation messages) has a translation entry as of Phase 4e. The admin and `/delivery` portals share most of those same strings (status labels, invoice, notifications) so they inherit that coverage for free, but haven't had a dedicated full-coverage pass — grow incrementally as gaps are noticed, same as always.
 - `src/hooks/utilities/useTranslation.ts` — `t("English text")` → Hindi if locale is `hi` and a translation exists, else the literal. Supports `{{param}}` interpolation. **No raw/missing-key string can ever render.**
 - `src/hooks/utilities/useLocale.ts` — `changeLocale()` writes to `localStorage` (works pre-login) and Redux. Once a "persist locale to my profile" endpoint exists, call it here too (mirrors the reference's localStorage-first, server-confirmed-once-logged-in layering) — not wired yet.
 - `src/providers/LocaleProvider.tsx` — hydrates Redux from `localStorage` on mount, keeps `document.documentElement.lang` in sync.
@@ -120,48 +175,82 @@ Matches the reference project's approach directly (this was upgraded in Phase 4 
 
 - `src/constant/theme.ts` — `ThemeTokens` interface (18 tokens: background/foreground/card/popover/primary/secondary/muted/accent/destructive/border/input/ring, each with a `-foreground` pair where relevant) and `THEME_TOKEN_CSS_VAR`, mapping each token to the actual CSS custom property name used in `globals.css` (e.g. `primary` → `--primary`). Mirrors `backend/src/common/theme/default-theme.ts` exactly.
 - `src/hooks/api/theme/useThemeApi.ts` — `useThemeApi()` (`GET /theme`, only called once authenticated — see below) and `useUpdateThemeApi()` (`PATCH /agency/theme`, admin-only, gated server-side behind the `whiteLabel` plan feature).
-- `src/providers/RemoteThemeApplier.tsx` — a side-effect-only component that reads the resolved theme + the current `next-themes` mode, then calls `document.documentElement.style.setProperty(cssVar, value)` for every token. **Inline styles win over the `:root`/`.dark` rules in `globals.css`** (which stay as the pre-fetch/fallback values, so there's no flash of unstyled content before the fetch resolves), so no CSS changes are needed to apply a remote theme — it's purely "set the values higher up the cascade."
-- Mounted inside `AdminAuthWrapper` (not the global `providers.tsx`) since `GET /theme` requires an authenticated agency context — the login page always renders with the static fallback values baked into `globals.css`.
+- `src/providers/RemoteThemeApplier.tsx` — a side-effect-only component that takes the already-fetched theme data as a **prop** (not a self-fetching hook) and calls `document.documentElement.style.setProperty(cssVar, value)` for every token against the current `next-themes` mode. **Inline styles win over the `:root`/`.dark` rules in `globals.css`** (which stay as the pre-fetch/fallback values, so there's no flash of unstyled content before the fetch resolves), so no CSS changes are needed to apply a remote theme — it's purely "set the values higher up the cascade."
+- Mounted inside each portal's own `*AuthWrapper` (`AdminAuthWrapper`, `UserAuthWrapper`, `DeliveryAuthWrapper` — not the global `providers.tsx`) since `GET /theme` requires an authenticated context, and each portal fetches it through its own axios client via its own `use{Admin,User,Delivery}ThemeApi` hook, passing the result into `RemoteThemeApplier`. A login page always renders with the static fallback values baked into `globals.css`.
 - `module/settings/component/BrandingSettings.tsx` — the agency admin's UI for this: two native `<input type="color">` fields (light-mode brand color, dark-mode brand color), computing a readable `primaryForeground` automatically via `utils/color.ts`'s `contrastForeground()` (relative-luminance formula) rather than asking the admin to pick a text color too. Deliberately minimal — the backend model supports the full 18-token set for future extensibility, but exposing all of them in the settings UI wouldn't be "easy to use" for the common case (one brand color).
 - **Every new page/component should use Tailwind's semantic classes** (`bg-primary`, `text-muted-foreground`, `border`, etc. — never a hardcoded color) so it automatically reflects whatever theme is active, remote or default.
 
-## 9. Auth Flow (Admin Portal)
+## 9. Auth Flow (identical shape in all three portals)
 
-1. `LoginForm` (`module/auth/component/LoginForm.tsx`) validates with Zod, calls `useLoginApi()` → `POST /auth/login`.
-2. On success: `adminTokenStorage.save(accessToken, refreshToken)`, navigate to `/admin/dashboard`.
-3. `app/admin/(protected)/layout.tsx` wraps its children in `AdminAuthWrapper`, which calls `GET /auth/me` (only if a token exists), populates the `adminUser` slice on success, and redirects to `/admin/login` on failure or missing token.
-4. `AdminShell`'s logout button clears tokens, clears the slice, and navigates back to login.
-5. A 401 on any authenticated request triggers a single-flight `/auth/refresh`; if that also fails, tokens are cleared and the page hard-navigates to `/admin/login` (deliberate — clears all in-memory Redux/React Query state, can't use `useRouter` from inside an axios interceptor anyway).
+Using the admin portal as the template — `/user` and `/delivery` are byte-for-byte the same flow against their own token storage/client/slice/routes:
 
-## 10. Feature List (Admin Portal, as of Phase 4)
+1. `LoginForm` (`module/auth/component/LoginForm.tsx`, or `UserLoginForm.tsx` / `DeliveryLoginForm.tsx`) validates with Zod, calls `useLoginApi()` → `POST /auth/login`. The `/user` and `/delivery` forms additionally check `data.user.role` matches the portal (`consumer` / `delivery_agent`) before saving tokens, so someone can't accidentally end up "logged into" the wrong portal with the wrong role's account.
+2. On success: `{portal}TokenStorage.save(accessToken, refreshToken)`, navigate to that portal's home route (`/admin/dashboard`, `/user/dashboard`, `/delivery/orders`).
+3. `app/{admin,user,delivery}/(protected)/layout.tsx` wraps its children in that portal's `*AuthWrapper`, which calls `GET /auth/me` through that portal's own axios client (only if a token exists), populates that portal's redux slice on success, fetches `GET /theme` and hands it to `RemoteThemeApplier`, and redirects to that portal's own login on failure or missing token.
+4. Each shell's logout button clears that portal's tokens, clears its slice, and navigates back to its own login.
+5. A 401 on any authenticated request triggers a single-flight `/auth/refresh` **on that same client**; if that also fails, tokens are cleared and the page hard-navigates to that portal's login (deliberate — clears all in-memory Redux/React Query state, can't use `useRouter` from inside an axios interceptor anyway).
+
+## 10. Feature List (as of Phase 4e)
 
 A running inventory of what's actually built, kept current as later phases land — check here before assuming a page/action doesn't exist yet.
+
+### Admin portal
 
 | Area | Route | What it does |
 |---|---|---|
 | Auth | `/admin/login` | Login (email/password), Zod-validated, error-toasted on failure |
-| Dashboard | `/admin/dashboard` | Live stat cards: total/pending/delivered orders, total collected, udhar outstanding, customer/agent/warehouse counts |
-| Customers | `/admin/customers` | List (name, phone, udhar balance, active/inactive), create dialog |
-| Customer detail | `/admin/customers/[id]` | Profile, home cylinder inventory, **udhar statement** (running balance + full entry history), **give udhar** / **record repayment** dialogs, per-customer **cylinder price overrides** |
-| Delivery agents | `/admin/delivery-agents` | List (name, phone, truck inventory summary, active/inactive), create dialog |
-| Delivery agent detail | `/admin/delivery-agents/[id]` | Profile, truck (filled/empty) inventory, table of orders currently assigned to them |
-| Orders | `/admin/orders` | List with customer/agent names resolved, cylinder quantities, status + payment-status badges, amount, placed date; **place an order on behalf of a customer** (admin picks customer + quantities); **assign a delivery agent** inline for pending orders; **cancel** any non-terminal order |
-| Warehouses | `/admin/warehouses` | Card grid, one per warehouse, with a filled/empty stock table per cylinder type; **create warehouse** (plan-gated: hidden once at the plan's `maxWarehouses` limit unless `multiWarehouse` is enabled); **receive filled from factory** / **send empties to factory** / **transfer stock to another warehouse** actions per card |
+| Dashboard | `/admin/dashboard` | BI-style view, not stat cards: KPI row (orders, pending, active/completed deliveries, revenue, udhar outstanding, cylinders in stock), a date-range filter (Today/7d/30d/custom), Quick Actions panel, orders+revenue-over-time / orders-by-status / cylinder-demand / payment-method charts (recharts), recent orders, low-stock + udhar alerts, top customers, agent performance — all real aggregated data from `GET /analytics/dashboard` |
+| Customers | `/admin/customers` | Search (name/phone/id) + active/inactive filter, paginated, CSV export, create dialog |
+| Customer detail (Customer 360) | `/admin/customers/[id]` | Profile, KPI summary (order count, total spent, udhar balance, last order), home cylinder inventory, **udhar statement** (running balance + full entry history), **give udhar** / **record repayment** dialogs, per-customer **cylinder price overrides**, full order history table |
+| Delivery agents | `/admin/delivery-agents` | Search + active/inactive filter, paginated, availability (online/off-duty) column, create dialog |
+| Delivery agent detail | `/admin/delivery-agents/[id]` | Profile, availability badge, truck (filled/empty) inventory, table of orders currently assigned to them |
+| Orders | `/admin/orders` | Search (customer name/phone/order id — server-side aggregation pipeline), status/payment-status filters, date range, pagination, CSV export; **place an order on behalf of a customer**; **assign a delivery agent** inline for pending orders; **cancel** any non-terminal order; supports `?status=` from Quick Actions deep-links |
+| Order detail | `/admin/orders/[id]` | Full order info, payment history, **activity timeline** (append-only event log: created/assigned/picked-up/in-transit/delivered/cancelled/payment-recorded), **live delivery tracking** (agent's last-known location + freshness, polled every 60s, only while pickedup/in-transit), **on-demand invoice** (preview dialog + browser print/Save-as-PDF — never stored on the backend) |
+| Warehouses | `/admin/warehouses` | Tab 1: card grid per warehouse with filled/empty stock table; **create warehouse** (plan-gated), **factory in/out**, **transfer to another warehouse**, **manual adjustment** (signed deltas + required reason) actions per card. Tab 2 (**Movements**): full inventory audit trail — every stock change ever recorded, filterable by type/warehouse, paginated, CSV export |
+| Transactions | `/admin/transactions` | Agency-wide ledger view (all udhar/repayment/credit-charge/adjustment entries), filterable by type + date range, paginated, CSV export |
+| Live Tracking | `/admin/tracking` | Map (react-leaflet) of every delivery agent currently sharing a location, paired with their active order/destination via a client-side join against `/delivery/active-agents` + `/orders`; side list shows each agent's status and location freshness |
 | Settings → General | `/admin/settings` | Edit agency-wide config: cylinder types (comma-separated), default price per cylinder type, default udhar limit for new customers |
 | Settings → Branding | `/admin/settings` | Pick a brand color for light and dark mode (auto-computes readable button text); applies instantly, agency-wide, for every user — see §8 |
 
-**Cross-cutting, present on every authenticated page**: Hindi/English toggle, light/dark toggle, active-nav-item highlighting, a mobile hamburger drawer (shadcn `Sheet`) for the sidebar below `md` breakpoint, and remote per-agency branding (§8).
+**Cross-cutting, present on every authenticated admin page**: Hindi/English toggle, light/dark toggle, a notifications bell (unread count, list, mark-read/mark-all-read), active-nav-item highlighting, a mobile hamburger drawer (shadcn `Sheet`) for the sidebar below `md` breakpoint, and remote per-agency branding (§8).
 
-**Not yet built** (tracked in `futureImprovement.md`): a real public landing page (root `/` is a placeholder auth-check redirect), per-order detail/payment-history view (payment history exists in the data model and API response but has no dedicated UI yet — only the aggregate amount shows in the Orders list), warehouse edit/deactivate, delivery-agent/customer edit forms beyond price overrides, CSV/PDF export, and of course the `/user`, `/delivery`, `/utility` portals themselves (Phases 5/6).
+### Customer (`/user`) portal — fully bilingual (EN/HI)
+
+| Route | What it does |
+|---|---|
+| `/user/login` | Login; rejects (with a friendly error) any account whose role isn't `consumer` |
+| `/user/dashboard` | Active-orders summary, udhar balance, cylinders at home, recent orders, one-tap "Order Cylinders" CTA |
+| `/user/order` | Browse configured cylinder types at the customer's own effective price (their override if set, else the agency default), pick quantities, see an estimated total, place the order |
+| `/user/orders` | Every order the customer has placed, status-filterable, paginated |
+| `/user/orders/[id]` | Order detail: cylinders/amounts, order-status timeline, live tracking of their assigned agent while a delivery is active, and an on-demand invoice/receipt |
+| `/user/udhar` | Read-only udhar/credit statement — current balance, limit, full transaction history |
+| `/user/account` | Edit name/phone/address; a "use my current location" button that saves the customer's delivery destination (feeds `getTracking`'s destination and is what a delivery agent's map would show) |
+
+### Delivery-agent (`/delivery`) portal
+
+| Route | What it does |
+|---|---|
+| `/delivery/login` | Login; rejects any account whose role isn't `delivery_agent` |
+| `/delivery/orders` | Orders assigned to this agent (backend auto-scopes — no client-side filtering needed), active/all/delivered view; inline **Start Pickup** / **Start Delivery** / **Complete Delivery** actions per row |
+| `/delivery/orders/[id]` | Customer contact + address, order detail, the same status actions, activity timeline. While the order is pickedup/in-transit, the browser's geolocation is watched and POSTed to `/delivery/location` at most once a minute (`useShareLocation`) — this is the *only* place location sharing runs, so it's never active when there's no active delivery |
+| `/delivery/nearby` | Suggested nearby unassigned orders (`GET /delivery/nearby-orders`, haversine-sorted server-side) — informational only; assignment stays an admin action |
+| `/delivery/account` | Edit name/phone/address |
+
+**Cross-cutting, present on every `/delivery` page**: an **availability toggle** (online/off-duty, `PATCH /delivery/availability`) in the header alongside the notifications bell and language/theme toggles.
+
+**Not yet built** (tracked in `futureImprovement.md`): a real public landing page (root `/` is a placeholder auth-check redirect), the `/utility` portal (agency/plan management), warehouse edit/deactivate, delivery-agent/customer edit forms beyond price overrides and self-service profile fields, and a dedicated Settings revamp (explicitly deprioritized for the demo — existing Settings stays functional as-is).
 
 ## 11. Known Gaps / Deliberately Deferred
 
-- Only the admin portal exists. `/user`, `/delivery`, `/utility` are Phase 5/6 work — see `futureImprovement.md`.
+- The `/utility` portal (agency/plan management) is not built — see `futureImprovement.md`.
 - `app/page.tsx` is a placeholder redirect, not a real public landing page.
-- No locale persisted server-side yet (needs a `PATCH /auth/me/locale`-equivalent backend endpoint, not built yet).
-- Hindi translation coverage is broad but not exhaustive — `useTranslation`'s literal-fallback design means an untranslated string just renders in English rather than breaking, so gaps are safe to fill in incrementally (see `constant/translations/hi.ts`'s own note).
+- No locale persisted server-side yet (needs a `PATCH /auth/me/locale`-equivalent backend endpoint, not built yet) — locale is `localStorage`-only today, per-browser rather than per-account.
+- Hindi translation coverage is complete for the customer portal (a hard requirement) and broad-but-not-exhaustive for admin/delivery — `useTranslation`'s literal-fallback design means an untranslated string just renders in English rather than breaking, so gaps are safe to fill in incrementally (see `constant/translations/hi.ts`'s own note).
+- A delivery agent's `getDetailForUser`/`getActivity`/`getTracking` ownership check only restricts the `consumer` role (a customer can't view another customer's order) — a delivery agent can currently view any order's detail/activity/tracking within their own agency, not just orders assigned to them. Not a cross-tenant leak, but worth tightening if `/delivery` ever needs to feel airtight rather than just demo-correct.
+- Live tracking's admin map join (active-agents × active-orders) is done client-side rather than via a dedicated backend aggregate — intentional (reuses existing endpoints, avoids new infra) but means it's an O(agents × orders) scan on the client; fine at demo scale, worth a backend endpoint if agent counts grow large.
+- A dedicated lint-fixes/type-fixes pass has been explicitly deferred until the full feature set is functionally complete and running (`npx tsc --noEmit` is clean throughout every phase; ESLint has not had a dedicated pass).
 - End-to-end functionality (login through full order lifecycle including a credit/udhar payment) has been verified live against a real database — see `backend/backend.md` §12 for the five real bugs that verification pass caught and fixed (all backend-side; the frontend called the API correctly throughout).
 
 ## 12. Environment Variables
 
-`NEXT_PUBLIC_API_BASE_URL` — the backend's base URL (see `.env.example`). Defaults to `http://localhost:5000/api` for local dev against the NestJS backend.
+`NEXT_PUBLIC_API_BASE_URL` — the backend's base URL (see `.env.example`), used by all three portals' axios clients. Defaults to `http://localhost:5000/api` for local dev against the NestJS backend.
