@@ -1,27 +1,15 @@
 {
   "name": "purticylinder",
-  "version": "1.0.0",
-  "main": "server.js",
+  "version": "2.0.0",
+  "private": true,
   "scripts": {
-    "start": "node backend/server.js",
-    "dev": "set NODE_ENV=development&& nodemon backend/server.js",
-    "build": "npm install && npm install --prefix frontend && CI=false npm run build --prefix frontend"
+    "postinstall": "npm install --prefix backend",
+    "build": "npm run build --prefix backend && npm install --prefix frontend && CI=false npm run build --prefix frontend",
+    "start": "npm run start:prod --prefix backend",
+    "dev": "npm run start:dev --prefix backend",
+    "seed": "npm run seed --prefix backend"
   },
   "author": "",
   "license": "ISC",
-  "description": "",
-  "dependencies": {
-    "axios": "^1.7.9",
-    "bcryptjs": "^2.4.3",
-    "cookie-parser": "^1.4.7",
-    "cors": "^2.8.5",
-    "dotenv": "^16.4.7",
-    "express": "^4.21.1",
-    "jsonwebtoken": "^9.0.2",
-    "mongoose": "^8.16.0",
-    "nodemailer": "^6.10.0"
-  },
-  "devDependencies": {
-    "nodemon": "^3.1.7"
-  }
+  "description": "PurtiCylinder SaaS monorepo. The backend (NestJS) lives in backend/, the admin/user/delivery/utility web app (Next.js, coming in Phase 3) will live in frontend/, and the mobile WebView shell (Phase 9) will live in App/."
 }
