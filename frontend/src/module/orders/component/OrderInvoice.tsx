@@ -18,6 +18,7 @@ import { formatDate, formatDateTime, formatMoney, refField, refName } from "@/ut
 import type { Order } from "@/types";
 
 function InvoiceLayout({ order, agencyName }: { order: Order; agencyName: string }) {
+  const { t } = useTranslation();
   const consumerAddress = refField<string>(order.consumer, "address");
   const consumerPhone = refField<string>(order.consumer, "phone");
   const lineItems = Object.entries(order.originQuantity).filter(([, qty]) => qty > 0);
@@ -27,7 +28,7 @@ function InvoiceLayout({ order, agencyName }: { order: Order; agencyName: string
       <div className="flex items-start justify-between border-b pb-4">
         <div>
           <h2 className="text-xl font-bold">{agencyName}</h2>
-          <p className="text-sm text-gray-500">Invoice / Receipt</p>
+          <p className="text-sm text-gray-500">{t("Invoice / Receipt")}</p>
         </div>
         <div className="text-right text-sm">
           <p className="font-mono">#{order._id.slice(-6).toUpperCase()}</p>
@@ -37,30 +38,30 @@ function InvoiceLayout({ order, agencyName }: { order: Order; agencyName: string
 
       <div className="grid grid-cols-2 gap-4 text-sm">
         <div>
-          <p className="font-semibold">Billed to</p>
+          <p className="font-semibold">{t("Billed to")}</p>
           <p>{refName(order.consumer)}</p>
           {consumerPhone && <p>{consumerPhone}</p>}
           {consumerAddress && <p>{consumerAddress}</p>}
         </div>
         <div className="text-right">
-          <p className="font-semibold">Status</p>
-          <p className="capitalize">{order.status.replace("-", " ")}</p>
-          <p className="capitalize">{order.paymentStatus.replace("-", " ")}</p>
+          <p className="font-semibold">{t("Status")}</p>
+          <p className="capitalize">{t(order.status.replace("-", " "))}</p>
+          <p className="capitalize">{t(order.paymentStatus.replace("-", " "))}</p>
         </div>
       </div>
 
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b text-left">
-            <th className="py-2">Cylinder type</th>
-            <th className="py-2 text-right">Qty</th>
+            <th className="py-2">{t("Cylinder type")}</th>
+            <th className="py-2 text-right">{t("Qty")}</th>
           </tr>
         </thead>
         <tbody>
           {lineItems.length === 0 ? (
             <tr>
               <td colSpan={2} className="py-2 text-gray-500">
-                No line items
+                {t("No line items")}
               </td>
             </tr>
           ) : (
@@ -77,15 +78,15 @@ function InvoiceLayout({ order, agencyName }: { order: Order; agencyName: string
       <div className="flex justify-end">
         <div className="w-56 space-y-1 text-sm">
           <div className="flex justify-between">
-            <span>Total</span>
+            <span>{t("Total")}</span>
             <span>{formatMoney(order.totalAmount)}</span>
           </div>
           <div className="flex justify-between">
-            <span>Collected</span>
+            <span>{t("Collected")}</span>
             <span>{formatMoney(order.amountCollected)}</span>
           </div>
           <div className="flex justify-between border-t pt-1 font-semibold">
-            <span>Balance</span>
+            <span>{t("Balance")}</span>
             <span>{formatMoney(order.amountRemaining)}</span>
           </div>
         </div>
@@ -93,11 +94,11 @@ function InvoiceLayout({ order, agencyName }: { order: Order; agencyName: string
 
       {order.paymentHistory.length > 0 && (
         <div className="text-sm">
-          <p className="mb-1 font-semibold">Payments</p>
+          <p className="mb-1 font-semibold">{t("Payments")}</p>
           {order.paymentHistory.map((p, i) => (
             <div key={i} className="flex justify-between border-b py-1">
               <span>
-                {formatDateTime(p.collectedAt)} · {p.method}
+                {formatDateTime(p.collectedAt)} · {t(p.method)}
                 {p.receiptNumber ? ` · ${p.receiptNumber}` : ""}
               </span>
               <span>{formatMoney(p.amount)}</span>
