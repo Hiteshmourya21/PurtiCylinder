@@ -8,13 +8,20 @@ interface CylinderQuantityFieldsProps {
   values: Record<string, number>;
   onChange: (next: Record<string, number>) => void;
   unitLabel?: string; // e.g. "kg" for quantity forms, "₹" for price forms
+  allowNegative?: boolean; // manual stock adjustments (recounts, breakage) need signed deltas
 }
 
 // Renders one numeric input per agency-configured cylinder type — the
 // generic building block for order-quantity forms, per-customer price
 // overrides, and factory-movement quantity forms. Was copy-pasted
 // per-page in the old frontend; built once here instead.
-export function CylinderQuantityFields({ cylinderTypes, values, onChange, unitLabel }: CylinderQuantityFieldsProps) {
+export function CylinderQuantityFields({
+  cylinderTypes,
+  values,
+  onChange,
+  unitLabel,
+  allowNegative,
+}: CylinderQuantityFieldsProps) {
   return (
     <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
       {cylinderTypes.map((type) => (
@@ -25,7 +32,7 @@ export function CylinderQuantityFields({ cylinderTypes, values, onChange, unitLa
           <Input
             id={`cylinder-${type}`}
             type="number"
-            min={0}
+            min={allowNegative ? undefined : 0}
             value={values[type] ?? ""}
             onChange={(e) => onChange({ ...values, [type]: Number(e.target.value) || 0 })}
           />

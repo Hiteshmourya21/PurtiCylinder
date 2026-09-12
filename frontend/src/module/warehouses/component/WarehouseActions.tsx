@@ -12,11 +12,17 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CylinderQuantityFields } from "@/components/CylinderQuantityFields";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
-import { useFactoryMovementApi, useTransferStockApi, useWarehousesListApi } from "@/hooks/api/warehouses/useWarehousesApi";
+import {
+  useFactoryMovementApi,
+  useManualAdjustmentApi,
+  useTransferStockApi,
+  useWarehousesListApi,
+} from "@/hooks/api/warehouses/useWarehousesApi";
 import type { Warehouse } from "@/types";
 
 function FactoryMovementDialog({ warehouse, direction }: { warehouse: Warehouse; direction: "in" | "out" }) {
@@ -140,12 +146,90 @@ function TransferStockDialog({ warehouse }: { warehouse: Warehouse }) {
   );
 }
 
+function ManualAdjustmentDialog({ warehouse }: { warehouse: Warehouse }) {
+  const { t } = useTranslation();
+  const { data: agencyConfig } = useAgencyConfigurationApi();
+  const [open, setOpen] = useState(false);
+  const [filled, setFilled] = useState<Record<string, number>>({});
+  const [empty, setEmpty] = useState<Record<string, number>>({});
+  const [note, setNote] = useState("");
+  const adjust = useManualAdjustmentApi();
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm">
+          {t("Manual Adjustment")}
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>
+            {t("Manual stock adjustment")} — {warehouse.name}
+          </DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div>
+            <Label className="mb-1.5 block">{t("Filled cylinders")}</Label>
+            <CylinderQuantityFields
+              cylinderTypes={agencyConfig?.businessConfig.cylinderTypes ?? []}
+              values={filled}
+              onChange={setFilled}
+              allowNegative
+            />
+          </div>
+          <div>
+            <Label className="mb-1.5 block">{t("Empty cylinders")}</Label>
+            <CylinderQuantityFields
+              cylinderTypes={agencyConfig?.businessConfig.cylinderTypes ?? []}
+              values={empty}
+              onChange={setEmpty}
+              allowNegative
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="adjustment-note">{t("Reason")}</Label>
+            <Textarea
+              id="adjustment-note"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder={t("e.g. Recount after breakage")}
+            />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button
+            disabled={adjust.isPending || !note.trim()}
+            onClick={() =>
+              adjust.mutate(
+                { warehouseId: warehouse._id, filled, empty, note: note.trim() },
+                {
+                  onSuccess: () => {
+                    toast.success(t("Stock adjusted."));
+                    setFilled({});
+                    setEmpty({});
+                    setNote("");
+                    setOpen(false);
+                  },
+                },
+              )
+            }
+          >
+            {t("Save")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export function WarehouseActions({ warehouse }: { warehouse: Warehouse }) {
   return (
     <div className="flex flex-wrap gap-2">
       <FactoryMovementDialog warehouse={warehouse} direction="in" />
       <FactoryMovementDialog warehouse={warehouse} direction="out" />
       <TransferStockDialog warehouse={warehouse} />
+      <ManualAdjustmentDialog warehouse={warehouse} />
     </div>
   );
 }
