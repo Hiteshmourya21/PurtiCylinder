@@ -139,17 +139,22 @@ export class OrdersService {
   }
 
   async listForUser(agencyId: string, user: AuthenticatedUser, filters: OrderListFilters = {}) {
-    const filter: Record<string, unknown> = { agency: agencyId };
-    if (user.role === Role.CONSUMER) filter.consumer = user.userId;
+    // Cast every ref field to a real ObjectId rather than leaving it a plain
+    // string: Mongoose's find() auto-casts against the schema, but the
+    // aggregation $match below (used for the search path) does raw BSON
+    // comparison with no such casting, so a string id would never match the
+    // ObjectId-typed field and silently return zero results.
+    const filter: Record<string, unknown> = { agency: new Types.ObjectId(agencyId) };
+    if (user.role === Role.CONSUMER) filter.consumer = new Types.ObjectId(user.userId as string);
     if (user.role === Role.DELIVERY_AGENT && filters.deliveryAgent !== 'unassigned') {
-      filter.deliveryAgent = user.userId;
+      filter.deliveryAgent = new Types.ObjectId(user.userId as string);
     }
 
     if (filters.status) filter.status = filters.status;
     if (filters.paymentStatus) filter.paymentStatus = filters.paymentStatus;
-    if (filters.consumer && user.role !== Role.CONSUMER) filter.consumer = filters.consumer;
+    if (filters.consumer && user.role !== Role.CONSUMER) filter.consumer = new Types.ObjectId(filters.consumer);
     if (filters.deliveryAgent && filters.deliveryAgent !== 'unassigned' && user.role === Role.ADMIN) {
-      filter.deliveryAgent = filters.deliveryAgent;
+      filter.deliveryAgent = new Types.ObjectId(filters.deliveryAgent);
     }
     if (filters.deliveryAgent === 'unassigned' && user.role === Role.ADMIN) {
       filter.deliveryAgent = null;
@@ -172,9 +177,29 @@ export class OrdersService {
       const isObjectId = Types.ObjectId.isValid(filters.search.trim());
       const pipeline: any[] = [
         { $match: filter },
-        { $lookup: { from: 'users', localField: 'consumer', foreignField: '_id', as: 'consumer' } },
+        {
+          $lookup: {
+            from: 'users',
+            localField: 'consumer',
+            foreignField: '_id',
+            // A bare $lookup pulls the *entire* foreign document — including
+            // passwordHash, since `select: false` is a Mongoose query-builder
+            // feature that raw aggregation pipelines never see. Project down
+            // to the same fields the non-search path's .populate() exposes.
+            pipeline: [{ $project: { name: 1, phone: 1 } }],
+            as: 'consumer',
+          },
+        },
         { $unwind: '$consumer' },
-        { $lookup: { from: 'users', localField: 'deliveryAgent', foreignField: '_id', as: 'deliveryAgent' } },
+        {
+          $lookup: {
+            from: 'users',
+            localField: 'deliveryAgent',
+            foreignField: '_id',
+            pipeline: [{ $project: { name: 1, phone: 1 } }],
+            as: 'deliveryAgent',
+          },
+        },
         { $unwind: { path: '$deliveryAgent', preserveNullAndEmptyArrays: true } },
         {
           $match: {

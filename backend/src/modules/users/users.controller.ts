@@ -35,6 +35,12 @@ export class UsersController {
     });
   }
 
+  @Post()
+  @Roles(Role.ADMIN)
+  create(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateUserDto) {
+    return this.usersService.createTenantUser(user.agencyId as string, dto);
+  }
+
   @Get('export')
   @Roles(Role.ADMIN)
   async export(@CurrentUser() user: AuthenticatedUser, @Res() res: Response, @Query('role') role?: Role) {

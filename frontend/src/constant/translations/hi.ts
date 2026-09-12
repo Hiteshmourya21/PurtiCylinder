@@ -222,6 +222,19 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   Collected: "वसूल",
   Payments: "भुगतान",
 
+  // Pagination (DataTablePagination, shared by every portal's list pages)
+  "Showing {{from}}-{{to}} of {{total}}": "{{total}} में से {{from}}-{{to}} दिखाया जा रहा है",
+  "No results": "कोई परिणाम नहीं",
+  Page: "पेज",
+
+  // Date range / search filters (shared by admin's Orders/Customers/Transactions pages)
+  Today: "आज",
+  "Last 7 days": "पिछले 7 दिन",
+  "Last 30 days": "पिछले 30 दिन",
+  "Custom range": "कस्टम रेंज",
+  to: "से",
+  "Search...": "खोजें...",
+
   // Notifications
   Notifications: "सूचनाएं",
   "Mark all read": "सभी पढ़ा हुआ मार्क करें",
