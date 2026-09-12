@@ -18,7 +18,7 @@ export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
   @Get()
-  @Roles(Role.ADMIN)
+  @Roles(Role.ADMIN, Role.DELIVERY_AGENT)
   list(
     @CurrentUser() user: AuthenticatedUser,
     @Query('role') role?: Role,
@@ -27,7 +27,11 @@ export class UsersController {
     @Query('page') page?: string,
     @Query('limit') limit?: string,
   ) {
-    return this.usersService.searchByAgency(user.agencyId as string, role, {
+    // A delivery agent can only ever list customers (e.g. to pick one when
+    // collecting empties) — never other agents/admins, regardless of what
+    // `role` they pass.
+    const effectiveRole = user.role === Role.DELIVERY_AGENT ? Role.CONSUMER : role;
+    return this.usersService.searchByAgency(user.agencyId as string, effectiveRole, {
       search,
       isActive: isActive != null ? isActive === 'true' : undefined,
       page: page ? Number(page) : undefined,

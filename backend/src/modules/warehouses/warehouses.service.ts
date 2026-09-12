@@ -3,6 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Model, Types } from 'mongoose';
 import { ConflictAppException, NotFoundAppException } from '../../common/exceptions/app.exception';
 import { assertSameAgency } from '../../common/utils/tenant.util';
+import { normalizeDateRange } from '../../common/utils/date-range.util';
 import { FactoryMovementType } from '../../common/enums/ledger.enum';
 import { AgenciesService } from '../agencies/agencies.service';
 import { Warehouse, WarehouseDocument } from './schemas/warehouse.schema';
@@ -208,11 +209,13 @@ export class WarehousesService {
 
   async getMovementHistory(
     agencyId: string,
-    params: { warehouseId?: string; type?: string; page?: number; limit?: number } = {},
+    params: { warehouseId?: string; type?: string; from?: string; to?: string; page?: number; limit?: number } = {},
   ) {
     const filter: Record<string, unknown> = { agency: agencyId };
     if (params.warehouseId) filter.warehouse = params.warehouseId;
     if (params.type) filter.type = params.type;
+    const range = normalizeDateRange(params.from, params.to);
+    if (range) filter.orderedAt = range;
     const page = params.page ?? 1;
     const limit = Math.min(params.limit ?? 50, 200);
 

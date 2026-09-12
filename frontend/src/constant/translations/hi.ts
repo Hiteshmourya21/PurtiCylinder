@@ -366,4 +366,30 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   "Recent Activity": "हाल की गतिविधि",
   "No activity in this range.": "इस अवधि में कोई गतिविधि नहीं।",
   "All agents": "सभी एजेंट",
+
+  // Udhar limit (customer detail, admin)
+  "Udhar Limit": "उधार सीमा",
+  "No limit": "कोई सीमा नहीं",
+  "Orders for this customer can't be marked complete once their udhar balance crosses this limit, until it's raised or repaid.":
+    "इस ग्राहक का उधार बैलेंस इस सीमा को पार करने पर, जब तक सीमा बढ़ाई न जाए या भुगतान न हो, ऑर्डर पूरे नहीं किए जा सकते।",
+  "Current balance {{balance}} is already over this limit.": "मौजूदा बैलेंस {{balance}} पहले से ही इस सीमा से ऊपर है।",
+  "Enter a valid limit amount.": "एक सही सीमा राशि दर्ज करें।",
+  "Udhar limit updated.": "उधार सीमा अपडेट हो गई।",
+
+  // Empty-cylinder pickup / return (delivery portal), single-active-delivery
+  "Collect Empties": "खाली सिलेंडर लें",
+  "Collect empties from a customer": "किसी ग्राहक से खाली सिलेंडर लें",
+  "This customer has these cylinders on record — you can only collect up to that many.":
+    "इस ग्राहक के पास दर्ज इतने सिलेंडर हैं — आप इतने ही ले सकते हैं।",
+  "{{count}} at customer": "ग्राहक के पास {{count}}",
+  "Empties collected.": "खाली सिलेंडर ले लिए गए।",
+  "Return Empties": "खाली सिलेंडर लौटाएं",
+  "Return empties to a warehouse": "वेयरहाउस में खाली सिलेंडर लौटाएं",
+  "You don't have any empties in your truck.": "आपके ट्रक में कोई खाली सिलेंडर नहीं है।",
+  "Empties returned.": "खाली सिलेंडर लौटा दिए गए।",
+  "Finish your current delivery before starting another.": "दूसरी डिलीवरी शुरू करने से पहले मौजूदा डिलीवरी पूरी करें।",
+
+  // Live tracking map — updated description + queue view
+  "Current agent locations, their order queue, and a route line to whoever they're actively delivering to.":
+    "एजेंट की मौजूदा लोकेशन, उनकी ऑर्डर सूची, और वे जिसे डिलीवर कर रहे हैं उसका रूट।",
 };

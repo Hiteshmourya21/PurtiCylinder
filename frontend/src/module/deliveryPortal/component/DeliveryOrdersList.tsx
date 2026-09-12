@@ -21,6 +21,10 @@ import { useDeliverySelfApi } from "@/hooks/api/users/useDeliverySelfApi";
 import { formatCylinderMap, formatMoney, refName } from "@/utils/format";
 import { OrderStatusBadge } from "@/module/orders/component/StatusBadge";
 import { CompleteDeliveryDialog } from "./CompleteDeliveryDialog";
+import { CollectEmptiesDialog } from "./CollectEmptiesDialog";
+import { ReturnEmptiesDialog } from "./ReturnEmptiesDialog";
+
+const ACTIVE_DELIVERY_STATUSES = ["in-transit", "partial-delivery"];
 
 export function DeliveryOrdersList() {
   const { t } = useTranslation();
@@ -28,6 +32,10 @@ export function DeliveryOrdersList() {
 
   const filters = useMemo(() => ({ status: status === "active" || status === "all" ? undefined : status, limit: 50 }), [status]);
   const { data, isLoading } = useDeliveryOrdersListApi(filters);
+  // Unfiltered, just to know whether *any* order is already in-transit —
+  // only one can be at a time, so "Start Delivery" elsewhere needs to know
+  // regardless of which status view is currently showing.
+  const { data: allMyOrders } = useDeliveryOrdersListApi({ limit: 100 });
   const { data: self } = useDeliverySelfApi();
   const pickup = useDeliveryPickupOrderApi();
   const inTransit = useDeliveryInTransitOrderApi();
@@ -35,14 +43,20 @@ export function DeliveryOrdersList() {
   const orders = (data?.data ?? []).filter((o) =>
     status === "active" ? !["delivered", "completed", "cancelled"].includes(o.status) : true,
   );
+  const hasAnotherActiveDelivery = (orderId: string) =>
+    allMyOrders?.data.some((o) => o._id !== orderId && ACTIVE_DELIVERY_STATUSES.includes(o.status)) ?? false;
 
   return (
     <div className="space-y-4">
       <PageHeader title={t("My Deliveries")} description={t("Orders assigned to you.")} />
 
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle className="text-base">{t("My Truck")}</CardTitle>
+          <div className="flex gap-2">
+            <CollectEmptiesDialog />
+            <ReturnEmptiesDialog />
+          </div>
         </CardHeader>
         <CardContent className="flex gap-8 text-sm">
           <div>
@@ -121,7 +135,12 @@ export function DeliveryOrdersList() {
                       {order.status === "pickedup" && (
                         <Button
                           size="sm"
-                          disabled={inTransit.isPending}
+                          disabled={inTransit.isPending || hasAnotherActiveDelivery(order._id)}
+                          title={
+                            hasAnotherActiveDelivery(order._id)
+                              ? t("Finish your current delivery before starting another.")
+                              : undefined
+                          }
                           onClick={() =>
                             inTransit.mutate(
                               { orderId: order._id },

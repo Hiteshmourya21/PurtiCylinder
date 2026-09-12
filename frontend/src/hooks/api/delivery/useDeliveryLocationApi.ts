@@ -16,3 +16,19 @@ export function useSetAvailabilityApi() {
     invalidateKeys: [["delivery", "me"]],
   });
 }
+
+export function useCollectEmptiesApi() {
+  return useApiMutation<User, { customerId: string; quantities: Record<string, number> }>({
+    method: "PATCH",
+    url: API_URLS.delivery.collectEmpties(),
+    invalidateKeys: [["delivery", "me"]],
+  });
+}
+
+export function useReturnEmptiesApi() {
+  return useApiMutation<User, { warehouseId: string; quantities: Record<string, number> }>({
+    method: "PATCH",
+    url: API_URLS.delivery.returnEmpties(),
+    invalidateKeys: [["delivery", "me"]],
+  });
+}

@@ -10,6 +10,7 @@ import { useTranslation } from "@/hooks/utilities/useTranslation";
 import {
   useDeliveryOrderDetailApi,
   useDeliveryOrderActivityApi,
+  useDeliveryOrdersListApi,
   useDeliveryPickupOrderApi,
   useDeliveryInTransitOrderApi,
 } from "@/hooks/api/orders/useDeliveryOrdersApi";
@@ -34,6 +35,7 @@ export function DeliveryOrderDetail({ orderId }: { orderId: string }) {
   const { t } = useTranslation();
   const { data: order, isLoading } = useDeliveryOrderDetailApi(orderId);
   const { data: activity } = useDeliveryOrderActivityApi(orderId);
+  const { data: allMyOrders } = useDeliveryOrdersListApi({ limit: 100 });
   const pickup = useDeliveryPickupOrderApi();
   const inTransit = useDeliveryInTransitOrderApi();
 
@@ -42,6 +44,9 @@ export function DeliveryOrderDetail({ orderId }: { orderId: string }) {
 
   const consumerPhone = refField<string>(order.consumer, "phone");
   const consumerAddress = refField<string>(order.consumer, "address");
+  const hasAnotherActiveDelivery =
+    allMyOrders?.data.some((o) => o._id !== order._id && ["in-transit", "partial-delivery"].includes(o.status)) ??
+    false;
 
   return (
     <div className="space-y-6">
@@ -117,7 +122,8 @@ export function DeliveryOrderDetail({ orderId }: { orderId: string }) {
         )}
         {order.status === "pickedup" && (
           <Button
-            disabled={inTransit.isPending}
+            disabled={inTransit.isPending || hasAnotherActiveDelivery}
+            title={hasAnotherActiveDelivery ? t("Finish your current delivery before starting another.") : undefined}
             onClick={() =>
               inTransit.mutate(
                 { orderId: order._id },
@@ -127,6 +133,11 @@ export function DeliveryOrderDetail({ orderId }: { orderId: string }) {
           >
             {t("Start Delivery")}
           </Button>
+        )}
+        {order.status === "pickedup" && hasAnotherActiveDelivery && (
+          <p className="text-sm text-muted-foreground">
+            {t("Finish your current delivery before starting another.")}
+          </p>
         )}
         {(order.status === "in-transit" || order.status === "partial-delivery") && (
           <CompleteDeliveryDialog order={order} />

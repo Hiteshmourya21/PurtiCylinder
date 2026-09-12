@@ -20,6 +20,8 @@ export function useLowStockApi() {
 export interface MovementFilters {
   type?: string;
   warehouseId?: string;
+  from?: string;
+  to?: string;
   page?: number;
   limit?: number;
 }

@@ -222,7 +222,7 @@ export class OrdersService {
         .sort({ createdAt: -1 })
         .skip((page - 1) * limit)
         .limit(limit)
-        .populate('consumer', 'name phone')
+        .populate('consumer', 'name phone address location')
         .populate('deliveryAgent', 'name phone')
         .lean(),
       this.orderModel.countDocuments(filter),
@@ -369,6 +369,21 @@ export class OrdersService {
     if (order.status !== OrderStatus.PICKED_UP) {
       throw new ConflictAppException('ORDER_NOT_PICKED_UP', 'Order must be picked up before transit.');
     }
+    // An agent can have several orders picked up at once, but only one can
+    // actually be "out for delivery" — otherwise "where are you right now"
+    // (live tracking, nearby-order suggestions) has no single answer.
+    const alreadyActive = await this.orderModel.exists({
+      agency: agencyId,
+      deliveryAgent: deliveryAgentUserId,
+      _id: { $ne: order._id },
+      status: { $in: [OrderStatus.IN_TRANSIT, OrderStatus.PARTIAL_DELIVERY] },
+    });
+    if (alreadyActive) {
+      throw new ConflictAppException(
+        'AGENT_ALREADY_HAS_ACTIVE_DELIVERY',
+        'Finish your current delivery before starting another.',
+      );
+    }
     order.status = OrderStatus.IN_TRANSIT;
     await order.save();
 
@@ -438,17 +453,35 @@ export class OrdersService {
           }
         }
 
+        // A customer never sees a filled/empty split — they just have "N
+        // cylinders". So from the moment a cylinder is handed over, it's
+        // booked into the customer's emptyInventory rather than filled:
+        // the agency's own stock accounting only cares about filled cylinders
+        // it still owns (warehouse + truck); once delivered, whether it's
+        // freshly full or nearly spent doesn't matter to *that* accounting —
+        // what matters is it's now "out" and will eventually come back
+        // empty. `consumer.filledInventory` is intentionally left at 0 going
+        // forward (kept on the schema only for backward compatibility).
         for (const [type, qty] of Object.entries(dto.deliveredQuantity)) {
           agent!.filledInventory[type] = (agent!.filledInventory[type] ?? 0) - qty;
-          consumer!.filledInventory[type] = (consumer!.filledInventory[type] ?? 0) + qty;
+          consumer!.emptyInventory[type] = (consumer!.emptyInventory[type] ?? 0) + qty;
           order.quantity[type] = (order.quantity[type] ?? 0) - qty;
         }
         for (const [type, qty] of Object.entries(dto.collectedEmpties ?? {})) {
+          if (qty <= 0) continue;
+          const consumerHas = consumer!.emptyInventory[type] ?? 0;
+          if (qty > consumerHas) {
+            throw new ConflictAppException(
+              'INSUFFICIENT_CUSTOMER_EMPTIES',
+              `This customer only has ${consumerHas} × ${type}kg empties on record — can't collect ${qty}.`,
+            );
+          }
+          consumer!.emptyInventory[type] = consumerHas - qty;
           agent!.emptyInventory[type] = (agent!.emptyInventory[type] ?? 0) + qty;
         }
         agent!.markModified('filledInventory');
         agent!.markModified('emptyInventory');
-        consumer!.markModified('filledInventory');
+        consumer!.markModified('emptyInventory');
         order.markModified('quantity');
         await agent!.save({ session });
         await consumer!.save({ session });
@@ -827,6 +860,118 @@ export class OrdersService {
     });
 
     return withDistance;
+  }
+
+  /**
+   * A delivery agent collecting empty cylinders from any customer in the
+   * agency — not tied to a specific order (an agent can swing by and pick up
+   * empties whenever, independent of a delivery). Moves the count from the
+   * customer's own "cylinders at home" tally straight into the agent's
+   * truck.
+   */
+  async collectEmptiesFromCustomer(
+    agencyId: string,
+    agentId: string,
+    customerId: string,
+    quantities: Record<string, number>,
+  ) {
+    const customerCheck = await this.usersService.findByIdScopedOrThrow(customerId, agencyId);
+    if (customerCheck.role !== Role.CONSUMER) {
+      throw new ConflictAppException('NOT_A_CUSTOMER', 'This user is not a customer.');
+    }
+
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const userModel = this.usersService.getModel();
+        const agent = await userModel.findById(agentId).session(session);
+        const customer = await userModel.findById(customerId).session(session);
+
+        for (const [type, qty] of Object.entries(quantities)) {
+          if (qty <= 0) continue;
+          const customerHas = customer!.emptyInventory[type] ?? 0;
+          if (qty > customerHas) {
+            throw new ConflictAppException(
+              'INSUFFICIENT_CUSTOMER_EMPTIES',
+              `This customer only has ${customerHas} × ${type}kg on record — can't collect ${qty}.`,
+            );
+          }
+          customer!.emptyInventory[type] = customerHas - qty;
+          agent!.emptyInventory[type] = (agent!.emptyInventory[type] ?? 0) + qty;
+        }
+        customer!.markModified('emptyInventory');
+        agent!.markModified('emptyInventory');
+        await customer!.save({ session });
+        await agent!.save({ session });
+
+        await this.cylinderTransactionModel.create(
+          [
+            {
+              agency: agencyId,
+              order: null,
+              type: CylinderMovementType.PICKUP,
+              from: customerId,
+              to: agentId,
+              cylinders: quantities,
+            },
+          ],
+          { session },
+        );
+      });
+    } finally {
+      await session.endSession();
+    }
+
+    return this.usersService.findByIdOrThrow(agentId);
+  }
+
+  /**
+   * A delivery agent dropping empties from their truck at any warehouse
+   * (not necessarily the one they picked up filled stock from) — they
+   * choose which warehouse, unlike order dispatch which is always the
+   * order's own sourceWarehouse.
+   */
+  async returnEmptiesToWarehouse(
+    agencyId: string,
+    agentId: string,
+    warehouseId: string,
+    quantities: Record<string, number>,
+  ) {
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const userModel = this.usersService.getModel();
+        const agent = await userModel.findById(agentId).session(session);
+
+        for (const [type, qty] of Object.entries(quantities)) {
+          if (qty <= 0) continue;
+          const agentHas = agent!.emptyInventory[type] ?? 0;
+          if (qty > agentHas) {
+            throw new ConflictAppException(
+              'INSUFFICIENT_TRUCK_INVENTORY',
+              `You only have ${agentHas} × ${type}kg empties in your truck — can't return ${qty}.`,
+            );
+          }
+          agent!.emptyInventory[type] = agentHas - qty;
+        }
+        agent!.markModified('emptyInventory');
+        await agent!.save({ session });
+
+        await this.warehousesService.recordMovement({
+          agencyId,
+          warehouseId,
+          type: FactoryMovementType.AGENT_EMPTY_RETURN,
+          changes: { empty: quantities },
+          recordedBy: agentId,
+          relatedAgent: agentId,
+          session,
+        });
+      });
+    } finally {
+      await session.endSession();
+    }
+
+    return this.usersService.findByIdOrThrow(agentId);
   }
 }
 

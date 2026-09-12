@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/EmptyState";
+import { DateRangeFilter, type DateRange } from "@/components/DateRangeFilter";
 import { DataTablePagination } from "@/components/DataTablePagination";
 import { ExportCsvButton } from "@/components/ExportCsvButton";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
@@ -42,6 +43,7 @@ export function MovementsTable() {
   const { t } = useTranslation();
   const [type, setType] = useState<string>("all");
   const [warehouseId, setWarehouseId] = useState<string>("all");
+  const [dateRange, setDateRange] = useState<DateRange | null>(null);
   const [page, setPage] = useState(1);
   const limit = 25;
 
@@ -49,15 +51,22 @@ export function MovementsTable() {
     () => ({
       type: type === "all" ? undefined : type,
       warehouseId: warehouseId === "all" ? undefined : warehouseId,
+      from: dateRange?.from,
+      to: dateRange?.to,
       page,
       limit,
     }),
-    [type, warehouseId, page],
+    [type, warehouseId, dateRange, page],
   );
 
   const { data, isLoading } = useMovementsListApi(filters);
   const { data: warehouses } = useWarehousesListApi();
-  const exportUrl = `${API_URLS.warehouses.movementsExport()}${buildQuery({ type: filters.type })}`;
+  const exportUrl = `${API_URLS.warehouses.movementsExport()}${buildQuery({
+    type: filters.type,
+    warehouseId: filters.warehouseId,
+    from: filters.from,
+    to: filters.to,
+  })}`;
 
   return (
     <div className="space-y-4">
@@ -106,6 +115,12 @@ export function MovementsTable() {
             ))}
           </SelectContent>
         </Select>
+        <DateRangeFilter
+          onChange={(range) => {
+            setDateRange(range);
+            setPage(1);
+          }}
+        />
       </div>
 
       {isLoading ? (

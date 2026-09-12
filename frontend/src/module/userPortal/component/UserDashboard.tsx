@@ -11,7 +11,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useUserSelfApi } from "@/hooks/api/users/useUserSelfApi";
 import { useUserOrdersListApi } from "@/hooks/api/orders/useUserOrdersApi";
-import { formatCylinderMap, formatDate, formatMoney, refName } from "@/utils/format";
+import { formatCylinderMap, formatDate, formatMoney, refName, sumCylinderMaps } from "@/utils/format";
 import { OrderStatusBadge } from "@/module/orders/component/StatusBadge";
 
 const ACTIVE_STATUSES = ["pending", "assigned", "pickedup", "in-transit"];
@@ -23,7 +23,7 @@ export function UserDashboard() {
 
   const allOrders = orders?.data ?? [];
   const activeOrders = allOrders.filter((o) => ACTIVE_STATUSES.includes(o.status));
-  const filledAtHome = self?.filledInventory ?? {};
+  const cylindersAtHome = sumCylinderMaps(self?.filledInventory, self?.emptyInventory);
 
   return (
     <div className="space-y-6">
@@ -47,7 +47,7 @@ export function UserDashboard() {
           icon={Wallet}
           tone={self?.udharBalanceCache ? "destructive" : "default"}
         />
-        <KpiCard label={t("Cylinders at Home")} value={formatCylinderMap(filledAtHome)} icon={Flame} />
+        <KpiCard label={t("Cylinders at Home")} value={formatCylinderMap(cylindersAtHome)} icon={Flame} />
       </div>
 
       {activeOrders.length > 0 && (

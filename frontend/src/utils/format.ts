@@ -11,6 +11,22 @@ export function formatMoney(amount: number): string {
   return currencyFormatter.format(amount || 0);
 }
 
+// A customer never sees a filled/empty split — just "how many cylinders do I
+// have" — so wherever we show a customer's own count, sum the two
+// backend-tracked fields into one map first (see backend.md's note on
+// consumer.emptyInventory).
+export function sumCylinderMaps(
+  ...maps: (Record<string, number> | undefined | null)[]
+): Record<string, number> {
+  const result: Record<string, number> = {};
+  for (const map of maps) {
+    for (const [type, qty] of Object.entries(map ?? {})) {
+      result[type] = (result[type] ?? 0) + qty;
+    }
+  }
+  return result;
+}
+
 export function formatCylinderMap(map: Record<string, number> | undefined | null): string {
   if (!map || Object.keys(map).length === 0) return "—";
   return Object.entries(map)

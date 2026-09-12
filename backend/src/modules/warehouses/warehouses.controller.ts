@@ -18,7 +18,10 @@ import { FactoryMovementDto, ManualAdjustmentDto, TransferStockDto } from './dto
 export class WarehousesController {
   constructor(private readonly warehousesService: WarehousesService) {}
 
+  // Overrides the controller's admin-only default — a delivery agent needs
+  // to see warehouse names/ids to pick one when returning empties.
   @Get()
+  @Roles(Role.ADMIN, Role.DELIVERY_AGENT)
   list(@CurrentUser() user: AuthenticatedUser) {
     return this.warehousesService.listByAgency(user.agencyId as string);
   }
@@ -32,19 +35,38 @@ export class WarehousesController {
   allMovements(
     @CurrentUser() user: AuthenticatedUser,
     @Query('type') type?: string,
+    @Query('warehouseId') warehouseId?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
   ) {
     return this.warehousesService.getMovementHistory(user.agencyId as string, {
       type,
+      warehouseId,
+      from,
+      to,
       page: page ? Number(page) : undefined,
       limit: limit ? Number(limit) : undefined,
     });
   }
 
   @Get('movements/export')
-  async exportMovements(@CurrentUser() user: AuthenticatedUser, @Res() res: Response, @Query('type') type?: string) {
-    const { data } = await this.warehousesService.getMovementHistory(user.agencyId as string, { type, limit: 5000 });
+  async exportMovements(
+    @CurrentUser() user: AuthenticatedUser,
+    @Res() res: Response,
+    @Query('type') type?: string,
+    @Query('warehouseId') warehouseId?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ) {
+    const { data } = await this.warehousesService.getMovementHistory(user.agencyId as string, {
+      type,
+      warehouseId,
+      from,
+      to,
+      limit: 5000,
+    });
     const rows = data.map((m: any) => ({
       Date: m.orderedAt,
       Type: m.type,

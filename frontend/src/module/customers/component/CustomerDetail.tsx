@@ -10,10 +10,11 @@ import { KpiCard } from "@/components/KpiCard";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useUserDetailApi } from "@/hooks/api/users/useUsersApi";
 import { useOrdersListApi } from "@/hooks/api/orders/useOrdersApi";
-import { formatCylinderMap, formatDate, formatMoney } from "@/utils/format";
+import { formatCylinderMap, formatDate, formatMoney, sumCylinderMaps } from "@/utils/format";
 import { OrderStatusBadge } from "@/module/orders/component/StatusBadge";
 import { LedgerStatementCard } from "./LedgerStatementCard";
 import { PriceOverridesForm } from "./PriceOverridesForm";
+import { UdharLimitForm } from "./UdharLimitForm";
 
 export function CustomerDetail({ customerId }: { customerId: string }) {
   const { t } = useTranslation();
@@ -71,15 +72,13 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
         <CardHeader>
           <CardTitle>{t("Cylinders at Home")}</CardTitle>
         </CardHeader>
-        <CardContent className="flex gap-8 text-sm">
-          <div>
-            <p className="text-muted-foreground">{t("Filled")}</p>
-            <p className="font-medium">{formatCylinderMap(customer.filledInventory)}</p>
-          </div>
-          <div>
-            <p className="text-muted-foreground">{t("Empty")}</p>
-            <p className="font-medium">{formatCylinderMap(customer.emptyInventory)}</p>
-          </div>
+        <CardContent className="text-sm">
+          {/* A customer's own cylinders are never split filled/empty in any
+              UI — that distinction only matters for warehouse/truck stock
+              the agency actually manages. */}
+          <p className="font-medium">
+            {formatCylinderMap(sumCylinderMaps(customer.filledInventory, customer.emptyInventory))}
+          </p>
         </CardContent>
       </Card>
 
@@ -127,6 +126,7 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
         </CardContent>
       </Card>
 
+      <UdharLimitForm customer={customer} />
       <PriceOverridesForm customer={customer} />
     </div>
   );
