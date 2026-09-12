@@ -1,11 +1,17 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument, Types } from 'mongoose';
+import { HydratedDocument, SchemaTypes, Types } from 'mongoose';
 
 export type AgencyDocument = HydratedDocument<Agency>;
 
 // Per-agency configurable business rules — replaces the old backend's
 // hardcoded cylinder-type/pricing-formula constants so onboarding a new
 // agency never requires a code change.
+//
+// Must be its own @Schema() (not just a plain class with @Prop() fields) —
+// without that, @nestjs/mongoose has no sub-schema to cast the nested
+// `Agency.config` object through, and every field default below silently
+// never applies (agency.config comes back `undefined`, not `{}`).
+@Schema({ _id: false })
 export class AgencyConfig {
   @Prop({ type: [String], default: ['14.2'] })
   cylinderTypes: string[]; // sizes in kg, as strings (used as Map keys everywhere)
@@ -26,15 +32,19 @@ export class AgencyConfig {
   defaultLocale: 'en' | 'hi';
 }
 
+export const AgencyConfigSchema = SchemaFactory.createForClass(AgencyConfig);
+
 @Schema({ timestamps: true })
 export class Agency {
   @Prop({ required: true, unique: true, trim: true })
   name: string;
 
-  @Prop({ type: Types.ObjectId, ref: 'User', required: true })
+  // type: SchemaTypes.ObjectId, not Types.ObjectId — see User.agency's note
+  // in modules/users/schemas/user.schema.ts.
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true })
   owner: Types.ObjectId;
 
-  @Prop({ type: Types.ObjectId, ref: 'Plan' })
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'Plan' })
   plan: Types.ObjectId | null;
 
   // Per-agency overrides layered on top of the assigned Plan's limits/features
@@ -45,8 +55,15 @@ export class Agency {
   @Prop({ enum: ['active', 'suspended'], default: 'active' })
   subscriptionStatus: 'active' | 'suspended';
 
-  @Prop({ type: AgencyConfig, default: () => ({}) })
+  @Prop({ type: AgencyConfigSchema, default: () => ({}) })
   config: AgencyConfig;
+
+  // Sparse overrides on top of DEFAULT_THEME (see common/theme/default-theme.ts)
+  // — an agency only needs to store the handful of tokens it actually
+  // customizes (usually just `primary`). Gated behind the `whiteLabel` plan
+  // feature for editing; anyone can still resolve/view the effective theme.
+  @Prop({ type: Object, default: {} })
+  theme: { light?: Record<string, string>; dark?: Record<string, string> };
 }
 
 export const AgencySchema = SchemaFactory.createForClass(Agency);

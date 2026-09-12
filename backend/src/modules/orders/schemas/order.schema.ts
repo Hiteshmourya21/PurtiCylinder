@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument, Types } from 'mongoose';
+import { HydratedDocument, SchemaTypes, Types } from 'mongoose';
 import { OrderStatus, PaymentMethod, PaymentStatus } from '../../../common/enums/order-status.enum';
 
 export type OrderDocument = HydratedDocument<Order>;
@@ -20,25 +20,29 @@ export class PaymentHistoryEntry {
 
 @Schema({ timestamps: true })
 export class Order {
-  @Prop({ type: Types.ObjectId, ref: 'Agency', required: true, index: true })
+  // type: SchemaTypes.ObjectId (schema-type descriptor), not Types.ObjectId
+  // (the id-value class) — see the note in User.agency for why that
+  // distinction matters (the latter silently degrades to Mixed).
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'Agency', required: true, index: true })
   agency: Types.ObjectId;
 
-  @Prop({ type: Types.ObjectId, ref: 'User', required: true, index: true })
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true, index: true })
   consumer: Types.ObjectId;
 
-  @Prop({ type: Types.ObjectId, ref: 'User', default: null, index: true })
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', default: null, index: true })
   deliveryAgent: Types.ObjectId | null;
 
-  @Prop({ type: Types.ObjectId, ref: 'Warehouse', required: true })
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'Warehouse', required: true })
   sourceWarehouse: Types.ObjectId;
 
-  // Remaining quantity to be delivered per cylinder type.
-  @Prop({ type: Map, of: Number, required: true })
-  quantity: Map<string, number>;
+  // Remaining quantity to be delivered per cylinder type. Plain Object, not
+  // Mongoose Map — see the note on User.cylinderPrices.
+  @Prop({ type: Object, required: true })
+  quantity: Record<string, number>;
 
   // Snapshot of what was originally ordered (used to compute delivered amounts).
-  @Prop({ type: Map, of: Number, required: true })
-  originQuantity: Map<string, number>;
+  @Prop({ type: Object, required: true })
+  originQuantity: Record<string, number>;
 
   @Prop({ required: true })
   totalAmount: number;

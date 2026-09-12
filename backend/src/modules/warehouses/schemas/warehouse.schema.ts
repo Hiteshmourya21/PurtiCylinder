@@ -1,11 +1,12 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument, Types } from 'mongoose';
+import { HydratedDocument, SchemaTypes, Types } from 'mongoose';
 
 export type WarehouseDocument = HydratedDocument<Warehouse>;
 
 @Schema({ timestamps: true })
 export class Warehouse {
-  @Prop({ type: Types.ObjectId, ref: 'Agency', required: true, index: true })
+  // type: SchemaTypes.ObjectId, not Types.ObjectId — see User.agency's note.
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'Agency', required: true, index: true })
   agency: Types.ObjectId;
 
   @Prop({ required: true, trim: true })
@@ -17,11 +18,13 @@ export class Warehouse {
   @Prop({ default: false })
   isDefault: boolean;
 
-  @Prop({ type: Map, of: Number, default: {} })
-  filledStock: Map<string, number>;
+  // Plain Object, not Mongoose Map — see the note on User.cylinderPrices for
+  // why (decimal cylinder-type keys like "14.2" break Mongoose's Map type).
+  @Prop({ type: Object, default: {} })
+  filledStock: Record<string, number>;
 
-  @Prop({ type: Map, of: Number, default: {} })
-  emptyStock: Map<string, number>;
+  @Prop({ type: Object, default: {} })
+  emptyStock: Record<string, number>;
 
   @Prop({ default: true })
   isActive: boolean;

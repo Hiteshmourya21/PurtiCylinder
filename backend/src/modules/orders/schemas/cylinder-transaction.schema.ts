@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument, Types } from 'mongoose';
+import { HydratedDocument, SchemaTypes, Types } from 'mongoose';
 import { CylinderMovementType } from '../../../common/enums/ledger.enum';
 
 export type CylinderTransactionDocument = HydratedDocument<CylinderTransaction>;
@@ -10,23 +10,25 @@ export type CylinderTransactionDocument = HydratedDocument<CylinderTransaction>;
 // skipped the ledger entry for partial-delivery status updates.
 @Schema({ timestamps: { createdAt: true, updatedAt: false } })
 export class CylinderTransaction {
-  @Prop({ type: Types.ObjectId, ref: 'Agency', required: true, index: true })
+  // type: SchemaTypes.ObjectId, not Types.ObjectId — see User.agency's note.
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'Agency', required: true, index: true })
   agency: Types.ObjectId;
 
-  @Prop({ type: Types.ObjectId, ref: 'Order', default: null })
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'Order', default: null })
   order: Types.ObjectId | null;
 
   @Prop({ enum: CylinderMovementType, required: true })
   type: CylinderMovementType;
 
-  @Prop({ type: Types.ObjectId, ref: 'User', required: true })
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true })
   from: Types.ObjectId;
 
-  @Prop({ type: Types.ObjectId, ref: 'User', required: true })
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true })
   to: Types.ObjectId;
 
-  @Prop({ type: Map, of: Number, required: true })
-  cylinders: Map<string, number>;
+  // Plain Object, not Mongoose Map — see the note on User.cylinderPrices.
+  @Prop({ type: Object, required: true })
+  cylinders: Record<string, number>;
 }
 
 export const CylinderTransactionSchema = SchemaFactory.createForClass(CylinderTransaction);

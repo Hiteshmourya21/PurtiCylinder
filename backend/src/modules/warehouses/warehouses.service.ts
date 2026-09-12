@@ -77,25 +77,29 @@ export class WarehousesService {
     assertSameAgency(warehouse.agency, agencyId, 'WAREHOUSE_NOT_IN_AGENCY');
 
     for (const [type, delta] of Object.entries(changes.filled ?? {})) {
-      const next = (warehouse.filledStock.get(type) ?? 0) + delta;
+      const next = (warehouse.filledStock[type] ?? 0) + delta;
       if (next < 0) {
         throw new ConflictAppException(
           'INSUFFICIENT_STOCK',
           `Not enough filled stock for cylinder type ${type}.`,
         );
       }
-      warehouse.filledStock.set(type, next);
+      warehouse.filledStock[type] = next;
     }
     for (const [type, delta] of Object.entries(changes.empty ?? {})) {
-      const next = (warehouse.emptyStock.get(type) ?? 0) + delta;
+      const next = (warehouse.emptyStock[type] ?? 0) + delta;
       if (next < 0) {
         throw new ConflictAppException(
           'INSUFFICIENT_STOCK',
           `Not enough empty stock for cylinder type ${type}.`,
         );
       }
-      warehouse.emptyStock.set(type, next);
+      warehouse.emptyStock[type] = next;
     }
+    // Plain-Object (Mixed) fields don't get automatic change-tracking on
+    // in-place mutation the way Mongoose Maps or typed sub-schemas do.
+    warehouse.markModified('filledStock');
+    warehouse.markModified('emptyStock');
     await warehouse.save({ session });
     return warehouse;
   }

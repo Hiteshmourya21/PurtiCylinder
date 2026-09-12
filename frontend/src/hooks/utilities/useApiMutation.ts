@@ -7,6 +7,14 @@ interface ApiMutationConfig<TVariables> {
   method: Method;
   url: string | ((variables: TVariables) => string);
   invalidateKeys?: unknown[][];
+  /**
+   * Transforms the mutation's variables into the request body. Required
+   * whenever `variables` carries fields (like an `id` used only to build the
+   * URL) that the backend's DTO whitelist would reject — the backend runs
+   * with `forbidNonWhitelisted: true`, so an un-transformed extra field is a
+   * 400, not a silently-ignored one.
+   */
+  body?: (variables: TVariables) => unknown;
 }
 
 export function useApiMutation<TResponse, TVariables = void>(
@@ -19,7 +27,8 @@ export function useApiMutation<TResponse, TVariables = void>(
     ...options,
     mutationFn: (variables) => {
       const url = typeof config.url === "function" ? config.url(variables) : config.url;
-      return request<TResponse>(config.method, url, { data: variables });
+      const data = config.body ? config.body(variables) : variables;
+      return request<TResponse>(config.method, url, { data });
     },
     onError: (error, variables, onMutateResult, context) => {
       toast.error(error.message);

@@ -10,4 +10,9 @@ export class PlaceOrderDto {
   @IsOptional()
   @IsString()
   warehouseId?: string;
+
+  @ApiProperty({ required: false, description: 'Admin-only: place the order on behalf of this customer' })
+  @IsOptional()
+  @IsString()
+  consumerId?: string;
 }

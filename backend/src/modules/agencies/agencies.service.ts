@@ -1,10 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Model, Types } from 'mongoose';
-import { NotFoundAppException } from '../../common/exceptions/app.exception';
+import { ConflictAppException, NotFoundAppException } from '../../common/exceptions/app.exception';
+import { DEFAULT_THEME } from '../../common/theme/default-theme';
 import { PlansService } from '../plans/plans.service';
 import { Agency, AgencyDocument } from './schemas/agency.schema';
 import { UpdateAgencyConfigDto } from './dto/update-agency-config.dto';
+import { UpdateThemeDto } from './dto/update-theme.dto';
 
 @Injectable()
 export class AgenciesService {
@@ -67,5 +69,35 @@ export class AgenciesService {
 
   findAll() {
     return this.agencyModel.find().populate('plan', 'name slug').lean();
+  }
+
+  /** Resolves DEFAULT_THEME merged with this agency's stored overrides. Pass
+   * null for platform_admin (no agency) or a pre-login context. */
+  async getResolvedTheme(agencyId: string | null) {
+    if (!agencyId) return DEFAULT_THEME;
+    const agency = await this.agencyModel.findById(agencyId).lean();
+    if (!agency) return DEFAULT_THEME;
+    return {
+      light: { ...DEFAULT_THEME.light, ...agency.theme?.light },
+      dark: { ...DEFAULT_THEME.dark, ...agency.theme?.dark },
+    };
+  }
+
+  async updateTheme(agencyId: string, dto: UpdateThemeDto) {
+    const { features } = await this.getResolvedConfiguration(agencyId);
+    if (!features.whiteLabel) {
+      throw new ConflictAppException(
+        'WHITE_LABEL_NOT_ON_PLAN',
+        'Your current plan does not include custom branding. Upgrade to customize your theme.',
+      );
+    }
+    const agency = await this.agencyModel.findById(agencyId);
+    if (!agency) throw new NotFoundAppException('AGENCY_NOT_FOUND', 'Agency not found.');
+    agency.theme = {
+      light: { ...agency.theme?.light, ...dto.light },
+      dark: { ...agency.theme?.dark, ...dto.dark },
+    };
+    await agency.save();
+    return this.getResolvedTheme(agencyId);
   }
 }

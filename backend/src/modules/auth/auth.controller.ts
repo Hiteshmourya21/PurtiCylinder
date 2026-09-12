@@ -41,7 +41,6 @@ export class AuthController {
   }
 
   private sanitize(user: any) {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { passwordHash: _passwordHash, __v: _v, ...rest } = user.toObject ? user.toObject() : user;
     return rest;
   }

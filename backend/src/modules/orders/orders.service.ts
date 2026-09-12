@@ -34,17 +34,16 @@ export class OrdersService {
       this.agenciesService.findByIdOrThrow(agencyId),
       this.usersService.findByIdOrThrow(consumerId),
     ]);
-    const override =
-      (consumer.cylinderPrices as unknown as Map<string, number> | Record<string, number>) ?? {};
-    const overrideValue =
-      override instanceof Map
-        ? override.get(cylinderType)
-        : (override as Record<string, number>)[cylinderType];
+    const overrideValue = consumer.cylinderPrices?.[cylinderType];
     if (overrideValue != null) return overrideValue;
     return agency.config?.defaultCylinderPrices?.[cylinderType] ?? 0;
   }
 
   async placeOrder(agencyId: string, consumerId: string, dto: PlaceOrderDto) {
+    // Enforced here (not just in the controller) so this can never regress
+    // into a cross-tenant hole regardless of who calls it.
+    await this.usersService.findByIdScopedOrThrow(consumerId, agencyId);
+
     const warehouse = dto.warehouseId
       ? await this.warehousesService.findByIdScopedOrThrow(dto.warehouseId, agencyId)
       : await this.warehousesService.getDefaultWarehouse(agencyId);
@@ -110,17 +109,22 @@ export class OrdersService {
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
+        const negatedOrigin = Object.fromEntries(
+          Object.entries(order.originQuantity).map(([k, v]) => [k, -v]),
+        );
         await this.warehousesService.adjustStock(
           order.sourceWarehouse,
           agencyId,
-          { filled: Object.fromEntries(Array.from(order.originQuantity.entries()).map(([k, v]) => [k, -v])) },
+          { filled: negatedOrigin },
           session,
         );
+
         const agentModel = this.usersService.getModel();
         const agent = await agentModel.findById(deliveryAgentUserId).session(session);
-        for (const [type, qty] of order.originQuantity.entries()) {
-          agent!.filledInventory.set(type, (agent!.filledInventory.get(type) ?? 0) + qty);
+        for (const [type, qty] of Object.entries(order.originQuantity)) {
+          agent!.filledInventory[type] = (agent!.filledInventory[type] ?? 0) + qty;
         }
+        agent!.markModified('filledInventory');
         await agent!.save({ session });
         order.status = OrderStatus.PICKED_UP;
         await order.save({ session });
@@ -156,7 +160,7 @@ export class OrdersService {
     }
 
     for (const [type, qty] of Object.entries(dto.deliveredQuantity)) {
-      const remaining = order.quantity.get(type) ?? 0;
+      const remaining = order.quantity[type] ?? 0;
       if (qty > remaining) {
         throw new ConflictAppException(
           'DELIVERED_EXCEEDS_REMAINING',
@@ -173,13 +177,17 @@ export class OrdersService {
         const consumer = await agentModel.findById(order.consumer).session(session);
 
         for (const [type, qty] of Object.entries(dto.deliveredQuantity)) {
-          agent!.filledInventory.set(type, (agent!.filledInventory.get(type) ?? 0) - qty);
-          consumer!.filledInventory.set(type, (consumer!.filledInventory.get(type) ?? 0) + qty);
-          order.quantity.set(type, (order.quantity.get(type) ?? 0) - qty);
+          agent!.filledInventory[type] = (agent!.filledInventory[type] ?? 0) - qty;
+          consumer!.filledInventory[type] = (consumer!.filledInventory[type] ?? 0) + qty;
+          order.quantity[type] = (order.quantity[type] ?? 0) - qty;
         }
         for (const [type, qty] of Object.entries(dto.collectedEmpties ?? {})) {
-          agent!.emptyInventory.set(type, (agent!.emptyInventory.get(type) ?? 0) + qty);
+          agent!.emptyInventory[type] = (agent!.emptyInventory[type] ?? 0) + qty;
         }
+        agent!.markModified('filledInventory');
+        agent!.markModified('emptyInventory');
+        consumer!.markModified('filledInventory');
+        order.markModified('quantity');
         await agent!.save({ session });
         await consumer!.save({ session });
 
@@ -229,19 +237,24 @@ export class OrdersService {
                 : PaymentStatus.UNPAID;
         }
 
-        const fullyDelivered = Array.from(order.quantity.values()).every((v) => v === 0);
+        const fullyDelivered = Object.values(order.quantity).every((v) => v === 0);
         order.status = fullyDelivered ? OrderStatus.DELIVERED : OrderStatus.PARTIAL_DELIVERY;
         order.isDone = fullyDelivered;
         await order.save({ session });
 
         if (dto.payment?.method === PaymentMethod.CREDIT) {
-          await this.ledgerService.chargeOrderToCredit({
-            agencyId,
-            customerId: order.consumer.toString(),
-            amount: dto.payment.amount,
-            orderId: order._id.toString(),
-            createdBy: deliveryAgentUserId,
-          });
+          // Must join this transaction's session, not start its own — two
+          // sessions writing the same customer document at once deadlocks.
+          await this.ledgerService.chargeOrderToCredit(
+            {
+              agencyId,
+              customerId: order.consumer.toString(),
+              amount: dto.payment.amount,
+              orderId: order._id.toString(),
+              createdBy: deliveryAgentUserId,
+            },
+            session,
+          );
         }
       });
     } finally {
@@ -265,7 +278,7 @@ export class OrdersService {
       const session = await this.connection.startSession();
       try {
         await session.withTransaction(async () => {
-          const remaining = Object.fromEntries(order.quantity.entries());
+          const remaining = { ...order.quantity };
           await this.warehousesService.adjustStock(
             order.sourceWarehouse,
             agencyId,
@@ -274,9 +287,10 @@ export class OrdersService {
           );
           const agentModel = this.usersService.getModel();
           const agent = await agentModel.findById(order.deliveryAgent).session(session);
-          for (const [type, qty] of order.quantity.entries()) {
-            agent!.filledInventory.set(type, (agent!.filledInventory.get(type) ?? 0) - qty);
+          for (const [type, qty] of Object.entries(order.quantity)) {
+            agent!.filledInventory[type] = (agent!.filledInventory[type] ?? 0) - qty;
           }
+          agent!.markModified('filledInventory');
           await agent!.save({ session });
           order.status = OrderStatus.CANCELLED;
           await order.save({ session });

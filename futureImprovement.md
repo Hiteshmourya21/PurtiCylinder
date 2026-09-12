@@ -4,9 +4,9 @@ This document captures the feature/architecture backlog surfaced while auditing 
 
 ## Progress so far
 
-- **Done**: Phase 0 (secret rotation/`.env` untracked), Phase 1/2 (NestJS backend foundation — Auth, Agencies, Plans, Warehouses, Users, Orders, Ledger/udhar, Analytics), Phase 3 (Next.js frontend foundation — admin portal login/dashboard, i18n, theming, providers). See `backend/backend.md` and `frontend/frontend.md` for what each actually contains.
-- **Not yet verified**: a live login round-trip against a real database — the sandbox this was built in can't resolve MongoDB Atlas's SRV DNS record, so backend/frontend wiring was verified structurally (build/lint/typecheck/unit tests, server-rendered HTML) but not with an actual successful login. Run `npm run dev` in both `backend/` and `frontend/` locally to confirm before trusting it fully.
-- **Next up**: Phase 4 (port Customers/Orders/Warehouses/Delivery-Agents pages into the new frontend against the new backend, replacing the placeholder dashboard-only admin portal).
+- **Done**: Phase 0 (secret rotation/`.env` untracked), Phase 1/2 (NestJS backend foundation), Phase 3 (Next.js frontend foundation), Phase 4 (admin portal fully built out — Customers, Orders, Delivery Agents, Warehouses, Settings, plus remote per-agency theming). See `backend/backend.md` and `frontend/frontend.md` for what each actually contains — `frontend/frontend.md` §10 has the full feature-by-page inventory.
+- **Verified live, end-to-end**, against a real database (login → order lifecycle → udhar credit charge → repayment): this surfaced and fixed five real backend bugs (an `AgencyConfig` sub-schema that never applied its defaults, a `passwordHash` leak in the create-user response, Mongoose's `Map` type rejecting the "14.2" cylinder-size key, a transaction-deadlock that was silently double/triple-charging a customer's udhar balance on retry, and — the big one — every `@Prop({ type: Types.ObjectId, ... })` across every schema silently degrading to `Mixed` instead of `ObjectId`). All fixed; see `backend/backend.md` §12 for the details and the reasoning, since the same mistakes are easy to reintroduce.
+- **Next up**: Phase 5 (utility portal — agency/plan management) and/or Phase 5.5 (port the old App's consumer + delivery-agent screens into `/user` and `/delivery` portals) — see the Phased Roadmap below for the full sequence.
 
 ## 0. Security & correctness fixes (do first, independent of the revamp)
 

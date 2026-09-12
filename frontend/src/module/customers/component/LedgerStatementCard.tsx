@@ -1,0 +1,73 @@
+"use client";
+
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useTranslation } from "@/hooks/utilities/useTranslation";
+import { useLedgerStatementApi } from "@/hooks/api/ledger/useLedgerApi";
+import { formatMoney, formatDate } from "@/utils/format";
+import { UdharActions } from "./UdharActions";
+
+const ENTRY_TYPE_LABEL: Record<string, string> = {
+  udhar_given: "Udhar Given",
+  payment_received: "Payment Received",
+  order_credit_charge: "Order (Credit)",
+  adjustment: "Adjustment",
+};
+
+export function LedgerStatementCard({ customerId }: { customerId: string }) {
+  const { t } = useTranslation();
+  const { data, isLoading } = useLedgerStatementApi(customerId);
+
+  if (isLoading) return <Skeleton className="h-64 w-full" />;
+  if (!data) return null;
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between">
+        <div>
+          <CardTitle>{t("Udhar Statement")}</CardTitle>
+          <p className="mt-1 text-2xl font-semibold text-destructive">{formatMoney(data.currentBalance)}</p>
+          <p className="text-sm text-muted-foreground">
+            {t("Limit")}: {data.udharLimit != null ? formatMoney(data.udharLimit) : t("Not set")}
+          </p>
+        </div>
+        <UdharActions customerId={customerId} />
+      </CardHeader>
+      <CardContent>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t("Date")}</TableHead>
+              <TableHead>{t("Type")}</TableHead>
+              <TableHead>{t("Note")}</TableHead>
+              <TableHead className="text-right">{t("Amount")}</TableHead>
+              <TableHead className="text-right">{t("Balance")}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {data.entries.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={5} className="text-center text-muted-foreground">
+                  {t("No ledger entries yet.")}
+                </TableCell>
+              </TableRow>
+            )}
+            {data.entries.map((entry) => (
+              <TableRow key={entry._id}>
+                <TableCell>{formatDate(entry.createdAt)}</TableCell>
+                <TableCell>{t(ENTRY_TYPE_LABEL[entry.type] ?? entry.type)}</TableCell>
+                <TableCell className="text-muted-foreground">{entry.note ?? "—"}</TableCell>
+                <TableCell className={`text-right ${entry.amount > 0 ? "text-destructive" : "text-green-600"}`}>
+                  {entry.amount > 0 ? "+" : ""}
+                  {formatMoney(entry.amount)}
+                </TableCell>
+                <TableCell className="text-right">{formatMoney(entry.balanceAfter)}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
+  );
+}

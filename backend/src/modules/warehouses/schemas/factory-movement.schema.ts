@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument, Types } from 'mongoose';
+import { HydratedDocument, SchemaTypes, Types } from 'mongoose';
 import { FactoryMovementType } from '../../../common/enums/ledger.enum';
 
 export type FactoryMovementDocument = HydratedDocument<FactoryMovement>;
@@ -8,19 +8,21 @@ export type FactoryMovementDocument = HydratedDocument<FactoryMovement>;
 // (empties sent out, filled cylinders received back).
 @Schema({ timestamps: { createdAt: 'orderedAt', updatedAt: false } })
 export class FactoryMovement {
-  @Prop({ type: Types.ObjectId, ref: 'Agency', required: true, index: true })
+  // type: SchemaTypes.ObjectId, not Types.ObjectId — see User.agency's note.
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'Agency', required: true, index: true })
   agency: Types.ObjectId;
 
-  @Prop({ type: Types.ObjectId, ref: 'Warehouse', required: true, index: true })
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'Warehouse', required: true, index: true })
   warehouse: Types.ObjectId;
 
   @Prop({ enum: FactoryMovementType, required: true })
   type: FactoryMovementType;
 
-  @Prop({ type: Map, of: Number, required: true })
-  quantities: Map<string, number>;
+  // Plain Object, not Mongoose Map — see the note on User.cylinderPrices.
+  @Prop({ type: Object, required: true })
+  quantities: Record<string, number>;
 
-  @Prop({ type: Types.ObjectId, ref: 'User', required: true })
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true })
   recordedBy: Types.ObjectId;
 }
 

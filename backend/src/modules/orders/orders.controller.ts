@@ -4,6 +4,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Role } from '../../common/enums/role.enum';
 import { AuthenticatedUser } from '../../common/interfaces/authenticated-user.interface';
+import { ConflictAppException } from '../../common/exceptions/app.exception';
 import { OrdersService } from './orders.service';
 import { PlaceOrderDto } from './dto/place-order.dto';
 import { DeliverOrderDto } from './dto/deliver-order.dto';
@@ -25,9 +26,18 @@ export class OrdersController {
   }
 
   @Post()
-  @Roles(Role.CONSUMER)
+  @Roles(Role.CONSUMER, Role.ADMIN)
   place(@CurrentUser() user: AuthenticatedUser, @Body() dto: PlaceOrderDto) {
-    return this.ordersService.placeOrder(user.agencyId as string, user.userId as string, dto);
+    // Admins place orders on behalf of a customer (e.g. a phone-in order);
+    // consumers can only ever place their own.
+    const consumerId = user.role === Role.ADMIN ? dto.consumerId : (user.userId as string);
+    if (!consumerId) {
+      throw new ConflictAppException(
+        'CONSUMER_ID_REQUIRED',
+        'consumerId is required when placing an order as admin.',
+      );
+    }
+    return this.ordersService.placeOrder(user.agencyId as string, consumerId, dto);
   }
 
   @Patch(':id/assign')

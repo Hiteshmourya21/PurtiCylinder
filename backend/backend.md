@@ -37,10 +37,11 @@ backend/
       filters/                   AllExceptionsFilter — normalizes every error to {success,code,message,errors?}
       exceptions/                AppException + typed subclasses (NotFound/Forbidden/Unauthorized/Conflict)
       interfaces/                AuthenticatedUser (shape of req.user)
-      utils/                     tenant.util (assertSameAgency), cylinder-map.util
+      utils/                     tenant.util (assertSameAgency)
+      theme/                     default-theme.ts — DEFAULT_THEME token set, mirrored on the frontend
     modules/
       auth/                      AuthService/Controller, JwtStrategy, register-agency/login/refresh/me
-      agencies/                  Agency schema + config (cylinder types, pricing, udhar defaults) + resolved-plan endpoint
+      agencies/                  Agency schema + config (cylinder types, pricing, udhar defaults) + theme resolution + resolved-plan endpoint
       plans/                     Plan schema (limits/features JSON) + platform-admin CRUD
       warehouses/                Warehouse + FactoryMovement schemas, stock adjustment/transfer logic
       users/                     User schema + CRUD (admin manages delivery agents & consumers)
@@ -85,14 +86,29 @@ Tokens: short-lived access token + longer-lived refresh token, both returned in 
 
 Every error response is `{ success: false, code: "SOME_STABLE_CODE", message: "English fallback", errors?: [...] }` (`AllExceptionsFilter`). The backend **never localizes messages** — the frontend's i18n layer will translate by `code` (falling back to the English `message` if a translation is missing), keeping localization ownership on one side. This is why domain exceptions always carry a machine-stable `code` (see `common/exceptions/app.exception.ts`) rather than just a message string.
 
-## 11. Known Gaps / Deliberately Deferred
+## 11. Theming (Phase 4)
+
+`Agency.theme` stores sparse overrides (`{ light?: {...}, dark?: {...} }`) on top of `DEFAULT_THEME` (`common/theme/default-theme.ts`) — an agency only needs to store the handful of tokens it actually customizes (usually just `primary`/`primaryForeground`). `GET /theme` resolves the effective theme for the caller's agency (or `DEFAULT_THEME` with no agency, e.g. `platform_admin`); `PATCH /agency/theme` (admin only) lets an agency customize its brand color, gated behind the `whiteLabel` plan feature — same re-check-on-every-write discipline as every other plan-gated action. Colors are plain CSS color strings (hex here); no color-space conversion happens anywhere in this pipeline, since a CSS custom property accepts any valid color format.
+
+## 12. Hard-Won Mongoose Lessons (read before touching schemas)
+
+Five real, previously-undiscovered bugs were found via live end-to-end testing against a real database (not just typecheck/build/unit-test verification) during Phase 4. All are now fixed, but the underlying gotchas are easy to reintroduce, so they're documented explicitly here:
+
+1. **`type: Types.ObjectId` in `@Prop()` silently produces a `Mixed` field, not an `ObjectId` field.** `Types.ObjectId` (imported from `'mongoose'`) is the *value* class used to construct id instances; the *schema-type descriptor* Mongoose actually needs in `@Prop({ type: ... })` is `SchemaTypes.ObjectId` (also from `'mongoose'`). Using the wrong one compiles fine and even *mostly* works (assigning a real ObjectId instance still gets stored as one), which is exactly what made this so easy to miss — but any string id passed to `.create()`/a query filter is stored/matched as a literal string instead of being cast, breaking `.aggregate()` `$match` stages, cross-tenant type consistency, and any strict equality check. **Every ref field in every schema must use `type: SchemaTypes.ObjectId`** — grep for `SchemaTypes.ObjectId` to see the pattern.
+2. **Mongoose's `Map` schema type hard-rejects any key containing `.`.** This is a client-side Mongoose restriction, not a MongoDB one (MongoDB 5.0+ allows dots in field names). Since every cylinder-quantity field in this domain is keyed by cylinder type — and the standard Indian domestic LPG cylinder is **"14.2" kg** — this made the `Map` type a non-starter for `Warehouse.filledStock/emptyStock`, `User.cylinderPrices/filledInventory/emptyInventory`, `Order.quantity/originQuantity`, `CylinderTransaction.cylinders`, and `FactoryMovement.quantities`. All of these are `type: Object` (`Record<string, number>`) instead. **Plain-Object (Mixed) fields don't get automatic change-tracking on in-place mutation** — every place that does `doc.someObjectField[key] = value` must call `doc.markModified('someObjectField')` before `.save()`, or the change silently never persists.
+3. **A nested Mongoose class needs its own `@Schema()` to actually apply field defaults.** `AgencyConfig` was originally a plain class with `@Prop()`-decorated fields but no `@Schema()` of its own; `Agency.config` accordingly came back `undefined` from every read (not even `{}`) since Mongoose had no sub-schema to cast the nested object through, so none of `AgencyConfig`'s individual field defaults ever applied. Fix: `@Schema({ _id: false })` on the nested class, `SchemaFactory.createForClass()` it separately, and reference that resulting schema (not the bare class) as the parent field's `type`.
+4. **A service that starts its own `session.withTransaction()` must never be called from inside another transaction's callback without explicitly joining that transaction.** `LedgerService.recordEntry()` originally always opened its own session. Called from within `OrdersService.deliver()`'s own transaction (for a credit-method payment), two concurrent transactions ended up trying to lock the same customer document — a deadlock that the MongoDB driver's automatic transient-transaction retry then "resolved" by **silently retrying the entire outer callback from scratch, multiple times**, each retry creating its own independent, already-committed ledger entry (since the inner transaction wasn't part of the outer atomic unit and couldn't be rolled back by the outer retry). The result: real double/triple-charging of a customer's udhar balance with no error ever surfacing to the caller. Fixed by giving `recordEntry()`/`giveUdhar()`/`recordRepayment()`/`chargeOrderToCredit()` an optional `session` parameter to join an existing transaction instead of always starting a new one. **Any service method that takes a Mongo action and might be called from inside another transaction should accept an optional `ClientSession` parameter for this reason** — `WarehousesService.adjustStock()` already did; `LedgerService` didn't, and that gap is what caused this.
+5. **`select: false` on a schema field only guards future *queries* — it does nothing for the document `.create()` just handed back to you in memory.** `UsersService.createTenantUser()` returned the raw `.create()` result directly, which still had `passwordHash` populated in memory (it was just assigned during construction), leaking the bcrypt hash straight into the `POST /users` API response. Fixed by stripping it explicitly (`const { passwordHash, ...safe } = created.toObject()`) before returning — the same way `authController.sanitize()` already did for login/register.
+
+## 13. Known Gaps / Deliberately Deferred
 
 - Refresh tokens are not rotated or blacklisted on use — acceptable for now given short access-token lifetimes, revisit if refresh-token theft becomes a real threat model concern.
 - No file upload support yet (no multer usage) — when adding document/photo uploads, re-run `npm audit` first, since `multer`'s currently-unpatched advisories become relevant the moment it's actually wired up.
 - No CSRF protection — irrelevant while tokens are body-based rather than cookie-based; revisit if the frontend moves to cookie-based auth.
 - Analytics module covers only the admin dashboard aggregate so far; per-agent/per-consumer detail views (ported from the old `analytics.controller.js`) are a Phase 3/4 frontend-driven addition.
 - Seed script (`npm run seed`) creates one demo agency; no multi-agency seed data yet for testing cross-tenant isolation manually.
+- Empty-object Mixed fields (e.g. a brand-new warehouse's `filledStock`) aren't persisted to MongoDB until the first write that actually populates them — the in-memory default (`{}`) is applied on document construction either way, so reads via `?? 0`/`?? {}` fallbacks are always safe, but a `.lean()` read of a never-yet-mutated document won't show the key at all. Not a bug to fix, just don't be surprised by it.
 
-## 12. Environment Variables
+## 14. Environment Variables
 
 See `.env.example`. Notably: `JWT_ACCESS_SECRET`/`JWT_REFRESH_SECRET` fall back to `JWT_SECRET`/`${JWT_SECRET}_refresh` if unset, so the already-rotated single secret from the pre-rewrite `.env` continues to work without immediate changes — but setting distinct secrets is recommended before going to production with real users.

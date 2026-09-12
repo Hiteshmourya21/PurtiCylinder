@@ -12,6 +12,10 @@ export const API_URLS = {
     configuration: () => "/agency/configuration",
     updateConfig: () => "/agency/config",
   },
+  theme: {
+    get: () => "/theme",
+    update: () => "/agency/theme",
+  },
   users: {
     list: () => "/users",
     create: () => "/users",

@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument, Types } from 'mongoose';
+import { HydratedDocument, SchemaTypes, Types } from 'mongoose';
 import { Role } from '../../../common/enums/role.enum';
 
 export type UserDocument = HydratedDocument<User>;
@@ -25,13 +25,25 @@ export class User {
   role: Role;
 
   // null only for PLATFORM_ADMIN (the utility-portal operator role).
-  @Prop({ type: Types.ObjectId, ref: 'Agency', index: true, default: null })
+  //
+  // `type: SchemaTypes.ObjectId` (the schema-type descriptor), NOT
+  // `Types.ObjectId` (the ID-value class used to construct ids) — passing
+  // the latter here is a classic Mongoose mistake that silently degrades
+  // the field to Mixed (no casting on read or write) instead of ObjectId.
+  // Every ref field in this codebase follows this same convention.
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'Agency', index: true, default: null })
   agency: Types.ObjectId | null;
 
   // Per-customer price override by cylinder type; falls back to the agency's
   // config.defaultCylinderPrices when a type has no entry here.
-  @Prop({ type: Map, of: Number, default: {} })
-  cylinderPrices: Map<string, number>;
+  //
+  // Plain Object, not Mongoose Map — cylinder type keys are decimals like
+  // "14.2" (the standard Indian domestic LPG size), and Mongoose's Map type
+  // hard-rejects any key containing "." (a client-side library restriction,
+  // not a MongoDB one). Every cylinder-quantity field in this codebase uses
+  // plain objects for the same reason — see warehouse/order/ledger schemas.
+  @Prop({ type: Object, default: {} })
+  cylinderPrices: Record<string, number>;
 
   // Per-customer udhar (credit) ceiling. Falls back to the agency's
   // config.defaultUdharLimit when unset. The running balance is NOT stored
@@ -46,11 +58,11 @@ export class User {
   // Physical stock currently held by this user — a delivery agent's truck, or
   // a consumer's home stock. Not used for admin/warehouse stock any more
   // (that lives on Warehouse now).
-  @Prop({ type: Map, of: Number, default: {} })
-  filledInventory: Map<string, number>;
+  @Prop({ type: Object, default: {} })
+  filledInventory: Record<string, number>;
 
-  @Prop({ type: Map, of: Number, default: {} })
-  emptyInventory: Map<string, number>;
+  @Prop({ type: Object, default: {} })
+  emptyInventory: Record<string, number>;
 
   @Prop({ enum: ['en', 'hi'], default: 'en' })
   locale: 'en' | 'hi';

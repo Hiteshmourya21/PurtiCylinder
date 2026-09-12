@@ -6,6 +6,7 @@ import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { setAdminUser, clearAdminUser } from "@/redux/slices/adminUser/adminUserSlice";
 import { useMeApi } from "@/hooks/api/auth/useMeApi";
 import { adminTokenStorage } from "@/utils/api/tokenStorage";
+import { RemoteThemeApplier } from "./RemoteThemeApplier";
 
 // Session bootstrap for the admin portal: calls GET /auth/me and blocks
 // render until resolved, then either populates the adminUser slice or
@@ -45,5 +46,10 @@ export function AdminAuthWrapper({ children }: { children: ReactNode }) {
     );
   }
 
-  return children;
+  return (
+    <>
+      <RemoteThemeApplier />
+      {children}
+    </>
+  );
 }

@@ -29,7 +29,7 @@ export class UsersService {
   async createTenantUser(agencyId: string, dto: CreateUserDto) {
     await this.assertEmailAvailable(dto.email);
     const passwordHash = await bcrypt.hash(dto.password, 10);
-    return this.userModel.create({
+    const created = await this.userModel.create({
       name: dto.name,
       email: dto.email,
       passwordHash,
@@ -38,6 +38,10 @@ export class UsersService {
       address: dto.address,
       agency: agencyId,
     });
+    // `select: false` on passwordHash only guards future queries, not the
+    // in-memory document `.create()` just returned — must strip it here too.
+    const { passwordHash: _passwordHash, ...safe } = created.toObject();
+    return safe;
   }
 
   private async assertEmailAvailable(email: string) {
