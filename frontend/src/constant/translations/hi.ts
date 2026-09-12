@@ -124,6 +124,12 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   "To warehouse": "किस वेयरहाउस में",
   "Select a warehouse": "एक वेयरहाउस चुनें",
   "Stock transferred.": "स्टॉक ट्रांसफर हो गया।",
+  Restock: "स्टॉक भरें",
+  "Refill from Factory": "फैक्ट्री से भरें",
+  "Transfer Between Warehouses": "वेयरहाउसों के बीच ट्रांसफर",
+  "From warehouse": "किस वेयरहाउस से",
+  "Select both warehouses.": "दोनों वेयरहाउस चुनें।",
+  "Enter a quantity greater than zero.": "शून्य से अधिक मात्रा दर्ज करें।",
 
   // Orders
   "Place Order": "ऑर्डर प्लेस करें",
@@ -392,4 +398,31 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   // Live tracking map — updated description + queue view
   "Current agent locations, their order queue, and a route line to whoever they're actively delivering to.":
     "एजेंट की मौजूदा लोकेशन, उनकी ऑर्डर सूची, और वे जिसे डिलीवर कर रहे हैं उसका रूट।",
+
+  // Invoice redesign
+  Invoice: "इनवॉइस",
+  Receipt: "रसीद",
+  "Gas Agency": "गैस एजेंसी",
+  "Commercial Cylinder Supply": "कमर्शियल सिलेंडर सप्लाई",
+  "Invoice date": "इनवॉइस तारीख",
+  Description: "विवरण",
+  Rate: "दर",
+  Cylinder: "सिलेंडर",
+  "Amount Paid": "भुगतान की गई राशि",
+  "Balance Due": "बकाया राशि",
+  "This is a system-generated invoice and does not require a signature.":
+    "यह एक सिस्टम-जनरेटेड इनवॉइस है और इस पर हस्ताक्षर की ज़रूरत नहीं है।",
+  "Thank you for your business": "आपके व्यापार के लिए धन्यवाद",
+
+  // Action Center (POS mode)
+  "Action Center": "एक्शन सेंटर",
+  "Everything that needs your attention right now, in one place.":
+    "जिन चीज़ों पर अभी आपका ध्यान चाहिए, वे सब एक जगह पर।",
+  "{{count}} pending": "{{count}} लंबित",
+  "Needs Assignment": "असाइनमेंट चाहिए",
+  "No orders waiting for assignment.": "असाइनमेंट के इंतज़ार में कोई ऑर्डर नहीं है।",
+  "Needs Verification": "सत्यापन चाहिए",
+  "No orders waiting for verification.": "सत्यापन के इंतज़ार में कोई ऑर्डर नहीं है।",
+  "Low Stock": "कम स्टॉक",
+  "Stock levels look healthy.": "स्टॉक स्तर ठीक दिख रहे हैं।",
 };

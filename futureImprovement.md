@@ -6,6 +6,7 @@ This document captures the feature/architecture backlog surfaced while auditing 
 
 - **Done**: Phase 0 (secret rotation/`.env` untracked), Phase 1/2 (NestJS backend foundation), Phase 3 (Next.js frontend foundation), Phase 4 (admin portal fully built out — Customers, Orders, Delivery Agents, Warehouses, Settings, plus remote per-agency theming). See `backend/backend.md` and `frontend/frontend.md` for what each actually contains — `frontend/frontend.md` §10 has the full feature-by-page inventory.
 - **Verified live, end-to-end**, against a real database (login → order lifecycle → udhar credit charge → repayment): this surfaced and fixed five real backend bugs (an `AgencyConfig` sub-schema that never applied its defaults, a `passwordHash` leak in the create-user response, Mongoose's `Map` type rejecting the "14.2" cylinder-size key, a transaction-deadlock that was silently double/triple-charging a customer's udhar balance on retry, and — the big one — every `@Prop({ type: Types.ObjectId, ... })` across every schema silently degrading to `Mixed` instead of `ObjectId`). All fixed; see `backend/backend.md` §12 for the details and the reasoning, since the same mistakes are easy to reintroduce.
+- **Also done** (post-demo feedback round): per-customer udhar limit input + over-limit alerting; two-step order verification (customer confirms receipt, admin verifies to close out the order) with non-blocking delivery-time udhar checks and a `pendingRepaymentAmount` held until admin verification; empty-cylinder workflow redesign (customers only ever see one combined cylinder count — the filled/empty split is agent/admin-only bookkeeping — plus standalone "collect empties from any customer" / "return empties to any warehouse" agent actions); live delivery-agent tracking map showing every agent's full order queue and a route line to their active delivery, with a single-active-delivery-per-agent constraint (pickup many, deliver one at a time); warehouse-movement filtering (warehouse + date range) fixed; invoice/receipt UI redesigned to look like a real bill; and an **Action Center ("POS mode")** admin page — one screen listing every order needing assignment or verification and every low-stock cylinder type, each with its action inline.
 - **Next up**: Phase 5 (utility portal — agency/plan management) and/or Phase 5.5 (port the old App's consumer + delivery-agent screens into `/user` and `/delivery` portals) — see the Phased Roadmap below for the full sequence.
 
 ## 0. Security & correctness fixes (do first, independent of the revamp)
@@ -80,16 +81,16 @@ Rebuild the frontend on the reference architecture (see the migration plan for f
 - In-app notification center (the reference project's poll-based pattern — 30–60s while focused — is simple and proven).
 
 **Delivery tracking & operations**
-- Live delivery-agent location tracking during an active delivery (short-lived location share, not continuous background tracking, for privacy/battery reasons).
+- ~~Live delivery-agent location tracking during an active delivery~~ — done (opt-in toggle, `isSecureContext`-gated; map shows agent + full order queue + route to active destination).
 - Delivery slot scheduling (customer picks a time window) instead of best-effort same-day dispatch.
 - Route optimization / batch assignment when an admin assigns multiple orders to agents.
 - Driver clock-in/out and per-shift performance metrics (deliveries/hour, on-time rate).
 
 **Alerts & monitoring**
-- Low-stock alerts per warehouse/cylinder-type (threshold-configurable per agency).
-- Overdue-payment / credit-limit-exceeded alerts to admin.
+- ~~Low-stock alerts per warehouse/cylinder-type~~ — surfaced in the Action Center; still worth a push/toast alert (not just an on-page list) once notifications go beyond in-app polling.
+- ~~Credit-limit-exceeded alerts to admin~~ — done (delivery-time non-blocking check + completion-blocking check, both surfaced to admin). Still open: a proactive "customer approaching their limit" warning, rather than only at/over.
 - Cylinder-safety/AMC/inspection-date tracking per physical cylinder (if cylinders are serialized) with expiry alerts — relevant for regulatory compliance in the LPG/gas distribution space.
-- SLA-based delivery delay alerts.
+- SLA-based delivery delay alerts (order sat in `pending`/`assigned` too long).
 
 **Commerce & billing**
 - GST-compliant tax invoicing with proper invoice numbering sequences (a real compliance requirement for gas distribution in India).
