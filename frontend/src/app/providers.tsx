@@ -1,0 +1,38 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import { Provider as ReduxProvider } from "react-redux";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
+import { Toaster } from "sonner";
+import { store } from "@/redux/store";
+import { LocaleProvider } from "@/providers/LocaleProvider";
+import { ThemeProvider } from "@/providers/ThemeProvider";
+
+// Single composition root, matching the reference project's pattern: one
+// Redux store, one QueryClient for the whole app. Per-portal auth gating
+// (AdminAuthWrapper, and its /user /delivery /utility siblings once built)
+// lives in each portal's own route-group layout instead of here, since
+// Next.js App Router layouts already give us that scoping natively — the
+// reference project's manual `pathname.startsWith(...)` branch inside
+// providers.tsx was a workaround for a setup that didn't have that available.
+export function Providers({ children }: { children: ReactNode }) {
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
+      }),
+  );
+
+  return (
+    <ReduxProvider store={store}>
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider>
+          <LocaleProvider>{children}</LocaleProvider>
+        </ThemeProvider>
+        <Toaster richColors position="top-right" />
+        {process.env.NODE_ENV !== "production" && <ReactQueryDevtools initialIsOpen={false} />}
+      </QueryClientProvider>
+    </ReduxProvider>
+  );
+}
