@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
+import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import {
   useOrderDetailApi,
   useOrderActivityApi,
@@ -38,6 +39,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
     refetchInterval: isActiveDelivery ? 60_000 : undefined,
   });
   const cancelOrder = useCancelOrderApi();
+  const { data: agencyConfig } = useAgencyConfigurationApi();
 
   if (isLoading) return <Skeleton className="h-96 w-full" />;
   if (!order) return <p className="text-muted-foreground">{t("Order not found.")}</p>;
@@ -205,7 +207,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
             </Card>
           )}
 
-          <OrderInvoice order={order} />
+          <OrderInvoice order={order} agencyName={agencyConfig?.agency.name} />
         </div>
       </div>
     </div>

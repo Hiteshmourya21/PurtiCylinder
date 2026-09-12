@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { setAdminUser, clearAdminUser } from "@/redux/slices/adminUser/adminUserSlice";
 import { useMeApi } from "@/hooks/api/auth/useMeApi";
+import { useThemeApi } from "@/hooks/api/theme/useThemeApi";
 import { adminTokenStorage } from "@/utils/api/tokenStorage";
 import { RemoteThemeApplier } from "./RemoteThemeApplier";
 
@@ -21,6 +22,7 @@ export function AdminAuthWrapper({ children }: { children: ReactNode }) {
   const hasToken = typeof window !== "undefined" && !!adminTokenStorage.getAccessToken();
 
   const { data, isError, isSuccess } = useMeApi(hasToken);
+  const { data: theme } = useThemeApi(!!user);
 
   useEffect(() => {
     if (!hasToken) {
@@ -48,7 +50,7 @@ export function AdminAuthWrapper({ children }: { children: ReactNode }) {
 
   return (
     <>
-      <RemoteThemeApplier />
+      <RemoteThemeApplier data={theme} />
       {children}
     </>
   );

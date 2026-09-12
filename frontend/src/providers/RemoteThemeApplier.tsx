@@ -2,8 +2,7 @@
 
 import { useEffect } from "react";
 import { useTheme } from "next-themes";
-import { useThemeApi } from "@/hooks/api/theme/useThemeApi";
-import { THEME_TOKEN_CSS_VAR, type ThemeTokens } from "@/constant/theme";
+import { THEME_TOKEN_CSS_VAR, type ThemeTokens, type ResolvedTheme } from "@/constant/theme";
 
 // Applies the agency's remotely-configured theme as inline CSS custom
 // properties on <html>, once per (theme data, active light/dark mode)
@@ -13,9 +12,11 @@ import { THEME_TOKEN_CSS_VAR, type ThemeTokens } from "@/constant/theme";
 //
 // Mounted inside each portal's AuthWrapper (not the global Providers) since
 // GET /theme requires an authenticated agency context — see frontend.md.
-export function RemoteThemeApplier() {
+// Takes the already-fetched theme data as a prop rather than fetching it
+// itself, so each portal can pass in the result of its own (differently
+// authenticated) theme query.
+export function RemoteThemeApplier({ data }: { data: ResolvedTheme | undefined }) {
   const { resolvedTheme } = useTheme();
-  const { data } = useThemeApi(true);
 
   useEffect(() => {
     if (!data) return;

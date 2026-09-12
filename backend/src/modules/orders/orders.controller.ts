@@ -86,7 +86,7 @@ export class OrdersController {
 
   @Get(':id/activity')
   activity(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
-    return this.ordersService.getActivity(id, user.agencyId as string);
+    return this.ordersService.getActivity(id, user.agencyId as string, user);
   }
 
   @Get(':id/tracking')

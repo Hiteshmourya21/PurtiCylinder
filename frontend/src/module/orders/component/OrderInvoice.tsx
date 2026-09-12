@@ -14,7 +14,6 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
-import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { formatDate, formatDateTime, formatMoney, refField, refName } from "@/utils/format";
 import type { Order } from "@/types";
 
@@ -113,12 +112,10 @@ function InvoiceLayout({ order, agencyName }: { order: Order; agencyName: string
 // Invoices are never stored on the backend — this renders the same order data
 // the page already has, on demand, and hands the browser's own print dialog
 // (Save as PDF) the job of producing a file.
-export function OrderInvoice({ order }: { order: Order }) {
+export function OrderInvoice({ order, agencyName = "" }: { order: Order; agencyName?: string }) {
   const { t } = useTranslation();
   const [previewOpen, setPreviewOpen] = useState(false);
   const [printing, setPrinting] = useState(false);
-  const { data: config } = useAgencyConfigurationApi();
-  const agencyName = config?.agency.name ?? "";
 
   useEffect(() => {
     function cleanup() {

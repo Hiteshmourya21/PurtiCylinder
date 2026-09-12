@@ -230,7 +230,10 @@ export class OrdersService {
     return order;
   }
 
-  getActivity(orderId: string, agencyId: string) {
+  async getActivity(orderId: string, agencyId: string, user: AuthenticatedUser) {
+    // getDetailForUser enforces the consumer-owns-this-order check — reuse it
+    // purely for that guard before returning the event log.
+    await this.getDetailForUser(orderId, agencyId, user);
     return this.orderEventModel
       .find({ agency: agencyId, order: orderId })
       .sort({ createdAt: 1 })

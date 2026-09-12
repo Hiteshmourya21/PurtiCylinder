@@ -17,26 +17,30 @@ interface ApiMutationConfig<TVariables> {
   body?: (variables: TVariables) => unknown;
 }
 
-export function useApiMutation<TResponse, TVariables = void>(
-  config: ApiMutationConfig<TVariables>,
-  options?: Omit<UseMutationOptions<TResponse, RequestError, TVariables>, "mutationFn">,
-) {
-  const queryClient = useQueryClient();
+export function createApiMutationHook(requestFn: typeof request) {
+  return function useApiMutationBound<TResponse, TVariables = void>(
+    config: ApiMutationConfig<TVariables>,
+    options?: Omit<UseMutationOptions<TResponse, RequestError, TVariables>, "mutationFn">,
+  ) {
+    const queryClient = useQueryClient();
 
-  return useMutation<TResponse, RequestError, TVariables>({
-    ...options,
-    mutationFn: (variables) => {
-      const url = typeof config.url === "function" ? config.url(variables) : config.url;
-      const data = config.body ? config.body(variables) : variables;
-      return request<TResponse>(config.method, url, { data });
-    },
-    onError: (error, variables, onMutateResult, context) => {
-      toast.error(error.message);
-      options?.onError?.(error, variables, onMutateResult, context);
-    },
-    onSuccess: (data, variables, onMutateResult, context) => {
-      config.invalidateKeys?.forEach((key) => queryClient.invalidateQueries({ queryKey: key }));
-      options?.onSuccess?.(data, variables, onMutateResult, context);
-    },
-  });
+    return useMutation<TResponse, RequestError, TVariables>({
+      ...options,
+      mutationFn: (variables) => {
+        const url = typeof config.url === "function" ? config.url(variables) : config.url;
+        const data = config.body ? config.body(variables) : variables;
+        return requestFn<TResponse>(config.method, url, { data });
+      },
+      onError: (error, variables, onMutateResult, context) => {
+        toast.error(error.message);
+        options?.onError?.(error, variables, onMutateResult, context);
+      },
+      onSuccess: (data, variables, onMutateResult, context) => {
+        config.invalidateKeys?.forEach((key) => queryClient.invalidateQueries({ queryKey: key }));
+        options?.onSuccess?.(data, variables, onMutateResult, context);
+      },
+    });
+  };
 }
+
+export const useApiMutation = createApiMutationHook(request);
