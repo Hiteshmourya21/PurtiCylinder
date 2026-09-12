@@ -22,3 +22,49 @@ export function formatCylinderMap(map: Record<string, number> | undefined | null
 export function formatDate(value: string | Date): string {
   return new Date(value).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
 }
+
+export function formatDateTime(value: string | Date): string {
+  return new Date(value).toLocaleString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+export function formatRelativeTime(value: string | Date): string {
+  const seconds = Math.floor((Date.now() - new Date(value).getTime()) / 1000);
+  if (seconds < 60) return "just now";
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  return `${days}d ago`;
+}
+
+// Many API responses populate a ref field with `{_id, name, ...}` but a
+// freshly-created document only has the bare id string — these helpers work
+// with either shape so components don't need to special-case it.
+export function refName(
+  ref: (string | { name?: string; _id: string }) | null | undefined,
+  fallback = "—",
+): string {
+  if (!ref) return fallback;
+  if (typeof ref === "string") return fallback;
+  return ref.name ?? fallback;
+}
+
+export function refId(ref: (string | { _id: string }) | null | undefined): string | null {
+  if (!ref) return null;
+  return typeof ref === "string" ? ref : ref._id;
+}
+
+export function refField<T extends string | number | boolean | object>(
+  ref: (string | { [key: string]: unknown; _id: string }) | null | undefined,
+  field: string,
+): T | undefined {
+  if (!ref || typeof ref === "string") return undefined;
+  return ref[field] as T | undefined;
+}

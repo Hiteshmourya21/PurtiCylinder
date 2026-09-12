@@ -1,9 +1,12 @@
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Role } from '../../common/enums/role.enum';
 import { AuthenticatedUser } from '../../common/interfaces/authenticated-user.interface';
+import { ForbiddenAppException } from '../../common/exceptions/app.exception';
+import { toCsv } from '../../common/utils/csv.util';
 import { LedgerService } from './ledger.service';
 import { LedgerAmountDto } from './dto/ledger-amount.dto';
 
@@ -19,9 +22,64 @@ export class LedgerController {
     return this.ledgerService.getOutstandingTotal(user.agencyId as string);
   }
 
+  @Get('transactions')
+  @Roles(Role.ADMIN)
+  listTransactions(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query('customerId') customerId?: string,
+    @Query('type') type?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.ledgerService.listTransactions(user.agencyId as string, {
+      customerId,
+      type,
+      from,
+      to,
+      page: page ? Number(page) : undefined,
+      limit: limit ? Number(limit) : undefined,
+    });
+  }
+
+  @Get('transactions/export')
+  @Roles(Role.ADMIN)
+  async exportTransactions(
+    @CurrentUser() user: AuthenticatedUser,
+    @Res() res: Response,
+    @Query('type') type?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ) {
+    const { data } = await this.ledgerService.listTransactions(user.agencyId as string, {
+      type,
+      from,
+      to,
+      limit: 5000,
+    });
+    const rows = data.map((t: any) => ({
+      Date: t.createdAt,
+      Customer: t.customer?.name ?? '',
+      Phone: t.customer?.phone ?? '',
+      Type: t.type,
+      Amount: t.amount,
+      'Balance After': t.balanceAfter,
+      'Recorded By': t.createdBy?.name ?? '',
+      Note: t.note ?? '',
+    }));
+    const csv = toCsv(rows);
+    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Disposition', 'attachment; filename="transactions.csv"');
+    res.send(csv);
+  }
+
   @Get('customers/:id')
-  @Roles(Role.ADMIN, Role.DELIVERY_AGENT)
   getStatement(@CurrentUser() user: AuthenticatedUser, @Param('id') customerId: string) {
+    // Admin/agent may view any customer's statement; a consumer only their own.
+    if (user.role === Role.CONSUMER && customerId !== user.userId) {
+      throw new ForbiddenAppException('NOT_YOUR_ACCOUNT', 'You can only view your own udhar statement.');
+    }
     return this.ledgerService.getCustomerStatement(user.agencyId as string, customerId);
   }
 

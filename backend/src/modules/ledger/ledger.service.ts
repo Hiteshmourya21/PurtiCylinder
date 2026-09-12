@@ -170,4 +170,35 @@ export class LedgerService {
       customersWithBalance: result[0]?.customerCount ?? 0,
     };
   }
+
+  /** Agency-wide transaction/payment ledger for the admin Transactions page. */
+  async listTransactions(
+    agencyId: string,
+    params: { customerId?: string; type?: string; from?: string; to?: string; page?: number; limit?: number } = {},
+  ) {
+    const filter: Record<string, unknown> = { agency: agencyId };
+    if (params.customerId) filter.customer = params.customerId;
+    if (params.type) filter.type = params.type;
+    if (params.from || params.to) {
+      const range: Record<string, Date> = {};
+      if (params.from) range.$gte = new Date(params.from);
+      if (params.to) range.$lte = new Date(params.to);
+      filter.createdAt = range;
+    }
+    const page = params.page ?? 1;
+    const limit = Math.min(params.limit ?? 50, 200);
+
+    const [data, total] = await Promise.all([
+      this.ledgerModel
+        .find(filter)
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .populate('customer', 'name phone')
+        .populate('createdBy', 'name')
+        .lean(),
+      this.ledgerModel.countDocuments(filter),
+    ]);
+    return { data, total, page, limit };
+  }
 }

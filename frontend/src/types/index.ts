@@ -2,6 +2,20 @@ export type Role = "platform_admin" | "admin" | "delivery_agent" | "consumer";
 
 export type Locale = "en" | "hi";
 
+export interface GeoPoint {
+  lat: number;
+  lng: number;
+}
+
+export interface AgentLocation extends GeoPoint {
+  updatedAt: string;
+}
+
+// Many list/detail endpoints populate a ref field with a name/phone snippet;
+// create responses return the bare id string. Components should read via
+// the `refName`/`refId` helpers in utils/format.ts rather than assuming one shape.
+export type PopulatedRef<T> = string | (T & { _id: string });
+
 export interface User {
   _id: string;
   name: string;
@@ -18,6 +32,9 @@ export interface User {
   locale: Locale;
   isActive: boolean;
   createdAt?: string;
+  location?: GeoPoint | null;
+  currentLocation?: AgentLocation | null;
+  isAvailable?: boolean;
 }
 
 // The shape every backend error response takes (see backend's AllExceptionsFilter).
@@ -26,6 +43,13 @@ export interface ApiErrorBody {
   code: string;
   message: string;
   errors?: unknown[];
+}
+
+export interface PaginatedResult<T> {
+  data: T[];
+  total: number;
+  page: number;
+  limit: number;
 }
 
 export interface AgencyConfiguration {
@@ -37,6 +61,7 @@ export interface AgencyConfiguration {
     defaultUdharLimit: number;
     currency: string;
     defaultLocale: Locale;
+    lowStockThreshold: number;
   };
   plan: { name: string; slug: string } | null;
   limits: Record<string, number>;
@@ -52,6 +77,30 @@ export interface Warehouse {
   isActive: boolean;
   filledStock: Record<string, number>;
   emptyStock: Record<string, number>;
+}
+
+export type InventoryMovementType =
+  | "filled_in"
+  | "empty_out"
+  | "transfer_in"
+  | "transfer_out"
+  | "order_dispatch"
+  | "order_return"
+  | "manual_adjustment";
+
+export interface InventoryMovement {
+  _id: string;
+  agency: string;
+  warehouse: PopulatedRef<{ name: string }>;
+  relatedWarehouse: PopulatedRef<{ name: string }> | null;
+  relatedOrder: string | null;
+  relatedAgent: PopulatedRef<{ name: string }> | null;
+  type: InventoryMovementType;
+  filledChange: Record<string, number>;
+  emptyChange: Record<string, number>;
+  recordedBy: PopulatedRef<{ name: string }>;
+  note?: string;
+  orderedAt: string;
 }
 
 export type OrderStatus =
@@ -76,9 +125,9 @@ export interface PaymentHistoryEntry {
 export interface Order {
   _id: string;
   agency: string;
-  consumer: string;
-  deliveryAgent: string | null;
-  sourceWarehouse: string;
+  consumer: PopulatedRef<{ name: string; phone?: string; address?: string; location?: GeoPoint | null }>;
+  deliveryAgent: PopulatedRef<{ name: string; phone?: string; currentLocation?: AgentLocation | null }> | null;
+  sourceWarehouse: PopulatedRef<{ name: string; address?: string }>;
   quantity: Record<string, number>;
   originQuantity: Record<string, number>;
   totalAmount: number;
@@ -91,17 +140,50 @@ export interface Order {
   createdAt: string;
 }
 
+export interface NearbyOrder {
+  order: Order;
+  distanceKm: number | null;
+}
+
+export interface OrderTracking {
+  status: OrderStatus;
+  isActive: boolean;
+  agent: { name: string; phone?: string; location: AgentLocation | null } | null;
+  destination: GeoPoint | null;
+}
+
+export type OrderEventType =
+  | "created"
+  | "assigned"
+  | "picked_up"
+  | "in_transit"
+  | "delivered"
+  | "partial_delivery"
+  | "cancelled"
+  | "payment_recorded";
+
+export interface OrderEvent {
+  _id: string;
+  agency: string;
+  order: string;
+  type: OrderEventType;
+  actor: PopulatedRef<{ name: string; role: Role }> | null;
+  note?: string;
+  metadata: Record<string, unknown>;
+  createdAt: string;
+}
+
 export type LedgerEntryType = "udhar_given" | "payment_received" | "order_credit_charge" | "adjustment";
 
 export interface LedgerEntry {
   _id: string;
   agency: string;
-  customer: string;
+  customer: PopulatedRef<{ name: string; phone?: string }>;
   type: LedgerEntryType;
   amount: number;
   relatedOrder: string | null;
   note?: string;
-  createdBy: string;
+  createdBy: PopulatedRef<{ name: string }>;
   balanceAfter: number;
   createdAt: string;
 }
@@ -110,4 +192,54 @@ export interface LedgerStatement {
   currentBalance: number;
   udharLimit: number | null;
   entries: LedgerEntry[];
+}
+
+export type NotificationType =
+  | "order_placed"
+  | "order_assigned"
+  | "delivery_started"
+  | "delivery_completed"
+  | "delivery_delayed"
+  | "payment_received"
+  | "udhar_given"
+  | "udhar_overdue"
+  | "credit_limit_exceeded"
+  | "low_stock"
+  | "general";
+
+export interface AppNotification {
+  _id: string;
+  agency: string;
+  recipient: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  relatedOrder: string | null;
+  relatedCustomer: string | null;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export interface AnalyticsDashboard {
+  range: { from: string; to: string };
+  kpis: {
+    totalOrders: number;
+    pendingOrders: number;
+    activeDeliveries: number;
+    completedDeliveries: number;
+    revenue: number;
+    udharOutstanding: number;
+    cylindersInStock: number;
+  };
+  ordersByStatus: Record<string, number>;
+  revenue: { totalCollected: number; totalOrdered: number };
+  counts: { consumers: number; deliveryAgents: number; warehouses: number };
+  warehouses: Warehouse[];
+  udhar: { totalOutstanding: number; customersWithBalance: number };
+  lowStock: { cylinderType: string; filledStock: number; threshold: number }[];
+  ordersOverTime: { date: string; orders: number; revenue: number }[];
+  cylinderDemand: { cylinderType: string; quantity: number }[];
+  paymentVsUdhar: Record<string, number>;
+  topCustomers: { customerId: string; name: string; phone?: string; orderCount: number; totalSpent: number }[];
+  agentPerformance: { agentId: string; name: string; deliveredCount: number; totalCollected: number }[];
 }

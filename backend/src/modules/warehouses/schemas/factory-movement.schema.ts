@@ -4,8 +4,10 @@ import { FactoryMovementType } from '../../../common/enums/ledger.enum';
 
 export type FactoryMovementDocument = HydratedDocument<FactoryMovement>;
 
-// Records a warehouse's exchange with the external gas-refill factory
-// (empties sent out, filled cylinders received back).
+// The full warehouse stock-movement audit trail — every adjustStock() call
+// anywhere in the app writes one of these alongside the actual stock change
+// (see WarehousesService.adjustStock). Covers factory exchanges, transfers,
+// order dispatch/return, and manual corrections.
 @Schema({ timestamps: { createdAt: 'orderedAt', updatedAt: false } })
 export class FactoryMovement {
   // type: SchemaTypes.ObjectId, not Types.ObjectId — see User.agency's note.
@@ -18,12 +20,33 @@ export class FactoryMovement {
   @Prop({ enum: FactoryMovementType, required: true })
   type: FactoryMovementType;
 
-  // Plain Object, not Mongoose Map — see the note on User.cylinderPrices.
-  @Prop({ type: Object, required: true })
-  quantities: Record<string, number>;
+  // Signed deltas actually applied to the warehouse (positive = added,
+  // negative = removed) — split by filled/empty since one movement (e.g. a
+  // transfer) can touch both at once. Plain Object, not Mongoose Map — see
+  // the note on User.cylinderPrices.
+  @Prop({ type: Object, default: {} })
+  filledChange: Record<string, number>;
+
+  @Prop({ type: Object, default: {} })
+  emptyChange: Record<string, number>;
 
   @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true })
   recordedBy: Types.ObjectId;
+
+  // The other warehouse in a transfer.
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'Warehouse', default: null })
+  relatedWarehouse: Types.ObjectId | null;
+
+  // The order that caused an ORDER_DISPATCH / ORDER_RETURN movement.
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'Order', default: null })
+  relatedOrder: Types.ObjectId | null;
+
+  // The delivery agent involved in an ORDER_DISPATCH / ORDER_RETURN.
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', default: null })
+  relatedAgent: Types.ObjectId | null;
+
+  @Prop()
+  note?: string;
 }
 
 export const FactoryMovementSchema = SchemaFactory.createForClass(FactoryMovement);

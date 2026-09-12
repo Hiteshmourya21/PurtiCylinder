@@ -1,31 +1,92 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import Link from "next/link";
+import { Truck } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { PageHeader } from "@/components/PageHeader";
+import { EmptyState } from "@/components/EmptyState";
+import { SearchInput } from "@/components/SearchInput";
+import { DataTablePagination } from "@/components/DataTablePagination";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
+import { useDebounce } from "@/hooks/utilities/useDebounce";
 import { useUsersListApi } from "@/hooks/api/users/useUsersApi";
 import { formatCylinderMap } from "@/utils/format";
 import { CreateTenantUserDialog } from "@/module/users/component/CreateTenantUserDialog";
 
 export function DeliveryAgentsTable() {
   const { t } = useTranslation();
-  const { data, isLoading } = useUsersListApi("delivery_agent");
+  const [search, setSearch] = useState("");
+  const [activeFilter, setActiveFilter] = useState<"all" | "active" | "inactive">("all");
+  const [page, setPage] = useState(1);
+  const limit = 20;
+  const debouncedSearch = useDebounce(search, 300);
+
+  const filters = useMemo(
+    () => ({
+      search: debouncedSearch || undefined,
+      isActive: activeFilter === "all" ? undefined : activeFilter === "active",
+      page,
+      limit,
+    }),
+    [debouncedSearch, activeFilter, page],
+  );
+
+  const { data, isLoading } = useUsersListApi("delivery_agent", filters);
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">{t("Delivery Agents")}</h1>
-        <CreateTenantUserDialog
-          role="delivery_agent"
-          triggerLabel="Add Delivery Agent"
-          dialogTitle="Add a new delivery agent"
+      <PageHeader
+        title={t("Delivery Agents")}
+        description={t("Search and manage your delivery workforce.")}
+        actions={
+          <CreateTenantUserDialog
+            role="delivery_agent"
+            triggerLabel="Add Delivery Agent"
+            dialogTitle="Add a new delivery agent"
+          />
+        }
+      />
+
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchInput
+          value={search}
+          onChange={(v) => {
+            setSearch(v);
+            setPage(1);
+          }}
+          placeholder="Search by name or phone..."
+          className="w-full sm:w-72"
         />
+        <Select
+          value={activeFilter}
+          onValueChange={(v) => {
+            setActiveFilter(v as "all" | "active" | "inactive");
+            setPage(1);
+          }}
+        >
+          <SelectTrigger className="w-36">
+            <SelectValue placeholder={t("Status")} />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{t("All statuses")}</SelectItem>
+            <SelectItem value="active">{t("Active")}</SelectItem>
+            <SelectItem value="inactive">{t("Inactive")}</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
       {isLoading ? (
         <Skeleton className="h-64 w-full" />
+      ) : data?.data.length === 0 ? (
+        <EmptyState
+          icon={Truck}
+          title={t("No delivery agents found")}
+          description={t("Try adjusting your search or filters, or add a new agent.")}
+        />
       ) : (
         <div className="rounded-md border">
           <Table>
@@ -34,24 +95,23 @@ export function DeliveryAgentsTable() {
                 <TableHead>{t("Name")}</TableHead>
                 <TableHead>{t("Phone")}</TableHead>
                 <TableHead>{t("Truck Inventory")}</TableHead>
+                <TableHead>{t("Availability")}</TableHead>
                 <TableHead>{t("Status")}</TableHead>
                 <TableHead className="text-right">{t("Actions")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {data?.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={5} className="text-center text-muted-foreground">
-                    {t("No delivery agents yet.")}
-                  </TableCell>
-                </TableRow>
-              )}
-              {data?.map((agent) => (
+              {data?.data.map((agent) => (
                 <TableRow key={agent._id}>
                   <TableCell className="font-medium">{agent.name}</TableCell>
                   <TableCell>{agent.phone ?? "—"}</TableCell>
                   <TableCell className="text-sm text-muted-foreground">
                     {formatCylinderMap(agent.filledInventory)}
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant={agent.isAvailable === false ? "secondary" : "outline"}>
+                      {agent.isAvailable === false ? t("On delivery") : t("Available")}
+                    </Badge>
                   </TableCell>
                   <TableCell>
                     <Badge variant={agent.isActive ? "default" : "secondary"}>
@@ -70,6 +130,12 @@ export function DeliveryAgentsTable() {
               ))}
             </TableBody>
           </Table>
+          <DataTablePagination
+            page={data?.page ?? 1}
+            limit={data?.limit ?? limit}
+            total={data?.total ?? 0}
+            onPageChange={setPage}
+          />
         </div>
       )}
     </div>

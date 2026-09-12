@@ -1,16 +1,31 @@
 import { useApiQuery } from "@/hooks/utilities/useApiQuery";
 import { useApiMutation } from "@/hooks/utilities/useApiMutation";
-import { API_URLS } from "@/config/apiUrls";
-import type { Role, User } from "@/types";
+import { API_URLS, buildQuery } from "@/config/apiUrls";
+import type { PaginatedResult, Role, User } from "@/types";
 
-export function useUsersListApi(role: Extract<Role, "consumer" | "delivery_agent">) {
-  return useApiQuery<User[]>(["admin", "users", role], `${API_URLS.users.list()}?role=${role}`);
+export interface UserListFilters {
+  search?: string;
+  isActive?: boolean;
+  page?: number;
+  limit?: number;
+}
+
+export function useUsersListApi(role: Extract<Role, "consumer" | "delivery_agent">, filters: UserListFilters = {}) {
+  const query = buildQuery({ role, ...filters });
+  return useApiQuery<PaginatedResult<User>>(
+    ["users", role, JSON.stringify(filters)],
+    `${API_URLS.users.list()}${query}`,
+  );
 }
 
 export function useUserDetailApi(id: string | undefined) {
-  return useApiQuery<User>(["admin", "users", "detail", id], API_URLS.users.detail(id ?? ""), {
+  return useApiQuery<User>(["users", "detail", id], API_URLS.users.detail(id ?? ""), {
     enabled: !!id,
   });
+}
+
+export function useMeApiSelf() {
+  return useApiQuery<User>(["users", "me"], API_URLS.users.me());
 }
 
 interface CreateUserPayload {
@@ -26,7 +41,7 @@ export function useCreateUserApi(role: "consumer" | "delivery_agent") {
   return useApiMutation<User, CreateUserPayload>({
     method: "POST",
     url: API_URLS.users.create(),
-    invalidateKeys: [["admin", "users", role]],
+    invalidateKeys: [["users", role]],
   });
 }
 
@@ -38,6 +53,7 @@ interface UpdateUserPayload {
   cylinderPrices?: Record<string, number>;
   udharLimit?: number;
   isActive?: boolean;
+  location?: { lat: number; lng: number };
 }
 
 export function useUpdateUserApi(role: "consumer" | "delivery_agent") {
@@ -47,6 +63,22 @@ export function useUpdateUserApi(role: "consumer" | "delivery_agent") {
     // `id` is only for the URL — the backend's UpdateUserDto whitelist would
     // 400 on an unrecognized `id` field in the body.
     body: ({ id: _id, ...rest }) => rest,
-    invalidateKeys: [["admin", "users", role]],
+    invalidateKeys: [["users", role], ["users", "detail"]],
+  });
+}
+
+interface UpdateSelfPayload {
+  name?: string;
+  phone?: string;
+  address?: string;
+  locale?: "en" | "hi";
+  location?: { lat: number; lng: number };
+}
+
+export function useUpdateSelfApi() {
+  return useApiMutation<User, UpdateSelfPayload>({
+    method: "PATCH",
+    url: API_URLS.users.me(),
+    invalidateKeys: [["users", "me"]],
   });
 }

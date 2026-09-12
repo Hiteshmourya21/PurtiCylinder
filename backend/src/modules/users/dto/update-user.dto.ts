@@ -32,4 +32,9 @@ export class UpdateUserDto {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+
+  @ApiProperty({ required: false, example: { lat: 28.6139, lng: 77.209 } })
+  @IsOptional()
+  @IsObject()
+  location?: { lat: number; lng: number };
 }

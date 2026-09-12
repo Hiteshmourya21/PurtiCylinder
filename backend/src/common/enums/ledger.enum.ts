@@ -12,7 +12,15 @@ export enum CylinderMovementType {
   PICKUP = 'pickup', // consumer -> agent (empty cylinders collected)
 }
 
+// Every warehouse stock change is recorded as one of these — the full
+// inventory audit trail (backend.md §9/requirements: "not just current
+// stock, but why it changed").
 export enum FactoryMovementType {
   FILLED_IN = 'filled_in', // warehouse receives filled cylinders from the factory
   EMPTY_OUT = 'empty_out', // warehouse sends empties to the factory
+  TRANSFER_IN = 'transfer_in', // received from another warehouse
+  TRANSFER_OUT = 'transfer_out', // sent to another warehouse
+  ORDER_DISPATCH = 'order_dispatch', // filled stock leaves for a delivery agent's truck
+  ORDER_RETURN = 'order_return', // stock returned to warehouse (order cancelled after pickup)
+  MANUAL_ADJUSTMENT = 'manual_adjustment', // admin correction (breakage, recount, etc.)
 }

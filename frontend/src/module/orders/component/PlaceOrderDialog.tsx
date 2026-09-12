@@ -26,7 +26,7 @@ export function PlaceOrderDialog() {
   const [consumerId, setConsumerId] = useState("");
   const [quantity, setQuantity] = useState<Record<string, number>>({});
   const { data: agencyConfig } = useAgencyConfigurationApi();
-  const { data: customers } = useUsersListApi("consumer");
+  const { data: customers } = useUsersListApi("consumer", { limit: 200 });
   const placeOrder = usePlaceOrderApi();
 
   function handleSubmit() {
@@ -71,7 +71,7 @@ export function PlaceOrderDialog() {
                 <SelectValue placeholder={t("Select a customer")} />
               </SelectTrigger>
               <SelectContent>
-                {customers?.map((customer) => (
+                {customers?.data.map((customer) => (
                   <SelectItem key={customer._id} value={customer._id}>
                     {customer.name} {customer.phone ? `(${customer.phone})` : ""}
                   </SelectItem>

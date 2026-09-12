@@ -134,3 +134,17 @@
     @apply font-sans;
   }
 }
+
+/* Invoices are generated on-demand in the browser (never stored as backend
+   PDFs) — printing/"downloading" is the OS print dialog's Save-as-PDF, scoped
+   to just the invoice markup via this class toggled on <body>. */
+@media print {
+  body.printing-invoice > *:not(#invoice-print-root) {
+    display: none !important;
+  }
+  #invoice-print-root {
+    display: block !important;
+    position: absolute;
+    inset: 0;
+  }
+}

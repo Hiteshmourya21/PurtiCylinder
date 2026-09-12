@@ -13,6 +13,7 @@ import { clearAdminUser } from "@/redux/slices/adminUser/adminUserSlice";
 import { adminTokenStorage } from "@/utils/api/tokenStorage";
 import { LanguageToggle } from "./LanguageToggle";
 import { ThemeToggle } from "./ThemeToggle";
+import { NotificationsBell } from "./NotificationsBell";
 import { ADMIN_NAV_ITEMS } from "../constant/navigation";
 
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
@@ -82,6 +83,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <NotificationsBell />
             <LanguageToggle />
             <ThemeToggle />
             <Button type="button" variant="ghost" size="icon" onClick={handleLogout} aria-label="Logout">

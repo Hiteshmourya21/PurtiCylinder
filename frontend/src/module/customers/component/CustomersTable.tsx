@@ -1,27 +1,94 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import Link from "next/link";
+import { Users } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { PageHeader } from "@/components/PageHeader";
+import { EmptyState } from "@/components/EmptyState";
+import { SearchInput } from "@/components/SearchInput";
+import { DataTablePagination } from "@/components/DataTablePagination";
+import { ExportCsvButton } from "@/components/ExportCsvButton";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
+import { useDebounce } from "@/hooks/utilities/useDebounce";
 import { useUsersListApi } from "@/hooks/api/users/useUsersApi";
+import { API_URLS, buildQuery } from "@/config/apiUrls";
 import { formatMoney } from "@/utils/format";
 import { CreateTenantUserDialog } from "@/module/users/component/CreateTenantUserDialog";
 
 export function CustomersTable() {
   const { t } = useTranslation();
-  const { data, isLoading } = useUsersListApi("consumer");
+  const [search, setSearch] = useState("");
+  const [activeFilter, setActiveFilter] = useState<"all" | "active" | "inactive">("all");
+  const [page, setPage] = useState(1);
+  const limit = 20;
+  const debouncedSearch = useDebounce(search, 300);
+
+  const filters = useMemo(
+    () => ({
+      search: debouncedSearch || undefined,
+      isActive: activeFilter === "all" ? undefined : activeFilter === "active",
+      page,
+      limit,
+    }),
+    [debouncedSearch, activeFilter, page],
+  );
+
+  const { data, isLoading } = useUsersListApi("consumer", filters);
+  const exportUrl = `${API_URLS.users.export()}${buildQuery({ role: "consumer", search: filters.search, isActive: filters.isActive })}`;
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">{t("Customers")}</h1>
-        <CreateTenantUserDialog role="consumer" triggerLabel="Add Customer" dialogTitle="Add a new customer" />
+      <PageHeader
+        title={t("Customers")}
+        description={t("Search and manage every customer on your account.")}
+        actions={
+          <>
+            <ExportCsvButton url={exportUrl} filename="customers.csv" />
+            <CreateTenantUserDialog role="consumer" triggerLabel="Add Customer" dialogTitle="Add a new customer" />
+          </>
+        }
+      />
+
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchInput
+          value={search}
+          onChange={(v) => {
+            setSearch(v);
+            setPage(1);
+          }}
+          placeholder="Search by name, phone, or customer ID..."
+          className="w-full sm:w-72"
+        />
+        <Select
+          value={activeFilter}
+          onValueChange={(v) => {
+            setActiveFilter(v as "all" | "active" | "inactive");
+            setPage(1);
+          }}
+        >
+          <SelectTrigger className="w-36">
+            <SelectValue placeholder={t("Status")} />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{t("All statuses")}</SelectItem>
+            <SelectItem value="active">{t("Active")}</SelectItem>
+            <SelectItem value="inactive">{t("Inactive")}</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
       {isLoading ? (
         <Skeleton className="h-64 w-full" />
+      ) : data?.data.length === 0 ? (
+        <EmptyState
+          icon={Users}
+          title={t("No customers found")}
+          description={t("Try adjusting your search or filters, or add a new customer.")}
+        />
       ) : (
         <div className="rounded-md border">
           <Table>
@@ -35,14 +102,7 @@ export function CustomersTable() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {data?.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={5} className="text-center text-muted-foreground">
-                    {t("No customers yet.")}
-                  </TableCell>
-                </TableRow>
-              )}
-              {data?.map((customer) => (
+              {data?.data.map((customer) => (
                 <TableRow key={customer._id}>
                   <TableCell className="font-medium">{customer.name}</TableCell>
                   <TableCell>{customer.phone ?? "—"}</TableCell>
@@ -67,6 +127,12 @@ export function CustomersTable() {
               ))}
             </TableBody>
           </Table>
+          <DataTablePagination
+            page={data?.page ?? 1}
+            limit={data?.limit ?? limit}
+            total={data?.total ?? 0}
+            onPageChange={setPage}
+          />
         </div>
       )}
     </div>

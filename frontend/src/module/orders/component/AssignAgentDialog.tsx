@@ -20,7 +20,7 @@ export function AssignAgentDialog({ orderId }: { orderId: string }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [agentId, setAgentId] = useState("");
-  const { data: agents } = useUsersListApi("delivery_agent");
+  const { data: agents } = useUsersListApi("delivery_agent", { limit: 200 });
   const assign = useAssignDeliveryAgentApi();
 
   return (
@@ -39,7 +39,7 @@ export function AssignAgentDialog({ orderId }: { orderId: string }) {
             <SelectValue placeholder={t("Select an agent")} />
           </SelectTrigger>
           <SelectContent>
-            {agents?.map((agent) => (
+            {agents?.data.map((agent) => (
               <SelectItem key={agent._id} value={agent._id}>
                 {agent.name}
               </SelectItem>

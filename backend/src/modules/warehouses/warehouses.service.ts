@@ -9,6 +9,21 @@ import { Warehouse, WarehouseDocument } from './schemas/warehouse.schema';
 import { FactoryMovement, FactoryMovementDocument } from './schemas/factory-movement.schema';
 import { CreateWarehouseDto } from './dto/create-warehouse.dto';
 
+type StockChange = { filled?: Record<string, number>; empty?: Record<string, number> };
+
+interface RecordMovementParams {
+  agencyId: string;
+  warehouseId: string;
+  type: FactoryMovementType;
+  changes: StockChange;
+  recordedBy: string;
+  relatedWarehouse?: string;
+  relatedOrder?: string;
+  relatedAgent?: string;
+  note?: string;
+  session?: ClientSession;
+}
+
 @Injectable()
 export class WarehousesService {
   constructor(
@@ -69,7 +84,7 @@ export class WarehousesService {
   async adjustStock(
     warehouseId: Types.ObjectId | string,
     agencyId: string,
-    changes: { filled?: Record<string, number>; empty?: Record<string, number> },
+    changes: StockChange,
     session?: ClientSession,
   ) {
     const warehouse = await this.warehouseModel.findById(warehouseId).session(session ?? null);
@@ -104,26 +119,62 @@ export class WarehousesService {
     return warehouse;
   }
 
+  /** The single choke point every stock-mutating flow in the app should use — applies the
+   * change AND writes the audit record in one call, so the two can never drift apart. */
+  async recordMovement(params: RecordMovementParams) {
+    const warehouse = await this.adjustStock(params.warehouseId, params.agencyId, params.changes, params.session);
+    const [movement] = await this.factoryMovementModel.create(
+      [
+        {
+          agency: params.agencyId,
+          warehouse: params.warehouseId,
+          type: params.type,
+          filledChange: params.changes.filled ?? {},
+          emptyChange: params.changes.empty ?? {},
+          recordedBy: params.recordedBy,
+          relatedWarehouse: params.relatedWarehouse ?? null,
+          relatedOrder: params.relatedOrder ?? null,
+          relatedAgent: params.relatedAgent ?? null,
+          note: params.note,
+        },
+      ],
+      { session: params.session },
+    );
+    return { warehouse, movement };
+  }
+
   async transferStock(
     fromWarehouseId: string,
     toWarehouseId: string,
     agencyId: string,
-    changes: { filled?: Record<string, number>; empty?: Record<string, number> },
+    changes: StockChange,
+    recordedBy: string,
   ) {
     const negate = (obj?: Record<string, number>) =>
       obj ? Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, -v])) : undefined;
 
-    await this.adjustStock(fromWarehouseId, agencyId, {
-      filled: negate(changes.filled),
-      empty: negate(changes.empty),
+    await this.recordMovement({
+      agencyId,
+      warehouseId: fromWarehouseId,
+      type: FactoryMovementType.TRANSFER_OUT,
+      changes: { filled: negate(changes.filled), empty: negate(changes.empty) },
+      recordedBy,
+      relatedWarehouse: toWarehouseId,
     });
-    await this.adjustStock(toWarehouseId, agencyId, changes);
+    await this.recordMovement({
+      agencyId,
+      warehouseId: toWarehouseId,
+      type: FactoryMovementType.TRANSFER_IN,
+      changes,
+      recordedBy,
+      relatedWarehouse: fromWarehouseId,
+    });
   }
 
-  async recordFactoryMovement(params: {
+  recordFactoryMovement(params: {
     agencyId: string;
     warehouseId: string;
-    type: FactoryMovementType;
+    type: FactoryMovementType.FILLED_IN | FactoryMovementType.EMPTY_OUT;
     quantities: Record<string, number>;
     recordedBy: string;
   }) {
@@ -133,22 +184,69 @@ export class WarehousesService {
     // exchange) since the quantities sent out and received back rarely match
     // exactly or happen at the same time in practice.
     const negated = Object.fromEntries(Object.entries(params.quantities).map(([k, v]) => [k, -v]));
-    await this.adjustStock(params.warehouseId, params.agencyId, {
-      filled: params.type === FactoryMovementType.FILLED_IN ? params.quantities : undefined,
-      empty: params.type === FactoryMovementType.EMPTY_OUT ? negated : undefined,
-    });
-    return this.factoryMovementModel.create({
-      agency: params.agencyId,
-      warehouse: params.warehouseId,
+    return this.recordMovement({
+      agencyId: params.agencyId,
+      warehouseId: params.warehouseId,
       type: params.type,
-      quantities: params.quantities,
+      changes: {
+        filled: params.type === FactoryMovementType.FILLED_IN ? params.quantities : undefined,
+        empty: params.type === FactoryMovementType.EMPTY_OUT ? negated : undefined,
+      },
       recordedBy: params.recordedBy,
     });
   }
 
-  getMovementHistory(agencyId: string, warehouseId?: string) {
+  async manualAdjustment(params: {
+    agencyId: string;
+    warehouseId: string;
+    changes: StockChange;
+    note: string;
+    recordedBy: string;
+  }) {
+    return this.recordMovement({ ...params, type: FactoryMovementType.MANUAL_ADJUSTMENT });
+  }
+
+  async getMovementHistory(
+    agencyId: string,
+    params: { warehouseId?: string; type?: string; page?: number; limit?: number } = {},
+  ) {
     const filter: Record<string, unknown> = { agency: agencyId };
-    if (warehouseId) filter.warehouse = warehouseId;
-    return this.factoryMovementModel.find(filter).sort({ orderedAt: -1 }).limit(100).lean();
+    if (params.warehouseId) filter.warehouse = params.warehouseId;
+    if (params.type) filter.type = params.type;
+    const page = params.page ?? 1;
+    const limit = Math.min(params.limit ?? 50, 200);
+
+    const [data, total] = await Promise.all([
+      this.factoryMovementModel
+        .find(filter)
+        .sort({ orderedAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .populate('recordedBy', 'name')
+        .populate('relatedAgent', 'name')
+        .populate('warehouse', 'name')
+        .populate('relatedWarehouse', 'name')
+        .lean(),
+      this.factoryMovementModel.countDocuments(filter),
+    ]);
+    return { data, total, page, limit };
+  }
+
+  /** Cylinder types at/below the agency's low-stock threshold, across all warehouses — for dashboard alerts. */
+  async getLowStockSummary(agencyId: string) {
+    const [warehouses, agency] = await Promise.all([
+      this.warehouseModel.find({ agency: agencyId }).lean(),
+      this.agenciesService.findByIdOrThrow(agencyId),
+    ]);
+    const threshold = agency.config?.lowStockThreshold ?? 10;
+    const totals: Record<string, number> = {};
+    for (const warehouse of warehouses) {
+      for (const [type, qty] of Object.entries(warehouse.filledStock ?? {})) {
+        totals[type] = (totals[type] ?? 0) + qty;
+      }
+    }
+    return Object.entries(totals)
+      .filter(([, qty]) => qty <= threshold)
+      .map(([cylinderType, filledStock]) => ({ cylinderType, filledStock, threshold }));
   }
 }

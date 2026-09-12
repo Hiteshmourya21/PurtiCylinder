@@ -1,10 +1,12 @@
-import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Role } from '../../common/enums/role.enum';
 import { AuthenticatedUser } from '../../common/interfaces/authenticated-user.interface';
 import { ConflictAppException } from '../../common/exceptions/app.exception';
+import { toCsv } from '../../common/utils/csv.util';
 import { OrdersService } from './orders.service';
 import { PlaceOrderDto } from './dto/place-order.dto';
 import { DeliverOrderDto } from './dto/deliver-order.dto';
@@ -16,13 +18,80 @@ export class OrdersController {
   constructor(private readonly ordersService: OrdersService) {}
 
   @Get()
-  list(@CurrentUser() user: AuthenticatedUser) {
-    return this.ordersService.listForUser(user.agencyId as string, user);
+  list(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query('status') status?: string,
+    @Query('paymentStatus') paymentStatus?: string,
+    @Query('deliveryAgent') deliveryAgent?: string,
+    @Query('consumer') consumer?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('search') search?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.ordersService.listForUser(user.agencyId as string, user, {
+      status,
+      paymentStatus,
+      deliveryAgent,
+      consumer,
+      from,
+      to,
+      search,
+      page: page ? Number(page) : undefined,
+      limit: limit ? Number(limit) : undefined,
+    });
+  }
+
+  @Get('export')
+  @Roles(Role.ADMIN)
+  async export(
+    @CurrentUser() user: AuthenticatedUser,
+    @Res() res: Response,
+    @Query('status') status?: string,
+    @Query('paymentStatus') paymentStatus?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ) {
+    const { data } = await this.ordersService.listForUser(user.agencyId as string, user, {
+      status,
+      paymentStatus,
+      from,
+      to,
+      limit: 5000,
+    });
+    const rows = data.map((o: any) => ({
+      'Order ID': o._id,
+      Date: o.createdAt,
+      Customer: o.consumer?.name ?? '',
+      Phone: o.consumer?.phone ?? '',
+      'Delivery Agent': o.deliveryAgent?.name ?? '',
+      Quantity: JSON.stringify(o.originQuantity ?? {}),
+      'Total Amount': o.totalAmount,
+      'Amount Collected': o.amountCollected,
+      'Amount Remaining': o.amountRemaining,
+      Status: o.status,
+      'Payment Status': o.paymentStatus,
+    }));
+    const csv = toCsv(rows);
+    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Disposition', 'attachment; filename="orders.csv"');
+    res.send(csv);
   }
 
   @Get(':id')
   findOne(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
-    return this.ordersService.findByIdScopedOrThrow(id, user.agencyId as string);
+    return this.ordersService.getDetailForUser(id, user.agencyId as string, user);
+  }
+
+  @Get(':id/activity')
+  activity(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.ordersService.getActivity(id, user.agencyId as string);
+  }
+
+  @Get(':id/tracking')
+  tracking(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.ordersService.getTracking(id, user.agencyId as string, user);
   }
 
   @Post()
@@ -71,6 +140,6 @@ export class OrdersController {
   @Patch(':id/cancel')
   @Roles(Role.ADMIN)
   cancel(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
-    return this.ordersService.cancel(user.agencyId as string, id);
+    return this.ordersService.cancel(user.agencyId as string, id, user.userId as string);
   }
 }

@@ -69,6 +69,25 @@ export class User {
 
   @Prop({ default: true })
   isActive: boolean;
+
+  // Consumer's delivery destination coordinates — optional, set once (e.g.
+  // captured via browser geolocation on first order, or entered by admin).
+  // Used only for the delivery-agent "nearby order" distance calculation;
+  // no history, just the current value.
+  @Prop({ type: Object, default: null })
+  location: { lat: number; lng: number } | null;
+
+  // Delivery agent's current/last-known location, overwritten in place on
+  // every update — deliberately NOT a history collection (see backend.md
+  // §14 storage-efficiency notes). Only meaningful while the agent has an
+  // active delivery; the frontend treats a stale `updatedAt` as "offline".
+  @Prop({ type: Object, default: null })
+  currentLocation: { lat: number; lng: number; updatedAt: Date } | null;
+
+  // Delivery agent self-toggle — excluded from "nearby order" suggestions
+  // and from admin's "active agents" view when off.
+  @Prop({ default: true })
+  isAvailable: boolean;
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);

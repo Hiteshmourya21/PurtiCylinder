@@ -4,8 +4,22 @@ import { Model, Types } from 'mongoose';
 import { Order, OrderDocument } from '../orders/schemas/order.schema';
 import { User, UserDocument } from '../users/schemas/user.schema';
 import { Role } from '../../common/enums/role.enum';
+import { OrderStatus } from '../../common/enums/order-status.enum';
 import { WarehousesService } from '../warehouses/warehouses.service';
 import { LedgerService } from '../ledger/ledger.service';
+
+export interface AnalyticsFilters {
+  from?: string;
+  to?: string;
+}
+
+function defaultRange(filters: AnalyticsFilters) {
+  const to = filters.to ? new Date(filters.to) : new Date();
+  const from = filters.from ? new Date(filters.from) : new Date(to.getTime() - 29 * 24 * 60 * 60 * 1000);
+  from.setHours(0, 0, 0, 0);
+  to.setHours(23, 59, 59, 999);
+  return { from, to };
+}
 
 @Injectable()
 export class AnalyticsService {
@@ -16,32 +30,106 @@ export class AnalyticsService {
     private readonly ledgerService: LedgerService,
   ) {}
 
-  async getAdminDashboard(agencyId: string) {
+  async getDashboard(agencyId: string, filters: AnalyticsFilters = {}) {
     const agencyObjectId = new Types.ObjectId(agencyId);
+    const { from, to } = defaultRange(filters);
+    const rangeMatch = { agency: agencyObjectId, createdAt: { $gte: from, $lte: to } };
 
-    const [ordersByStatus, revenueAgg, consumerCount, agentCount, warehouses, udhar] = await Promise.all([
+    const [
+      ordersByStatusAll,
+      revenueAgg,
+      consumerCount,
+      agentCount,
+      warehouses,
+      udhar,
+      lowStock,
+      ordersOverTime,
+      cylinderDemand,
+      paymentVsUdhar,
+      topCustomers,
+      agentPerformance,
+      activeDeliveries,
+    ] = await Promise.all([
+      // Orders by status is a current-state breakdown, not date-ranged.
       this.orderModel.aggregate([
         { $match: { agency: agencyObjectId } },
         { $group: { _id: '$status', count: { $sum: 1 } } },
       ]),
       this.orderModel.aggregate([
-        { $match: { agency: agencyObjectId } },
-        {
-          $group: {
-            _id: null,
-            totalCollected: { $sum: '$amountCollected' },
-            totalOrdered: { $sum: '$totalAmount' },
-          },
-        },
+        { $match: rangeMatch },
+        { $group: { _id: null, totalCollected: { $sum: '$amountCollected' }, totalOrdered: { $sum: '$totalAmount' } } },
       ]),
       this.userModel.countDocuments({ agency: agencyId, role: Role.CONSUMER }),
       this.userModel.countDocuments({ agency: agencyId, role: Role.DELIVERY_AGENT }),
       this.warehousesService.listByAgency(agencyId),
       this.ledgerService.getOutstandingTotal(agencyId),
+      this.warehousesService.getLowStockSummary(agencyId),
+      this.orderModel.aggregate([
+        { $match: rangeMatch },
+        {
+          $group: {
+            _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },
+            orders: { $sum: 1 },
+            revenue: { $sum: '$amountCollected' },
+          },
+        },
+        { $sort: { _id: 1 } },
+      ]),
+      this.orderModel.aggregate([
+        { $match: rangeMatch },
+        { $project: { originQuantity: { $objectToArray: '$originQuantity' } } },
+        { $unwind: '$originQuantity' },
+        { $group: { _id: '$originQuantity.k', quantity: { $sum: '$originQuantity.v' } } },
+        { $sort: { quantity: -1 } },
+      ]),
+      this.orderModel.aggregate([
+        { $match: rangeMatch },
+        { $unwind: { path: '$paymentHistory', preserveNullAndEmptyArrays: false } },
+        { $group: { _id: '$paymentHistory.method', amount: { $sum: '$paymentHistory.amount' } } },
+      ]),
+      this.orderModel.aggregate([
+        { $match: rangeMatch },
+        { $group: { _id: '$consumer', orderCount: { $sum: 1 }, totalSpent: { $sum: '$amountCollected' } } },
+        { $sort: { totalSpent: -1 } },
+        { $limit: 5 },
+        { $lookup: { from: 'users', localField: '_id', foreignField: '_id', as: 'customer' } },
+        { $unwind: '$customer' },
+        { $project: { name: '$customer.name', phone: '$customer.phone', orderCount: 1, totalSpent: 1 } },
+      ]),
+      this.orderModel.aggregate([
+        { $match: { ...rangeMatch, deliveryAgent: { $ne: null }, status: OrderStatus.DELIVERED } },
+        { $group: { _id: '$deliveryAgent', deliveredCount: { $sum: 1 }, totalCollected: { $sum: '$amountCollected' } } },
+        { $sort: { deliveredCount: -1 } },
+        { $limit: 10 },
+        { $lookup: { from: 'users', localField: '_id', foreignField: '_id', as: 'agent' } },
+        { $unwind: '$agent' },
+        { $project: { deliveredCount: 1, totalCollected: 1, agentName: '$agent.name' } },
+      ]),
+      this.orderModel.countDocuments({
+        agency: agencyId,
+        status: { $in: [OrderStatus.PICKED_UP, OrderStatus.IN_TRANSIT] },
+      }),
     ]);
 
+    const ordersByStatus = Object.fromEntries(ordersByStatusAll.map((row) => [row._id, row.count]));
+    const totalOrders = ordersByStatusAll.reduce((sum, r) => sum + r.count, 0);
+    const totalFilledStock = warehouses.reduce((sum: number, w: any) => {
+      const stockValues = Object.values(w.filledStock ?? {}) as number[];
+      return sum + stockValues.reduce((a, b) => a + b, 0);
+    }, 0);
+
     return {
-      ordersByStatus: Object.fromEntries(ordersByStatus.map((row) => [row._id, row.count])),
+      range: { from, to },
+      kpis: {
+        totalOrders,
+        pendingOrders: ordersByStatus[OrderStatus.PENDING] ?? 0,
+        activeDeliveries,
+        completedDeliveries: ordersByStatus[OrderStatus.DELIVERED] ?? 0,
+        revenue: revenueAgg[0]?.totalCollected ?? 0,
+        udharOutstanding: udhar.totalOutstanding,
+        cylindersInStock: totalFilledStock,
+      },
+      ordersByStatus,
       revenue: {
         totalCollected: revenueAgg[0]?.totalCollected ?? 0,
         totalOrdered: revenueAgg[0]?.totalOrdered ?? 0,
@@ -49,6 +137,23 @@ export class AnalyticsService {
       counts: { consumers: consumerCount, deliveryAgents: agentCount, warehouses: warehouses.length },
       warehouses,
       udhar,
+      lowStock,
+      ordersOverTime: ordersOverTime.map((r) => ({ date: r._id, orders: r.orders, revenue: r.revenue })),
+      cylinderDemand: cylinderDemand.map((r) => ({ cylinderType: r._id, quantity: r.quantity })),
+      paymentVsUdhar: Object.fromEntries(paymentVsUdhar.map((r) => [r._id, r.amount])),
+      topCustomers: topCustomers.map((c: any) => ({
+        customerId: c._id,
+        name: c.name,
+        phone: c.phone,
+        orderCount: c.orderCount,
+        totalSpent: c.totalSpent,
+      })),
+      agentPerformance: agentPerformance.map((a: any) => ({
+        agentId: a._id,
+        name: a.agentName,
+        deliveredCount: a.deliveredCount,
+        totalCollected: a.totalCollected,
+      })),
     };
   }
 }

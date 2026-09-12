@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsObject, IsOptional, IsString } from 'class-validator';
+import { IsObject, IsOptional, IsString, MaxLength } from 'class-validator';
 
 export class FactoryMovementDto {
   @ApiProperty({ example: { '14.2': 20 } })
@@ -20,4 +20,21 @@ export class TransferStockDto {
   @IsOptional()
   @IsObject()
   empty?: Record<string, number>;
+}
+
+export class ManualAdjustmentDto {
+  @ApiProperty({ required: false, example: { '14.2': -1 } })
+  @IsOptional()
+  @IsObject()
+  filled?: Record<string, number>;
+
+  @ApiProperty({ required: false, example: { '14.2': -1 } })
+  @IsOptional()
+  @IsObject()
+  empty?: Record<string, number>;
+
+  @ApiProperty({ example: 'Recount after breakage' })
+  @IsString()
+  @MaxLength(500)
+  note: string;
 }

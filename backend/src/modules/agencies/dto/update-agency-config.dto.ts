@@ -33,4 +33,10 @@ export class UpdateAgencyConfigDto {
   @IsOptional()
   @IsIn(['en', 'hi'])
   defaultLocale?: 'en' | 'hi';
+
+  @ApiProperty({ required: false, example: 10 })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  lowStockThreshold?: number;
 }

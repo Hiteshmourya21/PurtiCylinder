@@ -16,6 +16,8 @@ import { UsersModule } from './modules/users/users.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { LedgerModule } from './modules/ledger/ledger.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
+import { DeliveryModule } from './modules/delivery/delivery.module';
 
 @Module({
   imports: [
@@ -33,6 +35,8 @@ import { AnalyticsModule } from './modules/analytics/analytics.module';
     OrdersModule,
     LedgerModule,
     AnalyticsModule,
+    NotificationsModule,
+    DeliveryModule,
   ],
   controllers: [HealthController],
   providers: [

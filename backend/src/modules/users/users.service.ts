@@ -8,6 +8,14 @@ import { Role } from '../../common/enums/role.enum';
 import { User, UserDocument } from './schemas/user.schema';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { UpdateSelfDto } from './dto/update-self.dto';
+
+export interface ListUsersFilters {
+  search?: string;
+  isActive?: boolean;
+  page?: number;
+  limit?: number;
+}
 
 @Injectable()
 export class UsersService {
@@ -66,10 +74,36 @@ export class UsersService {
     return user;
   }
 
+  /** Plain array, no pagination — for internal callers (notifications fan-out, etc.) that need "all of them". */
   listByAgency(agencyId: string, role?: Role) {
     const filter: Record<string, unknown> = { agency: agencyId };
     if (role) filter.role = role;
     return this.userModel.find(filter).select('-passwordHash').lean();
+  }
+
+  /** Paginated + searchable — for the admin list UI. */
+  async searchByAgency(agencyId: string, role: Role | undefined, filters: ListUsersFilters) {
+    const filter: Record<string, unknown> = { agency: agencyId };
+    if (role) filter.role = role;
+    if (filters.isActive != null) filter.isActive = filters.isActive;
+    if (filters.search) {
+      const re = new RegExp(filters.search.trim(), 'i');
+      filter.$or = [{ name: re }, { phone: re }, { email: re }];
+    }
+
+    const page = filters.page ?? 1;
+    const limit = Math.min(filters.limit ?? 20, 200);
+    const [data, total] = await Promise.all([
+      this.userModel
+        .find(filter)
+        .select('-passwordHash')
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+      this.userModel.countDocuments(filter),
+    ]);
+    return { data, total, page, limit };
   }
 
   async update(id: string, agencyId: string, dto: UpdateUserDto) {
@@ -77,6 +111,35 @@ export class UsersService {
     const update: Record<string, unknown> = { ...dto };
     const user = await this.userModel.findByIdAndUpdate(id, update, { new: true }).select('-passwordHash');
     return user;
+  }
+
+  async updateSelf(userId: string, dto: UpdateSelfDto) {
+    const user = await this.userModel.findByIdAndUpdate(userId, { ...dto }, { new: true }).select('-passwordHash');
+    return user;
+  }
+
+  async updateOwnLocation(userId: string, location: { lat: number; lng: number }) {
+    return this.userModel.findByIdAndUpdate(
+      userId,
+      { currentLocation: { ...location, updatedAt: new Date() } },
+      { new: true },
+    );
+  }
+
+  async setOwnDestination(userId: string, location: { lat: number; lng: number }) {
+    return this.userModel.findByIdAndUpdate(userId, { location }, { new: true });
+  }
+
+  async setAvailability(userId: string, isAvailable: boolean) {
+    return this.userModel.findByIdAndUpdate(userId, { isAvailable }, { new: true });
+  }
+
+  /** Delivery agents currently sharing a location — for the admin live-tracking view. */
+  listAgentsWithLocation(agencyId: string) {
+    return this.userModel
+      .find({ agency: agencyId, role: Role.DELIVERY_AGENT, currentLocation: { $ne: null } })
+      .select('-passwordHash')
+      .lean();
   }
 
   getModel() {

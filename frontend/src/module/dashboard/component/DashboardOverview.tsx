@@ -1,55 +1,93 @@
 "use client";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useState } from "react";
+import { ClipboardList, Clock, Truck, CheckCircle2, IndianRupee, Wallet, Flame } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PageHeader } from "@/components/PageHeader";
+import { KpiCard } from "@/components/KpiCard";
+import { DateRangeFilter, type DateRange } from "@/components/DateRangeFilter";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useDashboardApi } from "@/hooks/api/dashboard/useDashboardApi";
-
-function StatCard({ label, value }: { label: string; value: string | number }) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-sm font-medium text-muted-foreground">{label}</CardTitle>
-      </CardHeader>
-      <CardContent className="text-2xl font-semibold">{value}</CardContent>
-    </Card>
-  );
-}
+import { formatMoney } from "@/utils/format";
+import { QuickActions } from "./QuickActions";
+import {
+  OrdersOverTimeChart,
+  OrdersByStatusChart,
+  CylinderDemandChart,
+  PaymentBreakdownChart,
+} from "./DashboardCharts";
+import { TopCustomersCard, AgentPerformanceCard, AlertsCard } from "./DashboardTables";
+import { RecentOrdersCard } from "./RecentOrdersCard";
 
 export function DashboardOverview() {
   const { t } = useTranslation();
-  const { data, isLoading, isError } = useDashboardApi();
-
-  if (isLoading) {
-    return (
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <Skeleton key={i} className="h-28 w-full" />
-        ))}
-      </div>
-    );
-  }
-
-  if (isError || !data) {
-    return <p className="text-sm text-destructive">{t("Something went wrong. Please try again.")}</p>;
-  }
-
-  const totalOrders = Object.values(data.ordersByStatus).reduce((sum, n) => sum + n, 0);
+  const [range, setRange] = useState<DateRange | null>(null);
+  const { data, isLoading, isError } = useDashboardApi(range ? { from: range.from, to: range.to } : undefined);
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label={t("Total Orders")} value={totalOrders} />
-        <StatCard label={t("Pending Orders")} value={data.ordersByStatus.pending ?? 0} />
-        <StatCard label={t("Delivered Orders")} value={data.ordersByStatus.delivered ?? 0} />
-        <StatCard label={t("Total Collected")} value={data.revenue.totalCollected} />
-      </div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label={t("Udhar Outstanding")} value={data.udhar.totalOutstanding} />
-        <StatCard label={t("Customers")} value={data.counts.consumers} />
-        <StatCard label={t("Delivery Agents")} value={data.counts.deliveryAgents} />
-        <StatCard label={t("Warehouses")} value={data.counts.warehouses} />
-      </div>
+      <PageHeader
+        title={t("Dashboard")}
+        description={t("A live operational view of your agency.")}
+        actions={<DateRangeFilter onChange={setRange} />}
+      />
+
+      {isLoading ? (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-28 w-full" />
+          ))}
+        </div>
+      ) : isError || !data ? (
+        <p className="text-sm text-destructive">{t("Something went wrong. Please try again.")}</p>
+      ) : (
+        <>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <KpiCard label={t("Total Orders")} value={data.kpis.totalOrders} icon={ClipboardList} />
+            <KpiCard
+              label={t("Pending Orders")}
+              value={data.kpis.pendingOrders}
+              icon={Clock}
+              tone={data.kpis.pendingOrders > 0 ? "warning" : "default"}
+            />
+            <KpiCard label={t("Active Deliveries")} value={data.kpis.activeDeliveries} icon={Truck} />
+            <KpiCard label={t("Completed Deliveries")} value={data.kpis.completedDeliveries} icon={CheckCircle2} tone="success" />
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <KpiCard label={t("Revenue Collected")} value={formatMoney(data.kpis.revenue)} icon={IndianRupee} tone="success" />
+            <KpiCard
+              label={t("Udhar Outstanding")}
+              value={formatMoney(data.kpis.udharOutstanding)}
+              icon={Wallet}
+              tone={data.kpis.udharOutstanding > 0 ? "destructive" : "default"}
+            />
+            <KpiCard label={t("Cylinders in Stock")} value={data.kpis.cylindersInStock} icon={Flame} />
+          </div>
+
+          <QuickActions />
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <OrdersOverTimeChart data={data.ordersOverTime} />
+            <OrdersByStatusChart data={data.ordersByStatus} />
+            <CylinderDemandChart data={data.cylinderDemand} />
+            <PaymentBreakdownChart data={data.paymentVsUdhar} />
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <RecentOrdersCard />
+            <AlertsCard
+              lowStock={data.lowStock}
+              udharOutstanding={data.udhar.totalOutstanding}
+              customersWithBalance={data.udhar.customersWithBalance}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <TopCustomersCard data={data.topCustomers} />
+            <AgentPerformanceCard data={data.agentPerformance} />
+          </div>
+        </>
+      )}
     </div>
   );
 }

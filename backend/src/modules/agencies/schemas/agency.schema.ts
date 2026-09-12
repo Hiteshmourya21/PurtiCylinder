@@ -30,6 +30,13 @@ export class AgencyConfig {
 
   @Prop({ default: 'en' })
   defaultLocale: 'en' | 'hi';
+
+  // A warehouse's stock for a cylinder type at or below this is "low stock"
+  // for dashboard alerts/analytics. One agency-wide number rather than
+  // per-type thresholds — simplest thing that's still useful; revisit if an
+  // agency actually asks for per-type control.
+  @Prop({ default: 10 })
+  lowStockThreshold: number;
 }
 
 export const AgencyConfigSchema = SchemaFactory.createForClass(AgencyConfig);

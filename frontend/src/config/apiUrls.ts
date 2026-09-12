@@ -20,18 +20,27 @@ export const API_URLS = {
     list: () => "/users",
     create: () => "/users",
     detail: (id: string) => `/users/${id}`,
+    me: () => "/users/me",
+    export: () => "/users/export",
   },
   warehouses: {
     list: () => "/warehouses",
     create: () => "/warehouses",
+    lowStock: () => "/warehouses/low-stock",
+    allMovements: () => "/warehouses/movements",
+    movementsExport: () => "/warehouses/movements/export",
     movements: (id: string) => `/warehouses/${id}/movements`,
     factoryIn: (id: string) => `/warehouses/${id}/factory-in`,
     factoryOut: (id: string) => `/warehouses/${id}/factory-out`,
     transfer: (id: string) => `/warehouses/${id}/transfer`,
+    adjust: (id: string) => `/warehouses/${id}/adjust`,
   },
   orders: {
     list: () => "/orders",
+    export: () => "/orders/export",
     detail: (id: string) => `/orders/${id}`,
+    activity: (id: string) => `/orders/${id}/activity`,
+    tracking: (id: string) => `/orders/${id}/tracking`,
     place: () => "/orders",
     assign: (id: string) => `/orders/${id}/assign`,
     pickup: (id: string) => `/orders/${id}/pickup`,
@@ -41,6 +50,8 @@ export const API_URLS = {
   },
   ledger: {
     outstanding: () => "/ledger/outstanding",
+    transactions: () => "/ledger/transactions",
+    transactionsExport: () => "/ledger/transactions/export",
     statement: (customerId: string) => `/ledger/customers/${customerId}`,
     giveUdhar: (customerId: string) => `/ledger/customers/${customerId}/udhar`,
     recordRepayment: (customerId: string) => `/ledger/customers/${customerId}/repayment`,
@@ -48,4 +59,25 @@ export const API_URLS = {
   analytics: {
     dashboard: () => "/analytics/dashboard",
   },
+  notifications: {
+    list: () => "/notifications",
+    unreadCount: () => "/notifications/unread-count",
+    markRead: (id: string) => `/notifications/${id}/read`,
+    markAllRead: () => "/notifications/read-all",
+  },
+  delivery: {
+    location: () => "/delivery/location",
+    availability: () => "/delivery/availability",
+    nearbyOrders: () => "/delivery/nearby-orders",
+    activeAgents: () => "/delivery/active-agents",
+  },
 };
+
+export function buildQuery(params: Record<string, string | number | boolean | undefined | null>): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== "") search.set(key, String(value));
+  }
+  const qs = search.toString();
+  return qs ? `?${qs}` : "";
+}
