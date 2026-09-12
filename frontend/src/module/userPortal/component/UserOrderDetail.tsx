@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, MapPin } from "lucide-react";
+import { toast } from "sonner";
+import { ArrowLeft, MapPin, ShieldCheck } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useUserAgencyConfigurationApi } from "@/hooks/api/agency/useUserAgencyConfigurationApi";
@@ -10,6 +12,7 @@ import {
   useUserOrderDetailApi,
   useUserOrderActivityApi,
   useUserOrderTrackingApi,
+  useUserVerifyOrderApi,
 } from "@/hooks/api/orders/useUserOrdersApi";
 import { formatCylinderMap, formatDateTime, formatMoney, formatRelativeTime, refName } from "@/utils/format";
 import { OrderStatusBadge, PaymentStatusBadge } from "@/module/orders/component/StatusBadge";
@@ -24,6 +27,8 @@ const EVENT_LABELS: Record<string, string> = {
   partial_delivery: "Partially delivered",
   cancelled: "Cancelled",
   payment_recorded: "Payment recorded",
+  customer_verified: "You confirmed this delivery",
+  admin_verified: "Order completed",
 };
 
 export function UserOrderDetail({ orderId }: { orderId: string }) {
@@ -31,7 +36,8 @@ export function UserOrderDetail({ orderId }: { orderId: string }) {
   const { data: order, isLoading } = useUserOrderDetailApi(orderId);
   const { data: activity } = useUserOrderActivityApi(orderId);
   const { data: agencyConfig } = useUserAgencyConfigurationApi();
-  const isActiveDelivery = order ? ["pickedup", "in-transit"].includes(order.status) : false;
+  const verifyDelivery = useUserVerifyOrderApi();
+  const isActiveDelivery = order ? ["pickedup", "in-transit", "partial-delivery"].includes(order.status) : false;
   const { data: tracking } = useUserOrderTrackingApi(orderId, {
     refetchInterval: isActiveDelivery ? 60_000 : undefined,
   });
@@ -114,6 +120,32 @@ export function UserOrderDetail({ orderId }: { orderId: string }) {
               )}
             </CardContent>
           </Card>
+
+          {order.status === "delivered" && !order.customerVerifiedAt && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <ShieldCheck className="h-4 w-4" /> {t("Confirm your delivery")}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 text-sm">
+                <p className="text-muted-foreground">
+                  {t("Please confirm you received your cylinders so we can close out this order.")}
+                </p>
+                <Button
+                  disabled={verifyDelivery.isPending}
+                  onClick={() =>
+                    verifyDelivery.mutate(
+                      { orderId: order._id },
+                      { onSuccess: () => toast.success(t("Thanks for confirming!")) },
+                    )
+                  }
+                >
+                  {t("Confirm Delivery")}
+                </Button>
+              </CardContent>
+            </Card>
+          )}
         </div>
 
         <div className="space-y-6">

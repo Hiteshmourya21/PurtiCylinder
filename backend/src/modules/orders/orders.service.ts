@@ -3,6 +3,7 @@ import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Connection, Model, Types } from 'mongoose';
 import { ConflictAppException, NotFoundAppException, ForbiddenAppException } from '../../common/exceptions/app.exception';
 import { assertSameAgency } from '../../common/utils/tenant.util';
+import { normalizeDateRange } from '../../common/utils/date-range.util';
 import { CylinderMovementType, FactoryMovementType } from '../../common/enums/ledger.enum';
 import { OrderStatus, PaymentMethod, PaymentStatus } from '../../common/enums/order-status.enum';
 import { AgenciesService } from '../agencies/agencies.service';
@@ -159,12 +160,8 @@ export class OrdersService {
     if (filters.deliveryAgent === 'unassigned' && user.role === Role.ADMIN) {
       filter.deliveryAgent = null;
     }
-    if (filters.from || filters.to) {
-      const range: Record<string, Date> = {};
-      if (filters.from) range.$gte = new Date(filters.from);
-      if (filters.to) range.$lte = new Date(filters.to);
-      filter.createdAt = range;
-    }
+    const dateRange = normalizeDateRange(filters.from, filters.to);
+    if (dateRange) filter.createdAt = dateRange;
 
     const page = filters.page ?? 1;
     const limit = Math.min(filters.limit ?? 20, 100);
@@ -272,7 +269,7 @@ export class OrdersService {
     const agent = order.deliveryAgent as any;
     return {
       status: order.status,
-      isActive: [OrderStatus.PICKED_UP, OrderStatus.IN_TRANSIT].includes(order.status),
+      isActive: [OrderStatus.PICKED_UP, OrderStatus.IN_TRANSIT, OrderStatus.PARTIAL_DELIVERY].includes(order.status),
       agent: agent ? { name: agent.name, phone: agent.phone, location: agent.currentLocation ?? null } : null,
       destination: (order.consumer as any)?.location ?? null,
     };
@@ -417,11 +414,29 @@ export class OrdersService {
 
     const session = await this.connection.startSession();
     let fullyDelivered = false;
+    let exceededCreditLimit = false;
     try {
       await session.withTransaction(async () => {
         const agentModel = this.usersService.getModel();
         const agent = await agentModel.findById(deliveryAgentUserId).session(session);
         const consumer = await agentModel.findById(order.consumer).session(session);
+
+        // The agent's truck inventory is a shared pool across every order
+        // they're carrying stock for — this is the only place that actually
+        // enforces "you can't deliver cylinders you don't physically have",
+        // which the delivered-vs-remaining check above can't catch (that
+        // only guards against over-delivering *this order*, not an empty
+        // truck).
+        for (const [type, qty] of Object.entries(dto.deliveredQuantity)) {
+          if (qty <= 0) continue;
+          const inTruck = agent!.filledInventory[type] ?? 0;
+          if (qty > inTruck) {
+            throw new ConflictAppException(
+              'INSUFFICIENT_TRUCK_INVENTORY',
+              `You only have ${inTruck} × ${type}kg in your truck — can't deliver ${qty}.`,
+            );
+          }
+        }
 
         for (const [type, qty] of Object.entries(dto.deliveredQuantity)) {
           agent!.filledInventory[type] = (agent!.filledInventory[type] ?? 0) - qty;
@@ -467,14 +482,25 @@ export class OrdersService {
           );
         }
 
-        if (dto.payment) {
+        // Payment is deliberately decoupled from delivered *quantity* — an
+        // agent can collect money for the whole order on a visit where they
+        // only physically hand over part of it (see backend.md). If no
+        // method is chosen, it defaults to credit/udhar rather than being
+        // silently dropped.
+        const rawAmount = dto.payment?.amount ?? 0;
+        const method = dto.payment?.method ?? PaymentMethod.CREDIT;
+        if (rawAmount > 0) {
+          const remainingBeforePayment = Math.max(0, order.totalAmount - order.amountCollected);
+          const appliedToOrder = Math.min(rawAmount, remainingBeforePayment);
+          const excess = method === PaymentMethod.CREDIT ? 0 : rawAmount - appliedToOrder;
+
           order.paymentHistory.push({
-            amount: dto.payment.amount,
-            method: dto.payment.method,
-            receiptNumber: dto.payment.receiptNumber,
+            amount: rawAmount,
+            method,
+            receiptNumber: dto.payment?.receiptNumber,
             collectedAt: new Date(),
           });
-          order.amountCollected += dto.payment.amount;
+          order.amountCollected += appliedToOrder;
           order.amountRemaining = Math.max(0, order.totalAmount - order.amountCollected);
           order.paymentStatus =
             order.amountRemaining === 0
@@ -482,11 +508,38 @@ export class OrdersService {
               : order.amountCollected > 0
                 ? PaymentStatus.PARTIAL_PAID
                 : PaymentStatus.UNPAID;
+
+          if (excess > 0) {
+            // Real money beyond what this order owes — held here (not
+            // applied to udharBalanceCache yet) until admin verifies the
+            // order, so an agent can't unilaterally grant themselves a
+            // "confirmed" repayment that was never actually reconciled.
+            order.pendingRepaymentAmount += excess;
+          }
+
+          if (method === PaymentMethod.CREDIT && appliedToOrder > 0) {
+            // Must join this transaction's session, not start its own — two
+            // sessions writing the same customer document at once deadlocks.
+            // Never blocks (see chargeOrderToCredit) — a real delivery isn't
+            // held up by a limit check; exceeding it instead blocks the
+            // order from being marked complete until admin/customer resolve
+            // it (see verifyAdmin).
+            const { exceededLimit } = await this.ledgerService.chargeOrderToCredit(
+              {
+                agencyId,
+                customerId: order.consumer.toString(),
+                amount: appliedToOrder,
+                orderId: order._id.toString(),
+                createdBy: deliveryAgentUserId,
+              },
+              session,
+            );
+            exceededCreditLimit = exceededLimit;
+          }
         }
 
         fullyDelivered = Object.values(order.quantity).every((v) => v === 0);
         order.status = fullyDelivered ? OrderStatus.DELIVERED : OrderStatus.PARTIAL_DELIVERY;
-        order.isDone = fullyDelivered;
         await order.save({ session });
 
         await this.logEvent(
@@ -500,30 +553,15 @@ export class OrdersService {
           session,
         );
 
-        if (dto.payment?.method === PaymentMethod.CREDIT) {
-          // Must join this transaction's session, not start its own — two
-          // sessions writing the same customer document at once deadlocks.
-          await this.ledgerService.chargeOrderToCredit(
-            {
-              agencyId,
-              customerId: order.consumer.toString(),
-              amount: dto.payment.amount,
-              orderId: order._id.toString(),
-              createdBy: deliveryAgentUserId,
-            },
-            session,
-          );
-        }
-
-        if (dto.payment) {
+        if (rawAmount > 0) {
           await this.logEvent(
             {
               agencyId,
               orderId: order._id,
               type: OrderEventType.PAYMENT_RECORDED,
               actorId: deliveryAgentUserId,
-              note: `${dto.payment.method} — ${dto.payment.amount}`,
-              metadata: { method: dto.payment.method, amount: dto.payment.amount },
+              note: `${method} — ${rawAmount}`,
+              metadata: { method, amount: rawAmount },
             },
             session,
           );
@@ -539,7 +577,7 @@ export class OrdersService {
       type: NotificationType.DELIVERY_COMPLETED,
       title: fullyDelivered ? 'Delivery completed' : 'Partial delivery completed',
       message: fullyDelivered
-        ? 'Your order has been delivered. Thank you!'
+        ? 'Your order has been delivered — please confirm you received it.'
         : 'Part of your order was delivered — the rest is still pending.',
       relatedOrderId: order._id,
     });
@@ -547,10 +585,21 @@ export class OrdersService {
       await this.notifyAdmins(agencyId, {
         type: NotificationType.PAYMENT_RECEIVED,
         title: 'Payment recorded',
-        message: `${dto.payment.method} payment of ${dto.payment.amount} recorded.`,
+        message: `${dto.payment.method ?? PaymentMethod.CREDIT} payment of ${dto.payment.amount} recorded.`,
         relatedOrderId: order._id,
         relatedCustomerId: order.consumer.toString(),
       });
+    }
+    if (exceededCreditLimit) {
+      const alert = {
+        type: NotificationType.CREDIT_LIMIT_EXCEEDED,
+        title: 'Udhar limit exceeded',
+        message: 'This order pushed the customer past their udhar limit — it cannot be completed until resolved.',
+        relatedOrderId: order._id,
+        relatedCustomerId: order.consumer.toString(),
+      };
+      await this.notifyAdmins(agencyId, alert);
+      await this.notificationsService.create({ ...alert, agencyId, recipientId: order.consumer.toString() });
     }
 
     const lowStock = await this.warehousesService.getLowStockSummary(agencyId);
@@ -565,9 +614,145 @@ export class OrdersService {
     return order;
   }
 
+  /** Consumer confirms they actually received the delivery — step 1 of 2 before an order can close. */
+  async verifyCustomer(agencyId: string, orderId: string, consumerUserId: string) {
+    const order = await this.findByIdScopedOrThrow(orderId, agencyId);
+    if (order.consumer.toString() !== consumerUserId) {
+      throw new ForbiddenAppException('NOT_YOUR_ORDER', 'This is not your order.');
+    }
+    if (order.status !== OrderStatus.DELIVERED) {
+      throw new ConflictAppException('ORDER_NOT_YET_DELIVERED', 'This order has not been fully delivered yet.');
+    }
+    if (!order.customerVerifiedAt) {
+      order.customerVerifiedAt = new Date();
+      await order.save();
+      await this.logEvent({
+        agencyId,
+        orderId: order._id,
+        type: OrderEventType.CUSTOMER_VERIFIED,
+        actorId: consumerUserId,
+      });
+      await this.notifyAdmins(agencyId, {
+        type: NotificationType.GENERAL,
+        title: 'Customer confirmed delivery',
+        message: `The customer confirmed receipt of order #${order._id.toString().slice(-6).toUpperCase()}.`,
+        relatedOrderId: order._id,
+        relatedCustomerId: consumerUserId,
+      });
+    }
+    return order;
+  }
+
+  /**
+   * Admin's final reconciliation step — step 2 of 2. Does NOT require the
+   * customer to have verified first (that's informational only, shown to
+   * admin as context); it DOES require the customer's udhar balance to be
+   * within their limit, applying any pending overpayment-as-repayment first
+   * so a repayment that brings them back under the limit still counts.
+   */
+  async verifyAdmin(agencyId: string, orderId: string, adminUserId: string) {
+    const order = await this.findByIdScopedOrThrow(orderId, agencyId);
+    if (order.status !== OrderStatus.DELIVERED) {
+      throw new ConflictAppException('ORDER_NOT_YET_DELIVERED', 'This order has not been fully delivered yet.');
+    }
+    if (order.adminVerifiedAt) return order;
+
+    const session = await this.connection.startSession();
+    try {
+      await session.withTransaction(async () => {
+        if (order.pendingRepaymentAmount > 0) {
+          await this.ledgerService.recordRepayment(
+            {
+              agencyId,
+              customerId: order.consumer.toString(),
+              amount: order.pendingRepaymentAmount,
+              note: `Overpayment on order #${order._id.toString().slice(-6).toUpperCase()} applied as repayment`,
+              createdBy: adminUserId,
+            },
+            session,
+          );
+          order.pendingRepaymentAmount = 0;
+        }
+
+        const userModel = this.usersService.getModel();
+        const consumer = await userModel.findById(order.consumer).session(session);
+        if (consumer!.udharLimit != null && (consumer!.udharBalanceCache ?? 0) > consumer!.udharLimit) {
+          throw new ConflictAppException(
+            'UDHAR_LIMIT_EXCEEDED_BLOCKS_COMPLETION',
+            `This customer's udhar balance (${consumer!.udharBalanceCache}) is over their limit (${consumer!.udharLimit}). Raise the limit or have them repay before completing this order.`,
+          );
+        }
+
+        order.adminVerifiedAt = new Date();
+        order.status = OrderStatus.COMPLETED;
+        order.isDone = true;
+        await order.save({ session });
+
+        await this.logEvent(
+          { agencyId, orderId: order._id, type: OrderEventType.ADMIN_VERIFIED, actorId: adminUserId },
+          session,
+        );
+      });
+    } finally {
+      await session.endSession();
+    }
+
+    await this.notificationsService.create({
+      agencyId,
+      recipientId: order.consumer.toString(),
+      type: NotificationType.ORDER_COMPLETED,
+      title: 'Order completed',
+      message: 'Your order has been verified and completed.',
+      relatedOrderId: order._id,
+    });
+    return order;
+  }
+
+  /** Sum of cash this agent is currently holding — orders they delivered that admin hasn't verified/reconciled yet. */
+  async getAgentCashInHand(agencyId: string, agentId: string) {
+    const result = await this.orderModel.aggregate([
+      {
+        $match: {
+          agency: new Types.ObjectId(agencyId),
+          deliveryAgent: new Types.ObjectId(agentId),
+          adminVerifiedAt: null,
+        },
+      },
+      { $unwind: '$paymentHistory' },
+      { $match: { 'paymentHistory.method': PaymentMethod.CASH } },
+      { $group: { _id: null, total: { $sum: '$paymentHistory.amount' } } },
+    ]);
+    return { cashInHand: result[0]?.total ?? 0 };
+  }
+
+  /** This agent's own activity log (every event they were the actor for) — for their admin-facing profile. */
+  async getAgentActivity(
+    agencyId: string,
+    agentId: string,
+    filters: { from?: string; to?: string; page?: number; limit?: number } = {},
+  ) {
+    const page = filters.page ?? 1;
+    const limit = Math.min(filters.limit ?? 20, 100);
+    const filter: Record<string, unknown> = { agency: agencyId, actor: agentId };
+    const range = normalizeDateRange(filters.from, filters.to);
+    if (range) filter.createdAt = range;
+
+    const [data, total] = await Promise.all([
+      this.orderEventModel
+        .find(filter)
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .populate('order', 'status totalAmount')
+        .lean(),
+      this.orderEventModel.countDocuments(filter),
+    ]);
+    return { data, total, page, limit };
+  }
+
   async cancel(agencyId: string, orderId: string, actorId: string) {
     const order = await this.findByIdScopedOrThrow(orderId, agencyId);
-    if (order.status === OrderStatus.DELIVERED || order.status === OrderStatus.CANCELLED) {
+    if ([OrderStatus.DELIVERED, OrderStatus.COMPLETED, OrderStatus.CANCELLED].includes(order.status)) {
       throw new ConflictAppException('ORDER_ALREADY_CLOSED', 'This order is already closed.');
     }
 

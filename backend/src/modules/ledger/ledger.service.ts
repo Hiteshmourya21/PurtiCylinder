@@ -3,6 +3,7 @@ import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Connection, Model, Types } from 'mongoose';
 import { LedgerEntryType } from '../../common/enums/ledger.enum';
 import { ConflictAppException } from '../../common/exceptions/app.exception';
+import { normalizeDateRange } from '../../common/utils/date-range.util';
 import { LedgerEntry, LedgerEntryDocument } from './schemas/ledger-entry.schema';
 import { User, UserDocument } from '../users/schemas/user.schema';
 
@@ -14,8 +15,23 @@ export interface RecordLedgerEntryInput {
   relatedOrderId?: Types.ObjectId | string | null;
   note?: string;
   createdBy: Types.ObjectId | string;
-  /** For udhar_given / order_credit_charge: enforce the customer's udhar ceiling. */
+  /** For udhar_given / order_credit_charge: check the customer's udhar ceiling. */
   enforceLimit?: boolean;
+  /**
+   * When enforceLimit trips, throw (the historical behavior — used by
+   * admin's own manual "give udhar" action) rather than letting the entry
+   * through with `exceededLimit: true` on the result. Delivery-time credit
+   * charges pass `false` here: the debt is real regardless of the limit, so
+   * it's recorded either way — the limit instead blocks the *order* from
+   * being marked complete until resolved (see OrdersService.verifyAdmin).
+   * Defaults to true to preserve existing call sites' behavior.
+   */
+  blockOnExceed?: boolean;
+}
+
+export interface RecordLedgerEntryResult {
+  entry: LedgerEntryDocument;
+  exceededLimit: boolean;
 }
 
 @Injectable()
@@ -37,7 +53,9 @@ export class LedgerService {
   async recordEntry(
     input: RecordLedgerEntryInput,
     existingSession?: ClientSession,
-  ): Promise<LedgerEntryDocument> {
+  ): Promise<RecordLedgerEntryResult> {
+    const blockOnExceed = input.blockOnExceed ?? true;
+
     const runBody = async (session: ClientSession) => {
       const customer = await this.userModel.findById(input.customerId).session(session);
       if (!customer) {
@@ -45,9 +63,11 @@ export class LedgerService {
       }
 
       const nextBalance = (customer.udharBalanceCache ?? 0) + input.amount;
+      let exceededLimit = false;
 
       if (input.enforceLimit && input.amount > 0 && customer.udharLimit != null) {
-        if (nextBalance > customer.udharLimit) {
+        exceededLimit = nextBalance > customer.udharLimit;
+        if (exceededLimit && blockOnExceed) {
           throw new ConflictAppException(
             'UDHAR_LIMIT_EXCEEDED',
             `This would exceed the customer's udhar limit of ${customer.udharLimit}.`,
@@ -74,7 +94,7 @@ export class LedgerService {
       customer.udharBalanceCache = nextBalance;
       await customer.save({ session });
 
-      return entry;
+      return { entry, exceededLimit };
     };
 
     if (existingSession) {
@@ -83,7 +103,7 @@ export class LedgerService {
 
     const session = await this.connection.startSession();
     try {
-      let created: LedgerEntryDocument;
+      let created: RecordLedgerEntryResult;
       await session.withTransaction(async () => {
         created = await runBody(session);
       });
@@ -127,6 +147,14 @@ export class LedgerService {
     );
   }
 
+  /**
+   * Called from OrdersService.deliver() when an agent records a credit
+   * (udhar) payment — `blockOnExceed: false` so a real-world delivery is
+   * never blocked by a limit check; the debt is recorded regardless, and
+   * `exceededLimit` tells the caller to alert admin+customer. The limit is
+   * instead enforced at order completion (verifyAdmin), giving admin/the
+   * customer a chance to resolve it before the order can close.
+   */
   async chargeOrderToCredit(
     params: { agencyId: string; customerId: string; amount: number; orderId: string; createdBy: string },
     session?: ClientSession,
@@ -140,6 +168,7 @@ export class LedgerService {
         createdBy: params.createdBy,
         type: LedgerEntryType.ORDER_CREDIT_CHARGE,
         enforceLimit: true,
+        blockOnExceed: false,
       },
       session,
     );
@@ -179,12 +208,8 @@ export class LedgerService {
     const filter: Record<string, unknown> = { agency: agencyId };
     if (params.customerId) filter.customer = params.customerId;
     if (params.type) filter.type = params.type;
-    if (params.from || params.to) {
-      const range: Record<string, Date> = {};
-      if (params.from) range.$gte = new Date(params.from);
-      if (params.to) range.$lte = new Date(params.to);
-      filter.createdAt = range;
-    }
+    const range = normalizeDateRange(params.from, params.to);
+    if (range) filter.createdAt = range;
     const page = params.page ?? 1;
     const limit = Math.min(params.limit ?? 50, 200);
 

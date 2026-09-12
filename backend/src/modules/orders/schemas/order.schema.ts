@@ -62,8 +62,25 @@ export class Order {
   @Prop({ enum: PaymentStatus, default: PaymentStatus.UNPAID })
   paymentStatus: PaymentStatus;
 
+  // True only once the order has passed both verification steps (status ===
+  // COMPLETED) — NOT merely "fully delivered". See OrdersService.deliver /
+  // verifyCustomer / verifyAdmin.
   @Prop({ default: false })
   isDone: boolean;
+
+  // A payment collected against this order can exceed what it still owes
+  // (e.g. the customer settles part of their general udhar balance at the
+  // same time). That excess is held here — NOT applied to the customer's
+  // udharBalanceCache — until admin verification, so an agent can't quietly
+  // claim a repayment that was never actually reconciled.
+  @Prop({ default: 0 })
+  pendingRepaymentAmount: number;
+
+  @Prop({ type: Date, default: null })
+  customerVerifiedAt: Date | null;
+
+  @Prop({ type: Date, default: null })
+  adminVerifiedAt: Date | null;
 }
 
 export const OrderSchema = SchemaFactory.createForClass(Order);

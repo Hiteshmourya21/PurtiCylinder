@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ClipboardList, Clock, Truck, CheckCircle2, IndianRupee, Wallet, Flame } from "lucide-react";
+import { ClipboardList, Clock, Truck, CheckCircle2, ShieldCheck, IndianRupee, Wallet, Flame } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/PageHeader";
 import { KpiCard } from "@/components/KpiCard";
@@ -53,7 +53,13 @@ export function DashboardOverview() {
             <KpiCard label={t("Active Deliveries")} value={data.kpis.activeDeliveries} icon={Truck} />
             <KpiCard label={t("Completed Deliveries")} value={data.kpis.completedDeliveries} icon={CheckCircle2} tone="success" />
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <KpiCard
+              label={t("Awaiting Verification")}
+              value={data.kpis.pendingVerification}
+              icon={ShieldCheck}
+              tone={data.kpis.pendingVerification > 0 ? "warning" : "default"}
+            />
             <KpiCard label={t("Revenue Collected")} value={formatMoney(data.kpis.revenue)} icon={IndianRupee} tone="success" />
             <KpiCard
               label={t("Udhar Outstanding")}

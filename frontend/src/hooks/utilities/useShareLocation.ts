@@ -6,9 +6,10 @@ const UPDATE_INTERVAL_MS = 60_000;
 // Shares the delivery agent's current position with the backend at most once
 // a minute — matches the "current/last-known location only, no GPS history"
 // requirement (the backend just overwrites User.currentLocation, no separate
-// tracking collection). Only meant to run while an order is actively out for
-// delivery, so callers gate `enabled` on that.
-export function useShareLocation(enabled: boolean) {
+// tracking collection). `onError` surfaces permission-denied/unavailable
+// failures instead of silently doing nothing, which is what made "location
+// sharing" look broken with no way to tell why.
+export function useShareLocation(enabled: boolean, onError?: (error: GeolocationPositionError) => void) {
   const updateLocation = useUpdateOwnLocationApi();
   const lastSentAt = useRef(0);
 
@@ -22,7 +23,7 @@ export function useShareLocation(enabled: boolean) {
         lastSentAt.current = now;
         updateLocation.mutate({ lat: position.coords.latitude, lng: position.coords.longitude });
       },
-      () => undefined,
+      (error) => onError?.(error),
       { enableHighAccuracy: false, maximumAge: 30_000 },
     );
 

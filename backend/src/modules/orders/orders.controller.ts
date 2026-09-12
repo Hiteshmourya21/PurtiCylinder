@@ -50,12 +50,14 @@ export class OrdersController {
     @Res() res: Response,
     @Query('status') status?: string,
     @Query('paymentStatus') paymentStatus?: string,
+    @Query('deliveryAgent') deliveryAgent?: string,
     @Query('from') from?: string,
     @Query('to') to?: string,
   ) {
     const { data } = await this.ordersService.listForUser(user.agencyId as string, user, {
       status,
       paymentStatus,
+      deliveryAgent,
       from,
       to,
       limit: 5000,
@@ -77,6 +79,31 @@ export class OrdersController {
     res.setHeader('Content-Type', 'text/csv');
     res.setHeader('Content-Disposition', 'attachment; filename="orders.csv"');
     res.send(csv);
+  }
+
+  // Registered before ':id' so "agent" is never swallowed as an order id.
+  @Get('agent/:agentId/activity')
+  @Roles(Role.ADMIN)
+  agentActivity(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('agentId') agentId: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.ordersService.getAgentActivity(user.agencyId as string, agentId, {
+      from,
+      to,
+      page: page ? Number(page) : undefined,
+      limit: limit ? Number(limit) : undefined,
+    });
+  }
+
+  @Get('agent/:agentId/cash-in-hand')
+  @Roles(Role.ADMIN)
+  agentCashInHand(@CurrentUser() user: AuthenticatedUser, @Param('agentId') agentId: string) {
+    return this.ordersService.getAgentCashInHand(user.agencyId as string, agentId);
   }
 
   @Get(':id')
@@ -141,5 +168,17 @@ export class OrdersController {
   @Roles(Role.ADMIN)
   cancel(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
     return this.ordersService.cancel(user.agencyId as string, id, user.userId as string);
+  }
+
+  @Patch(':id/verify-customer')
+  @Roles(Role.CONSUMER)
+  verifyCustomer(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.ordersService.verifyCustomer(user.agencyId as string, id, user.userId as string);
+  }
+
+  @Patch(':id/verify-admin')
+  @Roles(Role.ADMIN)
+  verifyAdmin(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.ordersService.verifyAdmin(user.agencyId as string, id, user.userId as string);
   }
 }

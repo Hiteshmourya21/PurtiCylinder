@@ -17,9 +17,10 @@ export class PaymentInputDto {
   @IsPositive()
   amount: number;
 
-  @ApiProperty({ enum: PaymentMethod })
+  @ApiProperty({ enum: PaymentMethod, required: false, description: 'Defaults to credit/udhar when omitted.' })
+  @IsOptional()
   @IsEnum(PaymentMethod)
-  method: PaymentMethod;
+  method?: PaymentMethod;
 
   @ApiProperty({ required: false })
   @IsOptional()

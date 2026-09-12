@@ -15,6 +15,7 @@ import { LanguageToggle } from "./LanguageToggle";
 import { ThemeToggle } from "./ThemeToggle";
 import { DeliveryNotificationsBell } from "./DeliveryNotificationsBell";
 import { AvailabilityToggle } from "./AvailabilityToggle";
+import { LocationSharingToggle } from "./LocationSharingToggle";
 import { DELIVERY_NAV_ITEMS } from "../constant/deliveryNavigation";
 
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
@@ -84,6 +85,7 @@ export function DeliveryShell({ children }: { children: ReactNode }) {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <LocationSharingToggle />
             <AvailabilityToggle />
             <DeliveryNotificationsBell />
             <LanguageToggle />

@@ -9,6 +9,8 @@ export enum NotificationType {
   DELIVERY_STARTED = 'delivery_started',
   DELIVERY_COMPLETED = 'delivery_completed',
   DELIVERY_DELAYED = 'delivery_delayed',
+  DELIVERY_VERIFIED = 'delivery_verified',
+  ORDER_COMPLETED = 'order_completed',
   PAYMENT_RECEIVED = 'payment_received',
   UDHAR_GIVEN = 'udhar_given',
   UDHAR_OVERDUE = 'udhar_overdue',

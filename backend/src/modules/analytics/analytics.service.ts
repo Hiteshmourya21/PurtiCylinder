@@ -97,7 +97,13 @@ export class AnalyticsService {
         { $project: { name: '$customer.name', phone: '$customer.phone', orderCount: 1, totalSpent: 1 } },
       ]),
       this.orderModel.aggregate([
-        { $match: { ...rangeMatch, deliveryAgent: { $ne: null }, status: OrderStatus.DELIVERED } },
+        {
+          $match: {
+            ...rangeMatch,
+            deliveryAgent: { $ne: null },
+            status: { $in: [OrderStatus.DELIVERED, OrderStatus.COMPLETED] },
+          },
+        },
         { $group: { _id: '$deliveryAgent', deliveredCount: { $sum: 1 }, totalCollected: { $sum: '$amountCollected' } } },
         { $sort: { deliveredCount: -1 } },
         { $limit: 10 },
@@ -107,7 +113,7 @@ export class AnalyticsService {
       ]),
       this.orderModel.countDocuments({
         agency: agencyId,
-        status: { $in: [OrderStatus.PICKED_UP, OrderStatus.IN_TRANSIT] },
+        status: { $in: [OrderStatus.PICKED_UP, OrderStatus.IN_TRANSIT, OrderStatus.PARTIAL_DELIVERY] },
       }),
     ]);
 
@@ -124,7 +130,8 @@ export class AnalyticsService {
         totalOrders,
         pendingOrders: ordersByStatus[OrderStatus.PENDING] ?? 0,
         activeDeliveries,
-        completedDeliveries: ordersByStatus[OrderStatus.DELIVERED] ?? 0,
+        completedDeliveries: (ordersByStatus[OrderStatus.DELIVERED] ?? 0) + (ordersByStatus[OrderStatus.COMPLETED] ?? 0),
+        pendingVerification: ordersByStatus[OrderStatus.DELIVERED] ?? 0,
         revenue: revenueAgg[0]?.totalCollected ?? 0,
         udharOutstanding: udhar.totalOutstanding,
         cylindersInStock: totalFilledStock,

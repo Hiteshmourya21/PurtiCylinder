@@ -85,33 +85,35 @@ export class LedgerController {
 
   @Post('customers/:id/udhar')
   @Roles(Role.ADMIN)
-  giveUdhar(
+  async giveUdhar(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') customerId: string,
     @Body() dto: LedgerAmountDto,
   ) {
-    return this.ledgerService.giveUdhar({
+    const { entry } = await this.ledgerService.giveUdhar({
       agencyId: user.agencyId as string,
       customerId,
       amount: dto.amount,
       note: dto.note,
       createdBy: user.userId as string,
     });
+    return entry;
   }
 
   @Post('customers/:id/repayment')
   @Roles(Role.ADMIN)
-  recordRepayment(
+  async recordRepayment(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') customerId: string,
     @Body() dto: LedgerAmountDto,
   ) {
-    return this.ledgerService.recordRepayment({
+    const { entry } = await this.ledgerService.recordRepayment({
       agencyId: user.agencyId as string,
       customerId,
       amount: dto.amount,
       note: dto.note,
       createdBy: user.userId as string,
     });
+    return entry;
   }
 }

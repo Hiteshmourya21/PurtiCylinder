@@ -36,3 +36,11 @@ export function useUserPlaceOrderApi() {
     invalidateKeys: [["user", "orders"]],
   });
 }
+
+export function useUserVerifyOrderApi() {
+  return useApiMutation<Order, { orderId: string }>({
+    method: "PATCH",
+    url: (variables) => API_URLS.orders.verifyCustomer(variables.orderId),
+    invalidateKeys: [["user", "orders"]],
+  });
+}

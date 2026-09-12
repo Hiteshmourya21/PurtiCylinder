@@ -17,6 +17,7 @@ import { ExportCsvButton } from "@/components/ExportCsvButton";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useDebounce } from "@/hooks/utilities/useDebounce";
 import { useOrdersListApi, useCancelOrderApi } from "@/hooks/api/orders/useOrdersApi";
+import { useUsersListApi } from "@/hooks/api/users/useUsersApi";
 import { API_URLS, buildQuery } from "@/config/apiUrls";
 import { formatCylinderMap, formatDate, formatMoney, refName } from "@/utils/format";
 import type { OrderStatus, PaymentStatus } from "@/types";
@@ -30,6 +31,7 @@ export function OrdersTable({ initialStatus }: { initialStatus?: string } = {}) 
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<OrderStatus | "all">((initialStatus as OrderStatus) ?? "all");
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus | "all">("all");
+  const [deliveryAgent, setDeliveryAgent] = useState<string>("all");
   const [dateRange, setDateRange] = useState<DateRange | null>(null);
   const [page, setPage] = useState(1);
   const limit = 20;
@@ -40,20 +42,23 @@ export function OrdersTable({ initialStatus }: { initialStatus?: string } = {}) 
       search: debouncedSearch || undefined,
       status: status === "all" ? undefined : status,
       paymentStatus: paymentStatus === "all" ? undefined : paymentStatus,
+      deliveryAgent: deliveryAgent === "all" ? undefined : deliveryAgent,
       from: dateRange?.from,
       to: dateRange?.to,
       page,
       limit,
     }),
-    [debouncedSearch, status, paymentStatus, dateRange, page],
+    [debouncedSearch, status, paymentStatus, deliveryAgent, dateRange, page],
   );
 
   const { data: orders, isLoading } = useOrdersListApi(filters);
+  const { data: agents } = useUsersListApi("delivery_agent", { limit: 200 });
   const cancelOrder = useCancelOrderApi();
 
   const exportUrl = `${API_URLS.orders.export()}${buildQuery({
     status: filters.status,
     paymentStatus: filters.paymentStatus,
+    deliveryAgent: filters.deliveryAgent,
     from: filters.from,
     to: filters.to,
   })}`;
@@ -115,6 +120,26 @@ export function OrdersTable({ initialStatus }: { initialStatus?: string } = {}) 
             {Object.entries(PAYMENT_STATUS_STYLES).map(([value, style]) => (
               <SelectItem key={value} value={value}>
                 {t(style.label)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select
+          value={deliveryAgent}
+          onValueChange={(v) => {
+            setDeliveryAgent(v);
+            setPage(1);
+          }}
+        >
+          <SelectTrigger className="w-44">
+            <SelectValue placeholder={t("Agent")} />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{t("All agents")}</SelectItem>
+            <SelectItem value="unassigned">{t("Unassigned")}</SelectItem>
+            {agents?.data.map((agent) => (
+              <SelectItem key={agent._id} value={agent._id}>
+                {agent.name}
               </SelectItem>
             ))}
           </SelectContent>
@@ -192,7 +217,7 @@ export function OrdersTable({ initialStatus }: { initialStatus?: string } = {}) 
                       <Button variant="ghost" size="sm" asChild>
                         <Link href={`/admin/orders/${order._id}`}>{t("View")}</Link>
                       </Button>
-                      {order.status !== "delivered" && order.status !== "cancelled" && (
+                      {!["delivered", "completed", "cancelled"].includes(order.status) && (
                         <Button
                           variant="ghost"
                           size="sm"

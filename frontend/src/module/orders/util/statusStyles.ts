@@ -20,6 +20,10 @@ export const ORDER_STATUS_STYLES: Record<OrderStatus, { label: string; className
   },
   delivered: {
     label: "Delivered",
+    className: "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300",
+  },
+  completed: {
+    label: "Completed",
     className: "bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300",
   },
   cancelled: { label: "Cancelled", className: "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300" },

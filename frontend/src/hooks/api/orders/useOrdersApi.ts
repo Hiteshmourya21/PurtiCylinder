@@ -10,6 +10,7 @@ export interface OrderFilters {
   consumer?: string;
   from?: string;
   to?: string;
+  search?: string;
   page?: number;
   limit?: number;
 }
@@ -93,4 +94,32 @@ export function useDeliverOrderApi() {
     body: ({ orderId: _orderId, ...rest }) => rest,
     invalidateKeys: [["orders"], ["admin", "dashboard"]],
   });
+}
+
+export function useVerifyAdminOrderApi() {
+  return useApiMutation<Order, { orderId: string }>({
+    method: "PATCH",
+    url: (variables) => API_URLS.orders.verifyAdmin(variables.orderId),
+    invalidateKeys: [["orders"], ["admin", "dashboard"]],
+  });
+}
+
+export function useAgentActivityApi(
+  agentId: string | undefined,
+  filters: { from?: string; to?: string; page?: number; limit?: number } = {},
+) {
+  const query = buildQuery({ ...filters });
+  return useApiQuery<PaginatedResult<OrderEvent & { order: { _id: string; status: string; totalAmount: number } }>>(
+    ["admin", "agent-activity", agentId, JSON.stringify(filters)],
+    `${API_URLS.orders.agentActivity(agentId ?? "")}${query}`,
+    { enabled: !!agentId },
+  );
+}
+
+export function useAgentCashInHandApi(agentId: string | undefined) {
+  return useApiQuery<{ cashInHand: number }>(
+    ["admin", "agent-cash-in-hand", agentId],
+    API_URLS.orders.agentCashInHand(agentId ?? ""),
+    { enabled: !!agentId },
+  );
 }

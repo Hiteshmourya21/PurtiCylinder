@@ -13,7 +13,6 @@ import {
   useDeliveryPickupOrderApi,
   useDeliveryInTransitOrderApi,
 } from "@/hooks/api/orders/useDeliveryOrdersApi";
-import { useShareLocation } from "@/hooks/utilities/useShareLocation";
 import { formatCylinderMap, formatDateTime, formatMoney, refField, refName } from "@/utils/format";
 import { OrderStatusBadge, PaymentStatusBadge } from "@/module/orders/component/StatusBadge";
 import { CompleteDeliveryDialog } from "./CompleteDeliveryDialog";
@@ -27,6 +26,8 @@ const EVENT_LABELS: Record<string, string> = {
   partial_delivery: "Partially delivered",
   cancelled: "Cancelled",
   payment_recorded: "Payment recorded",
+  customer_verified: "Customer confirmed delivery",
+  admin_verified: "Verified by admin",
 };
 
 export function DeliveryOrderDetail({ orderId }: { orderId: string }) {
@@ -35,9 +36,6 @@ export function DeliveryOrderDetail({ orderId }: { orderId: string }) {
   const { data: activity } = useDeliveryOrderActivityApi(orderId);
   const pickup = useDeliveryPickupOrderApi();
   const inTransit = useDeliveryInTransitOrderApi();
-
-  const isActiveDelivery = order ? ["pickedup", "in-transit"].includes(order.status) : false;
-  useShareLocation(isActiveDelivery);
 
   if (isLoading) return <Skeleton className="h-96 w-full" />;
   if (!order) return <p className="text-muted-foreground">{t("Order not found.")}</p>;
@@ -130,7 +128,17 @@ export function DeliveryOrderDetail({ orderId }: { orderId: string }) {
             {t("Start Delivery")}
           </Button>
         )}
-        {order.status === "in-transit" && <CompleteDeliveryDialog order={order} />}
+        {(order.status === "in-transit" || order.status === "partial-delivery") && (
+          <CompleteDeliveryDialog order={order} />
+        )}
+        {order.status === "delivered" && (
+          <p className="text-sm text-muted-foreground">
+            {t("Delivered — waiting on customer and admin verification.")}
+          </p>
+        )}
+        {order.status === "completed" && (
+          <p className="text-sm text-green-600 dark:text-green-500">{t("This order is fully completed.")}</p>
+        )}
       </div>
 
       <Card>

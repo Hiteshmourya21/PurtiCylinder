@@ -35,7 +35,9 @@ export function DeliveryAgentsTable() {
     [debouncedSearch, activeFilter, page],
   );
 
-  const { data, isLoading } = useUsersListApi("delivery_agent", filters);
+  // Poll so an agent flipping their own availability/location shows up here
+  // without a manual refresh — this list is effectively a live ops view.
+  const { data, isLoading } = useUsersListApi("delivery_agent", filters, { refetchInterval: 15_000 });
 
   return (
     <div className="space-y-4">

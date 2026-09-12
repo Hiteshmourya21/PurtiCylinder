@@ -17,6 +17,8 @@ export enum OrderEventType {
   PARTIAL_DELIVERY = 'partial_delivery',
   CANCELLED = 'cancelled',
   PAYMENT_RECORDED = 'payment_recorded',
+  CUSTOMER_VERIFIED = 'customer_verified',
+  ADMIN_VERIFIED = 'admin_verified',
 }
 
 @Schema({ timestamps: { createdAt: true, updatedAt: false } })

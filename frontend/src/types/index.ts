@@ -110,6 +110,7 @@ export type OrderStatus =
   | "in-transit"
   | "partial-delivery"
   | "delivered"
+  | "completed"
   | "cancelled";
 
 export type PaymentStatus = "unpaid" | "partial-paid" | "paid";
@@ -137,6 +138,12 @@ export interface Order {
   status: OrderStatus;
   paymentStatus: PaymentStatus;
   isDone: boolean;
+  // Excess payment collected against this order (beyond what it owed) —
+  // held here instead of reducing the customer's udhar balance until admin
+  // verifies the order.
+  pendingRepaymentAmount: number;
+  customerVerifiedAt: string | null;
+  adminVerifiedAt: string | null;
   createdAt: string;
 }
 
@@ -160,7 +167,9 @@ export type OrderEventType =
   | "delivered"
   | "partial_delivery"
   | "cancelled"
-  | "payment_recorded";
+  | "payment_recorded"
+  | "customer_verified"
+  | "admin_verified";
 
 export interface OrderEvent {
   _id: string;
@@ -200,6 +209,8 @@ export type NotificationType =
   | "delivery_started"
   | "delivery_completed"
   | "delivery_delayed"
+  | "delivery_verified"
+  | "order_completed"
   | "payment_received"
   | "udhar_given"
   | "udhar_overdue"
@@ -227,6 +238,7 @@ export interface AnalyticsDashboard {
     pendingOrders: number;
     activeDeliveries: number;
     completedDeliveries: number;
+    pendingVerification: number;
     revenue: number;
     udharOutstanding: number;
     cylindersInStock: number;

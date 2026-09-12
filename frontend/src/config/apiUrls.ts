@@ -47,6 +47,10 @@ export const API_URLS = {
     inTransit: (id: string) => `/orders/${id}/in-transit`,
     deliver: (id: string) => `/orders/${id}/deliver`,
     cancel: (id: string) => `/orders/${id}/cancel`,
+    verifyCustomer: (id: string) => `/orders/${id}/verify-customer`,
+    verifyAdmin: (id: string) => `/orders/${id}/verify-admin`,
+    agentActivity: (agentId: string) => `/orders/agent/${agentId}/activity`,
+    agentCashInHand: (agentId: string) => `/orders/agent/${agentId}/cash-in-hand`,
   },
   ledger: {
     outstanding: () => "/ledger/outstanding",

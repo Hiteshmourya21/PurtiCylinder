@@ -26,11 +26,17 @@ const MOVEMENT_LABELS: Record<InventoryMovementType, string> = {
   manual_adjustment: "Manual adjustment",
 };
 
-function signed(map: Record<string, number>): string {
+function signed(map?: Record<string, number> | null): string {
+  if (!map) return "—";
+
   const entries = Object.entries(map).filter(([, v]) => v !== 0);
   if (entries.length === 0) return "—";
-  return entries.map(([type, qty]) => `${qty > 0 ? "+" : ""}${qty} × ${type}kg`).join(", ");
+
+  return entries
+    .map(([type, qty]) => `${qty > 0 ? "+" : ""}${qty} × ${type}kg`)
+    .join(", ");
 }
+
 
 export function MovementsTable() {
   const { t } = useTranslation();

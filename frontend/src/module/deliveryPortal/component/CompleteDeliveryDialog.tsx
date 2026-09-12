@@ -17,6 +17,7 @@ import {
 import { CylinderQuantityFields } from "@/components/CylinderQuantityFields";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useDeliveryDeliverOrderApi } from "@/hooks/api/orders/useDeliveryOrdersApi";
+import { useDeliverySelfApi } from "@/hooks/api/users/useDeliverySelfApi";
 import type { Order, PaymentMethod } from "@/types";
 
 export function CompleteDeliveryDialog({ order }: { order: Order }) {
@@ -26,11 +27,16 @@ export function CompleteDeliveryDialog({ order }: { order: Order }) {
   const [collectedEmpties, setCollectedEmpties] = useState<Record<string, number>>({});
   const [collectPayment, setCollectPayment] = useState(false);
   const [amount, setAmount] = useState<number>(order.amountRemaining);
-  const [method, setMethod] = useState<PaymentMethod>("cash");
+  // Defaults to credit/udhar, matching the backend's own default when no
+  // method is chosen — an agent who doesn't touch this dropdown is
+  // recording the amount as owed, not silently dropping it.
+  const [method, setMethod] = useState<PaymentMethod>("credit");
   const [receiptNumber, setReceiptNumber] = useState("");
   const deliver = useDeliveryDeliverOrderApi();
+  const { data: self } = useDeliverySelfApi();
 
   const cylinderTypes = Object.keys(order.quantity);
+  const truckStock = self?.filledInventory ?? {};
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -44,7 +50,12 @@ export function CompleteDeliveryDialog({ order }: { order: Order }) {
         <div className="space-y-4">
           <div>
             <Label className="mb-1.5 block">{t("Cylinders delivered")}</Label>
-            <CylinderQuantityFields cylinderTypes={cylinderTypes} values={deliveredQuantity} onChange={setDeliveredQuantity} />
+            <CylinderQuantityFields
+              cylinderTypes={cylinderTypes}
+              values={deliveredQuantity}
+              onChange={setDeliveredQuantity}
+              hintFor={(type) => t("{{count}} in your truck", { count: truckStock[type] ?? 0 })}
+            />
           </div>
           <div>
             <Label className="mb-1.5 block">{t("Empty cylinders collected")}</Label>
@@ -98,7 +109,22 @@ export function CompleteDeliveryDialog({ order }: { order: Order }) {
         <DialogFooter>
           <Button
             disabled={deliver.isPending}
-            onClick={() =>
+            onClick={() => {
+              const overTruckLimit = Object.entries(deliveredQuantity).find(
+                ([type, qty]) => qty > (truckStock[type] ?? 0),
+              );
+              if (overTruckLimit) {
+                toast.error(
+                  t("You only have {{count}} × {{type}}kg in your truck.", {
+                    count: truckStock[overTruckLimit[0]] ?? 0,
+                    type: overTruckLimit[0],
+                  }),
+                );
+                return;
+              }
+              const fullyDelivered = cylinderTypes.every(
+                (type) => (order.quantity[type] ?? 0) - (deliveredQuantity[type] ?? 0) <= 0,
+              );
               deliver.mutate(
                 {
                   orderId: order._id,
@@ -108,12 +134,16 @@ export function CompleteDeliveryDialog({ order }: { order: Order }) {
                 },
                 {
                   onSuccess: () => {
-                    toast.success(t("Delivery completed."));
+                    toast.success(
+                      fullyDelivered
+                        ? t("Delivered — waiting on customer and admin verification.")
+                        : t("Partial delivery recorded."),
+                    );
                     setOpen(false);
                   },
                 },
-              )
-            }
+              );
+            }}
           >
             {t("Save")}
           </Button>

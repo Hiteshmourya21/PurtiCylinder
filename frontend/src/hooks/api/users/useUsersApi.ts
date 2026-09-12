@@ -10,17 +10,23 @@ export interface UserListFilters {
   limit?: number;
 }
 
-export function useUsersListApi(role: Extract<Role, "consumer" | "delivery_agent">, filters: UserListFilters = {}) {
+export function useUsersListApi(
+  role: Extract<Role, "consumer" | "delivery_agent">,
+  filters: UserListFilters = {},
+  options?: { refetchInterval?: number },
+) {
   const query = buildQuery({ role, ...filters });
   return useApiQuery<PaginatedResult<User>>(
     ["users", role, JSON.stringify(filters)],
     `${API_URLS.users.list()}${query}`,
+    options,
   );
 }
 
-export function useUserDetailApi(id: string | undefined) {
+export function useUserDetailApi(id: string | undefined, options?: { refetchInterval?: number }) {
   return useApiQuery<User>(["users", "detail", id], API_URLS.users.detail(id ?? ""), {
     enabled: !!id,
+    ...options,
   });
 }
 

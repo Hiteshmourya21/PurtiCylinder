@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { toast } from "sonner";
-import { ArrowLeft, MapPin } from "lucide-react";
+import { ArrowLeft, MapPin, ShieldCheck } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
@@ -13,8 +14,11 @@ import {
   useOrderActivityApi,
   useOrderTrackingApi,
   useCancelOrderApi,
+  useVerifyAdminOrderApi,
+  useAgentCashInHandApi,
 } from "@/hooks/api/orders/useOrdersApi";
-import { formatCylinderMap, formatDateTime, formatMoney, formatRelativeTime, refName } from "@/utils/format";
+import { useLedgerStatementApi } from "@/hooks/api/ledger/useLedgerApi";
+import { formatCylinderMap, formatDateTime, formatMoney, formatRelativeTime, refId, refName } from "@/utils/format";
 import { OrderStatusBadge, PaymentStatusBadge } from "./StatusBadge";
 import { AssignAgentDialog } from "./AssignAgentDialog";
 import { OrderInvoice } from "./OrderInvoice";
@@ -28,21 +32,30 @@ const EVENT_LABELS: Record<string, string> = {
   partial_delivery: "Partially delivered",
   cancelled: "Cancelled",
   payment_recorded: "Payment recorded",
+  customer_verified: "Customer confirmed delivery",
+  admin_verified: "Verified by admin",
 };
 
 export function OrderDetail({ orderId }: { orderId: string }) {
   const { t } = useTranslation();
   const { data: order, isLoading } = useOrderDetailApi(orderId);
   const { data: activity } = useOrderActivityApi(orderId);
-  const isActiveDelivery = order ? ["pickedup", "in-transit"].includes(order.status) : false;
+  const isActiveDelivery = order ? ["pickedup", "in-transit", "partial-delivery"].includes(order.status) : false;
   const { data: tracking } = useOrderTrackingApi(orderId, {
     refetchInterval: isActiveDelivery ? 60_000 : undefined,
   });
   const cancelOrder = useCancelOrderApi();
+  const verifyAdmin = useVerifyAdminOrderApi();
   const { data: agencyConfig } = useAgencyConfigurationApi();
+  const agentId = order ? refId(order.deliveryAgent) : null;
+  const consumerId = order ? refId(order.consumer) : null;
+  const { data: cashInHand } = useAgentCashInHandApi(agentId ?? undefined);
+  const { data: ledger } = useLedgerStatementApi(consumerId ?? undefined);
 
   if (isLoading) return <Skeleton className="h-96 w-full" />;
   if (!order) return <p className="text-muted-foreground">{t("Order not found.")}</p>;
+
+  const overUdharLimit = ledger?.udharLimit != null && ledger.currentBalance > ledger.udharLimit;
 
   return (
     <div className="space-y-6">
@@ -62,7 +75,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
         <div className="flex items-center gap-2">
           <OrderStatusBadge status={order.status} />
           <PaymentStatusBadge status={order.paymentStatus} />
-          {order.status !== "delivered" && order.status !== "cancelled" && (
+          {!["delivered", "completed", "cancelled"].includes(order.status) && (
             <Button
               variant="outline"
               size="sm"
@@ -202,6 +215,64 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                   </>
                 ) : (
                   <p className="text-muted-foreground">{t("Location not shared yet.")}</p>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          {(order.status === "delivered" || order.status === "completed") && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <ShieldCheck className="h-4 w-4" /> {t("Verification")}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 text-sm">
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">{t("Customer confirmed receipt")}</span>
+                  <Badge variant={order.customerVerifiedAt ? "default" : "secondary"}>
+                    {order.customerVerifiedAt ? t("Confirmed") : t("Not yet")}
+                  </Badge>
+                </div>
+                {order.pendingRepaymentAmount > 0 && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">{t("Overpayment awaiting reconciliation")}</span>
+                    <span className="font-medium">{formatMoney(order.pendingRepaymentAmount)}</span>
+                  </div>
+                )}
+                {agentId && cashInHand && cashInHand.cashInHand > 0 && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">{t("Agent's unreconciled cash")}</span>
+                    <span className="font-medium">{formatMoney(cashInHand.cashInHand)}</span>
+                  </div>
+                )}
+                {overUdharLimit && (
+                  <p className="rounded-md bg-destructive/10 p-2 text-xs text-destructive">
+                    {t("This customer is over their udhar limit — raise their limit or record a repayment before completing.")}{" "}
+                    {consumerId && (
+                      <Link href={`/admin/customers/${consumerId}`} className="underline">
+                        {t("View customer")}
+                      </Link>
+                    )}
+                  </p>
+                )}
+                {order.status === "completed" ? (
+                  <p className="text-sm font-medium text-green-600 dark:text-green-500">
+                    {t("This order is fully completed.")}
+                  </p>
+                ) : (
+                  <Button
+                    className="w-full"
+                    disabled={verifyAdmin.isPending}
+                    onClick={() =>
+                      verifyAdmin.mutate(
+                        { orderId: order._id },
+                        { onSuccess: () => toast.success(t("Order verified and completed.")) },
+                      )
+                    }
+                  >
+                    {t("Verify & Complete Order")}
+                  </Button>
                 )}
               </CardContent>
             </Card>
