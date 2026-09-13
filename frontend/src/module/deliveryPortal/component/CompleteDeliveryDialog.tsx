@@ -41,7 +41,12 @@ export function CompleteDeliveryDialog({ order }: { order: Order }) {
   const [open, setOpen] = useState(false);
   const [deliveredQuantity, setDeliveredQuantity] = useState<Record<string, number>>(order.quantity);
   const [collectedEmpties, setCollectedEmpties] = useState<Record<string, number>>({});
-  const [collectPayment, setCollectPayment] = useState(false);
+  // Defaults to checked whenever the order still owes money — this used to
+  // default off, and an agent who forgot to tick it (easy to miss, since the
+  // Amount/Method fields only appear once checked) would silently deliver
+  // cylinders while recording zero payment, with no error or warning. Opt-out
+  // is much safer than opt-in for something that loses real money if skipped.
+  const [collectPayment, setCollectPayment] = useState(() => order.amountRemaining > 0);
   const [amount, setAmount] = useState<number>(() => suggestAmount(order, order.quantity));
   // Once the agent edits the amount themselves, stop overwriting it as they
   // adjust cylinder quantities — the suggestion is a starting point, not a
