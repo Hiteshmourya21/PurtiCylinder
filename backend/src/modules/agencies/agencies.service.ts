@@ -126,6 +126,18 @@ export class AgenciesService {
     return !agency || agency.subscriptionStatus === 'suspended';
   }
 
+  /**
+   * Real (not just UI-hidden) plan/add-on gate for a backend action — see
+   * featureGating.md for which features are enforced only in the frontend
+   * vs. here too. Mirrors the existing WHITE_LABEL_NOT_ON_PLAN check in
+   * updateTheme(); use the same pattern for any other feature that needs a
+   * hard server-side block rather than just a hidden button.
+   */
+  async hasFeature(agencyId: string, featureKey: string): Promise<boolean> {
+    const { features } = await this.getResolvedConfiguration(agencyId);
+    return features[featureKey] === true;
+  }
+
   async search(filters: AgencySearchFilters = {}) {
     const filter: Record<string, unknown> = {};
     if (!filters.includeArchived) filter.isArchived = { $ne: true };

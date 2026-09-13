@@ -8,6 +8,12 @@ export interface NavItem {
   // Plan feature key gating this item — hidden when the resolved agency
   // config has this feature off. Omit for anything ungated.
   requiresFeature?: string;
+  // What to show WHILE the agency config is still loading (features is
+  // undefined) — true for a feature most agencies have by default (e.g. a
+  // base plan feature like udharManagement), false for an opt-in paid
+  // add-on like liveTracking that most agencies won't have. Defaults to
+  // true (matches the original single-gate behavior) if omitted.
+  featureDefault?: boolean;
 }
 
 export const ADMIN_NAV_ITEMS: NavItem[] = [
@@ -18,7 +24,13 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   { label: "Delivery Agents", href: "/admin/delivery-agents", icon: Truck },
   { label: "Warehouses", href: "/admin/warehouses", icon: Warehouse },
   { label: "Transactions", href: "/admin/transactions", icon: Receipt, requiresFeature: "udharManagement" },
-  { label: "Live Tracking", href: "/admin/tracking", icon: MapPinned },
+  {
+    label: "Live Tracking",
+    href: "/admin/tracking",
+    icon: MapPinned,
+    requiresFeature: "liveTracking",
+    featureDefault: false,
+  },
   { label: "Settings", href: "/admin/settings", icon: Settings },
   { label: "My Plan", href: "/admin/plan", icon: CreditCard },
 ];

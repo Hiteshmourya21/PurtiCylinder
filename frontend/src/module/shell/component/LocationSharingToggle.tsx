@@ -7,9 +7,13 @@ import { Label } from "@/components/ui/label";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useDeliveryLocationSharing } from "@/hooks/utilities/useDeliveryLocationSharing";
 
-export function LocationSharingToggle() {
+export function LocationSharingToggle({ hasLiveTracking = false }: { hasLiveTracking?: boolean }) {
   const { t } = useTranslation();
-  const { enabled, setEnabled } = useDeliveryLocationSharing();
+  const { enabled, setEnabled } = useDeliveryLocationSharing(hasLiveTracking);
+
+  // Live Tracking is a paid add-on, not a base plan feature — hide the
+  // toggle entirely rather than showing one that always errors.
+  if (!hasLiveTracking) return null;
 
   return (
     <div className="hidden items-center gap-2 sm:flex">

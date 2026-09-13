@@ -27,7 +27,7 @@ function NavLinks({
   const { t } = useTranslation();
   const pathname = usePathname();
   const items = ADMIN_NAV_ITEMS.filter(
-    (item) => !item.requiresFeature || (features?.[item.requiresFeature] ?? true),
+    (item) => !item.requiresFeature || (features?.[item.requiresFeature] ?? item.featureDefault ?? true),
   );
 
   return (

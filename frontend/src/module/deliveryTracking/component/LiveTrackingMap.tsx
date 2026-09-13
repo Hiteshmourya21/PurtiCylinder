@@ -7,10 +7,11 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/EmptyState";
-import { MapPinned } from "lucide-react";
+import { Lock, MapPinned } from "lucide-react";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useActiveAgentsApi } from "@/hooks/api/delivery/useActiveAgentsApi";
 import { useOrdersListApi } from "@/hooks/api/orders/useOrdersApi";
+import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { formatRelativeTime, refField, refId, refName } from "@/utils/format";
 import { OrderStatusBadge } from "@/module/orders/component/StatusBadge";
 import type { MapMarker, MapRoute } from "./AgentsMapInner";
@@ -25,6 +26,8 @@ const QUEUE_STATUSES = ["assigned", "pickedup", ...ACTIVE_STATUSES];
 
 export function LiveTrackingMap() {
   const { t } = useTranslation();
+  const { data: agencyConfig } = useAgencyConfigurationApi();
+  const hasLiveTracking = agencyConfig?.features.liveTracking ?? false;
   const { data: agents, isLoading: isAgentsLoading } = useActiveAgentsApi();
   // A generous limit: this is every order currently "in play" agency-wide,
   // not paginated history — fine at demo/small-agency scale (see
@@ -77,6 +80,18 @@ export function LiveTrackingMap() {
         });
       }
     }
+  }
+
+  // Defense in depth for direct navigation — the nav item itself is already
+  // hidden when this add-on isn't active (see ADMIN_NAV_ITEMS).
+  if (agencyConfig && !hasLiveTracking) {
+    return (
+      <EmptyState
+        icon={Lock}
+        title={t("Live Tracking isn't enabled for your agency")}
+        description={t("Ask your platform administrator to add the Live Tracking add-on.")}
+      />
+    );
   }
 
   return (

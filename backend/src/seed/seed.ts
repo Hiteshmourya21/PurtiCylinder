@@ -9,7 +9,6 @@ import { Agency, AgencyDocument } from '../modules/agencies/schemas/agency.schem
 import * as dns from 'node:dns';
 
 dns.setServers(['8.8.8.8', '1.1.1.1']);
-
 // One-time / idempotent seed: ensures a default Plan exists and creates a demo
 // agency + admin so the freshly-scaffolded backend can be exercised end to
 // end (Swagger UI, a manual walkthrough) without needing the frontend yet.
@@ -52,7 +51,7 @@ async function seed() {
   });
   console.log('Ensured demo agency multiWarehouse + whiteLabel overrides for testing.');
 
-  const platformEmail = 'platform@purticylinder.internal';
+  const platformEmail = 'hitesh@cylinderkhata.internal';
   const existingPlatformAdmin = await usersService.findByEmailWithPassword(platformEmail);
   if (existingPlatformAdmin) {
     console.log('Platform admin already exists, skipping creation.');
@@ -60,9 +59,9 @@ async function seed() {
     await usersService.createPlatformAdmin({
       name: 'Platform Admin',
       email: platformEmail,
-      password: 'ChangeMe123!',
+      password: 'Hitesh123!',
     });
-    console.log(`Created platform admin: ${platformEmail} / ChangeMe123!`);
+    console.log(`Created platform admin: ${platformEmail} / Hitesh123!`);
   }
 
   await app.close();

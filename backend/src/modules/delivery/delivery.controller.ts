@@ -4,8 +4,10 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Role } from '../../common/enums/role.enum';
 import { AuthenticatedUser } from '../../common/interfaces/authenticated-user.interface';
+import { ConflictAppException } from '../../common/exceptions/app.exception';
 import { UsersService } from '../users/users.service';
 import { OrdersService } from '../orders/orders.service';
+import { AgenciesService } from '../agencies/agencies.service';
 import { UpdateLocationDto } from './dto/update-location.dto';
 import { ReturnEmptiesDto } from './dto/return-empties.dto';
 
@@ -21,11 +23,22 @@ export class DeliveryController {
   constructor(
     private readonly usersService: UsersService,
     private readonly ordersService: OrdersService,
+    private readonly agenciesService: AgenciesService,
   ) {}
 
   @Patch('location')
   @Roles(Role.DELIVERY_AGENT)
-  updateLocation(@CurrentUser() user: AuthenticatedUser, @Body() dto: UpdateLocationDto) {
+  async updateLocation(@CurrentUser() user: AuthenticatedUser, @Body() dto: UpdateLocationDto) {
+    // Real (not just UI-hidden) gate — Live Tracking is a paid add-on, not a
+    // base plan feature, so an agency without it can't have agents write
+    // location updates at all, regardless of what the frontend shows.
+    const hasLiveTracking = await this.agenciesService.hasFeature(user.agencyId as string, 'liveTracking');
+    if (!hasLiveTracking) {
+      throw new ConflictAppException(
+        'LIVE_TRACKING_NOT_ON_PLAN',
+        'Live tracking is not enabled for your agency. Ask your admin to add the Live Tracking add-on.',
+      );
+    }
     return this.usersService.updateOwnLocation(user.userId as string, dto);
   }
 
