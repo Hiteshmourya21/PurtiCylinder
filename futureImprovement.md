@@ -7,6 +7,7 @@ This document captures the feature/architecture backlog surfaced while auditing 
 - **Done**: Phase 0 (secret rotation/`.env` untracked), Phase 1/2 (NestJS backend foundation), Phase 3 (Next.js frontend foundation), Phase 4 (admin portal fully built out — Customers, Orders, Delivery Agents, Warehouses, Settings, plus remote per-agency theming). See `backend/backend.md` and `frontend/frontend.md` for what each actually contains — `frontend/frontend.md` §10 has the full feature-by-page inventory.
 - **Verified live, end-to-end**, against a real database (login → order lifecycle → udhar credit charge → repayment): this surfaced and fixed five real backend bugs (an `AgencyConfig` sub-schema that never applied its defaults, a `passwordHash` leak in the create-user response, Mongoose's `Map` type rejecting the "14.2" cylinder-size key, a transaction-deadlock that was silently double/triple-charging a customer's udhar balance on retry, and — the big one — every `@Prop({ type: Types.ObjectId, ... })` across every schema silently degrading to `Mixed` instead of `ObjectId`). All fixed; see `backend/backend.md` §12 for the details and the reasoning, since the same mistakes are easy to reintroduce.
 - **Also done** (post-demo feedback round): per-customer udhar limit input + over-limit alerting; two-step order verification (customer confirms receipt, admin verifies to close out the order) with non-blocking delivery-time udhar checks and a `pendingRepaymentAmount` held until admin verification; empty-cylinder workflow redesign (customers only ever see one combined cylinder count — the filled/empty split is agent/admin-only bookkeeping — plus standalone "collect empties from any customer" / "return empties to any warehouse" agent actions); live delivery-agent tracking map showing every agent's full order queue and a route line to their active delivery, with a single-active-delivery-per-agent constraint (pickup many, deliver one at a time); warehouse-movement filtering (warehouse + date range) fixed; invoice/receipt UI redesigned to look like a real bill; and an **Action Center ("POS mode")** admin page — one screen listing every order needing assignment or verification and every low-stock cylinder type, each with its action inline.
+- **Also done** (2nd post-demo feedback round): delivery OTP verification (generated on order placement, visible only to admin/customer, required to record a delivery/partial-delivery, regenerated on every partial delivery); empty-cylinder pickup turned into a request/approve flow (agent requests by cylinder type, customer approves/declines from their own portal, approval collects whatever the customer actually has of that type); customer price overrides now prefill with the agency default instead of showing blank fields; Action Center restock dialog shows live source/destination warehouse stock; customer-detail Trends tab and delivery-agent Performance tab (charts); an Advanced Analytics section on the dashboard comparing the current period to the immediately preceding one; admin can disable/enable login for any customer or agent; and a general UI pass (card hover-lift, route-change transitions, staggered/pulsing Action Center). Also found and fixed a **systemic Mongoose bug**: several schemas' object-map fields (`User.filledInventory`/`emptyInventory`/`cylinderPrices`, `Warehouse` stock, `Agency` config/overrides, `Plan` limits/features, `FactoryMovement` changes, `OrderEvent` metadata) were silently stripped to `undefined` by Mongoose's default `minimize: true` once empty — fixed by setting `minimize: false` on every affected schema. This was already crashing the new pickup-request flow for any brand-new user; see `backend/backend.md` for the write-up.
 - **Next up**: Phase 5 (utility portal — agency/plan management) and/or Phase 5.5 (port the old App's consumer + delivery-agent screens into `/user` and `/delivery` portals) — see the Phased Roadmap below for the full sequence.
 
 ## 0. Security & correctness fixes (do first, independent of the revamp)
@@ -34,6 +35,14 @@ Today, "inventory" is just `{filled, empty}` maps on the admin's own `User` docu
 
 ## 2. Custom plans & feature-based access (requested)
 
+**User's spec for the utility portal, captured for when we get there** (deprioritized until then — see Progress so far):
+1. Register a new agency.
+2. Create plans configurable by billing period (monthly/quarterly/annual), with limits and feature restrictions.
+3. Create paid **add-ons** — separate from plans — that unlock a specific feature (e.g. live tracking) for a configurable price and billing duration.
+4. Disable/delete an agency, a plan, or an add-on.
+
+A `Plan`/`PlansModule` skeleton already exists in the backend (`Agency.plan` ref, `planOverrides`) — the add-on concept above is new and distinct from a plan: a plan is the base subscription tier, an add-on is an opt-in paid extra layered on top, each independently priced/billed and independently enable/disable-able per agency.
+
 Mirrors the reference project's utility-portal plan editor:
 - New `Plan` model (owned by the utility/platform portal): `name`, `limits` (open-ended JSON — max warehouses, max delivery agents, max consumers, max orders/month, etc.), `features` (open-ended JSON flags — e.g. `multiWarehouse`, `smsNotifications`, `analyticsExport`, `whiteLabel`).
 - `Agency` gains a `plan` ref (+ optional per-agency override JSON, same pattern as the reference's per-business settings override).
@@ -44,8 +53,8 @@ Mirrors the reference project's utility-portal plan editor:
 ## 3. Utility portal (requested)
 
 A new, fully isolated portal (own login, own Redux/state slice, own token storage, own API client — see reference §2–3) for platform operators (you, not the agency admins) to:
-- Manage agencies/organizations (create, suspend, view usage).
-- Manage plans and assign them to agencies (see §2).
+- Register new agencies, and suspend/delete existing ones.
+- Manage plans and add-ons (create, edit, disable, delete) and assign them to agencies (see §2).
 - View platform-wide metrics (active agencies, orders/day, revenue, churn).
 - Impersonate/support-mode into an agency for troubleshooting (reference project has a "Support Mode" banner pattern for exactly this).
 - Manage global config: cylinder-type master list, default pricing templates, i18n string overrides, theme defaults.
