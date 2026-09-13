@@ -74,8 +74,12 @@ export const API_URLS = {
     availability: () => "/delivery/availability",
     nearbyOrders: () => "/delivery/nearby-orders",
     activeAgents: () => "/delivery/active-agents",
-    collectEmpties: () => "/delivery/collect-empties",
     returnEmpties: () => "/delivery/return-empties",
+  },
+  pickupRequests: {
+    list: () => "/pickup-requests",
+    create: () => "/pickup-requests",
+    respond: (id: string) => `/pickup-requests/${id}/respond`,
   },
 };
 

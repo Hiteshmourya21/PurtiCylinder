@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { PackagePlus } from "lucide-react";
+import { ArrowRight, PackagePlus, Warehouse as WarehouseIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -40,6 +40,11 @@ export function RestockDialog({ cylinderType }: { cylinderType: string }) {
 
   const isPending = factoryIn.isPending || transfer.isPending;
   const toWarehouseOptions = warehouses?.filter((w) => w._id !== fromWarehouseId) ?? [];
+  const targetWarehouse = warehouses?.find((w) => w._id === warehouseId);
+  const sourceWarehouse = warehouses?.find((w) => w._id === fromWarehouseId);
+  const targetStock = targetWarehouse?.filledStock[cylinderType] ?? 0;
+  const sourceStock = sourceWarehouse?.filledStock[cylinderType] ?? 0;
+  const exceedsSourceStock = mode === "transfer" && quantity > sourceStock;
 
   function reset() {
     setWarehouseId("");
@@ -70,6 +75,10 @@ export function RestockDialog({ cylinderType }: { cylinderType: string }) {
     } else {
       if (!fromWarehouseId || !warehouseId) {
         toast.error(t("Select both warehouses."));
+        return;
+      }
+      if (exceedsSourceStock) {
+        toast.error(t("{{stock}} × {{type}}kg available at the source warehouse.", { stock: sourceStock, type: cylinderType }));
         return;
       }
       transfer.mutate(
@@ -118,6 +127,13 @@ export function RestockDialog({ cylinderType }: { cylinderType: string }) {
                   ))}
                 </SelectContent>
               </Select>
+              {targetWarehouse && (
+                <StockLine
+                  label={t("Currently in this warehouse")}
+                  before={targetStock}
+                  after={targetStock + quantity}
+                />
+              )}
             </div>
           </TabsContent>
           <TabsContent value="transfer" className="space-y-4 pt-4">
@@ -135,6 +151,14 @@ export function RestockDialog({ cylinderType }: { cylinderType: string }) {
                   ))}
                 </SelectContent>
               </Select>
+              {sourceWarehouse && (
+                <StockLine
+                  label={t("Available to transfer")}
+                  before={sourceStock}
+                  after={sourceStock - quantity}
+                  warn={exceedsSourceStock}
+                />
+              )}
             </div>
             <div className="space-y-1.5">
               <Label>{t("To warehouse")}</Label>
@@ -150,6 +174,13 @@ export function RestockDialog({ cylinderType }: { cylinderType: string }) {
                   ))}
                 </SelectContent>
               </Select>
+              {targetWarehouse && (
+                <StockLine
+                  label={t("Currently in this warehouse")}
+                  before={targetStock}
+                  after={targetStock + quantity}
+                />
+              )}
             </div>
           </TabsContent>
         </Tabs>
@@ -172,5 +203,27 @@ export function RestockDialog({ cylinderType }: { cylinderType: string }) {
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function StockLine({
+  label,
+  before,
+  after,
+  warn,
+}: {
+  label: string;
+  before: number;
+  after: number;
+  warn?: boolean;
+}) {
+  return (
+    <p className={`flex items-center gap-1.5 text-xs ${warn ? "text-destructive" : "text-muted-foreground"}`}>
+      <WarehouseIcon className="h-3 w-3 shrink-0" />
+      <span>{label}:</span>
+      <span className="font-medium">{before}</span>
+      <ArrowRight className="h-3 w-3 shrink-0" />
+      <span className="font-medium">{after}</span>
+    </p>
   );
 }

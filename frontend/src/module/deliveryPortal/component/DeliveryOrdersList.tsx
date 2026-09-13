@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Package } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -18,10 +19,11 @@ import {
   useDeliveryInTransitOrderApi,
 } from "@/hooks/api/orders/useDeliveryOrdersApi";
 import { useDeliverySelfApi } from "@/hooks/api/users/useDeliverySelfApi";
+import { useDeliveryPickupRequestsListApi } from "@/hooks/api/pickupRequests/useDeliveryPickupRequestsApi";
 import { formatCylinderMap, formatMoney, refName } from "@/utils/format";
 import { OrderStatusBadge } from "@/module/orders/component/StatusBadge";
 import { CompleteDeliveryDialog } from "./CompleteDeliveryDialog";
-import { CollectEmptiesDialog } from "./CollectEmptiesDialog";
+import { RequestPickupDialog } from "./RequestPickupDialog";
 import { ReturnEmptiesDialog } from "./ReturnEmptiesDialog";
 
 const ACTIVE_DELIVERY_STATUSES = ["in-transit", "partial-delivery"];
@@ -37,6 +39,7 @@ export function DeliveryOrdersList() {
   // regardless of which status view is currently showing.
   const { data: allMyOrders } = useDeliveryOrdersListApi({ limit: 100 });
   const { data: self } = useDeliverySelfApi();
+  const { data: pickupRequests } = useDeliveryPickupRequestsListApi({ limit: 5 });
   const pickup = useDeliveryPickupOrderApi();
   const inTransit = useDeliveryInTransitOrderApi();
 
@@ -54,7 +57,7 @@ export function DeliveryOrdersList() {
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle className="text-base">{t("My Truck")}</CardTitle>
           <div className="flex gap-2">
-            <CollectEmptiesDialog />
+            <RequestPickupDialog />
             <ReturnEmptiesDialog />
           </div>
         </CardHeader>
@@ -69,6 +72,28 @@ export function DeliveryOrdersList() {
           </div>
         </CardContent>
       </Card>
+
+      {pickupRequests && pickupRequests.data.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{t("Recent Pickup Requests")}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {pickupRequests.data.map((r) => (
+              <div key={r._id} className="flex items-center justify-between text-sm">
+                <span>
+                  {refName(r.customer)} — {r.cylinderTypes.map((type) => `${type}kg`).join(", ")}
+                </span>
+                <Badge
+                  variant={r.status === "approved" ? "default" : r.status === "rejected" ? "destructive" : "secondary"}
+                >
+                  {t(r.status === "pending" ? "Waiting" : r.status === "approved" ? "Approved" : "Declined")}
+                </Badge>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
       <Select value={status} onValueChange={setStatus}>
         <SelectTrigger className="w-48">

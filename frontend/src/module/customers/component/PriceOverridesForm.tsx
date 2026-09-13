@@ -18,6 +18,26 @@ export function PriceOverridesForm({ customer }: { customer: User }) {
 
   if (!agencyConfig) return null;
 
+  const defaults = agencyConfig.businessConfig.defaultCylinderPrices;
+  // Prefilled with the agency's default price so the admin sees the actual
+  // rate this customer pays today, not a blank/zero field.
+  const displayValues = { ...defaults, ...prices };
+
+  function handleSave() {
+    // Only persist an explicit override where it actually differs from the
+    // agency default — otherwise every customer freezes today's default
+    // price forever instead of tracking future agency-wide changes.
+    const overrides: Record<string, number> = {};
+    for (const type of agencyConfig!.businessConfig.cylinderTypes) {
+      const value = displayValues[type] ?? 0;
+      if (value !== (defaults[type] ?? 0)) overrides[type] = value;
+    }
+    updateUser.mutate(
+      { id: customer._id, cylinderPrices: overrides },
+      { onSuccess: () => toast.success(t("Prices updated.")) },
+    );
+  }
+
   return (
     <Card>
       <CardHeader>
@@ -25,23 +45,15 @@ export function PriceOverridesForm({ customer }: { customer: User }) {
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-sm text-muted-foreground">
-          {t("Leave a field at 0 to use the agency's default price for that cylinder type.")}
+          {t("Prefilled with the agency's default price — change a field to set a custom rate for this customer.")}
         </p>
         <CylinderQuantityFields
           cylinderTypes={agencyConfig.businessConfig.cylinderTypes}
-          values={prices}
+          values={displayValues}
           onChange={setPrices}
           unitLabel="₹"
         />
-        <Button
-          onClick={() =>
-            updateUser.mutate(
-              { id: customer._id, cylinderPrices: prices },
-              { onSuccess: () => toast.success(t("Prices updated.")) },
-            )
-          }
-          disabled={updateUser.isPending}
-        >
+        <Button onClick={handleSave} disabled={updateUser.isPending}>
           {t("Save changes")}
         </Button>
       </CardContent>

@@ -32,6 +32,7 @@ export function CompleteDeliveryDialog({ order }: { order: Order }) {
   // recording the amount as owed, not silently dropping it.
   const [method, setMethod] = useState<PaymentMethod>("credit");
   const [receiptNumber, setReceiptNumber] = useState("");
+  const [otp, setOtp] = useState("");
   const deliver = useDeliveryDeliverOrderApi();
   const { data: self } = useDeliverySelfApi();
 
@@ -48,6 +49,16 @@ export function CompleteDeliveryDialog({ order }: { order: Order }) {
           <DialogTitle>{t("Complete delivery")}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="delivery-otp">{t("Delivery OTP")}</Label>
+            <Input
+              id="delivery-otp"
+              inputMode="numeric"
+              placeholder={t("Ask the customer for their OTP")}
+              value={otp}
+              onChange={(e) => setOtp(e.target.value)}
+            />
+          </div>
           <div>
             <Label className="mb-1.5 block">{t("Cylinders delivered")}</Label>
             <CylinderQuantityFields
@@ -110,6 +121,10 @@ export function CompleteDeliveryDialog({ order }: { order: Order }) {
           <Button
             disabled={deliver.isPending}
             onClick={() => {
+              if (!otp.trim()) {
+                toast.error(t("Enter the OTP the customer read out to you."));
+                return;
+              }
               const overTruckLimit = Object.entries(deliveredQuantity).find(
                 ([type, qty]) => qty > (truckStock[type] ?? 0),
               );
@@ -131,6 +146,7 @@ export function CompleteDeliveryDialog({ order }: { order: Order }) {
                   deliveredQuantity,
                   collectedEmpties,
                   payment: collectPayment && amount > 0 ? { amount, method, receiptNumber: receiptNumber || undefined } : undefined,
+                  otp: otp.trim(),
                 },
                 {
                   onSuccess: () => {

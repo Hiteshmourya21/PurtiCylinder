@@ -3,7 +3,10 @@ import { HydratedDocument, SchemaTypes, Types } from 'mongoose';
 
 export type WarehouseDocument = HydratedDocument<Warehouse>;
 
-@Schema({ timestamps: true })
+// minimize: false — see the note on User's schema: a brand-new warehouse's
+// filledStock/emptyStock start as {} and Mongoose silently drops empty-object
+// fields on save unless this is set, turning them into `undefined` forever.
+@Schema({ timestamps: true, minimize: false })
 export class Warehouse {
   // type: SchemaTypes.ObjectId, not Types.ObjectId — see User.agency's note.
   @Prop({ type: SchemaTypes.ObjectId, ref: 'Agency', required: true, index: true })
@@ -20,10 +23,10 @@ export class Warehouse {
 
   // Plain Object, not Mongoose Map — see the note on User.cylinderPrices for
   // why (decimal cylinder-type keys like "14.2" break Mongoose's Map type).
-  @Prop({ type: Object, default: {} })
+  @Prop({ type: Object, default: () => ({}) })
   filledStock: Record<string, number>;
 
-  @Prop({ type: Object, default: {} })
+  @Prop({ type: Object, default: () => ({}) })
   emptyStock: Record<string, number>;
 
   @Prop({ default: true })

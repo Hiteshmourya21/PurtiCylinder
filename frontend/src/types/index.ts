@@ -144,6 +144,26 @@ export interface Order {
   pendingRepaymentAmount: number;
   customerVerifiedAt: string | null;
   adminVerifiedAt: string | null;
+  // Read aloud by the customer to the delivery agent before a
+  // delivery/partial-delivery can be recorded. Never present on an order
+  // fetched by a delivery agent — the backend strips it from every
+  // agent-facing response.
+  deliveryOtp: string | null;
+  createdAt: string;
+}
+
+export type PickupRequestStatus = "pending" | "approved" | "rejected";
+
+export interface PickupRequest {
+  _id: string;
+  agency: string;
+  agent: PopulatedRef<{ name: string; phone?: string }>;
+  customer: PopulatedRef<{ name: string; phone?: string; address?: string }>;
+  cylinderTypes: string[];
+  snapshotQuantities: Record<string, number>;
+  collectedQuantities: Record<string, number>;
+  status: PickupRequestStatus;
+  respondedAt: string | null;
   createdAt: string;
 }
 
@@ -216,6 +236,9 @@ export type NotificationType =
   | "udhar_overdue"
   | "credit_limit_exceeded"
   | "low_stock"
+  | "pickup_requested"
+  | "pickup_approved"
+  | "pickup_rejected"
   | "general";
 
 export interface AppNotification {

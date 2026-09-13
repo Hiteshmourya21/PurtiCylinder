@@ -4,7 +4,13 @@ import { Role } from '../../../common/enums/role.enum';
 
 export type UserDocument = HydratedDocument<User>;
 
-@Schema({ timestamps: true })
+// minimize: false — Mongoose strips any key whose value is an empty plain
+// object ({}) before saving by default ("minimization"). filledInventory/
+// emptyInventory/cylinderPrices start out genuinely empty for a brand-new
+// user, so without this they'd get silently dropped from the very first
+// save and come back as `undefined` (not `{}`) on every later read —
+// crashing the first bit of code that does `user.filledInventory[type]`.
+@Schema({ timestamps: true, minimize: false })
 export class User {
   @Prop({ required: true, trim: true })
   name: string;
@@ -42,7 +48,7 @@ export class User {
   // hard-rejects any key containing "." (a client-side library restriction,
   // not a MongoDB one). Every cylinder-quantity field in this codebase uses
   // plain objects for the same reason — see warehouse/order/ledger schemas.
-  @Prop({ type: Object, default: {} })
+  @Prop({ type: Object, default: () => ({}) })
   cylinderPrices: Record<string, number>;
 
   // Per-customer udhar (credit) ceiling. Falls back to the agency's
@@ -58,10 +64,10 @@ export class User {
   // Physical stock currently held by this user — a delivery agent's truck, or
   // a consumer's home stock. Not used for admin/warehouse stock any more
   // (that lives on Warehouse now).
-  @Prop({ type: Object, default: {} })
+  @Prop({ type: Object, default: () => ({}) })
   filledInventory: Record<string, number>;
 
-  @Prop({ type: Object, default: {} })
+  @Prop({ type: Object, default: () => ({}) })
   emptyInventory: Record<string, number>;
 
   @Prop({ enum: ['en', 'hi'], default: 'en' })

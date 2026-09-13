@@ -21,7 +21,9 @@ export enum OrderEventType {
   ADMIN_VERIFIED = 'admin_verified',
 }
 
-@Schema({ timestamps: { createdAt: true, updatedAt: false } })
+// minimize: false — most events (assigned, picked up, cancelled...) never
+// set metadata, leaving it {}; see the note on User's schema.
+@Schema({ timestamps: { createdAt: true, updatedAt: false }, minimize: false })
 export class OrderEvent {
   @Prop({ type: SchemaTypes.ObjectId, ref: 'Agency', required: true, index: true })
   agency: Types.ObjectId;
@@ -42,7 +44,7 @@ export class OrderEvent {
 
   // Small, event-specific extras (e.g. delivered quantities, payment method)
   // — kept intentionally loose rather than one column per possible field.
-  @Prop({ type: Object, default: {} })
+  @Prop({ type: Object, default: () => ({}) })
   metadata: Record<string, unknown>;
 }
 

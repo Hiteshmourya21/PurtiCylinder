@@ -81,6 +81,16 @@ export class Order {
 
   @Prop({ type: Date, default: null })
   adminVerifiedAt: Date | null;
+
+  // Shared secret between admin/customer, read aloud to the delivery agent
+  // at the door before a delivery/partial-delivery can be recorded — proves
+  // the agent actually reached the right customer. Regenerated on every
+  // partial delivery (see OrdersService.deliver) so a stale OTP can't be
+  // reused for a later visit; cleared once the order is fully delivered.
+  // OrdersService strips this field out of every response a delivery agent
+  // can see — never rely on the schema alone to hide it.
+  @Prop({ type: String, default: null })
+  deliveryOtp: string | null;
 }
 
 export const OrderSchema = SchemaFactory.createForClass(Order);

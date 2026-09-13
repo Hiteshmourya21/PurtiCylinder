@@ -8,7 +8,10 @@ export type FactoryMovementDocument = HydratedDocument<FactoryMovement>;
 // anywhere in the app writes one of these alongside the actual stock change
 // (see WarehousesService.adjustStock). Covers factory exchanges, transfers,
 // order dispatch/return, and manual corrections.
-@Schema({ timestamps: { createdAt: 'orderedAt', updatedAt: false } })
+// minimize: false — a movement that only touches filled (or only empty)
+// stock legitimately leaves the other side as {}; without this Mongoose
+// would silently drop that empty-object field on save (see User's schema note).
+@Schema({ timestamps: { createdAt: 'orderedAt', updatedAt: false }, minimize: false })
 export class FactoryMovement {
   // type: SchemaTypes.ObjectId, not Types.ObjectId — see User.agency's note.
   @Prop({ type: SchemaTypes.ObjectId, ref: 'Agency', required: true, index: true })
@@ -24,10 +27,10 @@ export class FactoryMovement {
   // negative = removed) — split by filled/empty since one movement (e.g. a
   // transfer) can touch both at once. Plain Object, not Mongoose Map — see
   // the note on User.cylinderPrices.
-  @Prop({ type: Object, default: {} })
+  @Prop({ type: Object, default: () => ({}) })
   filledChange: Record<string, number>;
 
-  @Prop({ type: Object, default: {} })
+  @Prop({ type: Object, default: () => ({}) })
   emptyChange: Record<string, number>;
 
   @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true })

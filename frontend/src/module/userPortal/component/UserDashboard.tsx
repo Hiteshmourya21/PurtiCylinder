@@ -13,6 +13,7 @@ import { useUserSelfApi } from "@/hooks/api/users/useUserSelfApi";
 import { useUserOrdersListApi } from "@/hooks/api/orders/useUserOrdersApi";
 import { formatCylinderMap, formatDate, formatMoney, refName, sumCylinderMaps } from "@/utils/format";
 import { OrderStatusBadge } from "@/module/orders/component/StatusBadge";
+import { PickupRequestsCard } from "./PickupRequestsCard";
 
 const ACTIVE_STATUSES = ["pending", "assigned", "pickedup", "in-transit"];
 
@@ -38,6 +39,8 @@ export function UserDashboard() {
           </Button>
         }
       />
+
+      <PickupRequestsCard />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <KpiCard label={t("Active Orders")} value={activeOrders.length} icon={Package} />

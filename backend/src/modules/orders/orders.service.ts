@@ -57,6 +57,22 @@ export class OrdersService {
     return agency.config?.defaultCylinderPrices?.[cylinderType] ?? 0;
   }
 
+  private generateOtp(): string {
+    return String(Math.floor(1000 + Math.random() * 9000));
+  }
+
+  /**
+   * Delivery agents must never see an order's OTP (only admin/customer read
+   * it out loud to them) — applied to every response path an agent can
+   * reach, whether the source document is a hydrated Mongoose doc or a
+   * plain lean() object.
+   */
+  private stripOtpForAgent<T extends Record<string, any>>(order: T): T {
+    const plain: any = typeof order?.toObject === 'function' ? order.toObject() : { ...order };
+    delete plain.deliveryOtp;
+    return plain;
+  }
+
   private logEvent(
     params: {
       agencyId: string;
@@ -118,6 +134,7 @@ export class OrdersService {
       amountRemaining: totalAmount,
       status: OrderStatus.PENDING,
       paymentStatus: PaymentStatus.UNPAID,
+      deliveryOtp: this.generateOtp(),
     });
 
     await this.logEvent({
@@ -213,7 +230,12 @@ export class OrdersService {
         this.orderModel.aggregate([...pipeline, { $skip: (page - 1) * limit }, { $limit: limit }]),
         this.orderModel.aggregate([...pipeline, { $count: 'total' }]),
       ]);
-      return { data, total: countResult[0]?.total ?? 0, page, limit };
+      return {
+        data: user.role === Role.DELIVERY_AGENT ? data.map((o) => this.stripOtpForAgent(o)) : data,
+        total: countResult[0]?.total ?? 0,
+        page,
+        limit,
+      };
     }
 
     const [data, total] = await Promise.all([
@@ -227,7 +249,12 @@ export class OrdersService {
         .lean(),
       this.orderModel.countDocuments(filter),
     ]);
-    return { data, total, page, limit };
+    return {
+      data: user.role === Role.DELIVERY_AGENT ? data.map((o) => this.stripOtpForAgent(o)) : data,
+      total,
+      page,
+      limit,
+    };
   }
 
   async findByIdScopedOrThrow(id: string, agencyId: string) {
@@ -249,7 +276,7 @@ export class OrdersService {
     if (user.role === Role.CONSUMER && (order.consumer as any)._id.toString() !== user.userId) {
       throw new ForbiddenAppException('NOT_YOUR_ORDER', 'This is not your order.');
     }
-    return order;
+    return user.role === Role.DELIVERY_AGENT ? this.stripOtpForAgent(order) : order;
   }
 
   async getActivity(orderId: string, agencyId: string, user: AuthenticatedUser) {
@@ -358,7 +385,7 @@ export class OrdersService {
     } finally {
       await session.endSession();
     }
-    return order;
+    return this.stripOtpForAgent(order);
   }
 
   async markInTransit(agencyId: string, orderId: string, deliveryAgentUserId: string) {
@@ -403,7 +430,7 @@ export class OrdersService {
       relatedOrderId: order._id,
     });
 
-    return order;
+    return this.stripOtpForAgent(order);
   }
 
   async deliver(agencyId: string, orderId: string, deliveryAgentUserId: string, dto: DeliverOrderDto) {
@@ -415,6 +442,16 @@ export class OrdersService {
       ![OrderStatus.PICKED_UP, OrderStatus.IN_TRANSIT, OrderStatus.PARTIAL_DELIVERY].includes(order.status)
     ) {
       throw new ConflictAppException('ORDER_NOT_DELIVERABLE', 'Order is not in a deliverable state.');
+    }
+    // The OTP is the customer's proof the agent actually reached them —
+    // enforced whenever the order has one (every order going forward);
+    // orders created before this feature shipped have none and skip the
+    // check entirely.
+    if (order.deliveryOtp && order.deliveryOtp !== dto.otp) {
+      throw new ConflictAppException(
+        'INVALID_DELIVERY_OTP',
+        'The OTP you entered is incorrect. Ask the customer for their delivery OTP.',
+      );
     }
 
     for (const [type, qty] of Object.entries(dto.deliveredQuantity)) {
@@ -573,6 +610,10 @@ export class OrdersService {
 
         fullyDelivered = Object.values(order.quantity).every((v) => v === 0);
         order.status = fullyDelivered ? OrderStatus.DELIVERED : OrderStatus.PARTIAL_DELIVERY;
+        // A partial delivery means the agent will be back for another visit —
+        // that needs its own fresh OTP so the one just used can't be reused.
+        // Nothing left to protect once the order is fully delivered.
+        order.deliveryOtp = fullyDelivered ? null : this.generateOtp();
         await order.save({ session });
 
         await this.logEvent(
@@ -644,7 +685,7 @@ export class OrdersService {
       });
     }
 
-    return order;
+    return this.stripOtpForAgent(order);
   }
 
   /** Consumer confirms they actually received the delivery — step 1 of 2 before an order can close. */
@@ -849,7 +890,7 @@ export class OrdersService {
     const withDistance = orders.map((order: any) => {
       const dest = order.consumer?.location;
       const distanceKm = agentLoc && dest ? haversineKm(agentLoc, dest) : null;
-      return { order, distanceKm };
+      return { order: this.stripOtpForAgent(order), distanceKm };
     });
 
     withDistance.sort((a, b) => {
@@ -863,23 +904,27 @@ export class OrdersService {
   }
 
   /**
-   * A delivery agent collecting empty cylinders from any customer in the
-   * agency — not tied to a specific order (an agent can swing by and pick up
-   * empties whenever, independent of a delivery). Moves the count from the
-   * customer's own "cylinders at home" tally straight into the agent's
-   * truck.
+   * A delivery agent collecting cylinders from a customer once the customer
+   * has approved the pickup request (see PickupRequestsService) — not tied
+   * to a specific order. The customer never tracks filled-vs-empty, so this
+   * takes their ENTIRE current holding of each requested type (whatever mix
+   * of filled/empty it happens to be) straight into the agent's empty truck
+   * inventory, rather than a pre-agreed quantity that could go stale between
+   * request and approval. Returns exactly what was collected (a type absent
+   * from the result means the customer already had none of it).
    */
   async collectEmptiesFromCustomer(
     agencyId: string,
     agentId: string,
     customerId: string,
-    quantities: Record<string, number>,
-  ) {
+    cylinderTypes: string[],
+  ): Promise<Record<string, number>> {
     const customerCheck = await this.usersService.findByIdScopedOrThrow(customerId, agencyId);
     if (customerCheck.role !== Role.CONSUMER) {
       throw new ConflictAppException('NOT_A_CUSTOMER', 'This user is not a customer.');
     }
 
+    let collected: Record<string, number> = {};
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
@@ -887,19 +932,18 @@ export class OrdersService {
         const agent = await userModel.findById(agentId).session(session);
         const customer = await userModel.findById(customerId).session(session);
 
-        for (const [type, qty] of Object.entries(quantities)) {
+        for (const type of cylinderTypes) {
+          const qty = (customer!.emptyInventory[type] ?? 0) + (customer!.filledInventory[type] ?? 0);
           if (qty <= 0) continue;
-          const customerHas = customer!.emptyInventory[type] ?? 0;
-          if (qty > customerHas) {
-            throw new ConflictAppException(
-              'INSUFFICIENT_CUSTOMER_EMPTIES',
-              `This customer only has ${customerHas} × ${type}kg on record — can't collect ${qty}.`,
-            );
-          }
-          customer!.emptyInventory[type] = customerHas - qty;
+          customer!.emptyInventory[type] = 0;
+          customer!.filledInventory[type] = 0;
           agent!.emptyInventory[type] = (agent!.emptyInventory[type] ?? 0) + qty;
+          collected[type] = qty;
         }
+        if (Object.keys(collected).length === 0) return;
+
         customer!.markModified('emptyInventory');
+        customer!.markModified('filledInventory');
         agent!.markModified('emptyInventory');
         await customer!.save({ session });
         await agent!.save({ session });
@@ -912,7 +956,7 @@ export class OrdersService {
               type: CylinderMovementType.PICKUP,
               from: customerId,
               to: agentId,
-              cylinders: quantities,
+              cylinders: collected,
             },
           ],
           { session },
@@ -922,7 +966,7 @@ export class OrdersService {
       await session.endSession();
     }
 
-    return this.usersService.findByIdOrThrow(agentId);
+    return collected;
   }
 
   /**

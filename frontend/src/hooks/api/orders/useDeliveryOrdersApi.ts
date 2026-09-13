@@ -51,6 +51,7 @@ interface DeliverPayload {
   deliveredQuantity: Record<string, number>;
   collectedEmpties?: Record<string, number>;
   payment?: { amount: number; method: string; receiptNumber?: string };
+  otp?: string;
 }
 
 export function useDeliveryDeliverOrderApi() {

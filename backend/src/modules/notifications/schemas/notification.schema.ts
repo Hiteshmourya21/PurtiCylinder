@@ -16,6 +16,9 @@ export enum NotificationType {
   UDHAR_OVERDUE = 'udhar_overdue',
   CREDIT_LIMIT_EXCEEDED = 'credit_limit_exceeded',
   LOW_STOCK = 'low_stock',
+  PICKUP_REQUESTED = 'pickup_requested',
+  PICKUP_APPROVED = 'pickup_approved',
+  PICKUP_REJECTED = 'pickup_rejected',
   GENERAL = 'general',
 }
 

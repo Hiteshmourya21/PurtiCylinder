@@ -18,6 +18,7 @@ import { LedgerModule } from './modules/ledger/ledger.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { DeliveryModule } from './modules/delivery/delivery.module';
+import { PickupRequestsModule } from './modules/pickup-requests/pickup-requests.module';
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { DeliveryModule } from './modules/delivery/delivery.module';
     AnalyticsModule,
     NotificationsModule,
     DeliveryModule,
+    PickupRequestsModule,
   ],
   controllers: [HealthController],
   providers: [

@@ -2,6 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsEnum,
+  IsNotEmpty,
   IsNumber,
   IsObject,
   IsOptional,
@@ -43,4 +44,14 @@ export class DeliverOrderDto {
   @ValidateNested()
   @Type(() => PaymentInputDto)
   payment?: PaymentInputDto;
+
+  @ApiProperty({
+    required: false,
+    description:
+      'OTP read aloud by the customer. Required whenever the order has one set (every order created after this feature shipped).',
+  })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  otp?: string;
 }

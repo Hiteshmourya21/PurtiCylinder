@@ -425,4 +425,43 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   "No orders waiting for verification.": "सत्यापन के इंतज़ार में कोई ऑर्डर नहीं है।",
   "Low Stock": "कम स्टॉक",
   "Stock levels look healthy.": "स्टॉक स्तर ठीक दिख रहे हैं।",
+
+  // Restock dialog polish (Action Center)
+  "Currently in this warehouse": "इस वेयरहाउस में अभी",
+  "Available to transfer": "ट्रांसफर के लिए उपलब्ध",
+  "{{stock}} × {{type}}kg available at the source warehouse.":
+    "स्रोत वेयरहाउस में सिर्फ़ {{stock}} × {{type}}kg उपलब्ध है।",
+
+  // Price overrides prefill
+  "Prefilled with the agency's default price — change a field to set a custom rate for this customer.":
+    "एजेंसी की डिफ़ॉल्ट कीमत से भरा गया है — इस ग्राहक के लिए अलग दर सेट करने हेतु फ़ील्ड बदलें।",
+
+  // Delivery OTP
+  "Delivery OTP": "डिलीवरी OTP",
+  "Ask the customer for their OTP": "ग्राहक से उनका OTP पूछें",
+  "Enter the OTP the customer read out to you.": "ग्राहक द्वारा बताया गया OTP दर्ज करें।",
+  "Share this with the delivery agent only when they're at the door.":
+    "यह OTP डिलीवरी एजेंट को सिर्फ़ तभी बताएं जब वे दरवाज़े पर हों।",
+  "Read this out to the delivery agent when they arrive to confirm your delivery.":
+    "जब डिलीवरी एजेंट पहुंचे, तो अपनी डिलीवरी की पुष्टि के लिए यह OTP उन्हें बताएं।",
+
+  // Pickup request/approve flow
+  "Request Pickup": "पिकअप का अनुरोध करें",
+  "Request cylinder pickup": "सिलेंडर पिकअप का अनुरोध करें",
+  "The customer will need to approve this before it's collected.":
+    "इसे इकट्ठा करने से पहले ग्राहक को इसे स्वीकृत करना होगा।",
+  "Cylinder types to collect": "इकट्ठा करने के लिए सिलेंडर टाइप",
+  "Send Request": "अनुरोध भेजें",
+  "Pickup request sent — waiting on the customer to approve.":
+    "पिकअप अनुरोध भेज दिया गया — ग्राहक की स्वीकृति का इंतज़ार है।",
+  "Cylinder Pickup Requests": "सिलेंडर पिकअप अनुरोध",
+  "{{agent}} wants to pick up": "{{agent}} पिकअप करना चाहते हैं",
+  Decline: "अस्वीकार करें",
+  "Request declined.": "अनुरोध अस्वीकार कर दिया गया।",
+  Approve: "स्वीकृत करें",
+  "Pickup approved.": "पिकअप स्वीकृत हुआ।",
+  "Recent Pickup Requests": "हाल के पिकअप अनुरोध",
+  Waiting: "इंतज़ार में",
+  Approved: "स्वीकृत",
+  Declined: "अस्वीकृत",
 };

@@ -7,7 +7,9 @@ export type PlanDocument = HydratedDocument<Plan>;
 // pattern) so new gated capabilities don't require a schema migration —
 // adding a feature is just adding a key. Backend re-checks these on every
 // gated write; the frontend only uses them to decide what to show.
-@Schema({ timestamps: true })
+// minimize: false — limits/features can legitimately be {} (a bare-bones
+// free plan); see the note on User's schema for why that needs disabling.
+@Schema({ timestamps: true, minimize: false })
 export class Plan {
   @Prop({ required: true, unique: true })
   name: string;
@@ -15,10 +17,10 @@ export class Plan {
   @Prop({ required: true, unique: true })
   slug: string;
 
-  @Prop({ type: Object, default: {} })
+  @Prop({ type: Object, default: () => ({}) })
   limits: Record<string, number>; // e.g. { maxWarehouses: 1, maxDeliveryAgents: 3, maxOrdersPerMonth: 500 }
 
-  @Prop({ type: Object, default: {} })
+  @Prop({ type: Object, default: () => ({}) })
   features: Record<string, boolean>; // e.g. { multiWarehouse: false, udharManagement: true, analyticsExport: false }
 
   @Prop({ default: false })

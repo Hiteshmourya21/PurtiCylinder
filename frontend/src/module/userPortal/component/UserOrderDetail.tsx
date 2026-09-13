@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { toast } from "sonner";
-import { ArrowLeft, MapPin, ShieldCheck } from "lucide-react";
+import { ArrowLeft, KeyRound, MapPin, ShieldCheck } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -149,6 +149,22 @@ export function UserOrderDetail({ orderId }: { orderId: string }) {
         </div>
 
         <div className="space-y-6">
+          {order.deliveryOtp && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <KeyRound className="h-4 w-4" /> {t("Delivery OTP")}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-3xl font-bold tracking-widest">{order.deliveryOtp}</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {t("Read this out to the delivery agent when they arrive to confirm your delivery.")}
+                </p>
+              </CardContent>
+            </Card>
+          )}
+
           {isActiveDelivery && tracking?.agent && (
             <Card>
               <CardHeader>

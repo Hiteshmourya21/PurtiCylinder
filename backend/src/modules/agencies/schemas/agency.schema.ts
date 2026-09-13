@@ -11,7 +11,10 @@ export type AgencyDocument = HydratedDocument<Agency>;
 // without that, @nestjs/mongoose has no sub-schema to cast the nested
 // `Agency.config` object through, and every field default below silently
 // never applies (agency.config comes back `undefined`, not `{}`).
-@Schema({ _id: false })
+// minimize: false — defaultCylinderPrices starts as {} for a fresh agency;
+// Mongoose silently drops empty-object fields on save otherwise (see
+// User's schema note in modules/users/schemas/user.schema.ts).
+@Schema({ _id: false, minimize: false })
 export class AgencyConfig {
   @Prop({ type: [String], default: ['14.2'] })
   cylinderTypes: string[]; // sizes in kg, as strings (used as Map keys everywhere)
@@ -19,7 +22,7 @@ export class AgencyConfig {
   @Prop({ default: 'per-type' })
   pricingMode: 'per-type' | 'flat';
 
-  @Prop({ type: Object, default: {} })
+  @Prop({ type: Object, default: () => ({}) })
   defaultCylinderPrices: Record<string, number>; // fallback price per cylinder type when a customer has no override
 
   @Prop({ default: 0 })
@@ -41,7 +44,9 @@ export class AgencyConfig {
 
 export const AgencyConfigSchema = SchemaFactory.createForClass(AgencyConfig);
 
-@Schema({ timestamps: true })
+// minimize: false — planOverrides/theme both start as {} for a fresh
+// agency; see the note on AgencyConfig above / User's schema.
+@Schema({ timestamps: true, minimize: false })
 export class Agency {
   @Prop({ required: true, unique: true, trim: true })
   name: string;
@@ -56,7 +61,7 @@ export class Agency {
 
   // Per-agency overrides layered on top of the assigned Plan's limits/features
   // when resolving effective configuration (see AgencyService.resolveConfiguration).
-  @Prop({ type: Object, default: {} })
+  @Prop({ type: Object, default: () => ({}) })
   planOverrides: { limits?: Record<string, number>; features?: Record<string, boolean> };
 
   @Prop({ enum: ['active', 'suspended'], default: 'active' })
@@ -69,7 +74,7 @@ export class Agency {
   // — an agency only needs to store the handful of tokens it actually
   // customizes (usually just `primary`). Gated behind the `whiteLabel` plan
   // feature for editing; anyone can still resolve/view the effective theme.
-  @Prop({ type: Object, default: {} })
+  @Prop({ type: Object, default: () => ({}) })
   theme: { light?: Record<string, string>; dark?: Record<string, string> };
 }
 
