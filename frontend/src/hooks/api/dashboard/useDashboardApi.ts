@@ -1,6 +1,6 @@
 import { useApiQuery } from "@/hooks/utilities/useApiQuery";
 import { API_URLS, buildQuery } from "@/config/apiUrls";
-import type { AnalyticsDashboard, PeriodComparison } from "@/types";
+import type { AgencyUsage, AnalyticsDashboard, PeriodComparison } from "@/types";
 
 export function useDashboardApi(range?: { from?: string; to?: string }) {
   const query = buildQuery({ from: range?.from, to: range?.to });
@@ -16,4 +16,8 @@ export function useAnalyticsComparisonApi(range?: { from?: string; to?: string }
     ["admin", "analytics-comparison", range?.from, range?.to],
     `${API_URLS.analytics.comparison()}${query}`,
   );
+}
+
+export function useAgencyUsageApi() {
+  return useApiQuery<AgencyUsage>(["admin", "agency-usage"], API_URLS.analytics.usage());
 }

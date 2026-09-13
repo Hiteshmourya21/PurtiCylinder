@@ -15,6 +15,7 @@ import { ExportCsvButton } from "@/components/ExportCsvButton";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useDebounce } from "@/hooks/utilities/useDebounce";
 import { useUsersListApi } from "@/hooks/api/users/useUsersApi";
+import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { API_URLS, buildQuery } from "@/config/apiUrls";
 import { formatMoney } from "@/utils/format";
 import { CreateTenantUserDialog } from "@/module/users/component/CreateTenantUserDialog";
@@ -38,6 +39,9 @@ export function CustomersTable() {
   );
 
   const { data, isLoading } = useUsersListApi("consumer", filters);
+  const { data: agencyConfig } = useAgencyConfigurationApi();
+  const hasUdhar = agencyConfig?.features.udharManagement ?? true;
+  const hasAnalyticsExport = agencyConfig?.features.analyticsExport ?? false;
   const exportUrl = `${API_URLS.users.export()}${buildQuery({ role: "consumer", search: filters.search, isActive: filters.isActive })}`;
 
   return (
@@ -47,7 +51,7 @@ export function CustomersTable() {
         description={t("Search and manage every customer on your account.")}
         actions={
           <>
-            <ExportCsvButton url={exportUrl} filename="customers.csv" />
+            {hasAnalyticsExport && <ExportCsvButton url={exportUrl} filename="customers.csv" />}
             <CreateTenantUserDialog role="consumer" triggerLabel="Add Customer" dialogTitle="Add a new customer" />
           </>
         }
@@ -96,7 +100,7 @@ export function CustomersTable() {
               <TableRow>
                 <TableHead>{t("Name")}</TableHead>
                 <TableHead>{t("Phone")}</TableHead>
-                <TableHead>{t("Udhar Balance")}</TableHead>
+                {hasUdhar && <TableHead>{t("Udhar Balance")}</TableHead>}
                 <TableHead>{t("Status")}</TableHead>
                 <TableHead className="text-right">{t("Actions")}</TableHead>
               </TableRow>
@@ -106,13 +110,15 @@ export function CustomersTable() {
                 <TableRow key={customer._id}>
                   <TableCell className="font-medium">{customer.name}</TableCell>
                   <TableCell>{customer.phone ?? "—"}</TableCell>
-                  <TableCell>
-                    {customer.udharBalanceCache ? (
-                      <span className="text-destructive">{formatMoney(customer.udharBalanceCache)}</span>
-                    ) : (
-                      formatMoney(0)
-                    )}
-                  </TableCell>
+                  {hasUdhar && (
+                    <TableCell>
+                      {customer.udharBalanceCache ? (
+                        <span className="text-destructive">{formatMoney(customer.udharBalanceCache)}</span>
+                      ) : (
+                        formatMoney(0)
+                      )}
+                    </TableCell>
+                  )}
                   <TableCell>
                     <Badge variant={customer.isActive ? "default" : "secondary"}>
                       {customer.isActive ? t("Active") : t("Inactive")}

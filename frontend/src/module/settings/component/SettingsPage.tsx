@@ -2,11 +2,14 @@
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
+import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { AgencyConfigForm } from "./AgencyConfigForm";
 import { BrandingSettings } from "./BrandingSettings";
 
 export function SettingsPage() {
   const { t } = useTranslation();
+  const { data: agencyConfig } = useAgencyConfigurationApi();
+  const hasWhiteLabel = agencyConfig?.features.whiteLabel ?? false;
 
   return (
     <div className="space-y-4">
@@ -14,14 +17,16 @@ export function SettingsPage() {
       <Tabs defaultValue="general">
         <TabsList>
           <TabsTrigger value="general">{t("General")}</TabsTrigger>
-          <TabsTrigger value="branding">{t("Branding")}</TabsTrigger>
+          {hasWhiteLabel && <TabsTrigger value="branding">{t("Branding")}</TabsTrigger>}
         </TabsList>
         <TabsContent value="general" className="pt-4">
           <AgencyConfigForm />
         </TabsContent>
-        <TabsContent value="branding" className="pt-4">
-          <BrandingSettings />
-        </TabsContent>
+        {hasWhiteLabel && (
+          <TabsContent value="branding" className="pt-4">
+            <BrandingSettings />
+          </TabsContent>
+        )}
       </Tabs>
     </div>
   );

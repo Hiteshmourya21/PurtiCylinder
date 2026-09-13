@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Receipt } from "lucide-react";
+import { Lock, Receipt } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -14,6 +14,7 @@ import { DataTablePagination } from "@/components/DataTablePagination";
 import { ExportCsvButton } from "@/components/ExportCsvButton";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useTransactionsListApi } from "@/hooks/api/ledger/useLedgerApi";
+import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { API_URLS, buildQuery } from "@/config/apiUrls";
 import { formatDateTime, formatMoney, refName } from "@/utils/format";
 import type { LedgerEntryType } from "@/types";
@@ -51,14 +52,29 @@ export function TransactionsTable() {
   );
 
   const { data, isLoading } = useTransactionsListApi(filters);
+  const { data: agencyConfig } = useAgencyConfigurationApi();
+  const hasUdhar = agencyConfig?.features.udharManagement ?? true;
+  const hasAnalyticsExport = agencyConfig?.features.analyticsExport ?? false;
   const exportUrl = `${API_URLS.ledger.transactionsExport()}${buildQuery({ type: filters.type, from: filters.from, to: filters.to })}`;
+
+  // Defense in depth for direct navigation (bookmark, back button) — the
+  // nav item itself is already hidden when this feature is off.
+  if (agencyConfig && !hasUdhar) {
+    return (
+      <EmptyState
+        icon={Lock}
+        title={t("Udhar Management isn't included in your current plan")}
+        description={t("Ask your platform administrator to enable it to see transactions here.")}
+      />
+    );
+  }
 
   return (
     <div className="space-y-4">
       <PageHeader
         title={t("Transactions")}
         description={t("Every udhar issuance, repayment, and credit charge across your agency.")}
-        actions={<ExportCsvButton url={exportUrl} filename="transactions.csv" />}
+        actions={hasAnalyticsExport && <ExportCsvButton url={exportUrl} filename="transactions.csv" />}
       />
 
       <div className="flex flex-wrap items-center gap-2">

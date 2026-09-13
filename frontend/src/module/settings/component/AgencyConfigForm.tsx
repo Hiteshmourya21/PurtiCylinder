@@ -42,6 +42,8 @@ export function AgencyConfigForm() {
   if (isLoading) return <Skeleton className="h-96 w-full" />;
   if (!data) return null;
 
+  const hasUdhar = data.features.udharManagement ?? true;
+
   const cylinderTypes = cylinderTypesInput
     .split(",")
     .map((t) => t.trim())
@@ -83,16 +85,18 @@ export function AgencyConfigForm() {
           />
         </div>
 
-        <div className="max-w-xs space-y-1.5">
-          <Label htmlFor="default-udhar">{t("Default udhar limit for new customers")}</Label>
-          <Input
-            id="default-udhar"
-            type="number"
-            min={0}
-            value={defaultUdharLimit}
-            onChange={(e) => setDefaultUdharLimit(Number(e.target.value) || 0)}
-          />
-        </div>
+        {hasUdhar && (
+          <div className="max-w-xs space-y-1.5">
+            <Label htmlFor="default-udhar">{t("Default udhar limit for new customers")}</Label>
+            <Input
+              id="default-udhar"
+              type="number"
+              min={0}
+              value={defaultUdharLimit}
+              onChange={(e) => setDefaultUdharLimit(Number(e.target.value) || 0)}
+            />
+          </div>
+        )}
 
         <Button onClick={handleSave} disabled={updateConfig.isPending}>
           {t("Save changes")}

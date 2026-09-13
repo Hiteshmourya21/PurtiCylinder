@@ -18,6 +18,7 @@ import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useDebounce } from "@/hooks/utilities/useDebounce";
 import { useOrdersListApi, useCancelOrderApi } from "@/hooks/api/orders/useOrdersApi";
 import { useUsersListApi } from "@/hooks/api/users/useUsersApi";
+import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { API_URLS, buildQuery } from "@/config/apiUrls";
 import { formatCylinderMap, formatDate, formatMoney, refName } from "@/utils/format";
 import type { OrderStatus, PaymentStatus } from "@/types";
@@ -54,6 +55,8 @@ export function OrdersTable({ initialStatus }: { initialStatus?: string } = {}) 
   const { data: orders, isLoading } = useOrdersListApi(filters);
   const { data: agents } = useUsersListApi("delivery_agent", { limit: 200 });
   const cancelOrder = useCancelOrderApi();
+  const { data: agencyConfig } = useAgencyConfigurationApi();
+  const hasAnalyticsExport = agencyConfig?.features.analyticsExport ?? false;
 
   const exportUrl = `${API_URLS.orders.export()}${buildQuery({
     status: filters.status,
@@ -70,7 +73,7 @@ export function OrdersTable({ initialStatus }: { initialStatus?: string } = {}) 
         description={t("View, filter, and manage every order placed by your customers.")}
         actions={
           <>
-            <ExportCsvButton url={exportUrl} filename="orders.csv" />
+            {hasAnalyticsExport && <ExportCsvButton url={exportUrl} filename="orders.csv" />}
             <PlaceOrderDialog />
           </>
         }

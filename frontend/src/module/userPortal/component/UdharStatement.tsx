@@ -1,12 +1,15 @@
 "use client";
 
+import { Lock } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/PageHeader";
+import { EmptyState } from "@/components/EmptyState";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useUserSelfApi } from "@/hooks/api/users/useUserSelfApi";
 import { useUserLedgerStatementApi } from "@/hooks/api/ledger/useUserLedgerApi";
+import { useUserAgencyConfigurationApi } from "@/hooks/api/agency/useUserAgencyConfigurationApi";
 import { formatDate, formatMoney } from "@/utils/format";
 
 const ENTRY_TYPE_LABEL: Record<string, string> = {
@@ -20,12 +23,20 @@ export function UdharStatement() {
   const { t } = useTranslation();
   const { data: self } = useUserSelfApi();
   const { data, isLoading } = useUserLedgerStatementApi(self?._id);
+  const { data: agencyConfig } = useUserAgencyConfigurationApi();
+  const hasUdhar = agencyConfig?.features.udharManagement ?? true;
 
   return (
     <div className="space-y-6">
       <PageHeader title={t("Udhar & Payments")} description={t("Your credit balance and payment history.")} />
 
-      {isLoading || !data ? (
+      {agencyConfig && !hasUdhar ? (
+        <EmptyState
+          icon={Lock}
+          title={t("Udhar isn't available for your account")}
+          description={t("Your agency hasn't enabled udhar management.")}
+        />
+      ) : isLoading || !data ? (
         <Skeleton className="h-64 w-full" />
       ) : (
         <Card>

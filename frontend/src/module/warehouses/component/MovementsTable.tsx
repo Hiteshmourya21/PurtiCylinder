@@ -13,6 +13,7 @@ import { DataTablePagination } from "@/components/DataTablePagination";
 import { ExportCsvButton } from "@/components/ExportCsvButton";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useMovementsListApi, useWarehousesListApi } from "@/hooks/api/warehouses/useWarehousesApi";
+import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { API_URLS, buildQuery } from "@/config/apiUrls";
 import { formatDateTime, refName } from "@/utils/format";
 import type { InventoryMovementType } from "@/types";
@@ -61,6 +62,8 @@ export function MovementsTable() {
 
   const { data, isLoading } = useMovementsListApi(filters);
   const { data: warehouses } = useWarehousesListApi();
+  const { data: agencyConfig } = useAgencyConfigurationApi();
+  const hasAnalyticsExport = agencyConfig?.features.analyticsExport ?? false;
   const exportUrl = `${API_URLS.warehouses.movementsExport()}${buildQuery({
     type: filters.type,
     warehouseId: filters.warehouseId,
@@ -73,7 +76,7 @@ export function MovementsTable() {
       <PageHeader
         title={t("Inventory Movements")}
         description={t("A complete audit trail of every stock change across your warehouses.")}
-        actions={<ExportCsvButton url={exportUrl} filename="inventory-movements.csv" />}
+        actions={hasAnalyticsExport && <ExportCsvButton url={exportUrl} filename="inventory-movements.csv" />}
       />
 
       <div className="flex flex-wrap items-center gap-2">

@@ -11,6 +11,7 @@ import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useDeliveryLoginApi } from "@/hooks/api/auth/useDeliveryLoginApi";
 import { deliveryTokenStorage } from "@/utils/api/tokenStorage";
 import { loginSchema, type LoginFormValues } from "../util/loginSchema";
+import { PortalSwitchLinks } from "./PortalSwitchLinks";
 
 export function DeliveryLoginForm() {
   const { t } = useTranslation();
@@ -59,6 +60,7 @@ export function DeliveryLoginForm() {
             {t("Log in")}
           </Button>
         </form>
+        <PortalSwitchLinks current="delivery" />
       </CardContent>
     </Card>
   );
