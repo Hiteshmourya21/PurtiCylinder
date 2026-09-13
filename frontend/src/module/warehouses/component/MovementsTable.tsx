@@ -1,0 +1,184 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { History } from "lucide-react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { PageHeader } from "@/components/PageHeader";
+import { EmptyState } from "@/components/EmptyState";
+import { DateRangeFilter, type DateRange } from "@/components/DateRangeFilter";
+import { DataTablePagination } from "@/components/DataTablePagination";
+import { ExportCsvButton } from "@/components/ExportCsvButton";
+import { useTranslation } from "@/hooks/utilities/useTranslation";
+import { useMovementsListApi, useWarehousesListApi } from "@/hooks/api/warehouses/useWarehousesApi";
+import { API_URLS, buildQuery } from "@/config/apiUrls";
+import { formatDateTime, refName } from "@/utils/format";
+import type { InventoryMovementType } from "@/types";
+
+const MOVEMENT_LABELS: Record<InventoryMovementType, string> = {
+  filled_in: "Received filled from factory",
+  empty_out: "Sent empties to factory",
+  transfer_in: "Transfer in",
+  transfer_out: "Transfer out",
+  order_dispatch: "Dispatched for order",
+  order_return: "Returned from cancelled order",
+  manual_adjustment: "Manual adjustment",
+};
+
+function signed(map?: Record<string, number> | null): string {
+  if (!map) return "—";
+
+  const entries = Object.entries(map).filter(([, v]) => v !== 0);
+  if (entries.length === 0) return "—";
+
+  return entries
+    .map(([type, qty]) => `${qty > 0 ? "+" : ""}${qty} × ${type}kg`)
+    .join(", ");
+}
+
+
+export function MovementsTable() {
+  const { t } = useTranslation();
+  const [type, setType] = useState<string>("all");
+  const [warehouseId, setWarehouseId] = useState<string>("all");
+  const [dateRange, setDateRange] = useState<DateRange | null>(null);
+  const [page, setPage] = useState(1);
+  const limit = 25;
+
+  const filters = useMemo(
+    () => ({
+      type: type === "all" ? undefined : type,
+      warehouseId: warehouseId === "all" ? undefined : warehouseId,
+      from: dateRange?.from,
+      to: dateRange?.to,
+      page,
+      limit,
+    }),
+    [type, warehouseId, dateRange, page],
+  );
+
+  const { data, isLoading } = useMovementsListApi(filters);
+  const { data: warehouses } = useWarehousesListApi();
+  const exportUrl = `${API_URLS.warehouses.movementsExport()}${buildQuery({
+    type: filters.type,
+    warehouseId: filters.warehouseId,
+    from: filters.from,
+    to: filters.to,
+  })}`;
+
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        title={t("Inventory Movements")}
+        description={t("A complete audit trail of every stock change across your warehouses.")}
+        actions={<ExportCsvButton url={exportUrl} filename="inventory-movements.csv" />}
+      />
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Select
+          value={type}
+          onValueChange={(v) => {
+            setType(v);
+            setPage(1);
+          }}
+        >
+          <SelectTrigger className="w-56">
+            <SelectValue placeholder={t("Movement type")} />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{t("All movement types")}</SelectItem>
+            {Object.entries(MOVEMENT_LABELS).map(([value, label]) => (
+              <SelectItem key={value} value={value}>
+                {t(label)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select
+          value={warehouseId}
+          onValueChange={(v) => {
+            setWarehouseId(v);
+            setPage(1);
+          }}
+        >
+          <SelectTrigger className="w-56">
+            <SelectValue placeholder={t("Warehouse")} />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{t("All warehouses")}</SelectItem>
+            {warehouses?.map((w) => (
+              <SelectItem key={w._id} value={w._id}>
+                {w.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <DateRangeFilter
+          onChange={(range) => {
+            setDateRange(range);
+            setPage(1);
+          }}
+        />
+      </div>
+
+      {isLoading ? (
+        <Skeleton className="h-64 w-full" />
+      ) : data?.data.length === 0 ? (
+        <EmptyState
+          icon={History}
+          title={t("No movements found")}
+          description={t("Try a different filter, or come back after some inventory activity.")}
+        />
+      ) : (
+        <div className="rounded-md border">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t("Date")}</TableHead>
+                <TableHead>{t("Type")}</TableHead>
+                <TableHead>{t("Warehouse")}</TableHead>
+                <TableHead>{t("Filled change")}</TableHead>
+                <TableHead>{t("Empty change")}</TableHead>
+                <TableHead>{t("Related")}</TableHead>
+                <TableHead>{t("Recorded by")}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {data?.data.map((movement) => (
+                <TableRow key={movement._id}>
+                  <TableCell className="text-sm text-muted-foreground">
+                    {formatDateTime(movement.orderedAt)}
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant="outline">{t(MOVEMENT_LABELS[movement.type] ?? movement.type)}</Badge>
+                  </TableCell>
+                  <TableCell>{refName(movement.warehouse)}</TableCell>
+                  <TableCell className="text-sm">{signed(movement.filledChange)}</TableCell>
+                  <TableCell className="text-sm">{signed(movement.emptyChange)}</TableCell>
+                  <TableCell className="text-sm text-muted-foreground">
+                    {movement.relatedWarehouse
+                      ? refName(movement.relatedWarehouse)
+                      : movement.relatedAgent
+                        ? refName(movement.relatedAgent)
+                        : movement.note
+                          ? movement.note
+                          : "—"}
+                  </TableCell>
+                  <TableCell className="text-sm text-muted-foreground">{refName(movement.recordedBy)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          <DataTablePagination
+            page={data?.page ?? 1}
+            limit={data?.limit ?? limit}
+            total={data?.total ?? 0}
+            onPageChange={setPage}
+          />
+        </div>
+      )}
+    </div>
+  );
+}

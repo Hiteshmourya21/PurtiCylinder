@@ -1,0 +1,358 @@
+export type Role = "platform_admin" | "admin" | "delivery_agent" | "consumer";
+
+export type Locale = "en" | "hi";
+
+export interface GeoPoint {
+  lat: number;
+  lng: number;
+}
+
+export interface AgentLocation extends GeoPoint {
+  updatedAt: string;
+}
+
+// Many list/detail endpoints populate a ref field with a name/phone snippet;
+// create responses return the bare id string. Components should read via
+// the `refName`/`refId` helpers in utils/format.ts rather than assuming one shape.
+export type PopulatedRef<T> = string | (T & { _id: string });
+
+export interface User {
+  _id: string;
+  name: string;
+  email: string;
+  role: Role;
+  agency: string | null;
+  phone?: string;
+  address?: string;
+  cylinderPrices?: Record<string, number>;
+  udharLimit?: number | null;
+  udharBalanceCache?: number;
+  filledInventory?: Record<string, number>;
+  emptyInventory?: Record<string, number>;
+  locale: Locale;
+  isActive: boolean;
+  createdAt?: string;
+  location?: GeoPoint | null;
+  currentLocation?: AgentLocation | null;
+  isAvailable?: boolean;
+}
+
+// The shape every backend error response takes (see backend's AllExceptionsFilter).
+export interface ApiErrorBody {
+  success: false;
+  code: string;
+  message: string;
+  errors?: unknown[];
+}
+
+export interface PaginatedResult<T> {
+  data: T[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export interface AgencyConfiguration {
+  agency: { id: string; name: string; subscriptionStatus: "active" | "suspended" };
+  businessConfig: {
+    cylinderTypes: string[];
+    pricingMode: "per-type" | "flat";
+    defaultCylinderPrices: Record<string, number>;
+    defaultUdharLimit: number;
+    currency: string;
+    defaultLocale: Locale;
+    lowStockThreshold: number;
+  };
+  plan: { name: string; slug: string } | null;
+  limits: Record<string, number>;
+  features: Record<string, boolean>;
+}
+
+export type BillingPeriod = "monthly" | "quarterly" | "annual";
+
+// Billing metadata only — price/billingPeriod are stored data, no payment
+// gateway wired up.
+export interface Plan {
+  _id: string;
+  name: string;
+  slug: string;
+  limits: Record<string, number>;
+  features: Record<string, boolean>;
+  isDefault: boolean;
+  isActive: boolean;
+  billingPeriod: BillingPeriod;
+  price: number;
+  createdAt: string;
+}
+
+export interface AddOn {
+  _id: string;
+  name: string;
+  slug: string;
+  description: string;
+  feature: string;
+  price: number;
+  billingPeriod: BillingPeriod;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface AgencyActiveAddOn {
+  addOn: PopulatedRef<AddOn>;
+  assignedAt: string;
+}
+
+// One row of GET /platform/agencies.
+export interface AgencyListItem {
+  _id: string;
+  name: string;
+  owner: PopulatedRef<{ name: string; email: string }>;
+  plan: PopulatedRef<{ name: string; slug: string }> | null;
+  subscriptionStatus: "active" | "suspended";
+  isArchived: boolean;
+  createdAt: string;
+}
+
+// GET /platform/agencies/:id — the utility portal's agency detail page.
+export interface AgencyPlatformDetail {
+  agency: {
+    id: string;
+    name: string;
+    subscriptionStatus: "active" | "suspended";
+    isArchived: boolean;
+    createdAt: string;
+  };
+  owner: { _id: string; name: string; email: string };
+  plan: { id: string; name: string; slug: string } | null;
+  businessConfig: AgencyConfiguration["businessConfig"];
+  activeAddOns: AgencyActiveAddOn[];
+  limits: Record<string, number>;
+  features: Record<string, boolean>;
+}
+
+export interface Warehouse {
+  _id: string;
+  agency: string;
+  name: string;
+  address?: string;
+  isDefault: boolean;
+  isActive: boolean;
+  filledStock: Record<string, number>;
+  emptyStock: Record<string, number>;
+}
+
+export type InventoryMovementType =
+  | "filled_in"
+  | "empty_out"
+  | "transfer_in"
+  | "transfer_out"
+  | "order_dispatch"
+  | "order_return"
+  | "manual_adjustment";
+
+export interface InventoryMovement {
+  _id: string;
+  agency: string;
+  warehouse: PopulatedRef<{ name: string }>;
+  relatedWarehouse: PopulatedRef<{ name: string }> | null;
+  relatedOrder: string | null;
+  relatedAgent: PopulatedRef<{ name: string }> | null;
+  type: InventoryMovementType;
+  filledChange: Record<string, number>;
+  emptyChange: Record<string, number>;
+  recordedBy: PopulatedRef<{ name: string }>;
+  note?: string;
+  orderedAt: string;
+}
+
+export type OrderStatus =
+  | "pending"
+  | "assigned"
+  | "pickedup"
+  | "in-transit"
+  | "partial-delivery"
+  | "delivered"
+  | "completed"
+  | "cancelled";
+
+export type PaymentStatus = "unpaid" | "partial-paid" | "paid";
+export type PaymentMethod = "cash" | "upi" | "card" | "credit";
+
+export interface PaymentHistoryEntry {
+  amount: number;
+  method: PaymentMethod;
+  receiptNumber?: string;
+  collectedAt: string;
+}
+
+export interface Order {
+  _id: string;
+  agency: string;
+  consumer: PopulatedRef<{ name: string; phone?: string; address?: string; location?: GeoPoint | null }>;
+  deliveryAgent: PopulatedRef<{ name: string; phone?: string; currentLocation?: AgentLocation | null }> | null;
+  sourceWarehouse: PopulatedRef<{ name: string; address?: string }>;
+  quantity: Record<string, number>;
+  originQuantity: Record<string, number>;
+  totalAmount: number;
+  amountCollected: number;
+  amountRemaining: number;
+  paymentHistory: PaymentHistoryEntry[];
+  status: OrderStatus;
+  paymentStatus: PaymentStatus;
+  isDone: boolean;
+  // Excess payment collected against this order (beyond what it owed) —
+  // held here instead of reducing the customer's udhar balance until admin
+  // verifies the order.
+  pendingRepaymentAmount: number;
+  customerVerifiedAt: string | null;
+  adminVerifiedAt: string | null;
+  // Read aloud by the customer to the delivery agent before a
+  // delivery/partial-delivery can be recorded. Never present on an order
+  // fetched by a delivery agent — the backend strips it from every
+  // agent-facing response.
+  deliveryOtp: string | null;
+  createdAt: string;
+}
+
+export type PickupRequestStatus = "pending" | "approved" | "rejected";
+
+export interface PickupRequest {
+  _id: string;
+  agency: string;
+  agent: PopulatedRef<{ name: string; phone?: string }>;
+  customer: PopulatedRef<{ name: string; phone?: string; address?: string }>;
+  cylinderTypes: string[];
+  snapshotQuantities: Record<string, number>;
+  collectedQuantities: Record<string, number>;
+  status: PickupRequestStatus;
+  respondedAt: string | null;
+  createdAt: string;
+}
+
+export interface NearbyOrder {
+  order: Order;
+  distanceKm: number | null;
+}
+
+export interface OrderTracking {
+  status: OrderStatus;
+  isActive: boolean;
+  agent: { name: string; phone?: string; location: AgentLocation | null } | null;
+  destination: GeoPoint | null;
+}
+
+export type OrderEventType =
+  | "created"
+  | "assigned"
+  | "picked_up"
+  | "in_transit"
+  | "delivered"
+  | "partial_delivery"
+  | "cancelled"
+  | "payment_recorded"
+  | "customer_verified"
+  | "admin_verified";
+
+export interface OrderEvent {
+  _id: string;
+  agency: string;
+  order: string;
+  type: OrderEventType;
+  actor: PopulatedRef<{ name: string; role: Role }> | null;
+  note?: string;
+  metadata: Record<string, unknown>;
+  createdAt: string;
+}
+
+export type LedgerEntryType = "udhar_given" | "payment_received" | "order_credit_charge" | "adjustment";
+
+export interface LedgerEntry {
+  _id: string;
+  agency: string;
+  customer: PopulatedRef<{ name: string; phone?: string }>;
+  type: LedgerEntryType;
+  amount: number;
+  relatedOrder: string | null;
+  note?: string;
+  createdBy: PopulatedRef<{ name: string }>;
+  balanceAfter: number;
+  createdAt: string;
+}
+
+export interface LedgerStatement {
+  currentBalance: number;
+  udharLimit: number | null;
+  entries: LedgerEntry[];
+}
+
+export type NotificationType =
+  | "order_placed"
+  | "order_assigned"
+  | "delivery_started"
+  | "delivery_completed"
+  | "delivery_delayed"
+  | "delivery_verified"
+  | "order_completed"
+  | "payment_received"
+  | "udhar_given"
+  | "udhar_overdue"
+  | "credit_limit_exceeded"
+  | "low_stock"
+  | "pickup_requested"
+  | "pickup_approved"
+  | "pickup_rejected"
+  | "general";
+
+export interface AppNotification {
+  _id: string;
+  agency: string;
+  recipient: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  relatedOrder: string | null;
+  relatedCustomer: string | null;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export interface AnalyticsDashboard {
+  range: { from: string; to: string };
+  kpis: {
+    totalOrders: number;
+    pendingOrders: number;
+    activeDeliveries: number;
+    completedDeliveries: number;
+    pendingVerification: number;
+    revenue: number;
+    udharOutstanding: number;
+    cylindersInStock: number;
+  };
+  ordersByStatus: Record<string, number>;
+  revenue: { totalCollected: number; totalOrdered: number };
+  counts: { consumers: number; deliveryAgents: number; warehouses: number };
+  warehouses: Warehouse[];
+  udhar: { totalOutstanding: number; customersWithBalance: number };
+  lowStock: { cylinderType: string; filledStock: number; threshold: number }[];
+  ordersOverTime: { date: string; orders: number; revenue: number }[];
+  cylinderDemand: { cylinderType: string; quantity: number }[];
+  paymentVsUdhar: Record<string, number>;
+  topCustomers: { customerId: string; name: string; phone?: string; orderCount: number; totalSpent: number }[];
+  agentPerformance: { agentId: string; name: string; deliveredCount: number; totalCollected: number }[];
+}
+
+export interface PeriodSummary {
+  orders: number;
+  revenue: number;
+  newCustomers: number;
+  cylindersOrdered: number;
+}
+
+export interface PeriodComparison {
+  currentRange: { from: string; to: string };
+  previousRange: { from: string; to: string };
+  current: PeriodSummary;
+  previous: PeriodSummary;
+  // null = no baseline in the previous period to compare against ("new").
+  changePct: Record<keyof PeriodSummary, number | null>;
+}

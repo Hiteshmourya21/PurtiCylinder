@@ -1,0 +1,141 @@
+import { useApiQuery } from "@/hooks/utilities/useApiQuery";
+import { useApiMutation } from "@/hooks/utilities/useApiMutation";
+import { API_URLS, buildQuery } from "@/config/apiUrls";
+import type { Order, OrderEvent, OrderTracking, PaginatedResult } from "@/types";
+
+export interface OrderFilters {
+  status?: string;
+  paymentStatus?: string;
+  deliveryAgent?: string;
+  consumer?: string;
+  from?: string;
+  to?: string;
+  search?: string;
+  page?: number;
+  limit?: number;
+}
+
+export function useOrdersListApi(filters: OrderFilters = {}) {
+  const query = buildQuery({ ...filters });
+  return useApiQuery<PaginatedResult<Order>>(
+    ["orders", "list", JSON.stringify(filters)],
+    `${API_URLS.orders.list()}${query}`,
+  );
+}
+
+export function useOrderDetailApi(id: string | undefined) {
+  return useApiQuery<Order>(["orders", "detail", id], API_URLS.orders.detail(id ?? ""), { enabled: !!id });
+}
+
+export function useOrderActivityApi(id: string | undefined) {
+  return useApiQuery<OrderEvent[]>(["orders", "activity", id], API_URLS.orders.activity(id ?? ""), {
+    enabled: !!id,
+  });
+}
+
+export function useOrderTrackingApi(id: string | undefined, options?: { refetchInterval?: number }) {
+  return useApiQuery<OrderTracking>(["orders", "tracking", id], API_URLS.orders.tracking(id ?? ""), {
+    enabled: !!id,
+    refetchInterval: options?.refetchInterval,
+  });
+}
+
+export function usePlaceOrderApi() {
+  return useApiMutation<Order, { consumerId: string; quantity: Record<string, number>; warehouseId?: string }>({
+    method: "POST",
+    url: API_URLS.orders.place(),
+    invalidateKeys: [["orders"], ["admin", "dashboard"]],
+  });
+}
+
+export function useAssignDeliveryAgentApi() {
+  return useApiMutation<Order, { orderId: string; deliveryAgentId: string }>({
+    method: "PATCH",
+    url: (variables) => API_URLS.orders.assign(variables.orderId),
+    invalidateKeys: [["orders"]],
+  });
+}
+
+export function useCancelOrderApi() {
+  return useApiMutation<Order, { orderId: string }>({
+    method: "PATCH",
+    url: (variables) => API_URLS.orders.cancel(variables.orderId),
+    invalidateKeys: [["orders"]],
+  });
+}
+
+export function usePickupOrderApi() {
+  return useApiMutation<Order, { orderId: string }>({
+    method: "PATCH",
+    url: (variables) => API_URLS.orders.pickup(variables.orderId),
+    invalidateKeys: [["orders"]],
+  });
+}
+
+export function useInTransitOrderApi() {
+  return useApiMutation<Order, { orderId: string }>({
+    method: "PATCH",
+    url: (variables) => API_URLS.orders.inTransit(variables.orderId),
+    invalidateKeys: [["orders"]],
+  });
+}
+
+interface DeliverPayload {
+  orderId: string;
+  deliveredQuantity: Record<string, number>;
+  collectedEmpties?: Record<string, number>;
+  payment?: { amount: number; method: string; receiptNumber?: string };
+  otp?: string;
+}
+
+export function useDeliverOrderApi() {
+  return useApiMutation<Order, DeliverPayload>({
+    method: "PATCH",
+    url: (variables) => API_URLS.orders.deliver(variables.orderId),
+    body: ({ orderId: _orderId, ...rest }) => rest,
+    invalidateKeys: [["orders"], ["admin", "dashboard"]],
+  });
+}
+
+export function useVerifyAdminOrderApi() {
+  return useApiMutation<Order, { orderId: string }>({
+    method: "PATCH",
+    url: (variables) => API_URLS.orders.verifyAdmin(variables.orderId),
+    invalidateKeys: [["orders"], ["admin", "dashboard"]],
+  });
+}
+
+export function useAgentActivityApi(
+  agentId: string | undefined,
+  filters: { from?: string; to?: string; page?: number; limit?: number } = {},
+) {
+  const query = buildQuery({ ...filters });
+  return useApiQuery<PaginatedResult<OrderEvent & { order: { _id: string; status: string; totalAmount: number } }>>(
+    ["admin", "agent-activity", agentId, JSON.stringify(filters)],
+    `${API_URLS.orders.agentActivity(agentId ?? "")}${query}`,
+    { enabled: !!agentId },
+  );
+}
+
+export function useAgentCashInHandApi(agentId: string | undefined) {
+  return useApiQuery<{ cashInHand: number }>(
+    ["admin", "agent-cash-in-hand", agentId],
+    API_URLS.orders.agentCashInHand(agentId ?? ""),
+    { enabled: !!agentId },
+  );
+}
+
+export interface AgentCylinderStats {
+  deliveredByType: Record<string, number>;
+  collectedByType: Record<string, number>;
+  overTime: { date: string; delivered: number; collected: number }[];
+}
+
+export function useAgentCylinderStatsApi(agentId: string | undefined, filters: { from?: string; to?: string } = {}) {
+  const query = buildQuery({ ...filters });
+  return useApiQuery<AgentCylinderStats>(
+    ["admin", "agent-cylinder-stats", agentId, JSON.stringify(filters)],
+    `${API_URLS.orders.agentCylinderStats(agentId ?? "")}${query}`,
+    { enabled: !!agentId },
+  );
+}

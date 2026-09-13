@@ -1,0 +1,195 @@
+import { Body, Controller, Get, Param, Patch, Post, Query, Res } from '@nestjs/common';
+import type { Response } from 'express';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Role } from '../../common/enums/role.enum';
+import { AuthenticatedUser } from '../../common/interfaces/authenticated-user.interface';
+import { ConflictAppException } from '../../common/exceptions/app.exception';
+import { toCsv } from '../../common/utils/csv.util';
+import { OrdersService } from './orders.service';
+import { PlaceOrderDto } from './dto/place-order.dto';
+import { DeliverOrderDto } from './dto/deliver-order.dto';
+
+@ApiTags('orders')
+@ApiBearerAuth()
+@Controller('orders')
+export class OrdersController {
+  constructor(private readonly ordersService: OrdersService) {}
+
+  @Get()
+  list(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query('status') status?: string,
+    @Query('paymentStatus') paymentStatus?: string,
+    @Query('deliveryAgent') deliveryAgent?: string,
+    @Query('consumer') consumer?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('search') search?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.ordersService.listForUser(user.agencyId as string, user, {
+      status,
+      paymentStatus,
+      deliveryAgent,
+      consumer,
+      from,
+      to,
+      search,
+      page: page ? Number(page) : undefined,
+      limit: limit ? Number(limit) : undefined,
+    });
+  }
+
+  @Get('export')
+  @Roles(Role.ADMIN)
+  async export(
+    @CurrentUser() user: AuthenticatedUser,
+    @Res() res: Response,
+    @Query('status') status?: string,
+    @Query('paymentStatus') paymentStatus?: string,
+    @Query('deliveryAgent') deliveryAgent?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ) {
+    const { data } = await this.ordersService.listForUser(user.agencyId as string, user, {
+      status,
+      paymentStatus,
+      deliveryAgent,
+      from,
+      to,
+      limit: 5000,
+    });
+    const rows = data.map((o: any) => ({
+      'Order ID': o._id,
+      Date: o.createdAt,
+      Customer: o.consumer?.name ?? '',
+      Phone: o.consumer?.phone ?? '',
+      'Delivery Agent': o.deliveryAgent?.name ?? '',
+      Quantity: JSON.stringify(o.originQuantity ?? {}),
+      'Total Amount': o.totalAmount,
+      'Amount Collected': o.amountCollected,
+      'Amount Remaining': o.amountRemaining,
+      Status: o.status,
+      'Payment Status': o.paymentStatus,
+    }));
+    const csv = toCsv(rows);
+    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Disposition', 'attachment; filename="orders.csv"');
+    res.send(csv);
+  }
+
+  // Registered before ':id' so "agent" is never swallowed as an order id.
+  @Get('agent/:agentId/activity')
+  @Roles(Role.ADMIN)
+  agentActivity(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('agentId') agentId: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.ordersService.getAgentActivity(user.agencyId as string, agentId, {
+      from,
+      to,
+      page: page ? Number(page) : undefined,
+      limit: limit ? Number(limit) : undefined,
+    });
+  }
+
+  @Get('agent/:agentId/cash-in-hand')
+  @Roles(Role.ADMIN)
+  agentCashInHand(@CurrentUser() user: AuthenticatedUser, @Param('agentId') agentId: string) {
+    return this.ordersService.getAgentCashInHand(user.agencyId as string, agentId);
+  }
+
+  @Get('agent/:agentId/cylinder-stats')
+  @Roles(Role.ADMIN)
+  agentCylinderStats(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('agentId') agentId: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ) {
+    return this.ordersService.getAgentCylinderStats(user.agencyId as string, agentId, { from, to });
+  }
+
+  @Get(':id')
+  findOne(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.ordersService.getDetailForUser(id, user.agencyId as string, user);
+  }
+
+  @Get(':id/activity')
+  activity(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.ordersService.getActivity(id, user.agencyId as string, user);
+  }
+
+  @Get(':id/tracking')
+  tracking(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.ordersService.getTracking(id, user.agencyId as string, user);
+  }
+
+  @Post()
+  @Roles(Role.CONSUMER, Role.ADMIN)
+  place(@CurrentUser() user: AuthenticatedUser, @Body() dto: PlaceOrderDto) {
+    // Admins place orders on behalf of a customer (e.g. a phone-in order);
+    // consumers can only ever place their own.
+    const consumerId = user.role === Role.ADMIN ? dto.consumerId : (user.userId as string);
+    if (!consumerId) {
+      throw new ConflictAppException(
+        'CONSUMER_ID_REQUIRED',
+        'consumerId is required when placing an order as admin.',
+      );
+    }
+    return this.ordersService.placeOrder(user.agencyId as string, consumerId, dto);
+  }
+
+  @Patch(':id/assign')
+  @Roles(Role.ADMIN)
+  assign(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body('deliveryAgentId') agentId: string,
+  ) {
+    return this.ordersService.assignDeliveryAgent(user.agencyId as string, id, agentId);
+  }
+
+  @Patch(':id/pickup')
+  @Roles(Role.DELIVERY_AGENT)
+  pickup(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.ordersService.markPickedUp(user.agencyId as string, id, user.userId as string);
+  }
+
+  @Patch(':id/in-transit')
+  @Roles(Role.DELIVERY_AGENT)
+  inTransit(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.ordersService.markInTransit(user.agencyId as string, id, user.userId as string);
+  }
+
+  @Patch(':id/deliver')
+  @Roles(Role.DELIVERY_AGENT)
+  deliver(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: DeliverOrderDto) {
+    return this.ordersService.deliver(user.agencyId as string, id, user.userId as string, dto);
+  }
+
+  @Patch(':id/cancel')
+  @Roles(Role.ADMIN)
+  cancel(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.ordersService.cancel(user.agencyId as string, id, user.userId as string);
+  }
+
+  @Patch(':id/verify-customer')
+  @Roles(Role.CONSUMER)
+  verifyCustomer(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.ordersService.verifyCustomer(user.agencyId as string, id, user.userId as string);
+  }
+
+  @Patch(':id/verify-admin')
+  @Roles(Role.ADMIN)
+  verifyAdmin(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.ordersService.verifyAdmin(user.agencyId as string, id, user.userId as string);
+  }
+}

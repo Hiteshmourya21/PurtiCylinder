@@ -1,0 +1,53 @@
+import { Module } from '@nestjs/common';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { MongooseModule } from '@nestjs/mongoose';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import configuration from './config/configuration';
+import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
+import { RolesGuard } from './common/guards/roles.guard';
+import { HealthController } from './health.controller';
+import { AuthModule } from './modules/auth/auth.module';
+import { AgenciesModule } from './modules/agencies/agencies.module';
+import { PlansModule } from './modules/plans/plans.module';
+import { AddOnsModule } from './modules/add-ons/add-ons.module';
+import { WarehousesModule } from './modules/warehouses/warehouses.module';
+import { UsersModule } from './modules/users/users.module';
+import { OrdersModule } from './modules/orders/orders.module';
+import { LedgerModule } from './modules/ledger/ledger.module';
+import { AnalyticsModule } from './modules/analytics/analytics.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
+import { DeliveryModule } from './modules/delivery/delivery.module';
+import { PickupRequestsModule } from './modules/pickup-requests/pickup-requests.module';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true, load: [configuration] }),
+    MongooseModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({ uri: config.get<string>('mongoUrl') }),
+    }),
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100 }]),
+    AuthModule,
+    AgenciesModule,
+    PlansModule,
+    AddOnsModule,
+    WarehousesModule,
+    UsersModule,
+    OrdersModule,
+    LedgerModule,
+    AnalyticsModule,
+    NotificationsModule,
+    DeliveryModule,
+    PickupRequestsModule,
+  ],
+  controllers: [HealthController],
+  providers: [
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_FILTER, useClass: AllExceptionsFilter },
+  ],
+})
+export class AppModule {}

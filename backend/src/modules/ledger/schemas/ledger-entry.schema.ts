@@ -1,0 +1,42 @@
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { HydratedDocument, SchemaTypes, Types } from 'mongoose';
+import { LedgerEntryType } from '../../../common/enums/ledger.enum';
+
+export type LedgerEntryDocument = HydratedDocument<LedgerEntry>;
+
+// The udhar (debt) ledger. Every credit issuance and repayment is an
+// immutable, audited row here — replacing the old backend's ad hoc, mutable
+// `credit.current` counter with a real, traceable balance history.
+@Schema({ timestamps: { createdAt: true, updatedAt: false } })
+export class LedgerEntry {
+  // type: SchemaTypes.ObjectId, not Types.ObjectId — see User.agency's note.
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'Agency', required: true, index: true })
+  agency: Types.ObjectId;
+
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true, index: true })
+  customer: Types.ObjectId;
+
+  @Prop({ enum: LedgerEntryType, required: true })
+  type: LedgerEntryType;
+
+  // Positive = increases what the customer owes (udhar_given, order_credit_charge).
+  // Negative = decreases it (payment_received). `adjustment` can be either sign.
+  @Prop({ required: true })
+  amount: number;
+
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'Order', default: null })
+  relatedOrder: Types.ObjectId | null;
+
+  @Prop()
+  note?: string;
+
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true })
+  createdBy: Types.ObjectId;
+
+  // Running balance immediately after this entry — denormalized so a
+  // statement page never has to replay the whole history to render.
+  @Prop({ required: true })
+  balanceAfter: number;
+}
+
+export const LedgerEntrySchema = SchemaFactory.createForClass(LedgerEntry);

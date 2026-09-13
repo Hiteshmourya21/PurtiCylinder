@@ -1,0 +1,65 @@
+"use client";
+
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useTranslation } from "@/hooks/utilities/useTranslation";
+import { useDeliveryLoginApi } from "@/hooks/api/auth/useDeliveryLoginApi";
+import { deliveryTokenStorage } from "@/utils/api/tokenStorage";
+import { loginSchema, type LoginFormValues } from "../util/loginSchema";
+
+export function DeliveryLoginForm() {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const loginMutation = useDeliveryLoginApi();
+
+  const {
+    register,
+    handleSubmit,
+    setError,
+    formState: { errors },
+  } = useForm<LoginFormValues>({ resolver: zodResolver(loginSchema) });
+
+  const onSubmit = handleSubmit((values) => {
+    loginMutation.mutate(values, {
+      onSuccess: (data) => {
+        if (data.user.role !== "delivery_agent") {
+          setError("email", { message: "This login is for delivery agents only." });
+          return;
+        }
+        deliveryTokenStorage.save(data.accessToken, data.refreshToken);
+        router.push("/delivery/orders");
+      },
+    });
+  });
+
+  return (
+    <Card className="w-full max-w-sm">
+      <CardHeader>
+        <CardTitle>{t("Login")}</CardTitle>
+        <CardDescription>{t("Log in to your delivery account")}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={onSubmit} className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="email">{t("Email address")}</Label>
+            <Input id="email" type="email" autoComplete="email" {...register("email")} />
+            {errors.email && <p className="text-sm text-destructive">{t(errors.email.message ?? "")}</p>}
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="password">{t("Password")}</Label>
+            <Input id="password" type="password" autoComplete="current-password" {...register("password")} />
+            {errors.password && <p className="text-sm text-destructive">{t(errors.password.message ?? "")}</p>}
+          </div>
+          <Button type="submit" className="w-full" disabled={loginMutation.isPending}>
+            {t("Log in")}
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}

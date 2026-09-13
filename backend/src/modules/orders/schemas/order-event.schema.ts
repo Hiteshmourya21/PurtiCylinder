@@ -1,0 +1,51 @@
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { HydratedDocument, SchemaTypes, Types } from 'mongoose';
+
+export type OrderEventDocument = HydratedDocument<OrderEvent>;
+
+// The order's activity timeline — one small, append-only row per lifecycle
+// transition, written by OrdersService/LedgerService at the exact moment
+// something happens (not reconstructed after the fact). This is genuinely
+// new operational data, not a duplicate of anything else, and stays cheap:
+// one short document per event, no per-field history duplication.
+export enum OrderEventType {
+  CREATED = 'created',
+  ASSIGNED = 'assigned',
+  PICKED_UP = 'picked_up',
+  IN_TRANSIT = 'in_transit',
+  DELIVERED = 'delivered',
+  PARTIAL_DELIVERY = 'partial_delivery',
+  CANCELLED = 'cancelled',
+  PAYMENT_RECORDED = 'payment_recorded',
+  CUSTOMER_VERIFIED = 'customer_verified',
+  ADMIN_VERIFIED = 'admin_verified',
+}
+
+// minimize: false — most events (assigned, picked up, cancelled...) never
+// set metadata, leaving it {}; see the note on User's schema.
+@Schema({ timestamps: { createdAt: true, updatedAt: false }, minimize: false })
+export class OrderEvent {
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'Agency', required: true, index: true })
+  agency: Types.ObjectId;
+
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'Order', required: true, index: true })
+  order: Types.ObjectId;
+
+  @Prop({ enum: OrderEventType, required: true })
+  type: OrderEventType;
+
+  // Who did it — null for system-generated events (rare; almost everything
+  // here has a human actor: the consumer, admin, or delivery agent).
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', default: null })
+  actor: Types.ObjectId | null;
+
+  @Prop()
+  note?: string;
+
+  // Small, event-specific extras (e.g. delivered quantities, payment method)
+  // — kept intentionally loose rather than one column per possible field.
+  @Prop({ type: Object, default: () => ({}) })
+  metadata: Record<string, unknown>;
+}
+
+export const OrderEventSchema = SchemaFactory.createForClass(OrderEvent);
