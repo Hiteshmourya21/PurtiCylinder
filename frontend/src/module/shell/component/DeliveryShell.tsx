@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { LogOut, Menu } from "lucide-react";
@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAppSelector, useAppDispatch } from "@/redux/hooks";
 import { clearDeliveryPortalUser } from "@/redux/slices/deliveryPortalUser/deliveryPortalUserSlice";
+import { useDeliveryAgencyConfigurationApi } from "@/hooks/api/agency/useDeliveryAgencyConfigurationApi";
 import { deliveryTokenStorage } from "@/utils/api/tokenStorage";
 import { LanguageToggle } from "./LanguageToggle";
 import { ThemeToggle } from "./ThemeToggle";
@@ -54,6 +55,12 @@ export function DeliveryShell({ children }: { children: ReactNode }) {
   const dispatch = useAppDispatch();
   const user = useAppSelector((state) => state.deliveryPortalUser.user);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const { data: agencyConfig } = useDeliveryAgencyConfigurationApi();
+  const agencyName = agencyConfig?.agency.name;
+
+  useEffect(() => {
+    if (agencyName) document.title = agencyName;
+  }, [agencyName]);
 
   function handleLogout() {
     deliveryTokenStorage.clear();
@@ -64,7 +71,7 @@ export function DeliveryShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen">
       <aside className="hidden w-56 shrink-0 border-r bg-sidebar text-sidebar-foreground md:block">
-        <div className="p-4 text-lg font-semibold">PurtiCylinder</div>
+        <div className="truncate p-4 text-lg font-semibold">{agencyName ?? "PurtiCylinder"}</div>
         <NavLinks />
       </aside>
       <div className="flex flex-1 flex-col">
@@ -77,7 +84,7 @@ export function DeliveryShell({ children }: { children: ReactNode }) {
                 </Button>
               </SheetTrigger>
               <SheetContent side="left" className="w-56 bg-sidebar p-0 text-sidebar-foreground">
-                <SheetTitle className="p-4 text-lg font-semibold">PurtiCylinder</SheetTitle>
+                <SheetTitle className="truncate p-4 text-lg font-semibold">{agencyName ?? "PurtiCylinder"}</SheetTitle>
                 <NavLinks onNavigate={() => setMobileNavOpen(false)} />
               </SheetContent>
             </Sheet>

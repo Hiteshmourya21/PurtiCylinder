@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -18,6 +18,7 @@ import { CylinderQuantityFields } from "@/components/CylinderQuantityFields";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useDeliveryDeliverOrderApi } from "@/hooks/api/orders/useDeliveryOrdersApi";
 import { useDeliverySelfApi } from "@/hooks/api/users/useDeliverySelfApi";
+import { useDeliveryAgencyConfigurationApi } from "@/hooks/api/agency/useDeliveryAgencyConfigurationApi";
 import type { Order, PaymentMethod } from "@/types";
 
 export function CompleteDeliveryDialog({ order }: { order: Order }) {
@@ -35,9 +36,18 @@ export function CompleteDeliveryDialog({ order }: { order: Order }) {
   const [otp, setOtp] = useState("");
   const deliver = useDeliveryDeliverOrderApi();
   const { data: self } = useDeliverySelfApi();
+  const { data: agencyConfig } = useDeliveryAgencyConfigurationApi();
+  const hasUdhar = agencyConfig?.features.udharManagement ?? true;
 
   const cylinderTypes = Object.keys(order.quantity);
   const truckStock = self?.filledInventory ?? {};
+
+  useEffect(() => {
+    if (agencyConfig && !hasUdhar && method === "credit") {
+      setMethod("cash");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [agencyConfig, hasUdhar]);
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -106,7 +116,7 @@ export function CompleteDeliveryDialog({ order }: { order: Order }) {
                     <SelectItem value="cash">{t("Cash")}</SelectItem>
                     <SelectItem value="upi">{t("UPI")}</SelectItem>
                     <SelectItem value="card">{t("Card")}</SelectItem>
-                    <SelectItem value="credit">{t("Credit (Udhar)")}</SelectItem>
+                    {hasUdhar && <SelectItem value="credit">{t("Credit (Udhar)")}</SelectItem>}
                   </SelectContent>
                 </Select>
               </div>

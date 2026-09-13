@@ -92,13 +92,15 @@ export function AlertsCard({
   lowStock,
   udharOutstanding,
   customersWithBalance,
+  showUdhar = true,
 }: {
   lowStock: AnalyticsDashboard["lowStock"];
   udharOutstanding: number;
   customersWithBalance: number;
+  showUdhar?: boolean;
 }) {
   const { t } = useTranslation();
-  const hasAlerts = lowStock.length > 0 || customersWithBalance > 0;
+  const hasAlerts = lowStock.length > 0 || (showUdhar && customersWithBalance > 0);
 
   return (
     <Card>
@@ -119,7 +121,7 @@ export function AlertsCard({
             </Badge>
           </div>
         ))}
-        {customersWithBalance > 0 && (
+        {showUdhar && customersWithBalance > 0 && (
           <div className="flex items-center justify-between text-sm">
             <Link href="/admin/customers" className="hover:underline">
               {t("Customers with outstanding udhar")}

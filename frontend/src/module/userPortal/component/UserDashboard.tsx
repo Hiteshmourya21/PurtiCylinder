@@ -11,6 +11,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useUserSelfApi } from "@/hooks/api/users/useUserSelfApi";
 import { useUserOrdersListApi } from "@/hooks/api/orders/useUserOrdersApi";
+import { useUserAgencyConfigurationApi } from "@/hooks/api/agency/useUserAgencyConfigurationApi";
 import { formatCylinderMap, formatDate, formatMoney, refName, sumCylinderMaps } from "@/utils/format";
 import { OrderStatusBadge } from "@/module/orders/component/StatusBadge";
 import { PickupRequestsCard } from "./PickupRequestsCard";
@@ -21,6 +22,8 @@ export function UserDashboard() {
   const { t } = useTranslation();
   const { data: self } = useUserSelfApi();
   const { data: orders, isLoading } = useUserOrdersListApi({ limit: 10 });
+  const { data: agencyConfig } = useUserAgencyConfigurationApi();
+  const hasUdhar = agencyConfig?.features.udharManagement ?? true;
 
   const allOrders = orders?.data ?? [];
   const activeOrders = allOrders.filter((o) => ACTIVE_STATUSES.includes(o.status));
@@ -44,12 +47,14 @@ export function UserDashboard() {
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <KpiCard label={t("Active Orders")} value={activeOrders.length} icon={Package} />
-        <KpiCard
-          label={t("Udhar Balance")}
-          value={formatMoney(self?.udharBalanceCache ?? 0)}
-          icon={Wallet}
-          tone={self?.udharBalanceCache ? "destructive" : "default"}
-        />
+        {hasUdhar && (
+          <KpiCard
+            label={t("Udhar Balance")}
+            value={formatMoney(self?.udharBalanceCache ?? 0)}
+            icon={Wallet}
+            tone={self?.udharBalanceCache ? "destructive" : "default"}
+          />
+        )}
         <KpiCard label={t("Cylinders at Home")} value={formatCylinderMap(cylindersAtHome)} icon={Flame} />
       </div>
 

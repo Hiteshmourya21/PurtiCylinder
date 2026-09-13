@@ -16,7 +16,7 @@ export const DEFAULT_PLAN_SEED: UpsertPlanDto = {
     udharManagement: true,
     analyticsExport: false,
     whiteLabel: false,
-    smsNotifications: false,
+    pushNotifications: false,
   },
   isDefault: true,
   billingPeriod: 'monthly',

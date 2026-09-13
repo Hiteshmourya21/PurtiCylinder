@@ -90,16 +90,32 @@ export class AgenciesService {
       slug: string;
       limits: Record<string, number>;
       features: Record<string, boolean>;
+      billingPeriod: string;
+      price: number;
     } | null;
-    const resolved = this.resolveFeaturesWithAddOns(
-      plan,
-      agency.planOverrides,
-      agency.activeAddOns as unknown as { addOn: { feature: string; isActive: boolean } | null }[],
-    );
+    const activeAddOns = agency.activeAddOns as unknown as {
+      addOn: { _id: unknown; name: string; slug: string; feature: string; price: number; billingPeriod: string; isActive: boolean } | null;
+      assignedAt: Date;
+    }[];
+    const resolved = this.resolveFeaturesWithAddOns(plan, agency.planOverrides, activeAddOns);
     return {
       agency: { id: agency._id, name: agency.name, subscriptionStatus: agency.subscriptionStatus },
       businessConfig: agency.config,
-      plan: plan ? { name: plan.name, slug: plan.slug } : null,
+      plan: plan
+        ? { name: plan.name, slug: plan.slug, billingPeriod: plan.billingPeriod, price: plan.price }
+        : null,
+      activeAddOns: activeAddOns
+        .filter((entry) => entry.addOn)
+        .map((entry) => ({
+          id: entry.addOn!._id,
+          name: entry.addOn!.name,
+          slug: entry.addOn!.slug,
+          feature: entry.addOn!.feature,
+          price: entry.addOn!.price,
+          billingPeriod: entry.addOn!.billingPeriod,
+          isActive: entry.addOn!.isActive,
+          assignedAt: entry.assignedAt,
+        })),
       ...resolved,
     };
   }

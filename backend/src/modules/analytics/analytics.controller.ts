@@ -22,4 +22,9 @@ export class AnalyticsController {
   comparison(@CurrentUser() user: AuthenticatedUser, @Query('from') from?: string, @Query('to') to?: string) {
     return this.analyticsService.getPeriodComparison(user.agencyId as string, { from, to });
   }
+
+  @Get('usage')
+  usage(@CurrentUser() user: AuthenticatedUser) {
+    return this.analyticsService.getUsage(user.agencyId as string);
+  }
 }

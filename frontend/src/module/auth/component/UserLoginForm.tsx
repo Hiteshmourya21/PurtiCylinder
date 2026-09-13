@@ -11,6 +11,7 @@ import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useUserLoginApi } from "@/hooks/api/auth/useUserLoginApi";
 import { userTokenStorage } from "@/utils/api/tokenStorage";
 import { loginSchema, type LoginFormValues } from "../util/loginSchema";
+import { PortalSwitchLinks } from "./PortalSwitchLinks";
 
 export function UserLoginForm() {
   const { t } = useTranslation();
@@ -59,6 +60,7 @@ export function UserLoginForm() {
             {t("Log in")}
           </Button>
         </form>
+        <PortalSwitchLinks current="user" />
       </CardContent>
     </Card>
   );

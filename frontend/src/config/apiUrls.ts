@@ -64,6 +64,7 @@ export const API_URLS = {
   analytics: {
     dashboard: () => "/analytics/dashboard",
     comparison: () => "/analytics/comparison",
+    usage: () => "/analytics/usage",
   },
   notifications: {
     list: () => "/notifications",

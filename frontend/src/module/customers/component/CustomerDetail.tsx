@@ -12,6 +12,7 @@ import { DisableLoginToggle } from "@/components/DisableLoginToggle";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useUserDetailApi } from "@/hooks/api/users/useUsersApi";
 import { useOrdersListApi } from "@/hooks/api/orders/useOrdersApi";
+import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { formatCylinderMap, formatDate, formatMoney, sumCylinderMaps } from "@/utils/format";
 import { OrderStatusBadge } from "@/module/orders/component/StatusBadge";
 import { LedgerStatementCard } from "./LedgerStatementCard";
@@ -23,6 +24,8 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
   const { t } = useTranslation();
   const { data: customer, isLoading } = useUserDetailApi(customerId);
   const { data: orders } = useOrdersListApi({ consumer: customerId, limit: 100 });
+  const { data: agencyConfig } = useAgencyConfigurationApi();
+  const hasUdhar = agencyConfig?.features.udharManagement ?? true;
 
   if (isLoading) return <Skeleton className="h-96 w-full" />;
   if (!customer) return <p className="text-muted-foreground">{t("Customer not found.")}</p>;
@@ -61,12 +64,14 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <KpiCard label={t("Total Orders")} value={allOrders.length} icon={ClipboardList} />
         <KpiCard label={t("Total Spent")} value={formatMoney(totalSpent)} icon={IndianRupee} tone="success" />
-        <KpiCard
-          label={t("Udhar Balance")}
-          value={formatMoney(customer.udharBalanceCache ?? 0)}
-          icon={Wallet}
-          tone={customer.udharBalanceCache ? "destructive" : "default"}
-        />
+        {hasUdhar && (
+          <KpiCard
+            label={t("Udhar Balance")}
+            value={formatMoney(customer.udharBalanceCache ?? 0)}
+            icon={Wallet}
+            tone={customer.udharBalanceCache ? "destructive" : "default"}
+          />
+        )}
         <KpiCard
           label={t("Last Order")}
           value={lastOrder ? formatDate(lastOrder.createdAt) : t("Never")}
@@ -95,7 +100,7 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
             </CardContent>
           </Card>
 
-          <LedgerStatementCard customerId={customerId} />
+          {hasUdhar && <LedgerStatementCard customerId={customerId} />}
 
           <Card>
             <CardHeader>
@@ -139,7 +144,7 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
             </CardContent>
           </Card>
 
-          <UdharLimitForm customer={customer} />
+          {hasUdhar && <UdharLimitForm customer={customer} />}
           <PriceOverridesForm customer={customer} />
         </TabsContent>
 

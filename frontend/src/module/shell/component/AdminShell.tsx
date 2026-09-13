@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { LogOut, Menu } from "lucide-react";
@@ -10,19 +10,29 @@ import { cn } from "@/lib/utils";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAppSelector, useAppDispatch } from "@/redux/hooks";
 import { clearAdminUser } from "@/redux/slices/adminUser/adminUserSlice";
+import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { adminTokenStorage } from "@/utils/api/tokenStorage";
 import { LanguageToggle } from "./LanguageToggle";
 import { ThemeToggle } from "./ThemeToggle";
 import { NotificationsBell } from "./NotificationsBell";
 import { ADMIN_NAV_ITEMS } from "../constant/navigation";
 
-function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
+function NavLinks({
+  onNavigate,
+  features,
+}: {
+  onNavigate?: () => void;
+  features?: Record<string, boolean>;
+}) {
   const { t } = useTranslation();
   const pathname = usePathname();
+  const items = ADMIN_NAV_ITEMS.filter(
+    (item) => !item.requiresFeature || (features?.[item.requiresFeature] ?? true),
+  );
 
   return (
     <nav className="flex flex-col gap-1 px-2">
-      {ADMIN_NAV_ITEMS.map((item) => {
+      {items.map((item) => {
         const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
         return (
           <Link
@@ -52,6 +62,12 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const dispatch = useAppDispatch();
   const user = useAppSelector((state) => state.adminUser.user);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const { data: agencyConfig } = useAgencyConfigurationApi();
+  const agencyName = agencyConfig?.agency.name;
+
+  useEffect(() => {
+    if (agencyName) document.title = agencyName;
+  }, [agencyName]);
 
   function handleLogout() {
     adminTokenStorage.clear();
@@ -62,8 +78,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen">
       <aside className="hidden w-56 shrink-0 border-r bg-sidebar text-sidebar-foreground md:block">
-        <div className="p-4 text-lg font-semibold">PurtiCylinder</div>
-        <NavLinks />
+        <div className="truncate p-4 text-lg font-semibold">{agencyName ?? "PurtiCylinder"}</div>
+        <NavLinks features={agencyConfig?.features} />
       </aside>
       <div className="flex flex-1 flex-col">
         <header className="flex h-14 items-center justify-between border-b px-4">
@@ -75,8 +91,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 </Button>
               </SheetTrigger>
               <SheetContent side="left" className="w-56 bg-sidebar p-0 text-sidebar-foreground">
-                <SheetTitle className="p-4 text-lg font-semibold">PurtiCylinder</SheetTitle>
-                <NavLinks onNavigate={() => setMobileNavOpen(false)} />
+                <SheetTitle className="truncate p-4 text-lg font-semibold">{agencyName ?? "PurtiCylinder"}</SheetTitle>
+                <NavLinks onNavigate={() => setMobileNavOpen(false)} features={agencyConfig?.features} />
               </SheetContent>
             </Sheet>
             <div className="text-sm text-muted-foreground">

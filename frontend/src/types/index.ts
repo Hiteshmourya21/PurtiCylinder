@@ -63,10 +63,24 @@ export interface AgencyConfiguration {
     defaultLocale: Locale;
     lowStockThreshold: number;
   };
-  plan: { name: string; slug: string } | null;
+  plan: { name: string; slug: string; billingPeriod: BillingPeriod; price: number } | null;
+  activeAddOns: {
+    id: string;
+    name: string;
+    slug: string;
+    feature: string;
+    price: number;
+    billingPeriod: BillingPeriod;
+    isActive: boolean;
+    assignedAt: string;
+  }[];
   limits: Record<string, number>;
   features: Record<string, boolean>;
 }
+
+// GET /analytics/usage — current usage against each enforceable limit key,
+// keyed identically to AgencyConfiguration.limits.
+export type AgencyUsage = Record<string, number>;
 
 export type BillingPeriod = "monthly" | "quarterly" | "annual";
 

@@ -55,7 +55,8 @@ export function OrderDetail({ orderId }: { orderId: string }) {
   if (isLoading) return <Skeleton className="h-96 w-full" />;
   if (!order) return <p className="text-muted-foreground">{t("Order not found.")}</p>;
 
-  const overUdharLimit = ledger?.udharLimit != null && ledger.currentBalance > ledger.udharLimit;
+  const hasUdhar = agencyConfig?.features.udharManagement ?? true;
+  const overUdharLimit = hasUdhar && ledger?.udharLimit != null && ledger.currentBalance > ledger.udharLimit;
 
   return (
     <div className="space-y-6">

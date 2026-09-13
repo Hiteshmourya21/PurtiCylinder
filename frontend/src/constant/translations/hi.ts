@@ -575,7 +575,7 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   "Multi-Warehouse": "मल्टी-वेयरहाउस",
   "Analytics Export": "एनालिटिक्स एक्सपोर्ट",
   "White-Label Branding": "व्हाइट-लेबल ब्रांडिंग",
-  "SMS Notifications": "SMS सूचनाएं",
+  "Push Notifications": "पुश सूचनाएं",
   "Udhar Management": "उधार प्रबंधन",
 
   // Utility portal — add-ons
@@ -590,4 +590,26 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   "Add-on created.": "ऐड-ऑन बन गया।",
   "Add-on updated.": "ऐड-ऑन अपडेट हो गया।",
   "Add-on deactivated.": "ऐड-ऑन निष्क्रिय कर दिया गया।",
+
+  // Cross-portal login links
+  "Looking for a different login?": "किसी और लॉगिन की तलाश है?",
+  "Agency Admin": "एजेंसी एडमिन",
+
+  // Admin "My Plan" page
+  "My Plan": "मेरा प्लान",
+  "Your current plan, limits, and perks.": "आपका मौजूदा प्लान, सीमाएं, और सुविधाएं।",
+  Included: "शामिल",
+  "Not included": "शामिल नहीं",
+  "Usage & Limits": "उपयोग और सीमाएं",
+  "No add-ons active.": "कोई ऐड-ऑन सक्रिय नहीं है।",
+  monthly: "मासिक",
+  quarterly: "त्रैमासिक",
+  annual: "वार्षिक",
+
+  // Feature-gating locked notices
+  "Udhar Management isn't included in your current plan": "उधार प्रबंधन आपके मौजूदा प्लान में शामिल नहीं है",
+  "Ask your platform administrator to enable it to see transactions here.":
+    "यहां लेनदेन देखने के लिए अपने प्लेटफ़ॉर्म एडमिन से इसे चालू करने को कहें।",
+  "Udhar isn't available for your account": "आपके खाते के लिए उधार उपलब्ध नहीं है",
+  "Your agency hasn't enabled udhar management.": "आपकी एजेंसी ने उधार प्रबंधन चालू नहीं किया है।",
 };

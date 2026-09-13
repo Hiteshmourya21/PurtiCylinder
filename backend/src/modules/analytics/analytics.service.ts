@@ -220,4 +220,32 @@ export class AnalyticsService {
       },
     };
   }
+
+  /**
+   * Current usage against each of the plan's enforceable limits (see
+   * frontend module/platform/plans/constant/planKeys.ts KNOWN_LIMIT_KEYS) —
+   * keyed identically to the limits themselves so the admin-facing plan
+   * page can pair `usage[key]` with `limits[key]` directly, no mapping
+   * table needed. `maxOrdersPerMonth` is measured for the current calendar
+   * month to date, resetting naturally each month.
+   */
+  async getUsage(agencyId: string) {
+    const startOfMonth = new Date();
+    startOfMonth.setDate(1);
+    startOfMonth.setHours(0, 0, 0, 0);
+
+    const [warehouses, deliveryAgents, consumers, ordersThisMonth] = await Promise.all([
+      this.warehousesService.listByAgency(agencyId),
+      this.userModel.countDocuments({ agency: agencyId, role: Role.DELIVERY_AGENT }),
+      this.userModel.countDocuments({ agency: agencyId, role: Role.CONSUMER }),
+      this.orderModel.countDocuments({ agency: agencyId, createdAt: { $gte: startOfMonth } }),
+    ]);
+
+    return {
+      maxWarehouses: warehouses.length,
+      maxDeliveryAgents: deliveryAgents,
+      maxConsumers: consumers,
+      maxOrdersPerMonth: ordersThisMonth,
+    };
+  }
 }
