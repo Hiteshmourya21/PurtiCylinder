@@ -1,24 +1,7 @@
 import { useApiQuery } from "@/hooks/utilities/useApiQuery";
 import { useApiMutation } from "@/hooks/utilities/useApiMutation";
-import { API_URLS, buildQuery } from "@/config/apiUrls";
-import type { LedgerEntry, LedgerStatement, PaginatedResult } from "@/types";
-
-export interface TransactionFilters {
-  customerId?: string;
-  type?: string;
-  from?: string;
-  to?: string;
-  page?: number;
-  limit?: number;
-}
-
-export function useTransactionsListApi(filters: TransactionFilters = {}) {
-  const query = buildQuery({ ...filters });
-  return useApiQuery<PaginatedResult<LedgerEntry>>(
-    ["admin", "ledger", "transactions", JSON.stringify(filters)],
-    `${API_URLS.ledger.transactions()}${query}`,
-  );
-}
+import { API_URLS } from "@/config/apiUrls";
+import type { LedgerStatement } from "@/types";
 
 export function useLedgerStatementApi(customerId: string | undefined) {
   return useApiQuery<LedgerStatement>(

@@ -44,6 +44,14 @@ export class Order {
   @Prop({ type: Object, required: true })
   originQuantity: Record<string, number>;
 
+  // Per-cylinder-type price snapshot at order-placement time (consumer
+  // override or agency default, whichever resolvePrice picked) — lets the
+  // delivery-completion UI suggest a payment amount scaled to what's
+  // actually being delivered on a partial visit, not just the order's flat
+  // remaining total. Empty on orders placed before this field existed.
+  @Prop({ type: Object, default: {} })
+  unitPrices: Record<string, number>;
+
   @Prop({ required: true })
   totalAmount: number;
 

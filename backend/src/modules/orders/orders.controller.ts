@@ -81,7 +81,65 @@ export class OrdersController {
     res.send(csv);
   }
 
-  // Registered before ':id' so "agent" is never swallowed as an order id.
+  // Registered before ':id' so "payments"/"agent" are never swallowed as an order id.
+  @Get('payments')
+  @Roles(Role.ADMIN)
+  listPayments(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query('customerId') customerId?: string,
+    @Query('method') method?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('verified') verified?: 'verified' | 'unverified' | 'all',
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.ordersService.listPayments(user.agencyId as string, {
+      customerId,
+      method,
+      from,
+      to,
+      verified,
+      page: page ? Number(page) : undefined,
+      limit: limit ? Number(limit) : undefined,
+    });
+  }
+
+  @Get('payments/export')
+  @Roles(Role.ADMIN)
+  async exportPayments(
+    @CurrentUser() user: AuthenticatedUser,
+    @Res() res: Response,
+    @Query('customerId') customerId?: string,
+    @Query('method') method?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('verified') verified?: 'verified' | 'unverified' | 'all',
+  ) {
+    const { data } = await this.ordersService.listPayments(user.agencyId as string, {
+      customerId,
+      method,
+      from,
+      to,
+      verified,
+      limit: 5000,
+    });
+    const rows = data.map((p: any) => ({
+      Date: p.collectedAt,
+      Customer: p.consumer?.name ?? '',
+      Phone: p.consumer?.phone ?? '',
+      Method: p.method,
+      Amount: p.amount,
+      Status: p.verified ? 'Verified' : 'Pending verification',
+      'Receipt #': p.receiptNumber ?? '',
+      'Collected By': p.deliveryAgent?.name ?? '',
+    }));
+    const csv = toCsv(rows);
+    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Disposition', 'attachment; filename="payments.csv"');
+    res.send(csv);
+  }
+
   @Get('agent/:agentId/activity')
   @Roles(Role.ADMIN)
   agentActivity(

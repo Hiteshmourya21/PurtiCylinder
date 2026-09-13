@@ -23,7 +23,7 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   { label: "Customers", href: "/admin/customers", icon: Users },
   { label: "Delivery Agents", href: "/admin/delivery-agents", icon: Truck },
   { label: "Warehouses", href: "/admin/warehouses", icon: Warehouse },
-  { label: "Transactions", href: "/admin/transactions", icon: Receipt, requiresFeature: "udharManagement" },
+  { label: "Transactions", href: "/admin/transactions", icon: Receipt },
   {
     label: "Live Tracking",
     href: "/admin/tracking",

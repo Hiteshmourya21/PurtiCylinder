@@ -21,13 +21,37 @@ import { useDeliverySelfApi } from "@/hooks/api/users/useDeliverySelfApi";
 import { useDeliveryAgencyConfigurationApi } from "@/hooks/api/agency/useDeliveryAgencyConfigurationApi";
 import type { Order, PaymentMethod } from "@/types";
 
+// The order's flat amountRemaining doesn't know which cylinders are being
+// handed over on THIS visit — a partial delivery should suggest a payment
+// scaled to what's actually being delivered now, not the whole order's
+// remaining balance. Falls back to the old flat-amount behavior on orders
+// placed before unitPrices existed.
+function suggestAmount(order: Order, deliveredQuantity: Record<string, number>): number {
+  const hasUnitPrices = order.unitPrices && Object.keys(order.unitPrices).length > 0;
+  if (!hasUnitPrices) return order.amountRemaining;
+  const valueOfThisDelivery = Object.entries(deliveredQuantity).reduce(
+    (sum, [type, qty]) => sum + (order.unitPrices[type] ?? 0) * qty,
+    0,
+  );
+  return Math.min(order.amountRemaining, valueOfThisDelivery);
+}
+
 export function CompleteDeliveryDialog({ order }: { order: Order }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [deliveredQuantity, setDeliveredQuantity] = useState<Record<string, number>>(order.quantity);
   const [collectedEmpties, setCollectedEmpties] = useState<Record<string, number>>({});
-  const [collectPayment, setCollectPayment] = useState(false);
-  const [amount, setAmount] = useState<number>(order.amountRemaining);
+  // Defaults to checked whenever the order still owes money — this used to
+  // default off, and an agent who forgot to tick it (easy to miss, since the
+  // Amount/Method fields only appear once checked) would silently deliver
+  // cylinders while recording zero payment, with no error or warning. Opt-out
+  // is much safer than opt-in for something that loses real money if skipped.
+  const [collectPayment, setCollectPayment] = useState(() => order.amountRemaining > 0);
+  const [amount, setAmount] = useState<number>(() => suggestAmount(order, order.quantity));
+  // Once the agent edits the amount themselves, stop overwriting it as they
+  // adjust cylinder quantities — the suggestion is a starting point, not a
+  // forced value.
+  const [amountTouched, setAmountTouched] = useState(false);
   // Defaults to credit/udhar, matching the backend's own default when no
   // method is chosen — an agent who doesn't touch this dropdown is
   // recording the amount as owed, not silently dropping it.
@@ -41,6 +65,32 @@ export function CompleteDeliveryDialog({ order }: { order: Order }) {
 
   const cylinderTypes = Object.keys(order.quantity);
   const truckStock = self?.filledInventory ?? {};
+  const hasUnitPrices = Object.keys(order.unitPrices ?? {}).length > 0;
+
+  useEffect(() => {
+    if (!amountTouched) {
+      setAmount(suggestAmount(order, deliveredQuantity));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deliveredQuantity]);
+
+  // A partial delivery leaves this same dialog instance mounted (the order
+  // row doesn't remount, just re-renders with updated order data) — without
+  // this, reopening it for the NEXT visit would carry over the previous
+  // visit's now-stale OTP, delivered quantities, and typed amount instead of
+  // reflecting what's actually still outstanding on the order.
+  useEffect(() => {
+    if (open) {
+      setDeliveredQuantity(order.quantity);
+      setCollectedEmpties({});
+      setCollectPayment(order.amountRemaining > 0);
+      setAmount(suggestAmount(order, order.quantity));
+      setAmountTouched(false);
+      setReceiptNumber("");
+      setOtp("");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   useEffect(() => {
     if (agencyConfig && !hasUdhar && method === "credit") {
@@ -103,8 +153,19 @@ export function CompleteDeliveryDialog({ order }: { order: Order }) {
                   type="number"
                   min={0}
                   value={amount}
-                  onChange={(e) => setAmount(Number(e.target.value) || 0)}
+                  onChange={(e) => {
+                    setAmount(Number(e.target.value) || 0);
+                    setAmountTouched(true);
+                  }}
                 />
+                {hasUnitPrices && (
+                  <p className="text-xs text-muted-foreground">
+                    {Object.entries(deliveredQuantity)
+                      .filter(([, qty]) => qty > 0)
+                      .map(([type, qty]) => `${type}kg × ${qty} @ ₹${order.unitPrices[type] ?? 0}`)
+                      .join(", ") || t("No cylinders being delivered")}
+                  </p>
+                )}
               </div>
               <div className="space-y-1.5">
                 <Label>{t("Method")}</Label>
