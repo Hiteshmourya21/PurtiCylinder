@@ -74,6 +74,24 @@ export function CompleteDeliveryDialog({ order }: { order: Order }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deliveredQuantity]);
 
+  // A partial delivery leaves this same dialog instance mounted (the order
+  // row doesn't remount, just re-renders with updated order data) — without
+  // this, reopening it for the NEXT visit would carry over the previous
+  // visit's now-stale OTP, delivered quantities, and typed amount instead of
+  // reflecting what's actually still outstanding on the order.
+  useEffect(() => {
+    if (open) {
+      setDeliveredQuantity(order.quantity);
+      setCollectedEmpties({});
+      setCollectPayment(order.amountRemaining > 0);
+      setAmount(suggestAmount(order, order.quantity));
+      setAmountTouched(false);
+      setReceiptNumber("");
+      setOtp("");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
   useEffect(() => {
     if (agencyConfig && !hasUdhar && method === "credit") {
       setMethod("cash");

@@ -34,7 +34,13 @@ export function useDeliveryPickupOrderApi() {
   return useApiMutation<Order, { orderId: string }>({
     method: "PATCH",
     url: (variables) => API_URLS.orders.pickup(variables.orderId),
-    invalidateKeys: [["delivery", "orders"]],
+    // Pickup loads the order's cylinders onto the agent's truck
+    // (User.filledInventory) — without invalidating "me" too, the truck
+    // stock shown in the UI (and the CompleteDeliveryDialog's client-side
+    // "enough in truck?" check) stays stale until a full page reload, which
+    // wipes any in-progress delivery-dialog state (amount typed, payment
+    // checkbox, etc.) — a real incident traced back to exactly this.
+    invalidateKeys: [["delivery", "orders"], ["delivery", "me"]],
   });
 }
 
@@ -59,6 +65,8 @@ export function useDeliveryDeliverOrderApi() {
     method: "PATCH",
     url: (variables) => API_URLS.orders.deliver(variables.orderId),
     body: ({ orderId: _orderId, ...rest }) => rest,
-    invalidateKeys: [["delivery", "orders"]],
+    // Delivering subtracts from the agent's truck stock — see the note on
+    // useDeliveryPickupOrderApi for why "me" must be invalidated here too.
+    invalidateKeys: [["delivery", "orders"], ["delivery", "me"]],
   });
 }
