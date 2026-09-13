@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import { ClientSession, Connection, Model, Types } from 'mongoose';
+import { ClientSession, Connection, Model, PipelineStage, Types } from 'mongoose';
 import { ConflictAppException, NotFoundAppException, ForbiddenAppException } from '../../common/exceptions/app.exception';
 import { assertSameAgency } from '../../common/utils/tenant.util';
 import { normalizeDateRange } from '../../common/utils/date-range.util';
@@ -119,8 +119,10 @@ export class OrdersService {
     }
 
     let totalAmount = 0;
+    const unitPrices: Record<string, number> = {};
     for (const [type, qty] of Object.entries(dto.quantity)) {
       const price = await this.resolvePrice(agencyId, consumerId, type);
+      unitPrices[type] = price;
       totalAmount += price * qty;
     }
 
@@ -130,6 +132,7 @@ export class OrdersService {
       sourceWarehouse: warehouse._id,
       quantity: dto.quantity,
       originQuantity: dto.quantity,
+      unitPrices,
       totalAmount,
       amountRemaining: totalAmount,
       status: OrderStatus.PENDING,
@@ -780,6 +783,85 @@ export class OrdersService {
       relatedOrderId: order._id,
     });
     return order;
+  }
+
+  /**
+   * Flattened, paginated feed of every payment ever collected on an order —
+   * any method (cash/UPI/card/credit) — for the admin Transactions page.
+   * This is deliberately sourced from `Order.paymentHistory` rather than the
+   * udhar LedgerEntry collection: the ledger only ever gets a row for
+   * credit/udhar movements (see LedgerService), so cash/UPI/card payments —
+   * the common case — never appeared there at all. Defaults to only
+   * payments on admin-verified (status===completed) orders; pass
+   * `verified: 'unverified'` to see payments an agent has collected that
+   * admin hasn't reconciled yet, or `'all'` for both.
+   */
+  async listPayments(
+    agencyId: string,
+    filters: {
+      customerId?: string;
+      method?: string;
+      from?: string;
+      to?: string;
+      verified?: 'verified' | 'unverified' | 'all';
+      page?: number;
+      limit?: number;
+    } = {},
+  ) {
+    const match: Record<string, unknown> = { agency: new Types.ObjectId(agencyId) };
+    if (filters.customerId) match.consumer = new Types.ObjectId(filters.customerId);
+
+    const verified = filters.verified ?? 'verified';
+    const page = filters.page ?? 1;
+    const limit = Math.min(filters.limit ?? 50, 200);
+
+    const pipeline: PipelineStage[] = [{ $match: match }, { $unwind: '$paymentHistory' }];
+
+    const paymentMatch: Record<string, unknown> = {};
+    if (filters.method) paymentMatch['paymentHistory.method'] = filters.method;
+    const range = normalizeDateRange(filters.from, filters.to);
+    if (range) paymentMatch['paymentHistory.collectedAt'] = range;
+    if (verified === 'verified') paymentMatch.adminVerifiedAt = { $ne: null };
+    else if (verified === 'unverified') paymentMatch.adminVerifiedAt = null;
+    if (Object.keys(paymentMatch).length > 0) pipeline.push({ $match: paymentMatch });
+
+    pipeline.push({ $sort: { 'paymentHistory.collectedAt': -1 } });
+
+    pipeline.push({
+      $facet: {
+        data: [
+          { $skip: (page - 1) * limit },
+          { $limit: limit },
+          { $lookup: { from: 'users', localField: 'consumer', foreignField: '_id', as: 'consumer' } },
+          { $unwind: '$consumer' },
+          { $lookup: { from: 'users', localField: 'deliveryAgent', foreignField: '_id', as: 'deliveryAgent' } },
+          { $unwind: { path: '$deliveryAgent', preserveNullAndEmptyArrays: true } },
+          {
+            $project: {
+              _id: { $concat: [{ $toString: '$_id' }, '-', { $toString: '$paymentHistory.collectedAt' }] },
+              order: '$_id',
+              orderStatus: '$status',
+              verified: { $ne: ['$adminVerifiedAt', null] },
+              consumer: { _id: '$consumer._id', name: '$consumer.name', phone: '$consumer.phone' },
+              deliveryAgent: { _id: '$deliveryAgent._id', name: '$deliveryAgent.name' },
+              amount: '$paymentHistory.amount',
+              method: '$paymentHistory.method',
+              receiptNumber: '$paymentHistory.receiptNumber',
+              collectedAt: '$paymentHistory.collectedAt',
+            },
+          },
+        ],
+        totalCount: [{ $count: 'count' }],
+      },
+    });
+
+    const [result] = await this.orderModel.aggregate(pipeline);
+    return {
+      data: result?.data ?? [],
+      total: result?.totalCount?.[0]?.count ?? 0,
+      page,
+      limit,
+    };
   }
 
   /** Sum of cash this agent is currently holding — orders they delivered that admin hasn't verified/reconciled yet. */

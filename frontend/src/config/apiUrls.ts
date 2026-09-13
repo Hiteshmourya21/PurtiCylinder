@@ -52,6 +52,8 @@ export const API_URLS = {
     agentActivity: (agentId: string) => `/orders/agent/${agentId}/activity`,
     agentCashInHand: (agentId: string) => `/orders/agent/${agentId}/cash-in-hand`,
     agentCylinderStats: (agentId: string) => `/orders/agent/${agentId}/cylinder-stats`,
+    payments: () => "/orders/payments",
+    paymentsExport: () => "/orders/payments/export",
   },
   ledger: {
     outstanding: () => "/ledger/outstanding",

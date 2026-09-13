@@ -21,13 +21,32 @@ import { useDeliverySelfApi } from "@/hooks/api/users/useDeliverySelfApi";
 import { useDeliveryAgencyConfigurationApi } from "@/hooks/api/agency/useDeliveryAgencyConfigurationApi";
 import type { Order, PaymentMethod } from "@/types";
 
+// The order's flat amountRemaining doesn't know which cylinders are being
+// handed over on THIS visit — a partial delivery should suggest a payment
+// scaled to what's actually being delivered now, not the whole order's
+// remaining balance. Falls back to the old flat-amount behavior on orders
+// placed before unitPrices existed.
+function suggestAmount(order: Order, deliveredQuantity: Record<string, number>): number {
+  const hasUnitPrices = order.unitPrices && Object.keys(order.unitPrices).length > 0;
+  if (!hasUnitPrices) return order.amountRemaining;
+  const valueOfThisDelivery = Object.entries(deliveredQuantity).reduce(
+    (sum, [type, qty]) => sum + (order.unitPrices[type] ?? 0) * qty,
+    0,
+  );
+  return Math.min(order.amountRemaining, valueOfThisDelivery);
+}
+
 export function CompleteDeliveryDialog({ order }: { order: Order }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [deliveredQuantity, setDeliveredQuantity] = useState<Record<string, number>>(order.quantity);
   const [collectedEmpties, setCollectedEmpties] = useState<Record<string, number>>({});
   const [collectPayment, setCollectPayment] = useState(false);
-  const [amount, setAmount] = useState<number>(order.amountRemaining);
+  const [amount, setAmount] = useState<number>(() => suggestAmount(order, order.quantity));
+  // Once the agent edits the amount themselves, stop overwriting it as they
+  // adjust cylinder quantities — the suggestion is a starting point, not a
+  // forced value.
+  const [amountTouched, setAmountTouched] = useState(false);
   // Defaults to credit/udhar, matching the backend's own default when no
   // method is chosen — an agent who doesn't touch this dropdown is
   // recording the amount as owed, not silently dropping it.
@@ -41,6 +60,14 @@ export function CompleteDeliveryDialog({ order }: { order: Order }) {
 
   const cylinderTypes = Object.keys(order.quantity);
   const truckStock = self?.filledInventory ?? {};
+  const hasUnitPrices = Object.keys(order.unitPrices ?? {}).length > 0;
+
+  useEffect(() => {
+    if (!amountTouched) {
+      setAmount(suggestAmount(order, deliveredQuantity));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deliveredQuantity]);
 
   useEffect(() => {
     if (agencyConfig && !hasUdhar && method === "credit") {
@@ -103,8 +130,19 @@ export function CompleteDeliveryDialog({ order }: { order: Order }) {
                   type="number"
                   min={0}
                   value={amount}
-                  onChange={(e) => setAmount(Number(e.target.value) || 0)}
+                  onChange={(e) => {
+                    setAmount(Number(e.target.value) || 0);
+                    setAmountTouched(true);
+                  }}
                 />
+                {hasUnitPrices && (
+                  <p className="text-xs text-muted-foreground">
+                    {Object.entries(deliveredQuantity)
+                      .filter(([, qty]) => qty > 0)
+                      .map(([type, qty]) => `${type}kg × ${qty} @ ₹${order.unitPrices[type] ?? 0}`)
+                      .join(", ") || t("No cylinders being delivered")}
+                  </p>
+                )}
               </div>
               <div className="space-y-1.5">
                 <Label>{t("Method")}</Label>

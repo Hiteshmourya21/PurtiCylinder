@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Lock, Receipt } from "lucide-react";
+import { Receipt } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -13,84 +13,87 @@ import { DateRangeFilter, type DateRange } from "@/components/DateRangeFilter";
 import { DataTablePagination } from "@/components/DataTablePagination";
 import { ExportCsvButton } from "@/components/ExportCsvButton";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
-import { useTransactionsListApi } from "@/hooks/api/ledger/useLedgerApi";
+import { usePaymentsListApi, type PaymentFilters } from "@/hooks/api/orders/useOrdersApi";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { API_URLS, buildQuery } from "@/config/apiUrls";
-import { formatDateTime, formatMoney, refName } from "@/utils/format";
-import type { LedgerEntryType } from "@/types";
+import { formatDateTime, formatMoney } from "@/utils/format";
+import type { PaymentMethod } from "@/types";
 
-const TYPE_LABELS: Record<LedgerEntryType, string> = {
-  udhar_given: "Udhar given",
-  payment_received: "Payment received",
-  order_credit_charge: "Order charged to credit",
-  adjustment: "Manual adjustment",
-};
-
-const TYPE_TONE: Record<LedgerEntryType, "default" | "secondary" | "destructive"> = {
-  udhar_given: "destructive",
-  payment_received: "default",
-  order_credit_charge: "destructive",
-  adjustment: "secondary",
+const METHOD_LABELS: Record<PaymentMethod, string> = {
+  cash: "Cash",
+  upi: "UPI",
+  card: "Card",
+  credit: "Credit (Udhar)",
 };
 
 export function TransactionsTable() {
   const { t } = useTranslation();
-  const [type, setType] = useState<string>("all");
+  const [method, setMethod] = useState<string>("all");
+  const [verified, setVerified] = useState<PaymentFilters["verified"]>("verified");
   const [dateRange, setDateRange] = useState<DateRange | null>(null);
   const [page, setPage] = useState(1);
   const limit = 25;
 
   const filters = useMemo(
     () => ({
-      type: type === "all" ? undefined : type,
+      method: method === "all" ? undefined : method,
+      verified,
       from: dateRange?.from,
       to: dateRange?.to,
       page,
       limit,
     }),
-    [type, dateRange, page],
+    [method, verified, dateRange, page],
   );
 
-  const { data, isLoading } = useTransactionsListApi(filters);
+  const { data, isLoading } = usePaymentsListApi(filters);
   const { data: agencyConfig } = useAgencyConfigurationApi();
-  const hasUdhar = agencyConfig?.features.udharManagement ?? true;
   const hasAnalyticsExport = agencyConfig?.features.analyticsExport ?? false;
-  const exportUrl = `${API_URLS.ledger.transactionsExport()}${buildQuery({ type: filters.type, from: filters.from, to: filters.to })}`;
-
-  // Defense in depth for direct navigation (bookmark, back button) — the
-  // nav item itself is already hidden when this feature is off.
-  if (agencyConfig && !hasUdhar) {
-    return (
-      <EmptyState
-        icon={Lock}
-        title={t("Udhar Management isn't included in your current plan")}
-        description={t("Ask your platform administrator to enable it to see transactions here.")}
-      />
-    );
-  }
+  const exportUrl = `${API_URLS.orders.paymentsExport()}${buildQuery({
+    method: filters.method,
+    verified: filters.verified,
+    from: filters.from,
+    to: filters.to,
+  })}`;
 
   return (
     <div className="space-y-4">
       <PageHeader
         title={t("Transactions")}
-        description={t("Every udhar issuance, repayment, and credit charge across your agency.")}
-        actions={hasAnalyticsExport && <ExportCsvButton url={exportUrl} filename="transactions.csv" />}
+        description={t("Every payment collected on an order — cash, UPI, card, or credit.")}
+        actions={hasAnalyticsExport && <ExportCsvButton url={exportUrl} filename="payments.csv" />}
       />
 
       <div className="flex flex-wrap items-center gap-2">
         <Select
-          value={type}
+          value={verified ?? "verified"}
           onValueChange={(v) => {
-            setType(v);
+            setVerified(v as PaymentFilters["verified"]);
             setPage(1);
           }}
         >
-          <SelectTrigger className="w-56">
-            <SelectValue placeholder={t("Type")} />
+          <SelectTrigger className="w-64">
+            <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">{t("All types")}</SelectItem>
-            {Object.entries(TYPE_LABELS).map(([value, label]) => (
+            <SelectItem value="verified">{t("Verified & completed orders only")}</SelectItem>
+            <SelectItem value="unverified">{t("Pending admin verification only")}</SelectItem>
+            <SelectItem value="all">{t("All payments")}</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select
+          value={method}
+          onValueChange={(v) => {
+            setMethod(v);
+            setPage(1);
+          }}
+        >
+          <SelectTrigger className="w-48">
+            <SelectValue placeholder={t("Method")} />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{t("All methods")}</SelectItem>
+            {Object.entries(METHOD_LABELS).map(([value, label]) => (
               <SelectItem key={value} value={value}>
                 {t(label)}
               </SelectItem>
@@ -120,33 +123,37 @@ export function TransactionsTable() {
               <TableRow>
                 <TableHead>{t("Date")}</TableHead>
                 <TableHead>{t("Customer")}</TableHead>
-                <TableHead>{t("Type")}</TableHead>
+                <TableHead>{t("Method")}</TableHead>
                 <TableHead className="text-right">{t("Amount")}</TableHead>
-                <TableHead className="text-right">{t("Balance after")}</TableHead>
-                <TableHead>{t("Recorded by")}</TableHead>
-                <TableHead>{t("Note")}</TableHead>
+                <TableHead>{t("Status")}</TableHead>
+                <TableHead>{t("Collected by")}</TableHead>
+                <TableHead>{t("Order")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {data?.data.map((entry) => (
                 <TableRow key={entry._id}>
-                  <TableCell className="text-sm text-muted-foreground">{formatDateTime(entry.createdAt)}</TableCell>
+                  <TableCell className="text-sm text-muted-foreground">{formatDateTime(entry.collectedAt)}</TableCell>
                   <TableCell>
-                    {typeof entry.customer === "string" ? (
-                      "—"
-                    ) : (
-                      <Link href={`/admin/customers/${entry.customer._id}`} className="font-medium hover:underline">
-                        {refName(entry.customer)}
-                      </Link>
-                    )}
+                    <Link href={`/admin/customers/${entry.consumer._id}`} className="font-medium hover:underline">
+                      {entry.consumer.name}
+                    </Link>
                   </TableCell>
                   <TableCell>
-                    <Badge variant={TYPE_TONE[entry.type]}>{t(TYPE_LABELS[entry.type] ?? entry.type)}</Badge>
+                    <Badge variant="secondary">{t(METHOD_LABELS[entry.method] ?? entry.method)}</Badge>
                   </TableCell>
                   <TableCell className="text-right">{formatMoney(entry.amount)}</TableCell>
-                  <TableCell className="text-right text-muted-foreground">{formatMoney(entry.balanceAfter)}</TableCell>
-                  <TableCell className="text-sm text-muted-foreground">{refName(entry.createdBy)}</TableCell>
-                  <TableCell className="text-sm text-muted-foreground">{entry.note ?? "—"}</TableCell>
+                  <TableCell>
+                    <Badge variant={entry.verified ? "default" : "outline"}>
+                      {entry.verified ? t("Verified") : t("Pending verification")}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-sm text-muted-foreground">{entry.deliveryAgent?.name ?? "—"}</TableCell>
+                  <TableCell>
+                    <Link href={`/admin/orders/${entry.order}`} className="text-sm hover:underline">
+                      {t("View")}
+                    </Link>
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>

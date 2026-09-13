@@ -32,7 +32,7 @@ All gating reads the resolved `features`/`limits` from `GET /agency/configuratio
 - **What it should do**: hide everything related to udhar/credit tracking.
 - **Enforced** (frontend only), by surface:
   - Admin dashboard: "Udhar Outstanding" KPI (`module/dashboard/component/DashboardOverview.tsx`) and the "Customers with outstanding udhar" alert (`AlertsCard` in `DashboardTables.tsx`, via a `showUdhar` prop).
-  - Admin nav: "Transactions" item hidden (`module/shell/constant/navigation.ts`, `requiresFeature: "udharManagement"`); the page itself (`TransactionsTable.tsx`) also shows a locked-feature notice if reached directly.
+  - Admin nav: "Transactions" (`/admin/transactions`) is **no longer gated by `udharManagement`** — it was repurposed from a udhar-only ledger view into a general payments feed (`GET /orders/payments`, sourced from `Order.paymentHistory` across every method: cash/UPI/card/credit) so agencies without credit management still see their actual cash/UPI/card collections. It defaults to payments on admin-verified/completed orders, with a filter to also see agent-collected-but-not-yet-admin-verified ones. Credit-method rows simply never occur for a `udharManagement`-off agency, since `CompleteDeliveryDialog` already hides that payment option.
   - Customer detail (`CustomerDetail.tsx`): "Udhar Balance" KPI, `LedgerStatementCard`, `UdharLimitForm` all hidden.
   - Customers list (`CustomersTable.tsx`): "Udhar Balance" column hidden.
   - Settings (`AgencyConfigForm.tsx`): "Default udhar limit for new customers" field hidden.

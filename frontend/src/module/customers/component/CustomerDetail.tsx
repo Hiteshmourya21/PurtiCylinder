@@ -31,8 +31,12 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
   if (!customer) return <p className="text-muted-foreground">{t("Customer not found.")}</p>;
 
   const allOrders = orders?.data ?? [];
-  const deliveredOrders = allOrders.filter((o) => o.status === "delivered" || o.status === "partial-delivery");
-  const totalSpent = deliveredOrders.reduce((sum, o) => sum + o.amountCollected, 0);
+  // amountCollected reflects real money already taken, regardless of
+  // whether the order has finished the two-step verification yet — only a
+  // cancelled order's collected amount shouldn't count as "spent".
+  const totalSpent = allOrders
+    .filter((o) => o.status !== "cancelled")
+    .reduce((sum, o) => sum + o.amountCollected, 0);
   const lastOrder = allOrders[0];
 
   return (

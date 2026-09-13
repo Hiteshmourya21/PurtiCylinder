@@ -1,7 +1,7 @@
 import { useApiQuery } from "@/hooks/utilities/useApiQuery";
 import { useApiMutation } from "@/hooks/utilities/useApiMutation";
 import { API_URLS, buildQuery } from "@/config/apiUrls";
-import type { Order, OrderEvent, OrderTracking, PaginatedResult } from "@/types";
+import type { Order, OrderEvent, OrderTracking, PaginatedResult, PaymentRecord } from "@/types";
 
 export interface OrderFilters {
   status?: string;
@@ -114,6 +114,24 @@ export function useAgentActivityApi(
     ["admin", "agent-activity", agentId, JSON.stringify(filters)],
     `${API_URLS.orders.agentActivity(agentId ?? "")}${query}`,
     { enabled: !!agentId },
+  );
+}
+
+export interface PaymentFilters {
+  customerId?: string;
+  method?: string;
+  from?: string;
+  to?: string;
+  verified?: "verified" | "unverified" | "all";
+  page?: number;
+  limit?: number;
+}
+
+export function usePaymentsListApi(filters: PaymentFilters = {}) {
+  const query = buildQuery({ ...filters });
+  return useApiQuery<PaginatedResult<PaymentRecord>>(
+    ["orders", "payments", JSON.stringify(filters)],
+    `${API_URLS.orders.payments()}${query}`,
   );
 }
 

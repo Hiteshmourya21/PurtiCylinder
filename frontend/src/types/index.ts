@@ -199,6 +199,22 @@ export interface PaymentHistoryEntry {
   collectedAt: string;
 }
 
+// One row of the admin Transactions/Payments feed — a single paymentHistory
+// entry flattened out of an order, joined with that order's verification
+// state. See OrdersService.listPayments.
+export interface PaymentRecord {
+  _id: string;
+  order: string;
+  orderStatus: OrderStatus;
+  verified: boolean;
+  consumer: { _id: string; name: string; phone?: string };
+  deliveryAgent: { _id: string; name: string } | null;
+  amount: number;
+  method: PaymentMethod;
+  receiptNumber?: string;
+  collectedAt: string;
+}
+
 export interface Order {
   _id: string;
   agency: string;
@@ -207,6 +223,10 @@ export interface Order {
   sourceWarehouse: PopulatedRef<{ name: string; address?: string }>;
   quantity: Record<string, number>;
   originQuantity: Record<string, number>;
+  // Per-cylinder-type price at order-placement time. Empty on orders placed
+  // before this field existed — treat missing/empty as "unknown, fall back
+  // to the order's flat amountRemaining".
+  unitPrices: Record<string, number>;
   totalAmount: number;
   amountCollected: number;
   amountRemaining: number;
