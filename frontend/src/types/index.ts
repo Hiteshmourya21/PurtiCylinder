@@ -68,6 +68,68 @@ export interface AgencyConfiguration {
   features: Record<string, boolean>;
 }
 
+export type BillingPeriod = "monthly" | "quarterly" | "annual";
+
+// Billing metadata only — price/billingPeriod are stored data, no payment
+// gateway wired up.
+export interface Plan {
+  _id: string;
+  name: string;
+  slug: string;
+  limits: Record<string, number>;
+  features: Record<string, boolean>;
+  isDefault: boolean;
+  isActive: boolean;
+  billingPeriod: BillingPeriod;
+  price: number;
+  createdAt: string;
+}
+
+export interface AddOn {
+  _id: string;
+  name: string;
+  slug: string;
+  description: string;
+  feature: string;
+  price: number;
+  billingPeriod: BillingPeriod;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface AgencyActiveAddOn {
+  addOn: PopulatedRef<AddOn>;
+  assignedAt: string;
+}
+
+// One row of GET /platform/agencies.
+export interface AgencyListItem {
+  _id: string;
+  name: string;
+  owner: PopulatedRef<{ name: string; email: string }>;
+  plan: PopulatedRef<{ name: string; slug: string }> | null;
+  subscriptionStatus: "active" | "suspended";
+  isArchived: boolean;
+  createdAt: string;
+}
+
+// GET /platform/agencies/:id — the utility portal's agency detail page.
+export interface AgencyPlatformDetail {
+  agency: {
+    id: string;
+    name: string;
+    subscriptionStatus: "active" | "suspended";
+    isArchived: boolean;
+    createdAt: string;
+  };
+  owner: { _id: string; name: string; email: string };
+  plan: { id: string; name: string; slug: string } | null;
+  businessConfig: AgencyConfiguration["businessConfig"];
+  activeAddOns: AgencyActiveAddOn[];
+  limits: Record<string, number>;
+  features: Record<string, boolean>;
+}
+
 export interface Warehouse {
   _id: string;
   agency: string;

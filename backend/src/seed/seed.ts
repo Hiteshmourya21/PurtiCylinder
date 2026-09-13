@@ -52,6 +52,19 @@ async function seed() {
   });
   console.log('Ensured demo agency multiWarehouse + whiteLabel overrides for testing.');
 
+  const platformEmail = 'platform@purticylinder.internal';
+  const existingPlatformAdmin = await usersService.findByEmailWithPassword(platformEmail);
+  if (existingPlatformAdmin) {
+    console.log('Platform admin already exists, skipping creation.');
+  } else {
+    await usersService.createPlatformAdmin({
+      name: 'Platform Admin',
+      email: platformEmail,
+      password: 'ChangeMe123!',
+    });
+    console.log(`Created platform admin: ${platformEmail} / ChangeMe123!`);
+  }
+
   await app.close();
 }
 

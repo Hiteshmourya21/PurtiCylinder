@@ -1,5 +1,5 @@
 import { AxiosError, type Axios, type AxiosRequestConfig, type Method } from "axios";
-import { axiosInstance, userApiClient, deliveryApiClient } from "./axiosInstance";
+import { axiosInstance, userApiClient, deliveryApiClient, utilityApiClient } from "./axiosInstance";
 import type { ApiErrorBody } from "@/types";
 
 export class RequestError extends Error {
@@ -54,3 +54,4 @@ function createRequest(client: Axios) {
 export const request = createRequest(axiosInstance);
 export const userRequest = createRequest(userApiClient);
 export const deliveryRequest = createRequest(deliveryApiClient);
+export const utilityRequest = createRequest(utilityApiClient);

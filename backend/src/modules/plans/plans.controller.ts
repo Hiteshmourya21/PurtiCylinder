@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { Role } from '../../common/enums/role.enum';
@@ -15,8 +15,8 @@ export class PlansController {
   constructor(private readonly plansService: PlansService) {}
 
   @Get()
-  findAll() {
-    return this.plansService.findAll();
+  findAll(@Query('includeInactive') includeInactive?: string) {
+    return this.plansService.findAll({ includeInactive: includeInactive === 'true' });
   }
 
   @Get(':id')
@@ -32,5 +32,10 @@ export class PlansController {
   @Patch(':id')
   update(@Param('id') id: string, @Body() dto: Partial<UpsertPlanDto>) {
     return this.plansService.update(id, dto);
+  }
+
+  @Delete(':id')
+  deactivate(@Param('id') id: string) {
+    return this.plansService.deactivate(id);
   }
 }

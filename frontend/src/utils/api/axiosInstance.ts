@@ -1,5 +1,11 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
-import { adminTokenStorage, userTokenStorage, deliveryTokenStorage, type TokenStorage } from "./tokenStorage";
+import {
+  adminTokenStorage,
+  userTokenStorage,
+  deliveryTokenStorage,
+  utilityTokenStorage,
+  type TokenStorage,
+} from "./tokenStorage";
 import type { ApiErrorBody } from "@/types";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:5000/api";
@@ -78,6 +84,7 @@ export function createApiClient(tokenStorage: TokenStorage, loginPath: string) {
 export const adminApiClient = createApiClient(adminTokenStorage, "/admin/login");
 export const userApiClient = createApiClient(userTokenStorage, "/user/login");
 export const deliveryApiClient = createApiClient(deliveryTokenStorage, "/delivery/login");
+export const utilityApiClient = createApiClient(utilityTokenStorage, "/utility/login");
 
 // Kept as the admin client's name for zero churn across the (large) existing
 // admin hooks/components that import `axiosInstance` directly.

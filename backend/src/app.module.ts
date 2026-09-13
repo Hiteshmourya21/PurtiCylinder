@@ -11,6 +11,7 @@ import { HealthController } from './health.controller';
 import { AuthModule } from './modules/auth/auth.module';
 import { AgenciesModule } from './modules/agencies/agencies.module';
 import { PlansModule } from './modules/plans/plans.module';
+import { AddOnsModule } from './modules/add-ons/add-ons.module';
 import { WarehousesModule } from './modules/warehouses/warehouses.module';
 import { UsersModule } from './modules/users/users.module';
 import { OrdersModule } from './modules/orders/orders.module';
@@ -31,6 +32,7 @@ import { PickupRequestsModule } from './modules/pickup-requests/pickup-requests.
     AuthModule,
     AgenciesModule,
     PlansModule,
+    AddOnsModule,
     WarehousesModule,
     UsersModule,
     OrdersModule,

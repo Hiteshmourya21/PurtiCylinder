@@ -34,6 +34,16 @@ export class UsersService {
     return user;
   }
 
+  /** The utility portal's one platform-operator role — never agency-scoped. */
+  async createPlatformAdmin(params: { name: string; email: string; password: string }) {
+    await this.assertEmailAvailable(params.email);
+    const passwordHash = await bcrypt.hash(params.password, 10);
+    const [user] = await this.userModel.create([
+      { name: params.name, email: params.email, passwordHash, role: Role.PLATFORM_ADMIN, agency: null },
+    ]);
+    return user;
+  }
+
   async createTenantUser(agencyId: string, dto: CreateUserDto) {
     await this.assertEmailAvailable(dto.email);
     const passwordHash = await bcrypt.hash(dto.password, 10);

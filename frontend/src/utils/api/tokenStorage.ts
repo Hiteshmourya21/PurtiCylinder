@@ -50,3 +50,4 @@ export function createTokenStorage(portal: string): TokenStorage {
 export const adminTokenStorage = createTokenStorage("admin");
 export const userTokenStorage = createTokenStorage("user");
 export const deliveryTokenStorage = createTokenStorage("delivery");
+export const utilityTokenStorage = createTokenStorage("utility");

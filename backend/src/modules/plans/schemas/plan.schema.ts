@@ -28,6 +28,13 @@ export class Plan {
 
   @Prop({ default: true })
   isActive: boolean;
+
+  // Billing metadata only — no payment gateway/invoicing wired up yet.
+  @Prop({ enum: ['monthly', 'quarterly', 'annual'], default: 'monthly' })
+  billingPeriod: 'monthly' | 'quarterly' | 'annual';
+
+  @Prop({ default: 0 })
+  price: number;
 }
 
 export const PlanSchema = SchemaFactory.createForClass(Plan);

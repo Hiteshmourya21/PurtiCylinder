@@ -83,6 +83,29 @@ export const API_URLS = {
     create: () => "/pickup-requests",
     respond: (id: string) => `/pickup-requests/${id}/respond`,
   },
+  platformAgencies: {
+    list: () => "/platform/agencies",
+    create: () => "/platform/agencies",
+    detail: (id: string) => `/platform/agencies/${id}`,
+    assignPlan: (id: string) => `/platform/agencies/${id}/plan`,
+    suspend: (id: string) => `/platform/agencies/${id}/suspend`,
+    reactivate: (id: string) => `/platform/agencies/${id}/reactivate`,
+    delete: (id: string) => `/platform/agencies/${id}`,
+    assignAddOn: (id: string) => `/platform/agencies/${id}/addons`,
+    removeAddOn: (id: string, addOnId: string) => `/platform/agencies/${id}/addons/${addOnId}`,
+  },
+  plans: {
+    list: () => "/platform/plans",
+    create: () => "/platform/plans",
+    detail: (id: string) => `/platform/plans/${id}`,
+    delete: (id: string) => `/platform/plans/${id}`,
+  },
+  addOns: {
+    list: () => "/platform/add-ons",
+    create: () => "/platform/add-ons",
+    detail: (id: string) => `/platform/add-ons/${id}`,
+    delete: (id: string) => `/platform/add-ons/${id}`,
+  },
 };
 
 export function buildQuery(params: Record<string, string | number | boolean | undefined | null>): string {

@@ -44,6 +44,24 @@ export class AgencyConfig {
 
 export const AgencyConfigSchema = SchemaFactory.createForClass(AgencyConfig);
 
+// Must be its own @Schema() + SchemaFactory.createForClass, same reasoning
+// as AgencyConfig above — a plain class with no schema (like OrderEvent's
+// PaymentHistoryEntry) works fine for a plain embedded array, but a `ref`
+// inside an array item is only resolvable by populate('activeAddOns.addOn')
+// when the array item is a real Mongoose subdocument schema. Without this,
+// populate silently no-ops (leaves `addOn` as the raw ObjectId) instead of
+// throwing, which makes the bug easy to miss.
+@Schema({ _id: false })
+export class ActiveAddOn {
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'AddOn', required: true })
+  addOn: Types.ObjectId;
+
+  @Prop({ default: () => new Date() })
+  assignedAt: Date;
+}
+
+export const ActiveAddOnSchema = SchemaFactory.createForClass(ActiveAddOn);
+
 // minimize: false — planOverrides/theme both start as {} for a fresh
 // agency; see the note on AgencyConfig above / User's schema.
 @Schema({ timestamps: true, minimize: false })
@@ -66,6 +84,19 @@ export class Agency {
 
   @Prop({ enum: ['active', 'suspended'], default: 'active' })
   subscriptionStatus: 'active' | 'suspended';
+
+  // Distinct from subscriptionStatus: archiving always implies suspended,
+  // but an operator can suspend (e.g. for non-payment) without archiving.
+  // Set only by AgenciesService.archive(); cleared only by reactivate().
+  @Prop({ default: false })
+  isArchived: boolean;
+
+  // Add-ons are purchased independently of the agency's Plan — each unlocks
+  // one feature key (see AgenciesService.resolveFeaturesWithAddOns). Factory
+  // default, not a bare `[]` literal, for the same minimize:false-adjacent
+  // reason documented throughout this schema.
+  @Prop({ type: [ActiveAddOnSchema], default: () => [] })
+  activeAddOns: ActiveAddOn[];
 
   @Prop({ type: AgencyConfigSchema, default: () => ({}) })
   config: AgencyConfig;

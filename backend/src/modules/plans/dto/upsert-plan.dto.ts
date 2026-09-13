@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsBoolean, IsObject, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { IsBoolean, IsEnum, IsNumber, IsObject, IsOptional, IsString, Matches, MaxLength, Min } from 'class-validator';
 
 export class UpsertPlanDto {
   @ApiProperty({ example: 'Starter' })
@@ -24,4 +24,18 @@ export class UpsertPlanDto {
   @IsOptional()
   @IsBoolean()
   isDefault?: boolean;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
+
+  @ApiProperty({ enum: ['monthly', 'quarterly', 'annual'], example: 'monthly' })
+  @IsEnum(['monthly', 'quarterly', 'annual'])
+  billingPeriod: 'monthly' | 'quarterly' | 'annual';
+
+  @ApiProperty({ example: 999 })
+  @IsNumber()
+  @Min(0)
+  price: number;
 }

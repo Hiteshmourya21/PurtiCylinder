@@ -19,14 +19,17 @@ export const DEFAULT_PLAN_SEED: UpsertPlanDto = {
     smsNotifications: false,
   },
   isDefault: true,
+  billingPeriod: 'monthly',
+  price: 0,
 };
 
 @Injectable()
 export class PlansService {
   constructor(@InjectModel(Plan.name) private readonly planModel: Model<PlanDocument>) {}
 
-  findAll() {
-    return this.planModel.find().lean();
+  findAll(opts?: { includeInactive?: boolean }) {
+    const filter = opts?.includeInactive ? {} : { isActive: true };
+    return this.planModel.find(filter).lean();
   }
 
   async findById(id: string) {
@@ -48,6 +51,13 @@ export class PlansService {
 
   async update(id: string, dto: Partial<UpsertPlanDto>) {
     const plan = await this.planModel.findByIdAndUpdate(id, dto, { new: true });
+    if (!plan) throw new NotFoundAppException('PLAN_NOT_FOUND', 'Plan not found.');
+    return plan;
+  }
+
+  /** Soft delete — deactivates the plan so it can no longer be newly assigned; agencies already on it are untouched. */
+  async deactivate(id: string) {
+    const plan = await this.planModel.findByIdAndUpdate(id, { isActive: false }, { new: true });
     if (!plan) throw new NotFoundAppException('PLAN_NOT_FOUND', 'Plan not found.');
     return plan;
   }
