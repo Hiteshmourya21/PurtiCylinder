@@ -48,6 +48,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
 export function AdminShell({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const router = useRouter();
+  const pathname = usePathname();
   const dispatch = useAppDispatch();
   const user = useAppSelector((state) => state.adminUser.user);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -91,7 +92,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
             </Button>
           </div>
         </header>
-        <main className="flex-1 p-6">{children}</main>
+        <main key={pathname} className="flex-1 animate-in fade-in slide-in-from-bottom-2 p-6 duration-300">
+          {children}
+        </main>
       </div>
     </div>
   );

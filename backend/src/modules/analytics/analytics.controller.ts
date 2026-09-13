@@ -17,4 +17,9 @@ export class AnalyticsController {
   dashboard(@CurrentUser() user: AuthenticatedUser, @Query('from') from?: string, @Query('to') to?: string) {
     return this.analyticsService.getDashboard(user.agencyId as string, { from, to });
   }
+
+  @Get('comparison')
+  comparison(@CurrentUser() user: AuthenticatedUser, @Query('from') from?: string, @Query('to') to?: string) {
+    return this.analyticsService.getPeriodComparison(user.agencyId as string, { from, to });
+  }
 }

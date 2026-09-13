@@ -464,4 +464,37 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   Waiting: "इंतज़ार में",
   Approved: "स्वीकृत",
   Declined: "अस्वीकृत",
+
+  // Disable login toggle (customer/agent detail)
+  "Disable Login": "लॉगिन बंद करें",
+  "Enable Login": "लॉगिन चालू करें",
+  "Login disabled.": "लॉगिन बंद कर दिया गया।",
+  "Login enabled.": "लॉगिन चालू कर दिया गया।",
+
+  // Customer trends / agent performance tabs
+  Overview: "अवलोकन",
+  Trends: "रुझान",
+  Performance: "प्रदर्शन",
+  "No orders yet — trends will appear once this customer starts ordering.":
+    "अभी कोई ऑर्डर नहीं — जब यह ग्राहक ऑर्डर करना शुरू करेगा तो रुझान यहाँ दिखेंगे।",
+  "Orders Over Time": "समय के साथ ऑर्डर",
+  "Spend Over Time": "समय के साथ खर्च",
+  Spend: "खर्च",
+  "Cylinder Type Breakdown": "सिलेंडर टाइप के अनुसार विवरण",
+  "Deliveries Over Time": "समय के साथ डिलीवरी",
+  "Cylinders Delivered vs. Collected": "डिलीवर बनाम इकट्ठा किए गए सिलेंडर",
+  "Collected (empty)": "इकट्ठा किए गए (खाली)",
+  "Cylinders Delivered by Type": "टाइप के अनुसार डिलीवर सिलेंडर",
+  "Empty Cylinders Collected by Type": "टाइप के अनुसार इकट्ठा किए गए खाली सिलेंडर",
+  Deliveries: "डिलीवरी",
+
+  // Advanced analytics (period-over-period growth)
+  "Advanced Analytics": "एडवांस्ड एनालिटिक्स",
+  "Growth compared to the same length period immediately before this one.":
+    "इससे ठीक पहले की समान अवधि की तुलना में वृद्धि।",
+  Revenue: "राजस्व",
+  "New Customers": "नए ग्राहक",
+  "Cylinders Ordered": "ऑर्डर किए गए सिलेंडर",
+  New: "नया",
+  "vs previous period": "पिछली अवधि की तुलना में",
 };

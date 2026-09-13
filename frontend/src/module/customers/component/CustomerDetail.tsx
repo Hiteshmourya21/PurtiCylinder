@@ -6,7 +6,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { KpiCard } from "@/components/KpiCard";
+import { DisableLoginToggle } from "@/components/DisableLoginToggle";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useUserDetailApi } from "@/hooks/api/users/useUsersApi";
 import { useOrdersListApi } from "@/hooks/api/orders/useOrdersApi";
@@ -15,6 +17,7 @@ import { OrderStatusBadge } from "@/module/orders/component/StatusBadge";
 import { LedgerStatementCard } from "./LedgerStatementCard";
 import { PriceOverridesForm } from "./PriceOverridesForm";
 import { UdharLimitForm } from "./UdharLimitForm";
+import { CustomerTrends } from "./CustomerTrends";
 
 export function CustomerDetail({ customerId }: { customerId: string }) {
   const { t } = useTranslation();
@@ -46,9 +49,12 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
             </p>
             {customer.address && <p className="text-sm text-muted-foreground">{customer.address}</p>}
           </div>
-          <Badge variant={customer.isActive ? "default" : "secondary"}>
-            {customer.isActive ? t("Active") : t("Inactive")}
-          </Badge>
+          <div className="flex items-center gap-2">
+            <Badge variant={customer.isActive ? "default" : "secondary"}>
+              {customer.isActive ? t("Active") : t("Inactive")}
+            </Badge>
+            <DisableLoginToggle user={customer} role="consumer" />
+          </div>
         </div>
       </div>
 
@@ -68,66 +74,79 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
         />
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("Cylinders at Home")}</CardTitle>
-        </CardHeader>
-        <CardContent className="text-sm">
-          {/* A customer's own cylinders are never split filled/empty in any
-              UI — that distinction only matters for warehouse/truck stock
-              the agency actually manages. */}
-          <p className="font-medium">
-            {formatCylinderMap(sumCylinderMaps(customer.filledInventory, customer.emptyInventory))}
-          </p>
-        </CardContent>
-      </Card>
+      <Tabs defaultValue="overview">
+        <TabsList>
+          <TabsTrigger value="overview">{t("Overview")}</TabsTrigger>
+          <TabsTrigger value="trends">{t("Trends")}</TabsTrigger>
+        </TabsList>
 
-      <LedgerStatementCard customerId={customerId} />
+        <TabsContent value="overview" className="space-y-6 pt-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("Cylinders at Home")}</CardTitle>
+            </CardHeader>
+            <CardContent className="text-sm">
+              {/* A customer's own cylinders are never split filled/empty in any
+                  UI — that distinction only matters for warehouse/truck stock
+                  the agency actually manages. */}
+              <p className="font-medium">
+                {formatCylinderMap(sumCylinderMaps(customer.filledInventory, customer.emptyInventory))}
+              </p>
+            </CardContent>
+          </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("Order History")}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {allOrders.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("No orders placed yet.")}</p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t("Order")}</TableHead>
-                  <TableHead>{t("Cylinders")}</TableHead>
-                  <TableHead>{t("Status")}</TableHead>
-                  <TableHead className="text-right">{t("Amount")}</TableHead>
-                  <TableHead>{t("Placed")}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {allOrders.slice(0, 10).map((order) => (
-                  <TableRow key={order._id}>
-                    <TableCell>
-                      <Link href={`/admin/orders/${order._id}`} className="font-mono text-xs text-primary hover:underline">
-                        #{order._id.slice(-6).toUpperCase()}
-                      </Link>
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
-                      {formatCylinderMap(order.originQuantity)}
-                    </TableCell>
-                    <TableCell>
-                      <OrderStatusBadge status={order.status} />
-                    </TableCell>
-                    <TableCell className="text-right">{formatMoney(order.totalAmount)}</TableCell>
-                    <TableCell className="text-sm text-muted-foreground">{formatDate(order.createdAt)}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+          <LedgerStatementCard customerId={customerId} />
 
-      <UdharLimitForm customer={customer} />
-      <PriceOverridesForm customer={customer} />
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("Order History")}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {allOrders.length === 0 ? (
+                <p className="text-sm text-muted-foreground">{t("No orders placed yet.")}</p>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{t("Order")}</TableHead>
+                      <TableHead>{t("Cylinders")}</TableHead>
+                      <TableHead>{t("Status")}</TableHead>
+                      <TableHead className="text-right">{t("Amount")}</TableHead>
+                      <TableHead>{t("Placed")}</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {allOrders.slice(0, 10).map((order) => (
+                      <TableRow key={order._id}>
+                        <TableCell>
+                          <Link href={`/admin/orders/${order._id}`} className="font-mono text-xs text-primary hover:underline">
+                            #{order._id.slice(-6).toUpperCase()}
+                          </Link>
+                        </TableCell>
+                        <TableCell className="text-sm text-muted-foreground">
+                          {formatCylinderMap(order.originQuantity)}
+                        </TableCell>
+                        <TableCell>
+                          <OrderStatusBadge status={order.status} />
+                        </TableCell>
+                        <TableCell className="text-right">{formatMoney(order.totalAmount)}</TableCell>
+                        <TableCell className="text-sm text-muted-foreground">{formatDate(order.createdAt)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+
+          <UdharLimitForm customer={customer} />
+          <PriceOverridesForm customer={customer} />
+        </TabsContent>
+
+        <TabsContent value="trends" className="pt-4">
+          <CustomerTrends orders={allOrders} />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

@@ -799,6 +799,62 @@ export class OrdersService {
     return { cashInHand: result[0]?.total ?? 0 };
   }
 
+  /**
+   * Delivered-vs-collected cylinder totals for an agent's performance tab —
+   * pulled from the CylinderTransaction audit trail (not OrderEvent), since
+   * standalone empty-pickups (see collectEmptiesFromCustomer) never touch an
+   * order at all and wouldn't show up there.
+   */
+  async getAgentCylinderStats(agencyId: string, agentId: string, filters: { from?: string; to?: string } = {}) {
+    const dateRange = normalizeDateRange(filters.from, filters.to);
+    const baseFilter: Record<string, unknown> = { agency: agencyId };
+    if (dateRange) baseFilter.createdAt = dateRange;
+
+    const [delivered, collected] = await Promise.all([
+      this.cylinderTransactionModel
+        .find({ ...baseFilter, from: agentId, type: CylinderMovementType.DROP })
+        .lean(),
+      this.cylinderTransactionModel
+        .find({ ...baseFilter, to: agentId, type: CylinderMovementType.PICKUP })
+        .lean(),
+    ]);
+
+    const deliveredByType: Record<string, number> = {};
+    const collectedByType: Record<string, number> = {};
+    const byDay = new Map<string, { date: string; delivered: number; collected: number }>();
+
+    const dayKey = (d: Date) => d.toISOString().slice(0, 10);
+    const bucket = (day: string) => {
+      let entry = byDay.get(day);
+      if (!entry) {
+        entry = { date: day, delivered: 0, collected: 0 };
+        byDay.set(day, entry);
+      }
+      return entry;
+    };
+
+    for (const txn of delivered as any[]) {
+      const entry = bucket(dayKey(txn.createdAt));
+      for (const [type, qty] of Object.entries(txn.cylinders) as [string, number][]) {
+        deliveredByType[type] = (deliveredByType[type] ?? 0) + qty;
+        entry.delivered += qty;
+      }
+    }
+    for (const txn of collected as any[]) {
+      const entry = bucket(dayKey(txn.createdAt));
+      for (const [type, qty] of Object.entries(txn.cylinders) as [string, number][]) {
+        collectedByType[type] = (collectedByType[type] ?? 0) + qty;
+        entry.collected += qty;
+      }
+    }
+
+    return {
+      deliveredByType,
+      collectedByType,
+      overTime: [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date)),
+    };
+  }
+
   /** This agent's own activity log (every event they were the actor for) — for their admin-facing profile. */
   async getAgentActivity(
     agencyId: string,

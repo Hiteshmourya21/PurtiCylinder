@@ -18,6 +18,7 @@ import {
 } from "./DashboardCharts";
 import { TopCustomersCard, AgentPerformanceCard, AlertsCard } from "./DashboardTables";
 import { RecentOrdersCard } from "./RecentOrdersCard";
+import { AdvancedAnalytics } from "./AdvancedAnalytics";
 
 export function DashboardOverview() {
   const { t } = useTranslation();
@@ -71,6 +72,8 @@ export function DashboardOverview() {
           </div>
 
           <QuickActions />
+
+          <AdvancedAnalytics range={range} />
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <OrdersOverTimeChart data={data.ordersOverTime} />

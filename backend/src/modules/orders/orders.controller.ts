@@ -106,6 +106,17 @@ export class OrdersController {
     return this.ordersService.getAgentCashInHand(user.agencyId as string, agentId);
   }
 
+  @Get('agent/:agentId/cylinder-stats')
+  @Roles(Role.ADMIN)
+  agentCylinderStats(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('agentId') agentId: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ) {
+    return this.ordersService.getAgentCylinderStats(user.agencyId as string, agentId, { from, to });
+  }
+
   @Get(':id')
   findOne(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
     return this.ordersService.getDetailForUser(id, user.agencyId as string, user);

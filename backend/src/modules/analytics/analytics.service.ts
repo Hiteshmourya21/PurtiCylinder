@@ -163,4 +163,61 @@ export class AnalyticsService {
       })),
     };
   }
+
+  /**
+   * Growth vs. the immediately preceding period of the same length (e.g. last
+   * 30 days vs. the 30 days before that) — a plain percentage delta per KPI
+   * rather than a chart, since "how much did we grow" is a headline number,
+   * not a trend line.
+   */
+  async getPeriodComparison(agencyId: string, filters: AnalyticsFilters = {}) {
+    const agencyObjectId = new Types.ObjectId(agencyId);
+    const { from, to } = defaultRange(filters);
+    const spanMs = to.getTime() - from.getTime();
+    const previousTo = new Date(from.getTime() - 1);
+    const previousFrom = new Date(previousTo.getTime() - spanMs);
+
+    const summarize = async (rangeFrom: Date, rangeTo: Date) => {
+      const rangeMatch = { agency: agencyObjectId, createdAt: { $gte: rangeFrom, $lte: rangeTo } };
+      const [orderAgg, newCustomers, cylinderAgg] = await Promise.all([
+        this.orderModel.aggregate([
+          { $match: rangeMatch },
+          { $group: { _id: null, orders: { $sum: 1 }, revenue: { $sum: '$amountCollected' } } },
+        ]),
+        this.userModel.countDocuments({ agency: agencyId, role: Role.CONSUMER, createdAt: { $gte: rangeFrom, $lte: rangeTo } }),
+        this.orderModel.aggregate([
+          { $match: rangeMatch },
+          { $project: { originQuantity: { $objectToArray: '$originQuantity' } } },
+          { $unwind: '$originQuantity' },
+          { $group: { _id: null, quantity: { $sum: '$originQuantity.v' } } },
+        ]),
+      ]);
+      return {
+        orders: orderAgg[0]?.orders ?? 0,
+        revenue: orderAgg[0]?.revenue ?? 0,
+        newCustomers,
+        cylindersOrdered: cylinderAgg[0]?.quantity ?? 0,
+      };
+    };
+
+    const [current, previous] = await Promise.all([summarize(from, to), summarize(previousFrom, previousTo)]);
+
+    const pctChange = (curr: number, prev: number): number | null => {
+      if (prev === 0) return curr === 0 ? 0 : null; // null = "new" (no baseline to compare against)
+      return ((curr - prev) / prev) * 100;
+    };
+
+    return {
+      currentRange: { from, to },
+      previousRange: { from: previousFrom, to: previousTo },
+      current,
+      previous,
+      changePct: {
+        orders: pctChange(current.orders, previous.orders),
+        revenue: pctChange(current.revenue, previous.revenue),
+        newCustomers: pctChange(current.newCustomers, previous.newCustomers),
+        cylindersOrdered: pctChange(current.cylindersOrdered, previous.cylindersOrdered),
+      },
+    };
+  }
 }

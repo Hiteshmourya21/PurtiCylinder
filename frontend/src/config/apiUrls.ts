@@ -51,6 +51,7 @@ export const API_URLS = {
     verifyAdmin: (id: string) => `/orders/${id}/verify-admin`,
     agentActivity: (agentId: string) => `/orders/agent/${agentId}/activity`,
     agentCashInHand: (agentId: string) => `/orders/agent/${agentId}/cash-in-hand`,
+    agentCylinderStats: (agentId: string) => `/orders/agent/${agentId}/cylinder-stats`,
   },
   ledger: {
     outstanding: () => "/ledger/outstanding",
@@ -62,6 +63,7 @@ export const API_URLS = {
   },
   analytics: {
     dashboard: () => "/analytics/dashboard",
+    comparison: () => "/analytics/comparison",
   },
   notifications: {
     list: () => "/notifications",

@@ -48,6 +48,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
 export function UserShell({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const router = useRouter();
+  const pathname = usePathname();
   const dispatch = useAppDispatch();
   const user = useAppSelector((state) => state.userPortalUser.user);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -91,7 +92,12 @@ export function UserShell({ children }: { children: ReactNode }) {
             </Button>
           </div>
         </header>
-        <main className="flex-1 p-4 sm:p-6">{children}</main>
+        <main
+          key={pathname}
+          className="flex-1 animate-in fade-in slide-in-from-bottom-2 p-4 duration-300 sm:p-6"
+        >
+          {children}
+        </main>
       </div>
     </div>
   );

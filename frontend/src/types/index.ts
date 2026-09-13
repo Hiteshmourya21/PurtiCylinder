@@ -278,3 +278,19 @@ export interface AnalyticsDashboard {
   topCustomers: { customerId: string; name: string; phone?: string; orderCount: number; totalSpent: number }[];
   agentPerformance: { agentId: string; name: string; deliveredCount: number; totalCollected: number }[];
 }
+
+export interface PeriodSummary {
+  orders: number;
+  revenue: number;
+  newCustomers: number;
+  cylindersOrdered: number;
+}
+
+export interface PeriodComparison {
+  currentRange: { from: string; to: string };
+  previousRange: { from: string; to: string };
+  current: PeriodSummary;
+  previous: PeriodSummary;
+  // null = no baseline in the previous period to compare against ("new").
+  changePct: Record<keyof PeriodSummary, number | null>;
+}

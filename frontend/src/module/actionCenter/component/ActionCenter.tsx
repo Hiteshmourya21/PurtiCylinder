@@ -41,14 +41,17 @@ export function ActionCenter() {
         title={t("Action Center")}
         description={t("Everything that needs your attention right now, in one place.")}
         actions={
-          <Badge variant={totalActions > 0 ? "destructive" : "outline"} className="text-sm">
+          <Badge
+            variant={totalActions > 0 ? "destructive" : "outline"}
+            className={totalActions > 0 ? "animate-pulse text-sm" : "text-sm"}
+          >
             {t("{{count}} pending", { count: totalActions })}
           </Badge>
         }
       />
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <Card>
+        <Card className="animate-in fade-in slide-in-from-bottom-2 duration-500">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <ClipboardList className="h-4 w-4" />
@@ -79,7 +82,7 @@ export function ActionCenter() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="animate-in fade-in slide-in-from-bottom-2 duration-500 [animation-delay:75ms] [animation-fill-mode:backwards]">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <ShieldCheck className="h-4 w-4" />
@@ -119,7 +122,7 @@ export function ActionCenter() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="animate-in fade-in slide-in-from-bottom-2 duration-500 [animation-delay:150ms] [animation-fill-mode:backwards]">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <AlertTriangle className="h-4 w-4" />
