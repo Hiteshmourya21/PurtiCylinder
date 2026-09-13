@@ -93,7 +93,7 @@ export function DeliveryShell({ children }: { children: ReactNode }) {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <LocationSharingToggle />
+            <LocationSharingToggle hasLiveTracking={agencyConfig?.features.liveTracking ?? false} />
             <AvailabilityToggle />
             <DeliveryNotificationsBell />
             <LanguageToggle />

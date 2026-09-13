@@ -9,15 +9,23 @@ const STORAGE_KEY = "pc_delivery_sharing_location";
 // browser for permission in response to a user gesture, so it silently did
 // nothing. This is a single on/off switch (persisted so it survives page
 // navigation/reload) that any delivery page can read/drive from the shell.
-export function useDeliveryLocationSharing() {
+export function useDeliveryLocationSharing(allowed: boolean = true) {
   const [enabled, setEnabledState] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    setEnabledState(window.localStorage.getItem(STORAGE_KEY) === "true");
-  }, []);
+    // Ignore a stale "was on" from localStorage if the agency's Live
+    // Tracking add-on has since been removed — the backend rejects the
+    // location PATCH now anyway (see DeliveryController.updateLocation),
+    // this just avoids silently retrying into a 409 every minute.
+    setEnabledState(allowed && window.localStorage.getItem(STORAGE_KEY) === "true");
+  }, [allowed]);
 
   function setEnabled(next: boolean) {
+    if (next && !allowed) {
+      toast.error("Live tracking isn't enabled for your agency. Ask your admin to add the Live Tracking add-on.");
+      return;
+    }
     if (next && typeof window !== "undefined" && !window.isSecureContext) {
       // The Geolocation API is unavailable (not just permission-denied, but
       // entirely absent) on any non-HTTPS origin except localhost — a very
@@ -34,7 +42,7 @@ export function useDeliveryLocationSharing() {
     if (typeof window !== "undefined") window.localStorage.setItem(STORAGE_KEY, String(next));
   }
 
-  useShareLocation(enabled, (error) => {
+  useShareLocation(allowed && enabled, (error) => {
     if (error.code === error.PERMISSION_DENIED) {
       toast.error("Location permission denied — allow location access in your browser settings.");
     } else {

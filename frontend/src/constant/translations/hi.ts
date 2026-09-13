@@ -612,4 +612,11 @@ export const HI_TRANSLATIONS: Record<string, string> = {
     "यहां लेनदेन देखने के लिए अपने प्लेटफ़ॉर्म एडमिन से इसे चालू करने को कहें।",
   "Udhar isn't available for your account": "आपके खाते के लिए उधार उपलब्ध नहीं है",
   "Your agency hasn't enabled udhar management.": "आपकी एजेंसी ने उधार प्रबंधन चालू नहीं किया है।",
+
+  // Live Tracking add-on gating
+  "Live Tracking isn't enabled for your agency": "आपकी एजेंसी के लिए लाइव ट्रैकिंग चालू नहीं है",
+  "Ask your platform administrator to add the Live Tracking add-on.":
+    "अपने प्लेटफ़ॉर्म एडमिन से लाइव ट्रैकिंग ऐड-ऑन जोड़ने को कहें।",
+  "Live tracking isn't enabled for your agency. Ask your admin to add the Live Tracking add-on.":
+    "आपकी एजेंसी के लिए लाइव ट्रैकिंग चालू नहीं है। अपने एडमिन से लाइव ट्रैकिंग ऐड-ऑन जोड़ने को कहें।",
 };
