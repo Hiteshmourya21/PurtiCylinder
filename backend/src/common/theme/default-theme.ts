@@ -31,43 +31,60 @@ export interface ThemeTokens {
 
 export const DEFAULT_THEME: { light: ThemeTokens; dark: ThemeTokens } = {
   light: {
-    background: '#ffffff',
-    foreground: '#252525',
+    background: '#f8fafc',
+    foreground: '#0f172a',
+
     card: '#ffffff',
-    cardForeground: '#252525',
+    cardForeground: '#0f172a',
+
     popover: '#ffffff',
-    popoverForeground: '#252525',
-    primary: '#2563eb',
+    popoverForeground: '#0f172a',
+
+    primary: '#6366f1',
     primaryForeground: '#ffffff',
-    secondary: '#f5f5f5',
-    secondaryForeground: '#343434',
-    muted: '#f5f5f5',
-    mutedForeground: '#8f8f8f',
-    accent: '#f0f4ff',
-    accentForeground: '#2563eb',
-    destructive: '#dc2626',
-    border: '#ebebeb',
-    input: '#ebebeb',
-    ring: '#2563eb',
+
+    secondary: '#eef2ff',
+    secondaryForeground: '#4338ca',
+
+    muted: '#f1f5f9',
+    mutedForeground: '#64748b',
+
+    accent: '#eef2ff',
+    accentForeground: '#4f46e5',
+
+    destructive: '#ef4444',
+
+    border: '#e2e8f0',
+    input: '#e2e8f0',
+    ring: '#6366f1',
   },
+
   dark: {
-    background: '#252525',
-    foreground: '#fbfbfb',
-    card: '#343434',
-    cardForeground: '#fbfbfb',
-    popover: '#343434',
-    popoverForeground: '#fbfbfb',
-    primary: '#3b82f6',
-    primaryForeground: '#ffffff',
-    secondary: '#454545',
-    secondaryForeground: '#fbfbfb',
-    muted: '#454545',
-    mutedForeground: '#b5b5b5',
-    accent: '#1e3a8a',
-    accentForeground: '#dbeafe',
+    background: '#0b1120',
+    foreground: '#f8fafc',
+
+    card: '#111827',
+    cardForeground: '#f8fafc',
+
+    popover: '#111827',
+    popoverForeground: '#f8fafc',
+
+    primary: '#818cf8',
+    primaryForeground: '#0f172a',
+
+    secondary: '#1e293b',
+    secondaryForeground: '#c7d2fe',
+
+    muted: '#1e293b',
+    mutedForeground: '#94a3b8',
+
+    accent: '#1e1b4b',
+    accentForeground: '#c7d2fe',
+
     destructive: '#f87171',
-    border: 'rgba(255,255,255,0.1)',
-    input: 'rgba(255,255,255,0.15)',
-    ring: '#3b82f6',
+
+    border: 'rgba(148, 163, 184, 0.16)',
+    input: 'rgba(148, 163, 184, 0.2)',
+    ring: '#818cf8',
   },
 };
