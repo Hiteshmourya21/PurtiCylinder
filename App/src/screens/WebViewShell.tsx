@@ -1,8 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, StyleSheet, View } from 'react-native';
-import { WebView, type WebViewNavigation, type WebViewMessageEvent } from 'react-native-webview';
+import {
+  WebView,
+  type WebViewNavigation,
+  type WebViewMessageEvent,
+} from 'react-native-webview';
 import { WEB_BASE_URL } from '../config/appConfig';
 import { handleBridgeMessage } from '../bridge/nativeBridge';
+import BootSplash from 'react-native-bootsplash';
 
 // The entire app, business-logic-wise, is this one screen: a full-bleed
 // WebView pointed at the existing Next.js web app. Everything else in this
@@ -19,9 +24,12 @@ export function WebViewShell() {
   const canGoBackRef = useRef(false);
   const [isLoading, setIsLoading] = useState(true);
 
-  const handleNavigationStateChange = useCallback((navState: WebViewNavigation) => {
-    canGoBackRef.current = navState.canGoBack;
-  }, []);
+  const handleNavigationStateChange = useCallback(
+    (navState: WebViewNavigation) => {
+      canGoBackRef.current = navState.canGoBack;
+    },
+    [],
+  );
 
   const handleMessage = useCallback((event: WebViewMessageEvent) => {
     handleBridgeMessage(event.nativeEvent.data);
@@ -34,13 +42,16 @@ export function WebViewShell() {
   // unmount effect is all that's needed — no navigator/focus concept exists
   // here to hook into.
   useEffect(() => {
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (canGoBackRef.current) {
-        webViewRef.current?.goBack();
-        return true;
-      }
-      return false;
-    });
+    const subscription = BackHandler.addEventListener(
+      'hardwareBackPress',
+      () => {
+        if (canGoBackRef.current) {
+          webViewRef.current?.goBack();
+          return true;
+        }
+        return false;
+      },
+    );
     return () => subscription.remove();
   }, []);
 
@@ -52,7 +63,10 @@ export function WebViewShell() {
         style={styles.webview}
         onNavigationStateChange={handleNavigationStateChange}
         onMessage={handleMessage}
-        onLoadEnd={() => setIsLoading(false)}
+        onLoadEnd={() => {
+          BootSplash.hide({ fade: true });
+          setIsLoading(false);
+        }}
         // The web app's own login/session/token-refresh logic runs entirely
         // inside this WebView, unchanged from a real browser tab — see
         // superpower/2026-09-14-2200-rn-shell-and-realtime-architecture.md.
