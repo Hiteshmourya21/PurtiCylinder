@@ -1,12 +1,8 @@
-import { Injectable } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
-import { Order, OrderDocument } from '../orders/schemas/order.schema';
-import { User, UserDocument } from '../users/schemas/user.schema';
-import { Role } from '../../common/enums/role.enum';
+import { Inject, Injectable } from '@nestjs/common';
 import { OrderStatus } from '../../common/enums/order-status.enum';
 import { WarehousesService } from '../warehouses/warehouses.service';
 import { LedgerService } from '../ledger/ledger.service';
+import { ANALYTICS_REPOSITORY, AnalyticsRepository } from './repositories/analytics.repository';
 
 export interface AnalyticsFilters {
   from?: string;
@@ -24,97 +20,32 @@ function defaultRange(filters: AnalyticsFilters) {
 @Injectable()
 export class AnalyticsService {
   constructor(
-    @InjectModel(Order.name) private readonly orderModel: Model<OrderDocument>,
-    @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
+    @Inject(ANALYTICS_REPOSITORY) private readonly analytics: AnalyticsRepository,
     private readonly warehousesService: WarehousesService,
     private readonly ledgerService: LedgerService,
   ) {}
 
   async getDashboard(agencyId: string, filters: AnalyticsFilters = {}) {
     const { from, to } = defaultRange(filters);
-    const rangeMatch = { agency: agencyId, createdAt: { $gte: from, $lte: to } };
 
-    const [
+    const [raw, warehouses, udhar, lowStock] = await Promise.all([
+      this.analytics.getDashboardRawData(agencyId, from, to),
+      this.warehousesService.listByAgency(agencyId),
+      this.ledgerService.getOutstandingTotal(agencyId),
+      this.warehousesService.getLowStockSummary(agencyId),
+    ]);
+    const {
       ordersByStatusAll,
       revenueAgg,
       consumerCount,
       agentCount,
-      warehouses,
-      udhar,
-      lowStock,
       ordersOverTime,
       cylinderDemand,
       paymentVsUdhar,
       topCustomers,
       agentPerformance,
       activeDeliveries,
-    ] = await Promise.all([
-      // Orders by status is a current-state breakdown, not date-ranged.
-      this.orderModel.aggregate([
-        { $match: { agency: agencyId } },
-        { $group: { _id: '$status', count: { $sum: 1 } } },
-      ]),
-      this.orderModel.aggregate([
-        { $match: rangeMatch },
-        { $group: { _id: null, totalCollected: { $sum: '$amountCollected' }, totalOrdered: { $sum: '$totalAmount' } } },
-      ]),
-      this.userModel.countDocuments({ agency: agencyId, role: Role.CONSUMER }),
-      this.userModel.countDocuments({ agency: agencyId, role: Role.DELIVERY_AGENT }),
-      this.warehousesService.listByAgency(agencyId),
-      this.ledgerService.getOutstandingTotal(agencyId),
-      this.warehousesService.getLowStockSummary(agencyId),
-      this.orderModel.aggregate([
-        { $match: rangeMatch },
-        {
-          $group: {
-            _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },
-            orders: { $sum: 1 },
-            revenue: { $sum: '$amountCollected' },
-          },
-        },
-        { $sort: { _id: 1 } },
-      ]),
-      this.orderModel.aggregate([
-        { $match: rangeMatch },
-        { $project: { originQuantity: { $objectToArray: '$originQuantity' } } },
-        { $unwind: '$originQuantity' },
-        { $group: { _id: '$originQuantity.k', quantity: { $sum: '$originQuantity.v' } } },
-        { $sort: { quantity: -1 } },
-      ]),
-      this.orderModel.aggregate([
-        { $match: rangeMatch },
-        { $unwind: { path: '$paymentHistory', preserveNullAndEmptyArrays: false } },
-        { $group: { _id: '$paymentHistory.method', amount: { $sum: '$paymentHistory.amount' } } },
-      ]),
-      this.orderModel.aggregate([
-        { $match: rangeMatch },
-        { $group: { _id: '$consumer', orderCount: { $sum: 1 }, totalSpent: { $sum: '$amountCollected' } } },
-        { $sort: { totalSpent: -1 } },
-        { $limit: 5 },
-        { $lookup: { from: 'users', localField: '_id', foreignField: '_id', as: 'customer' } },
-        { $unwind: '$customer' },
-        { $project: { name: '$customer.name', phone: '$customer.phone', orderCount: 1, totalSpent: 1 } },
-      ]),
-      this.orderModel.aggregate([
-        {
-          $match: {
-            ...rangeMatch,
-            deliveryAgent: { $ne: null },
-            status: { $in: [OrderStatus.DELIVERED, OrderStatus.COMPLETED] },
-          },
-        },
-        { $group: { _id: '$deliveryAgent', deliveredCount: { $sum: 1 }, totalCollected: { $sum: '$amountCollected' } } },
-        { $sort: { deliveredCount: -1 } },
-        { $limit: 10 },
-        { $lookup: { from: 'users', localField: '_id', foreignField: '_id', as: 'agent' } },
-        { $unwind: '$agent' },
-        { $project: { deliveredCount: 1, totalCollected: 1, agentName: '$agent.name' } },
-      ]),
-      this.orderModel.countDocuments({
-        agency: agencyId,
-        status: { $in: [OrderStatus.PICKED_UP, OrderStatus.IN_TRANSIT, OrderStatus.PARTIAL_DELIVERY] },
-      }),
-    ]);
+    } = raw;
 
     const ordersByStatus = Object.fromEntries(ordersByStatusAll.map((row) => [row._id, row.count]));
     const totalOrders = ordersByStatusAll.reduce((sum, r) => sum + r.count, 0);
@@ -175,30 +106,10 @@ export class AnalyticsService {
     const previousTo = new Date(from.getTime() - 1);
     const previousFrom = new Date(previousTo.getTime() - spanMs);
 
-    const summarize = async (rangeFrom: Date, rangeTo: Date) => {
-      const rangeMatch = { agency: agencyId, createdAt: { $gte: rangeFrom, $lte: rangeTo } };
-      const [orderAgg, newCustomers, cylinderAgg] = await Promise.all([
-        this.orderModel.aggregate([
-          { $match: rangeMatch },
-          { $group: { _id: null, orders: { $sum: 1 }, revenue: { $sum: '$amountCollected' } } },
-        ]),
-        this.userModel.countDocuments({ agency: agencyId, role: Role.CONSUMER, createdAt: { $gte: rangeFrom, $lte: rangeTo } }),
-        this.orderModel.aggregate([
-          { $match: rangeMatch },
-          { $project: { originQuantity: { $objectToArray: '$originQuantity' } } },
-          { $unwind: '$originQuantity' },
-          { $group: { _id: null, quantity: { $sum: '$originQuantity.v' } } },
-        ]),
-      ]);
-      return {
-        orders: orderAgg[0]?.orders ?? 0,
-        revenue: orderAgg[0]?.revenue ?? 0,
-        newCustomers,
-        cylindersOrdered: cylinderAgg[0]?.quantity ?? 0,
-      };
-    };
-
-    const [current, previous] = await Promise.all([summarize(from, to), summarize(previousFrom, previousTo)]);
+    const [current, previous] = await Promise.all([
+      this.analytics.getPeriodSummary(agencyId, from, to),
+      this.analytics.getPeriodSummary(agencyId, previousFrom, previousTo),
+    ]);
 
     const pctChange = (curr: number, prev: number): number | null => {
       if (prev === 0) return curr === 0 ? 0 : null; // null = "new" (no baseline to compare against)
@@ -232,18 +143,16 @@ export class AnalyticsService {
     startOfMonth.setDate(1);
     startOfMonth.setHours(0, 0, 0, 0);
 
-    const [warehouses, deliveryAgents, consumers, ordersThisMonth] = await Promise.all([
+    const [warehouses, usage] = await Promise.all([
       this.warehousesService.listByAgency(agencyId),
-      this.userModel.countDocuments({ agency: agencyId, role: Role.DELIVERY_AGENT }),
-      this.userModel.countDocuments({ agency: agencyId, role: Role.CONSUMER }),
-      this.orderModel.countDocuments({ agency: agencyId, createdAt: { $gte: startOfMonth } }),
+      this.analytics.getUsageRawData(agencyId, startOfMonth),
     ]);
 
     return {
       maxWarehouses: warehouses.length,
-      maxDeliveryAgents: deliveryAgents,
-      maxConsumers: consumers,
-      maxOrdersPerMonth: ordersThisMonth,
+      maxDeliveryAgents: usage.deliveryAgents,
+      maxConsumers: usage.consumers,
+      maxOrdersPerMonth: usage.ordersThisMonth,
     };
   }
 }
