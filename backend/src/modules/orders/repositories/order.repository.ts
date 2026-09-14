@@ -1,0 +1,72 @@
+import { TransactionContext } from '../../../common/persistence/transaction.interface';
+import { Order } from '../schemas/order.schema';
+import { OrderStatus, PaymentStatus } from '../../../common/enums/order-status.enum';
+
+export type OrderRecord = Order & { _id: string; createdAt?: Date; updatedAt?: Date };
+
+export interface CreateOrderData {
+  agencyId: string;
+  consumerId: string;
+  sourceWarehouseId: string;
+  quantity: Record<string, number>;
+  originQuantity: Record<string, number>;
+  unitPrices: Record<string, number>;
+  totalAmount: number;
+  amountRemaining: number;
+  status: OrderStatus;
+  paymentStatus: PaymentStatus;
+  deliveryOtp: string | null;
+}
+
+export interface ListOptions {
+  page: number;
+  limit: number;
+}
+
+// Loosely typed populated-relation view — mirrors the current code's own
+// inline `as any` casts after `.populate()`, since Mongoose's static types
+// don't reflect populate() results anyway.
+export interface OrderWithRelations extends Omit<OrderRecord, 'consumer' | 'deliveryAgent' | 'sourceWarehouse'> {
+  consumer: { _id: string; name: string; phone?: string; address?: string; location?: unknown } | string;
+  deliveryAgent: { _id: string; name: string; phone?: string; currentLocation?: unknown } | string | null;
+  sourceWarehouse: { _id: string; name: string; address?: string } | string;
+}
+
+export interface PaymentsFilter {
+  customerId?: string;
+  method?: string;
+  from?: string;
+  to?: string;
+  verified?: 'verified' | 'unverified' | 'all';
+  page?: number;
+  limit?: number;
+}
+
+export interface OrderRepository {
+  /** Generates its own _id internally — callers never see or supply one. */
+  create(data: CreateOrderData): Promise<OrderRecord>;
+  /** `consumer`/`deliveryAgent` populated (name/phone[/address/location]) — for the plain (non-search) list path. */
+  list(filter: Record<string, unknown>, opts: ListOptions): Promise<{ data: OrderWithRelations[]; total: number }>;
+  /** The free-text-search list path — needs $lookup since it matches against the populated consumer's name/phone. */
+  searchWithLookup(
+    filter: Record<string, unknown>,
+    searchTerm: string,
+    opts: ListOptions,
+  ): Promise<{ data: OrderWithRelations[]; total: number }>;
+  findById(id: string, ctx?: TransactionContext): Promise<OrderRecord | null>;
+  /** `consumer`, `deliveryAgent`, `sourceWarehouse` populated — for the order-detail page. */
+  findByIdWithFullRelations(id: string): Promise<OrderWithRelations | null>;
+  /** Is this agent already mid-delivery on some other order? (in-transit/partial-delivery, excluding `excludeOrderId`) */
+  existsActiveForAgent(agencyId: string, agentId: string, excludeOrderId: string): Promise<boolean>;
+  /** Partial field update — caller (OrdersService) computes the new field values and every business-rule check itself. */
+  update(id: string, patch: Partial<OrderRecord>, ctx?: TransactionContext): Promise<OrderRecord | null>;
+  listPaymentsAggregate(
+    agencyId: string,
+    filters: PaymentsFilter,
+  ): Promise<{ data: Record<string, unknown>[]; total: number }>;
+  getAgentCashInHand(agencyId: string, agentId: string): Promise<number>;
+  /** Not-yet-delivered orders unassigned or assigned to this agent, oldest-first, `consumer` populated — for the "what's nearby" suggestion list. */
+  findAvailableForAgent(agencyId: string, agentId: string, limit: number): Promise<OrderWithRelations[]>;
+}
+
+export const ORDER_REPOSITORY = Symbol('ORDER_REPOSITORY');
