@@ -14,11 +14,27 @@ export class FcmPushProvider implements PushProvider {
   private readonly app: admin.app.App;
 
   constructor(configService: ConfigService) {
-    const serviceAccountPath = configService.getOrThrow<string>('firebase.serviceAccountJson');
-    const serviceAccount = JSON.parse(fs.readFileSync(serviceAccountPath, 'utf8'));
+    const raw = configService.getOrThrow<string>('firebase.serviceAccountJson');
+    const serviceAccount = FcmPushProvider.parseServiceAccount(raw);
     this.app = admin.apps.length
       ? (admin.app() as admin.app.App)
       : admin.initializeApp({ credential: admin.credential.cert(serviceAccount) });
+  }
+
+  // On a real filesystem (local checkout, most VPS/container setups),
+  // FIREBASE_SERVICE_ACCOUNT_JSON is a path to the key file. Platforms with
+  // no persistent filesystem to drop a file into (Railway) instead need the
+  // whole JSON key pasted directly as the env var's value — try the path
+  // first (the common case), then fall back to parsing the value itself.
+  private static parseServiceAccount(raw: string): admin.ServiceAccount {
+    if (fs.existsSync(raw)) {
+      return JSON.parse(fs.readFileSync(raw, 'utf8'));
+    }
+    try {
+      return JSON.parse(raw);
+    } catch {
+      throw new Error('FIREBASE_SERVICE_ACCOUNT_JSON is neither a readable file path nor valid JSON.');
+    }
   }
 
   async send(tokens: string[], message: PushMessage): Promise<PushResult> {
