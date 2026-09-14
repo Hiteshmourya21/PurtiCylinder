@@ -33,7 +33,15 @@ local.properties
 .cxx/
 *.keystore
 !debug.keystore
+*.jks
 .kotlin/
+
+# Release signing + deploy credentials — see App/deploy.md. Never commit
+# these; keystore.properties.example and the *.example service-account
+# templates are the checked-in, secret-free stand-ins.
+android/keystore.properties
+scripts/firebase-service-account.json
+scripts/play-store-service-account.json
 
 # node.js
 #

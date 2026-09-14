@@ -72,6 +72,22 @@ def enableProguardInReleaseBuilds = false
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
+// package.json is the single source of truth for the app's version — see
+// App/scripts/version-bump.js, the only thing that should ever change
+// "version"/"androidVersionCode". Nothing here should be hand-edited.
+def packageJson = new groovy.json.JsonSlurper().parseText(file("../../package.json").text)
+
+// Release signing: only present once android/keystore.properties exists
+// (copy android/keystore.properties.example and fill in real values — see
+// App/deploy.md "One-time setup"). Falls back to the debug keystore so a
+// fresh checkout still builds; that fallback is NOT suitable for Play Store
+// or a real device rollout, only for local `assembleXRelease` sanity checks.
+def keystorePropertiesFile = rootProject.file("keystore.properties")
+def keystoreProperties = new Properties()
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+}
+
 android {
     ndkVersion rootProject.ext.ndkVersion
     buildToolsVersion rootProject.ext.buildToolsVersion
@@ -82,8 +98,8 @@ android {
         applicationId "com.cylinderkhata.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode packageJson.androidVersionCode
+        versionName packageJson.version
     }
 
     // UAT/PROD as a build-time choice, not a runtime toggle — see App/app.md
@@ -118,15 +134,24 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        if (keystorePropertiesFile.exists()) {
+            release {
+                // Relative to this file's directory (android/app/), matching
+                // where the debug keystore above already lives and where
+                // App/deploy.md tells you to generate the release one.
+                storeFile file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }
