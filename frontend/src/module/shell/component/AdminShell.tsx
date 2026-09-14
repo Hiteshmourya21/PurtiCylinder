@@ -11,7 +11,9 @@ import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAppSelector, useAppDispatch } from "@/redux/hooks";
 import { clearAdminUser } from "@/redux/slices/adminUser/adminUserSlice";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
+import { useLogoutApi } from "@/hooks/api/auth/useLogoutApi";
 import { adminTokenStorage } from "@/utils/api/tokenStorage";
+import { currentPlatform, notifyNative } from "@/utils/nativeBridge";
 import { LanguageToggle } from "./LanguageToggle";
 import { ThemeToggle } from "./ThemeToggle";
 import { NotificationsBell } from "./NotificationsBell";
@@ -64,12 +66,17 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const { data: agencyConfig } = useAgencyConfigurationApi();
   const agencyName = agencyConfig?.agency.name;
+  const logoutMutation = useLogoutApi();
 
   useEffect(() => {
     if (agencyName) document.title = agencyName;
   }, [agencyName]);
 
   function handleLogout() {
+    // Fire-and-forget — the local session clear below must always happen,
+    // even if this call fails (offline, server error, etc.).
+    logoutMutation.mutate({ platform: currentPlatform() });
+    notifyNative({ type: "LOGGED_OUT" });
     adminTokenStorage.clear();
     dispatch(clearAdminUser());
     router.replace("/admin/login");
@@ -78,7 +85,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen">
       <aside className="hidden w-56 shrink-0 border-r bg-sidebar text-sidebar-foreground md:block">
-        <div className="truncate p-4 text-lg font-semibold">{agencyName ?? "PurtiCylinder"}</div>
+        <div className="truncate p-4 text-lg font-semibold">{agencyName ?? "CylinderKhata"}</div>
         <NavLinks features={agencyConfig?.features} />
       </aside>
       <div className="flex flex-1 flex-col">
@@ -91,7 +98,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 </Button>
               </SheetTrigger>
               <SheetContent side="left" className="w-56 bg-sidebar p-0 text-sidebar-foreground">
-                <SheetTitle className="truncate p-4 text-lg font-semibold">{agencyName ?? "PurtiCylinder"}</SheetTitle>
+                <SheetTitle className="truncate p-4 text-lg font-semibold">{agencyName ?? "CylinderKhata"}</SheetTitle>
                 <NavLinks onNavigate={() => setMobileNavOpen(false)} features={agencyConfig?.features} />
               </SheetContent>
             </Sheet>

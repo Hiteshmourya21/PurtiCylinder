@@ -1,13 +1,21 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import { IdentifiersModule } from '../../common/identifiers/identifiers.module';
+import { MailModule } from '../../common/mail/mail.module';
 import { User, UserSchema } from './schemas/user.schema';
 import { UsersService } from './users.service';
 import { UsersController } from './users.controller';
+import { USER_REPOSITORY } from './repositories/user.repository';
+import { MongooseUserRepository } from './repositories/user.repository.mongoose';
 
 @Module({
-  imports: [MongooseModule.forFeature([{ name: User.name, schema: UserSchema }])],
+  imports: [
+    MongooseModule.forFeature([{ name: User.name, schema: UserSchema }]),
+    IdentifiersModule,
+    MailModule,
+  ],
   controllers: [UsersController],
-  providers: [UsersService],
+  providers: [UsersService, { provide: USER_REPOSITORY, useClass: MongooseUserRepository }],
   exports: [UsersService],
 })
 export class UsersModule {}

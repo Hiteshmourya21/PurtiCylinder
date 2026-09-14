@@ -11,7 +11,9 @@ import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAppSelector, useAppDispatch } from "@/redux/hooks";
 import { clearDeliveryPortalUser } from "@/redux/slices/deliveryPortalUser/deliveryPortalUserSlice";
 import { useDeliveryAgencyConfigurationApi } from "@/hooks/api/agency/useDeliveryAgencyConfigurationApi";
+import { useDeliveryLogoutApi } from "@/hooks/api/auth/useDeliveryLogoutApi";
 import { deliveryTokenStorage } from "@/utils/api/tokenStorage";
+import { currentPlatform, notifyNative } from "@/utils/nativeBridge";
 import { LanguageToggle } from "./LanguageToggle";
 import { ThemeToggle } from "./ThemeToggle";
 import { DeliveryNotificationsBell } from "./DeliveryNotificationsBell";
@@ -57,12 +59,15 @@ export function DeliveryShell({ children }: { children: ReactNode }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const { data: agencyConfig } = useDeliveryAgencyConfigurationApi();
   const agencyName = agencyConfig?.agency.name;
+  const logoutMutation = useDeliveryLogoutApi();
 
   useEffect(() => {
     if (agencyName) document.title = agencyName;
   }, [agencyName]);
 
   function handleLogout() {
+    logoutMutation.mutate({ platform: currentPlatform() });
+    notifyNative({ type: "LOGGED_OUT" });
     deliveryTokenStorage.clear();
     dispatch(clearDeliveryPortalUser());
     router.replace("/delivery/login");
@@ -71,7 +76,7 @@ export function DeliveryShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen">
       <aside className="hidden w-56 shrink-0 border-r bg-sidebar text-sidebar-foreground md:block">
-        <div className="truncate p-4 text-lg font-semibold">{agencyName ?? "PurtiCylinder"}</div>
+        <div className="truncate p-4 text-lg font-semibold">{agencyName ?? "CylinderKhata"}</div>
         <NavLinks />
       </aside>
       <div className="flex flex-1 flex-col">

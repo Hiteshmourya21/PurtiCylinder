@@ -11,6 +11,11 @@ export type PlanDocument = HydratedDocument<Plan>;
 // free plan); see the note on User's schema for why that needs disabling.
 @Schema({ timestamps: true, minimize: false })
 export class Plan {
+  // App-generated (see common/identifiers/id-generator.service.ts), not
+  // Mongo's auto ObjectId.
+  @Prop({ type: String })
+  _id: string;
+
   @Prop({ required: true, unique: true })
   name: string;
 

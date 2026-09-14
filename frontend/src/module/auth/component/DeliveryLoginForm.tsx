@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useDeliveryLoginApi } from "@/hooks/api/auth/useDeliveryLoginApi";
 import { deliveryTokenStorage } from "@/utils/api/tokenStorage";
+import { currentPlatform, notifyNative } from "@/utils/nativeBridge";
 import { loginSchema, type LoginFormValues } from "../util/loginSchema";
 import { PortalSwitchLinks } from "./PortalSwitchLinks";
 
@@ -26,16 +27,20 @@ export function DeliveryLoginForm() {
   } = useForm<LoginFormValues>({ resolver: zodResolver(loginSchema) });
 
   const onSubmit = handleSubmit((values) => {
-    loginMutation.mutate(values, {
-      onSuccess: (data) => {
-        if (data.user.role !== "delivery_agent") {
-          setError("email", { message: "This login is for delivery agents only." });
-          return;
-        }
-        deliveryTokenStorage.save(data.accessToken, data.refreshToken);
-        router.push("/delivery/orders");
+    loginMutation.mutate(
+      { ...values, platform: currentPlatform() },
+      {
+        onSuccess: (data) => {
+          if (data.user.role !== "delivery_agent") {
+            setError("email", { message: "This login is for delivery agents only." });
+            return;
+          }
+          deliveryTokenStorage.save(data.accessToken, data.refreshToken);
+          notifyNative({ type: "AUTH_STATE", userId: data.user._id, role: data.user.role, agencyId: data.user.agency });
+          router.push("/delivery/orders");
+        },
       },
-    });
+    );
   });
 
   return (

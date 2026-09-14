@@ -4,7 +4,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { Role } from '../../common/enums/role.enum';
 import { sanitizeUser } from '../../common/utils/sanitize-user.util';
 import { AuthService } from './auth.service';
-import { RegisterAgencyDto } from './dto/register-agency.dto';
+import { CreateAgencyForPlatformDto } from './dto/create-agency-for-platform.dto';
 
 // Platform-operator-initiated agency creation (utility portal) — distinct
 // from the self-serve `POST /auth/register-agency` (which is @Public() and
@@ -18,7 +18,7 @@ export class PlatformAgenciesController {
   constructor(private readonly authService: AuthService) {}
 
   @Post('platform/agencies')
-  async create(@Body() dto: RegisterAgencyDto) {
+  async create(@Body() dto: CreateAgencyForPlatformDto) {
     const { agency, admin } = await this.authService.createAgencyForPlatform(dto);
     return { agency, admin: sanitizeUser(admin) };
   }

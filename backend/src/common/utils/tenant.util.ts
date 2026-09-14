@@ -1,4 +1,3 @@
-import { Types } from 'mongoose';
 import { ForbiddenAppException } from '../exceptions/app.exception';
 
 // Convention enforced across every service: any document fetched by id that
@@ -6,8 +5,8 @@ import { ForbiddenAppException } from '../exceptions/app.exception';
 // before it is returned or mutated. This closes the cross-tenant IDOR class
 // of bugs found in the old backend (customers/:id, order assignment, etc.)
 export function assertSameAgency(
-  documentAgencyId: Types.ObjectId | string | null | undefined,
-  callerAgencyId: Types.ObjectId | string | null | undefined,
+  documentAgencyId: string | null | undefined,
+  callerAgencyId: string | null | undefined,
   code = 'CROSS_TENANT_ACCESS_DENIED',
 ): void {
   if (!documentAgencyId || !callerAgencyId || documentAgencyId.toString() !== callerAgencyId.toString()) {

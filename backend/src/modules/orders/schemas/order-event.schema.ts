@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument, SchemaTypes, Types } from 'mongoose';
+import { HydratedDocument, SchemaTypes } from 'mongoose';
 
 export type OrderEventDocument = HydratedDocument<OrderEvent>;
 
@@ -25,19 +25,24 @@ export enum OrderEventType {
 // set metadata, leaving it {}; see the note on User's schema.
 @Schema({ timestamps: { createdAt: true, updatedAt: false }, minimize: false })
 export class OrderEvent {
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'Agency', required: true, index: true })
-  agency: Types.ObjectId;
+  // App-generated (see common/identifiers/id-generator.service.ts), not
+  // Mongo's auto ObjectId.
+  @Prop({ type: String })
+  _id: string;
 
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'Order', required: true, index: true })
-  order: Types.ObjectId;
+  @Prop({ type: SchemaTypes.String, ref: 'Agency', required: true, index: true })
+  agency: string;
+
+  @Prop({ type: SchemaTypes.String, ref: 'Order', required: true, index: true })
+  order: string;
 
   @Prop({ enum: OrderEventType, required: true })
   type: OrderEventType;
 
   // Who did it — null for system-generated events (rare; almost everything
   // here has a human actor: the consumer, admin, or delivery agent).
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', default: null })
-  actor: Types.ObjectId | null;
+  @Prop({ type: SchemaTypes.String, ref: 'User', default: null })
+  actor: string | null;
 
   @Prop()
   note?: string;

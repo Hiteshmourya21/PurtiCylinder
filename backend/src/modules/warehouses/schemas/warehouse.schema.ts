@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument, SchemaTypes, Types } from 'mongoose';
+import { HydratedDocument, SchemaTypes } from 'mongoose';
 
 export type WarehouseDocument = HydratedDocument<Warehouse>;
 
@@ -8,9 +8,13 @@ export type WarehouseDocument = HydratedDocument<Warehouse>;
 // fields on save unless this is set, turning them into `undefined` forever.
 @Schema({ timestamps: true, minimize: false })
 export class Warehouse {
-  // type: SchemaTypes.ObjectId, not Types.ObjectId — see User.agency's note.
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'Agency', required: true, index: true })
-  agency: Types.ObjectId;
+  // App-generated (see common/identifiers/id-generator.service.ts), not
+  // Mongo's auto ObjectId — see backend.md's "Human-Readable String IDs".
+  @Prop({ type: String })
+  _id: string;
+
+  @Prop({ type: SchemaTypes.String, ref: 'Agency', required: true, index: true })
+  agency: string;
 
   @Prop({ required: true, trim: true })
   name: string;

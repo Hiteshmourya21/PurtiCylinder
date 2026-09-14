@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument, SchemaTypes, Types } from 'mongoose';
+import { HydratedDocument, SchemaTypes } from 'mongoose';
 
 export type PickupRequestDocument = HydratedDocument<PickupRequest>;
 
@@ -20,14 +20,19 @@ export enum PickupRequestStatus {
 // see the note on User's schema for why that needs disabling.
 @Schema({ timestamps: true, minimize: false })
 export class PickupRequest {
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'Agency', required: true, index: true })
-  agency: Types.ObjectId;
+  // App-generated (see common/identifiers/id-generator.service.ts), not
+  // Mongo's auto ObjectId.
+  @Prop({ type: String })
+  _id: string;
 
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true, index: true })
-  agent: Types.ObjectId;
+  @Prop({ type: SchemaTypes.String, ref: 'Agency', required: true, index: true })
+  agency: string;
 
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true, index: true })
-  customer: Types.ObjectId;
+  @Prop({ type: SchemaTypes.String, ref: 'User', required: true, index: true })
+  agent: string;
+
+  @Prop({ type: SchemaTypes.String, ref: 'User', required: true, index: true })
+  customer: string;
 
   @Prop({ type: [String], required: true })
   cylinderTypes: string[];

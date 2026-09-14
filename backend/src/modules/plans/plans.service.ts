@@ -1,9 +1,8 @@
-import { Injectable } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Inject, Injectable } from '@nestjs/common';
 import { NotFoundAppException } from '../../common/exceptions/app.exception';
-import { Plan, PlanDocument } from './schemas/plan.schema';
+import { Plan } from './schemas/plan.schema';
 import { UpsertPlanDto } from './dto/upsert-plan.dto';
+import { PLAN_REPOSITORY, PlanRepository } from './repositories/plan.repository';
 
 // The "free" default plan every new agency starts on — deliberately modest
 // so upgrading unlocks visible value once billing exists.
@@ -25,39 +24,37 @@ export const DEFAULT_PLAN_SEED: UpsertPlanDto = {
 
 @Injectable()
 export class PlansService {
-  constructor(@InjectModel(Plan.name) private readonly planModel: Model<PlanDocument>) {}
+  constructor(@Inject(PLAN_REPOSITORY) private readonly plans: PlanRepository) {}
 
   findAll(opts?: { includeInactive?: boolean }) {
-    const filter = opts?.includeInactive ? {} : { isActive: true };
-    return this.planModel.find(filter).lean();
+    return this.plans.findAll(opts);
   }
 
   async findById(id: string) {
-    const plan = await this.planModel.findById(id).lean();
+    const plan = await this.plans.findById(id);
     if (!plan) throw new NotFoundAppException('PLAN_NOT_FOUND', 'Plan not found.');
     return plan;
   }
 
   async findDefault() {
-    const existing = await this.planModel.findOne({ isDefault: true }).lean();
+    const existing = await this.plans.findDefault();
     if (existing) return existing;
-    const created = await this.planModel.create(DEFAULT_PLAN_SEED);
-    return created.toObject();
+    return this.plans.create(DEFAULT_PLAN_SEED);
   }
 
   create(dto: UpsertPlanDto) {
-    return this.planModel.create(dto);
+    return this.plans.create(dto);
   }
 
   async update(id: string, dto: Partial<UpsertPlanDto>) {
-    const plan = await this.planModel.findByIdAndUpdate(id, dto, { new: true });
+    const plan = await this.plans.update(id, dto);
     if (!plan) throw new NotFoundAppException('PLAN_NOT_FOUND', 'Plan not found.');
     return plan;
   }
 
   /** Soft delete — deactivates the plan so it can no longer be newly assigned; agencies already on it are untouched. */
   async deactivate(id: string) {
-    const plan = await this.planModel.findByIdAndUpdate(id, { isActive: false }, { new: true });
+    const plan = await this.plans.setActive(id, false);
     if (!plan) throw new NotFoundAppException('PLAN_NOT_FOUND', 'Plan not found.');
     return plan;
   }

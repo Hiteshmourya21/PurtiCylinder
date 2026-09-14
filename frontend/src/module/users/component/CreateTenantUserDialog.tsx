@@ -15,9 +15,10 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Plus } from "lucide-react";
+import { Plus, Eye, EyeOff, Wand2 } from "lucide-react";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useCreateUserApi } from "@/hooks/api/users/useUsersApi";
+import { generatePassword } from "@/utils/generatePassword";
 import { createTenantUserSchema, type CreateTenantUserFormValues } from "../util/createTenantUserSchema";
 
 interface CreateTenantUserDialogProps {
@@ -29,14 +30,21 @@ interface CreateTenantUserDialogProps {
 export function CreateTenantUserDialog({ role, triggerLabel, dialogTitle }: CreateTenantUserDialogProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const createUser = useCreateUserApi(role);
 
   const {
     register,
     handleSubmit,
     reset,
+    setValue,
     formState: { errors },
   } = useForm<CreateTenantUserFormValues>({ resolver: zodResolver(createTenantUserSchema) });
+
+  function handleGeneratePassword() {
+    setValue("password", generatePassword(), { shouldValidate: true });
+    setShowPassword(true);
+  }
 
   const onSubmit = handleSubmit((values) => {
     createUser.mutate(
@@ -45,6 +53,7 @@ export function CreateTenantUserDialog({ role, triggerLabel, dialogTitle }: Crea
         onSuccess: () => {
           toast.success(t("Created successfully."));
           reset();
+          setShowPassword(false);
           setOpen(false);
         },
       },
@@ -75,7 +84,27 @@ export function CreateTenantUserDialog({ role, triggerLabel, dialogTitle }: Crea
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="password">{t("Password")}</Label>
-            <Input id="password" type="password" {...register("password")} />
+            <div className="flex gap-1.5">
+              <Input id="password" type={showPassword ? "text" : "password"} {...register("password")} />
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                title={t("Show password")}
+                onClick={() => setShowPassword((prev) => !prev)}
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                title={t("Generate password")}
+                onClick={handleGeneratePassword}
+              >
+                <Wand2 className="h-4 w-4" />
+              </Button>
+            </div>
             {errors.password && <p className="text-sm text-destructive">{errors.password.message}</p>}
           </div>
           <div className="space-y-1.5">

@@ -7,6 +7,9 @@ import { setUserPortalUser, clearUserPortalUser } from "@/redux/slices/userPorta
 import { useUserMeApi } from "@/hooks/api/auth/useUserMeApi";
 import { useUserThemeApi } from "@/hooks/api/theme/useUserThemeApi";
 import { userTokenStorage } from "@/utils/api/tokenStorage";
+import { useRealtimeInvalidation } from "@/hooks/realtime/useRealtimeInvalidation";
+import { useDeviceTokenRegistration } from "@/hooks/push/useDeviceTokenRegistration";
+import { useUserRegisterDeviceTokenApi } from "@/hooks/api/users/useUserRegisterDeviceTokenApi";
 import { RemoteThemeApplier } from "./RemoteThemeApplier";
 
 // Session bootstrap for the customer (/user) portal — mirrors
@@ -20,6 +23,9 @@ export function UserAuthWrapper({ children }: { children: ReactNode }) {
 
   const { data, isError, isSuccess } = useUserMeApi(hasToken);
   const { data: theme } = useUserThemeApi(!!user);
+  useRealtimeInvalidation(userTokenStorage, !!user);
+  const registerDeviceToken = useUserRegisterDeviceTokenApi();
+  useDeviceTokenRegistration(registerDeviceToken.mutate, !!user);
 
   useEffect(() => {
     if (!hasToken) {

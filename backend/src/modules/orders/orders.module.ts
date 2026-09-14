@@ -10,6 +10,14 @@ import { UsersModule } from '../users/users.module';
 import { WarehousesModule } from '../warehouses/warehouses.module';
 import { LedgerModule } from '../ledger/ledger.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { IdentifiersModule } from '../../common/identifiers/identifiers.module';
+import { PersistenceModule } from '../../common/persistence/persistence.module';
+import { ORDER_REPOSITORY } from './repositories/order.repository';
+import { MongooseOrderRepository } from './repositories/order.repository.mongoose';
+import { CYLINDER_TRANSACTION_REPOSITORY } from './repositories/cylinder-transaction.repository';
+import { MongooseCylinderTransactionRepository } from './repositories/cylinder-transaction.repository.mongoose';
+import { ORDER_EVENT_REPOSITORY } from './repositories/order-event.repository';
+import { MongooseOrderEventRepository } from './repositories/order-event.repository.mongoose';
 
 @Module({
   imports: [
@@ -23,9 +31,16 @@ import { NotificationsModule } from '../notifications/notifications.module';
     WarehousesModule,
     LedgerModule,
     NotificationsModule,
+    IdentifiersModule,
+    PersistenceModule,
   ],
   controllers: [OrdersController],
-  providers: [OrdersService],
+  providers: [
+    OrdersService,
+    { provide: ORDER_REPOSITORY, useClass: MongooseOrderRepository },
+    { provide: CYLINDER_TRANSACTION_REPOSITORY, useClass: MongooseCylinderTransactionRepository },
+    { provide: ORDER_EVENT_REPOSITORY, useClass: MongooseOrderEventRepository },
+  ],
   exports: [OrdersService],
 })
 export class OrdersModule {}

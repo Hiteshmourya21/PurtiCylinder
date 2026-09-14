@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useLoginApi } from "@/hooks/api/auth/useLoginApi";
 import { adminTokenStorage } from "@/utils/api/tokenStorage";
+import { currentPlatform, notifyNative } from "@/utils/nativeBridge";
 import { loginSchema, type LoginFormValues } from "../util/loginSchema";
 import { PortalSwitchLinks } from "./PortalSwitchLinks";
 
@@ -25,12 +26,16 @@ export function LoginForm() {
   } = useForm<LoginFormValues>({ resolver: zodResolver(loginSchema) });
 
   const onSubmit = handleSubmit((values) => {
-    loginMutation.mutate(values, {
-      onSuccess: (data) => {
-        adminTokenStorage.save(data.accessToken, data.refreshToken);
-        router.push("/admin/dashboard");
+    loginMutation.mutate(
+      { ...values, platform: currentPlatform() },
+      {
+        onSuccess: (data) => {
+          adminTokenStorage.save(data.accessToken, data.refreshToken);
+          notifyNative({ type: "AUTH_STATE", userId: data.user._id, role: data.user.role, agencyId: data.user.agency });
+          router.push("/admin/dashboard");
+        },
       },
-    });
+    );
   });
 
   return (

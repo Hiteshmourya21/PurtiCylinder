@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useUserLoginApi } from "@/hooks/api/auth/useUserLoginApi";
 import { userTokenStorage } from "@/utils/api/tokenStorage";
+import { currentPlatform, notifyNative } from "@/utils/nativeBridge";
 import { loginSchema, type LoginFormValues } from "../util/loginSchema";
 import { PortalSwitchLinks } from "./PortalSwitchLinks";
 
@@ -26,16 +27,20 @@ export function UserLoginForm() {
   } = useForm<LoginFormValues>({ resolver: zodResolver(loginSchema) });
 
   const onSubmit = handleSubmit((values) => {
-    loginMutation.mutate(values, {
-      onSuccess: (data) => {
-        if (data.user.role !== "consumer") {
-          setError("email", { message: "This login is for customers only." });
-          return;
-        }
-        userTokenStorage.save(data.accessToken, data.refreshToken);
-        router.push("/user/dashboard");
+    loginMutation.mutate(
+      { ...values, platform: currentPlatform() },
+      {
+        onSuccess: (data) => {
+          if (data.user.role !== "consumer") {
+            setError("email", { message: "This login is for customers only." });
+            return;
+          }
+          userTokenStorage.save(data.accessToken, data.refreshToken);
+          notifyNative({ type: "AUTH_STATE", userId: data.user._id, role: data.user.role, agencyId: data.user.agency });
+          router.push("/user/dashboard");
+        },
       },
-    });
+    );
   });
 
   return (

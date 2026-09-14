@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument, SchemaTypes, Types } from 'mongoose';
+import { HydratedDocument, SchemaTypes } from 'mongoose';
 
 export type AgencyDocument = HydratedDocument<Agency>;
 
@@ -53,8 +53,8 @@ export const AgencyConfigSchema = SchemaFactory.createForClass(AgencyConfig);
 // throwing, which makes the bug easy to miss.
 @Schema({ _id: false })
 export class ActiveAddOn {
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'AddOn', required: true })
-  addOn: Types.ObjectId;
+  @Prop({ type: SchemaTypes.String, ref: 'AddOn', required: true })
+  addOn: string;
 
   @Prop({ default: () => new Date() })
   assignedAt: Date;
@@ -66,16 +66,21 @@ export const ActiveAddOnSchema = SchemaFactory.createForClass(ActiveAddOn);
 // agency; see the note on AgencyConfig above / User's schema.
 @Schema({ timestamps: true, minimize: false })
 export class Agency {
+  // The agency's own _id doubles as the ID prefix for every entity it owns
+  // (e.g. "purti" -> "purti-u-000001") — see
+  // common/identifiers/id-generator.service.ts. Either a platform-admin-set
+  // custom value or an auto-generated "ag{seq}"; never Mongo's auto ObjectId.
+  @Prop({ type: String })
+  _id: string;
+
   @Prop({ required: true, unique: true, trim: true })
   name: string;
 
-  // type: SchemaTypes.ObjectId, not Types.ObjectId — see User.agency's note
-  // in modules/users/schemas/user.schema.ts.
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true })
-  owner: Types.ObjectId;
+  @Prop({ type: SchemaTypes.String, ref: 'User', required: true })
+  owner: string;
 
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'Plan' })
-  plan: Types.ObjectId | null;
+  @Prop({ type: SchemaTypes.String, ref: 'Plan' })
+  plan: string | null;
 
   // Per-agency overrides layered on top of the assigned Plan's limits/features
   // when resolving effective configuration (see AgencyService.resolveConfiguration).

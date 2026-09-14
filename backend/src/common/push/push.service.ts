@@ -1,0 +1,30 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { UsersService } from '../../modules/users/users.service';
+import { PUSH_PROVIDER, PushMessage, PushProvider } from './push.interface';
+
+@Injectable()
+export class PushService {
+  private readonly logger = new Logger(PushService.name);
+
+  constructor(
+    @Inject(PUSH_PROVIDER) private readonly provider: PushProvider,
+    private readonly usersService: UsersService,
+  ) {}
+
+  // Never throws — a push failure must never break notification creation,
+  // same discipline as MailService.sendOnboardingEmail and the socket emit
+  // in NotificationsService.create().
+  async sendToUser(userId: string, message: PushMessage): Promise<void> {
+    try {
+      const tokens = await this.usersService.getDeviceTokens(userId);
+      if (tokens.length === 0) return;
+
+      const { invalidTokens } = await this.provider.send(tokens, message);
+      if (invalidTokens.length > 0) {
+        await this.usersService.removeDeviceTokens(userId, invalidTokens);
+      }
+    } catch (error) {
+      this.logger.warn(`Failed to send push to user ${userId}: ${(error as Error).message}`);
+    }
+  }
+}

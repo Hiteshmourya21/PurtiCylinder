@@ -1,6 +1,4 @@
-import { Injectable } from '@nestjs/common';
-import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import { ClientSession, Connection, Model, PipelineStage, Types } from 'mongoose';
+import { Inject, Injectable } from '@nestjs/common';
 import { ConflictAppException, NotFoundAppException, ForbiddenAppException } from '../../common/exceptions/app.exception';
 import { assertSameAgency } from '../../common/utils/tenant.util';
 import { normalizeDateRange } from '../../common/utils/date-range.util';
@@ -12,13 +10,18 @@ import { WarehousesService } from '../warehouses/warehouses.service';
 import { LedgerService } from '../ledger/ledger.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationType } from '../notifications/schemas/notification.schema';
-import { Order, OrderDocument } from './schemas/order.schema';
-import { CylinderTransaction, CylinderTransactionDocument } from './schemas/cylinder-transaction.schema';
-import { OrderEvent, OrderEventDocument, OrderEventType } from './schemas/order-event.schema';
+import { TransactionContext, UNIT_OF_WORK, UnitOfWork } from '../../common/persistence/transaction.interface';
+import { OrderEventType } from './schemas/order-event.schema';
 import { PlaceOrderDto } from './dto/place-order.dto';
 import { DeliverOrderDto } from './dto/deliver-order.dto';
 import { Role } from '../../common/enums/role.enum';
 import { AuthenticatedUser } from '../../common/interfaces/authenticated-user.interface';
+import { ORDER_REPOSITORY, OrderRecord, OrderRepository } from './repositories/order.repository';
+import {
+  CYLINDER_TRANSACTION_REPOSITORY,
+  CylinderTransactionRepository,
+} from './repositories/cylinder-transaction.repository';
+import { ORDER_EVENT_REPOSITORY, OrderEventRepository } from './repositories/order-event.repository';
 
 export interface OrderListFilters {
   status?: string;
@@ -35,16 +38,15 @@ export interface OrderListFilters {
 @Injectable()
 export class OrdersService {
   constructor(
-    @InjectModel(Order.name) private readonly orderModel: Model<OrderDocument>,
-    @InjectModel(CylinderTransaction.name)
-    private readonly cylinderTransactionModel: Model<CylinderTransactionDocument>,
-    @InjectModel(OrderEvent.name) private readonly orderEventModel: Model<OrderEventDocument>,
-    @InjectConnection() private readonly connection: Connection,
+    @Inject(ORDER_REPOSITORY) private readonly orders: OrderRepository,
+    @Inject(CYLINDER_TRANSACTION_REPOSITORY) private readonly cylinderTransactions: CylinderTransactionRepository,
+    @Inject(ORDER_EVENT_REPOSITORY) private readonly orderEvents: OrderEventRepository,
     private readonly agenciesService: AgenciesService,
     private readonly usersService: UsersService,
     private readonly warehousesService: WarehousesService,
     private readonly ledgerService: LedgerService,
     private readonly notificationsService: NotificationsService,
+    @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
   ) {}
 
   private async resolvePrice(agencyId: string, consumerId: string, cylinderType: string): Promise<number> {
@@ -63,12 +65,10 @@ export class OrdersService {
 
   /**
    * Delivery agents must never see an order's OTP (only admin/customer read
-   * it out loud to them) — applied to every response path an agent can
-   * reach, whether the source document is a hydrated Mongoose doc or a
-   * plain lean() object.
+   * it out loud to them) — applied to every response path an agent can reach.
    */
   private stripOtpForAgent<T extends Record<string, any>>(order: T): T {
-    const plain: any = typeof order?.toObject === 'function' ? order.toObject() : { ...order };
+    const plain: any = { ...order };
     delete plain.deliveryOtp;
     return plain;
   }
@@ -76,26 +76,24 @@ export class OrdersService {
   private logEvent(
     params: {
       agencyId: string;
-      orderId: Types.ObjectId | string;
+      orderId: string;
       type: OrderEventType;
       actorId?: string | null;
       note?: string;
       metadata?: Record<string, unknown>;
     },
-    session?: ClientSession,
+    ctx?: TransactionContext,
   ) {
-    return this.orderEventModel.create(
-      [
-        {
-          agency: params.agencyId,
-          order: params.orderId,
-          type: params.type,
-          actor: params.actorId ?? null,
-          note: params.note,
-          metadata: params.metadata ?? {},
-        },
-      ],
-      { session },
+    return this.orderEvents.create(
+      {
+        agencyId: params.agencyId,
+        orderId: params.orderId,
+        type: params.type,
+        actorId: params.actorId ?? null,
+        note: params.note,
+        metadata: params.metadata ?? {},
+      },
+      ctx,
     );
   }
 
@@ -126,10 +124,10 @@ export class OrdersService {
       totalAmount += price * qty;
     }
 
-    const order = await this.orderModel.create({
-      agency: agencyId,
-      consumer: consumerId,
-      sourceWarehouse: warehouse._id,
+    const order = await this.orders.create({
+      agencyId,
+      consumerId,
+      sourceWarehouseId: warehouse._id,
       quantity: dto.quantity,
       originQuantity: dto.quantity,
       unitPrices,
@@ -160,22 +158,17 @@ export class OrdersService {
   }
 
   async listForUser(agencyId: string, user: AuthenticatedUser, filters: OrderListFilters = {}) {
-    // Cast every ref field to a real ObjectId rather than leaving it a plain
-    // string: Mongoose's find() auto-casts against the schema, but the
-    // aggregation $match below (used for the search path) does raw BSON
-    // comparison with no such casting, so a string id would never match the
-    // ObjectId-typed field and silently return zero results.
-    const filter: Record<string, unknown> = { agency: new Types.ObjectId(agencyId) };
-    if (user.role === Role.CONSUMER) filter.consumer = new Types.ObjectId(user.userId as string);
+    const filter: Record<string, unknown> = { agency: agencyId };
+    if (user.role === Role.CONSUMER) filter.consumer = user.userId as string;
     if (user.role === Role.DELIVERY_AGENT && filters.deliveryAgent !== 'unassigned') {
-      filter.deliveryAgent = new Types.ObjectId(user.userId as string);
+      filter.deliveryAgent = user.userId as string;
     }
 
     if (filters.status) filter.status = filters.status;
     if (filters.paymentStatus) filter.paymentStatus = filters.paymentStatus;
-    if (filters.consumer && user.role !== Role.CONSUMER) filter.consumer = new Types.ObjectId(filters.consumer);
+    if (filters.consumer && user.role !== Role.CONSUMER) filter.consumer = filters.consumer;
     if (filters.deliveryAgent && filters.deliveryAgent !== 'unassigned' && user.role === Role.ADMIN) {
-      filter.deliveryAgent = new Types.ObjectId(filters.deliveryAgent);
+      filter.deliveryAgent = filters.deliveryAgent;
     }
     if (filters.deliveryAgent === 'unassigned' && user.role === Role.ADMIN) {
       filter.deliveryAgent = null;
@@ -189,69 +182,11 @@ export class OrdersService {
     // Free-text search needs $lookup since it matches against the populated
     // consumer's name/phone (or the order's own id) — a plain find() can't
     // reach into a ref'd collection, so this path only runs when searching.
-    if (filters.search?.trim()) {
-      const re = new RegExp(filters.search.trim(), 'i');
-      const isObjectId = Types.ObjectId.isValid(filters.search.trim());
-      const pipeline: any[] = [
-        { $match: filter },
-        {
-          $lookup: {
-            from: 'users',
-            localField: 'consumer',
-            foreignField: '_id',
-            // A bare $lookup pulls the *entire* foreign document — including
-            // passwordHash, since `select: false` is a Mongoose query-builder
-            // feature that raw aggregation pipelines never see. Project down
-            // to the same fields the non-search path's .populate() exposes.
-            pipeline: [{ $project: { name: 1, phone: 1 } }],
-            as: 'consumer',
-          },
-        },
-        { $unwind: '$consumer' },
-        {
-          $lookup: {
-            from: 'users',
-            localField: 'deliveryAgent',
-            foreignField: '_id',
-            pipeline: [{ $project: { name: 1, phone: 1 } }],
-            as: 'deliveryAgent',
-          },
-        },
-        { $unwind: { path: '$deliveryAgent', preserveNullAndEmptyArrays: true } },
-        {
-          $match: {
-            $or: [
-              { 'consumer.name': re },
-              { 'consumer.phone': re },
-              ...(isObjectId ? [{ _id: new Types.ObjectId(filters.search.trim()) }] : []),
-            ],
-          },
-        },
-        { $sort: { createdAt: -1 } },
-      ];
-      const [data, countResult] = await Promise.all([
-        this.orderModel.aggregate([...pipeline, { $skip: (page - 1) * limit }, { $limit: limit }]),
-        this.orderModel.aggregate([...pipeline, { $count: 'total' }]),
-      ]);
-      return {
-        data: user.role === Role.DELIVERY_AGENT ? data.map((o) => this.stripOtpForAgent(o)) : data,
-        total: countResult[0]?.total ?? 0,
-        page,
-        limit,
-      };
-    }
+    const searchTerm = filters.search?.trim();
+    const { data, total } = searchTerm
+      ? await this.orders.searchWithLookup(filter, searchTerm, { page, limit })
+      : await this.orders.list(filter, { page, limit });
 
-    const [data, total] = await Promise.all([
-      this.orderModel
-        .find(filter)
-        .sort({ createdAt: -1 })
-        .skip((page - 1) * limit)
-        .limit(limit)
-        .populate('consumer', 'name phone address location')
-        .populate('deliveryAgent', 'name phone')
-        .lean(),
-      this.orderModel.countDocuments(filter),
-    ]);
     return {
       data: user.role === Role.DELIVERY_AGENT ? data.map((o) => this.stripOtpForAgent(o)) : data,
       total,
@@ -261,7 +196,7 @@ export class OrdersService {
   }
 
   async findByIdScopedOrThrow(id: string, agencyId: string) {
-    const order = await this.orderModel.findById(id);
+    const order = await this.orders.findById(id);
     if (!order) throw new NotFoundAppException('ORDER_NOT_FOUND', 'Order not found.');
     assertSameAgency(order.agency, agencyId, 'ORDER_NOT_IN_AGENCY');
     return order;
@@ -269,11 +204,7 @@ export class OrdersService {
 
   /** Consumers may only ever see their own orders; admin/agent see any order in the agency. */
   async getDetailForUser(id: string, agencyId: string, user: AuthenticatedUser) {
-    const order = await this.orderModel
-      .findById(id)
-      .populate('consumer', 'name phone address location')
-      .populate('deliveryAgent', 'name phone currentLocation')
-      .populate('sourceWarehouse', 'name address');
+    const order = await this.orders.findByIdWithFullRelations(id);
     if (!order) throw new NotFoundAppException('ORDER_NOT_FOUND', 'Order not found.');
     assertSameAgency(order.agency, agencyId, 'ORDER_NOT_IN_AGENCY');
     if (user.role === Role.CONSUMER && (order.consumer as any)._id.toString() !== user.userId) {
@@ -286,11 +217,7 @@ export class OrdersService {
     // getDetailForUser enforces the consumer-owns-this-order check — reuse it
     // purely for that guard before returning the event log.
     await this.getDetailForUser(orderId, agencyId, user);
-    return this.orderEventModel
-      .find({ agency: agencyId, order: orderId })
-      .sort({ createdAt: 1 })
-      .populate('actor', 'name role')
-      .lean();
+    return this.orderEvents.listForOrder(agencyId, orderId);
   }
 
   /** Live tracking snippet for an active delivery — current/last-known agent location + destination. */
@@ -311,9 +238,10 @@ export class OrdersService {
     if (order.status !== OrderStatus.PENDING) {
       throw new ConflictAppException('ORDER_NOT_PENDING', 'Only pending orders can be assigned.');
     }
-    order.deliveryAgent = new Types.ObjectId(deliveryAgentId);
-    order.status = OrderStatus.ASSIGNED;
-    await order.save();
+    const updated = (await this.orders.update(orderId, {
+      deliveryAgent: deliveryAgentId,
+      status: OrderStatus.ASSIGNED,
+    }))!;
 
     await this.logEvent({
       agencyId,
@@ -341,7 +269,7 @@ export class OrdersService {
       },
     ]);
 
-    return order;
+    return updated;
   }
 
   async markPickedUp(agencyId: string, orderId: string, deliveryAgentUserId: string) {
@@ -353,42 +281,36 @@ export class OrdersService {
       throw new ConflictAppException('ORDER_NOT_ASSIGNED', 'Order must be in "assigned" status to pick up.');
     }
 
-    const session = await this.connection.startSession();
-    try {
-      await session.withTransaction(async () => {
-        const negatedOrigin = Object.fromEntries(
-          Object.entries(order.originQuantity).map(([k, v]) => [k, -v]),
-        );
-        await this.warehousesService.recordMovement({
-          agencyId,
-          warehouseId: order.sourceWarehouse.toString(),
-          type: FactoryMovementType.ORDER_DISPATCH,
-          changes: { filled: negatedOrigin },
-          recordedBy: deliveryAgentUserId,
-          relatedOrder: order._id.toString(),
-          relatedAgent: deliveryAgentUserId,
-          session,
-        });
-
-        const agentModel = this.usersService.getModel();
-        const agent = await agentModel.findById(deliveryAgentUserId).session(session);
-        for (const [type, qty] of Object.entries(order.originQuantity)) {
-          agent!.filledInventory[type] = (agent!.filledInventory[type] ?? 0) + qty;
-        }
-        agent!.markModified('filledInventory');
-        await agent!.save({ session });
-        order.status = OrderStatus.PICKED_UP;
-        await order.save({ session });
-
-        await this.logEvent(
-          { agencyId, orderId: order._id, type: OrderEventType.PICKED_UP, actorId: deliveryAgentUserId },
-          session,
-        );
+    const updated = await this.unitOfWork.runInTransaction(async (ctx) => {
+      const negatedOrigin = Object.fromEntries(
+        Object.entries(order.originQuantity).map(([k, v]) => [k, -v]),
+      );
+      await this.warehousesService.recordMovement({
+        agencyId,
+        warehouseId: order.sourceWarehouse.toString(),
+        type: FactoryMovementType.ORDER_DISPATCH,
+        changes: { filled: negatedOrigin },
+        recordedBy: deliveryAgentUserId,
+        relatedOrder: order._id.toString(),
+        relatedAgent: deliveryAgentUserId,
+        ctx,
       });
-    } finally {
-      await session.endSession();
-    }
-    return this.stripOtpForAgent(order);
+
+      const agent = await this.usersService.findByIdOrThrow(deliveryAgentUserId, ctx);
+      const filledInventory = { ...agent.filledInventory };
+      for (const [type, qty] of Object.entries(order.originQuantity)) {
+        filledInventory[type] = (filledInventory[type] ?? 0) + qty;
+      }
+      await this.usersService.setInventory(deliveryAgentUserId, { filledInventory }, ctx);
+      const result = (await this.orders.update(orderId, { status: OrderStatus.PICKED_UP }, ctx))!;
+
+      await this.logEvent(
+        { agencyId, orderId: order._id, type: OrderEventType.PICKED_UP, actorId: deliveryAgentUserId },
+        ctx,
+      );
+      return result;
+    });
+    return this.stripOtpForAgent(updated);
   }
 
   async markInTransit(agencyId: string, orderId: string, deliveryAgentUserId: string) {
@@ -402,20 +324,14 @@ export class OrdersService {
     // An agent can have several orders picked up at once, but only one can
     // actually be "out for delivery" — otherwise "where are you right now"
     // (live tracking, nearby-order suggestions) has no single answer.
-    const alreadyActive = await this.orderModel.exists({
-      agency: agencyId,
-      deliveryAgent: deliveryAgentUserId,
-      _id: { $ne: order._id },
-      status: { $in: [OrderStatus.IN_TRANSIT, OrderStatus.PARTIAL_DELIVERY] },
-    });
+    const alreadyActive = await this.orders.existsActiveForAgent(agencyId, deliveryAgentUserId, order._id);
     if (alreadyActive) {
       throw new ConflictAppException(
         'AGENT_ALREADY_HAS_ACTIVE_DELIVERY',
         'Finish your current delivery before starting another.',
       );
     }
-    order.status = OrderStatus.IN_TRANSIT;
-    await order.save();
+    const updated = (await this.orders.update(orderId, { status: OrderStatus.IN_TRANSIT }))!;
 
     await this.logEvent({
       agencyId,
@@ -433,7 +349,7 @@ export class OrdersService {
       relatedOrderId: order._id,
     });
 
-    return this.stripOtpForAgent(order);
+    return this.stripOtpForAgent(updated);
   }
 
   async deliver(agencyId: string, orderId: string, deliveryAgentUserId: string, dto: DeliverOrderDto) {
@@ -467,186 +383,181 @@ export class OrdersService {
       }
     }
 
-    const session = await this.connection.startSession();
     let fullyDelivered = false;
     let exceededCreditLimit = false;
-    try {
-      await session.withTransaction(async () => {
-        const agentModel = this.usersService.getModel();
-        const agent = await agentModel.findById(deliveryAgentUserId).session(session);
-        const consumer = await agentModel.findById(order.consumer).session(session);
+    const updated = await this.unitOfWork.runInTransaction(async (ctx) => {
+      const agent = await this.usersService.findByIdOrThrow(deliveryAgentUserId, ctx);
+      const consumer = await this.usersService.findByIdOrThrow(order.consumer, ctx);
+      const agentFilled = { ...agent.filledInventory };
+      const agentEmpty = { ...agent.emptyInventory };
+      const consumerEmpty = { ...consumer.emptyInventory };
 
-        // The agent's truck inventory is a shared pool across every order
-        // they're carrying stock for — this is the only place that actually
-        // enforces "you can't deliver cylinders you don't physically have",
-        // which the delivered-vs-remaining check above can't catch (that
-        // only guards against over-delivering *this order*, not an empty
-        // truck).
-        for (const [type, qty] of Object.entries(dto.deliveredQuantity)) {
-          if (qty <= 0) continue;
-          const inTruck = agent!.filledInventory[type] ?? 0;
-          if (qty > inTruck) {
-            throw new ConflictAppException(
-              'INSUFFICIENT_TRUCK_INVENTORY',
-              `You only have ${inTruck} × ${type}kg in your truck — can't deliver ${qty}.`,
-            );
-          }
-        }
-
-        // A customer never sees a filled/empty split — they just have "N
-        // cylinders". So from the moment a cylinder is handed over, it's
-        // booked into the customer's emptyInventory rather than filled:
-        // the agency's own stock accounting only cares about filled cylinders
-        // it still owns (warehouse + truck); once delivered, whether it's
-        // freshly full or nearly spent doesn't matter to *that* accounting —
-        // what matters is it's now "out" and will eventually come back
-        // empty. `consumer.filledInventory` is intentionally left at 0 going
-        // forward (kept on the schema only for backward compatibility).
-        for (const [type, qty] of Object.entries(dto.deliveredQuantity)) {
-          agent!.filledInventory[type] = (agent!.filledInventory[type] ?? 0) - qty;
-          consumer!.emptyInventory[type] = (consumer!.emptyInventory[type] ?? 0) + qty;
-          order.quantity[type] = (order.quantity[type] ?? 0) - qty;
-        }
-        for (const [type, qty] of Object.entries(dto.collectedEmpties ?? {})) {
-          if (qty <= 0) continue;
-          const consumerHas = consumer!.emptyInventory[type] ?? 0;
-          if (qty > consumerHas) {
-            throw new ConflictAppException(
-              'INSUFFICIENT_CUSTOMER_EMPTIES',
-              `This customer only has ${consumerHas} × ${type}kg empties on record — can't collect ${qty}.`,
-            );
-          }
-          consumer!.emptyInventory[type] = consumerHas - qty;
-          agent!.emptyInventory[type] = (agent!.emptyInventory[type] ?? 0) + qty;
-        }
-        agent!.markModified('filledInventory');
-        agent!.markModified('emptyInventory');
-        consumer!.markModified('emptyInventory');
-        order.markModified('quantity');
-        await agent!.save({ session });
-        await consumer!.save({ session });
-
-        await this.cylinderTransactionModel.create(
-          [
-            {
-              agency: agencyId,
-              order: order._id,
-              type: CylinderMovementType.DROP,
-              from: deliveryAgentUserId,
-              to: order.consumer,
-              cylinders: dto.deliveredQuantity,
-            },
-          ],
-          { session },
-        );
-        if (dto.collectedEmpties && Object.keys(dto.collectedEmpties).length > 0) {
-          await this.cylinderTransactionModel.create(
-            [
-              {
-                agency: agencyId,
-                order: order._id,
-                type: CylinderMovementType.PICKUP,
-                from: order.consumer,
-                to: deliveryAgentUserId,
-                cylinders: dto.collectedEmpties,
-              },
-            ],
-            { session },
+      // The agent's truck inventory is a shared pool across every order
+      // they're carrying stock for — this is the only place that actually
+      // enforces "you can't deliver cylinders you don't physically have",
+      // which the delivered-vs-remaining check above can't catch (that
+      // only guards against over-delivering *this order*, not an empty
+      // truck).
+      for (const [type, qty] of Object.entries(dto.deliveredQuantity)) {
+        if (qty <= 0) continue;
+        const inTruck = agentFilled[type] ?? 0;
+        if (qty > inTruck) {
+          throw new ConflictAppException(
+            'INSUFFICIENT_TRUCK_INVENTORY',
+            `You only have ${inTruck} × ${type}kg in your truck — can't deliver ${qty}.`,
           );
         }
+      }
 
-        // Payment is deliberately decoupled from delivered *quantity* — an
-        // agent can collect money for the whole order on a visit where they
-        // only physically hand over part of it (see backend.md). If no
-        // method is chosen, it defaults to credit/udhar rather than being
-        // silently dropped.
-        const rawAmount = dto.payment?.amount ?? 0;
-        const method = dto.payment?.method ?? PaymentMethod.CREDIT;
-        if (rawAmount > 0) {
-          const remainingBeforePayment = Math.max(0, order.totalAmount - order.amountCollected);
-          const appliedToOrder = Math.min(rawAmount, remainingBeforePayment);
-          const excess = method === PaymentMethod.CREDIT ? 0 : rawAmount - appliedToOrder;
+      // A customer never sees a filled/empty split — they just have "N
+      // cylinders". So from the moment a cylinder is handed over, it's
+      // booked into the customer's emptyInventory rather than filled:
+      // the agency's own stock accounting only cares about filled cylinders
+      // it still owns (warehouse + truck); once delivered, whether it's
+      // freshly full or nearly spent doesn't matter to *that* accounting —
+      // what matters is it's now "out" and will eventually come back
+      // empty. `consumer.filledInventory` is intentionally left at 0 going
+      // forward (kept on the schema only for backward compatibility).
+      const quantity = { ...order.quantity };
+      for (const [type, qty] of Object.entries(dto.deliveredQuantity)) {
+        agentFilled[type] = (agentFilled[type] ?? 0) - qty;
+        consumerEmpty[type] = (consumerEmpty[type] ?? 0) + qty;
+        quantity[type] = (quantity[type] ?? 0) - qty;
+      }
+      for (const [type, qty] of Object.entries(dto.collectedEmpties ?? {})) {
+        if (qty <= 0) continue;
+        const consumerHas = consumerEmpty[type] ?? 0;
+        if (qty > consumerHas) {
+          throw new ConflictAppException(
+            'INSUFFICIENT_CUSTOMER_EMPTIES',
+            `This customer only has ${consumerHas} × ${type}kg empties on record — can't collect ${qty}.`,
+          );
+        }
+        consumerEmpty[type] = consumerHas - qty;
+        agentEmpty[type] = (agentEmpty[type] ?? 0) + qty;
+      }
+      await this.usersService.setInventory(
+        deliveryAgentUserId,
+        { filledInventory: agentFilled, emptyInventory: agentEmpty },
+        ctx,
+      );
+      await this.usersService.setInventory(order.consumer, { emptyInventory: consumerEmpty }, ctx);
 
-          order.paymentHistory.push({
-            amount: rawAmount,
-            method,
-            receiptNumber: dto.payment?.receiptNumber,
-            collectedAt: new Date(),
-          });
-          order.amountCollected += appliedToOrder;
-          order.amountRemaining = Math.max(0, order.totalAmount - order.amountCollected);
-          order.paymentStatus =
-            order.amountRemaining === 0
-              ? PaymentStatus.PAID
-              : order.amountCollected > 0
-                ? PaymentStatus.PARTIAL_PAID
-                : PaymentStatus.UNPAID;
+      await this.cylinderTransactions.create(
+        {
+          agencyId,
+          orderId: order._id,
+          type: CylinderMovementType.DROP,
+          from: deliveryAgentUserId,
+          to: order.consumer,
+          cylinders: dto.deliveredQuantity,
+        },
+        ctx,
+      );
+      if (dto.collectedEmpties && Object.keys(dto.collectedEmpties).length > 0) {
+        await this.cylinderTransactions.create(
+          {
+            agencyId,
+            orderId: order._id,
+            type: CylinderMovementType.PICKUP,
+            from: order.consumer,
+            to: deliveryAgentUserId,
+            cylinders: dto.collectedEmpties,
+          },
+          ctx,
+        );
+      }
 
-          if (excess > 0) {
-            // Real money beyond what this order owes — held here (not
-            // applied to udharBalanceCache yet) until admin verifies the
-            // order, so an agent can't unilaterally grant themselves a
-            // "confirmed" repayment that was never actually reconciled.
-            order.pendingRepaymentAmount += excess;
-          }
+      // Payment is deliberately decoupled from delivered *quantity* — an
+      // agent can collect money for the whole order on a visit where they
+      // only physically hand over part of it (see backend.md). If no
+      // method is chosen, it defaults to credit/udhar rather than being
+      // silently dropped.
+      const rawAmount = dto.payment?.amount ?? 0;
+      const method = dto.payment?.method ?? PaymentMethod.CREDIT;
+      const patch: Partial<OrderRecord> = { quantity };
+      if (rawAmount > 0) {
+        const remainingBeforePayment = Math.max(0, order.totalAmount - order.amountCollected);
+        const appliedToOrder = Math.min(rawAmount, remainingBeforePayment);
+        const excess = method === PaymentMethod.CREDIT ? 0 : rawAmount - appliedToOrder;
 
-          if (method === PaymentMethod.CREDIT && appliedToOrder > 0) {
-            // Must join this transaction's session, not start its own — two
-            // sessions writing the same customer document at once deadlocks.
-            // Never blocks (see chargeOrderToCredit) — a real delivery isn't
-            // held up by a limit check; exceeding it instead blocks the
-            // order from being marked complete until admin/customer resolve
-            // it (see verifyAdmin).
-            const { exceededLimit } = await this.ledgerService.chargeOrderToCredit(
-              {
-                agencyId,
-                customerId: order.consumer.toString(),
-                amount: appliedToOrder,
-                orderId: order._id.toString(),
-                createdBy: deliveryAgentUserId,
-              },
-              session,
-            );
-            exceededCreditLimit = exceededLimit;
-          }
+        patch.paymentHistory = [
+          ...order.paymentHistory,
+          { amount: rawAmount, method, receiptNumber: dto.payment?.receiptNumber, collectedAt: new Date() },
+        ];
+        patch.amountCollected = order.amountCollected + appliedToOrder;
+        patch.amountRemaining = Math.max(0, order.totalAmount - patch.amountCollected);
+        patch.paymentStatus =
+          patch.amountRemaining === 0
+            ? PaymentStatus.PAID
+            : patch.amountCollected > 0
+              ? PaymentStatus.PARTIAL_PAID
+              : PaymentStatus.UNPAID;
+
+        if (excess > 0) {
+          // Real money beyond what this order owes — held here (not
+          // applied to udharBalanceCache yet) until admin verifies the
+          // order, so an agent can't unilaterally grant themselves a
+          // "confirmed" repayment that was never actually reconciled.
+          patch.pendingRepaymentAmount = order.pendingRepaymentAmount + excess;
         }
 
-        fullyDelivered = Object.values(order.quantity).every((v) => v === 0);
-        order.status = fullyDelivered ? OrderStatus.DELIVERED : OrderStatus.PARTIAL_DELIVERY;
-        // A partial delivery means the agent will be back for another visit —
-        // that needs its own fresh OTP so the one just used can't be reused.
-        // Nothing left to protect once the order is fully delivered.
-        order.deliveryOtp = fullyDelivered ? null : this.generateOtp();
-        await order.save({ session });
+        if (method === PaymentMethod.CREDIT && appliedToOrder > 0) {
+          // Must join this transaction's context, not start its own — two
+          // sessions writing the same customer document at once deadlocks.
+          // Never blocks (see chargeOrderToCredit) — a real delivery isn't
+          // held up by a limit check; exceeding it instead blocks the
+          // order from being marked complete until admin/customer resolve
+          // it (see verifyAdmin).
+          const { exceededLimit } = await this.ledgerService.chargeOrderToCredit(
+            {
+              agencyId,
+              customerId: order.consumer.toString(),
+              amount: appliedToOrder,
+              orderId: order._id.toString(),
+              createdBy: deliveryAgentUserId,
+            },
+            ctx,
+          );
+          exceededCreditLimit = exceededLimit;
+        }
+      }
 
+      fullyDelivered = Object.values(quantity).every((v) => v === 0);
+      patch.status = fullyDelivered ? OrderStatus.DELIVERED : OrderStatus.PARTIAL_DELIVERY;
+      // A partial delivery means the agent will be back for another visit —
+      // that needs its own fresh OTP so the one just used can't be reused.
+      // Nothing left to protect once the order is fully delivered.
+      patch.deliveryOtp = fullyDelivered ? null : this.generateOtp();
+      const result = (await this.orders.update(orderId, patch, ctx))!;
+
+      await this.logEvent(
+        {
+          agencyId,
+          orderId: order._id,
+          type: fullyDelivered ? OrderEventType.DELIVERED : OrderEventType.PARTIAL_DELIVERY,
+          actorId: deliveryAgentUserId,
+          metadata: { deliveredQuantity: dto.deliveredQuantity, collectedEmpties: dto.collectedEmpties ?? {} },
+        },
+        ctx,
+      );
+
+      if (rawAmount > 0) {
         await this.logEvent(
           {
             agencyId,
             orderId: order._id,
-            type: fullyDelivered ? OrderEventType.DELIVERED : OrderEventType.PARTIAL_DELIVERY,
+            type: OrderEventType.PAYMENT_RECORDED,
             actorId: deliveryAgentUserId,
-            metadata: { deliveredQuantity: dto.deliveredQuantity, collectedEmpties: dto.collectedEmpties ?? {} },
+            note: `${method} — ${rawAmount}`,
+            metadata: { method, amount: rawAmount },
           },
-          session,
+          ctx,
         );
+      }
 
-        if (rawAmount > 0) {
-          await this.logEvent(
-            {
-              agencyId,
-              orderId: order._id,
-              type: OrderEventType.PAYMENT_RECORDED,
-              actorId: deliveryAgentUserId,
-              note: `${method} — ${rawAmount}`,
-              metadata: { method, amount: rawAmount },
-            },
-            session,
-          );
-        }
-      });
-    } finally {
-      await session.endSession();
-    }
+      return result;
+    });
 
     await this.notificationsService.create({
       agencyId,
@@ -688,7 +599,7 @@ export class OrdersService {
       });
     }
 
-    return this.stripOtpForAgent(order);
+    return this.stripOtpForAgent(updated);
   }
 
   /** Consumer confirms they actually received the delivery — step 1 of 2 before an order can close. */
@@ -701,8 +612,7 @@ export class OrdersService {
       throw new ConflictAppException('ORDER_NOT_YET_DELIVERED', 'This order has not been fully delivered yet.');
     }
     if (!order.customerVerifiedAt) {
-      order.customerVerifiedAt = new Date();
-      await order.save();
+      const updated = (await this.orders.update(orderId, { customerVerifiedAt: new Date() }))!;
       await this.logEvent({
         agencyId,
         orderId: order._id,
@@ -716,6 +626,7 @@ export class OrdersService {
         relatedOrderId: order._id,
         relatedCustomerId: consumerUserId,
       });
+      return updated;
     }
     return order;
   }
@@ -734,45 +645,42 @@ export class OrdersService {
     }
     if (order.adminVerifiedAt) return order;
 
-    const session = await this.connection.startSession();
-    try {
-      await session.withTransaction(async () => {
-        if (order.pendingRepaymentAmount > 0) {
-          await this.ledgerService.recordRepayment(
-            {
-              agencyId,
-              customerId: order.consumer.toString(),
-              amount: order.pendingRepaymentAmount,
-              note: `Overpayment on order #${order._id.toString().slice(-6).toUpperCase()} applied as repayment`,
-              createdBy: adminUserId,
-            },
-            session,
-          );
-          order.pendingRepaymentAmount = 0;
-        }
-
-        const userModel = this.usersService.getModel();
-        const consumer = await userModel.findById(order.consumer).session(session);
-        if (consumer!.udharLimit != null && (consumer!.udharBalanceCache ?? 0) > consumer!.udharLimit) {
-          throw new ConflictAppException(
-            'UDHAR_LIMIT_EXCEEDED_BLOCKS_COMPLETION',
-            `This customer's udhar balance (${consumer!.udharBalanceCache}) is over their limit (${consumer!.udharLimit}). Raise the limit or have them repay before completing this order.`,
-          );
-        }
-
-        order.adminVerifiedAt = new Date();
-        order.status = OrderStatus.COMPLETED;
-        order.isDone = true;
-        await order.save({ session });
-
-        await this.logEvent(
-          { agencyId, orderId: order._id, type: OrderEventType.ADMIN_VERIFIED, actorId: adminUserId },
-          session,
+    const updated = await this.unitOfWork.runInTransaction(async (ctx) => {
+      let pendingRepaymentAmount = order.pendingRepaymentAmount;
+      if (pendingRepaymentAmount > 0) {
+        await this.ledgerService.recordRepayment(
+          {
+            agencyId,
+            customerId: order.consumer.toString(),
+            amount: pendingRepaymentAmount,
+            note: `Overpayment on order #${order._id.toString().slice(-6).toUpperCase()} applied as repayment`,
+            createdBy: adminUserId,
+          },
+          ctx,
         );
-      });
-    } finally {
-      await session.endSession();
-    }
+        pendingRepaymentAmount = 0;
+      }
+
+      const consumer = await this.usersService.findByIdOrThrow(order.consumer, ctx);
+      if (consumer.udharLimit != null && (consumer.udharBalanceCache ?? 0) > consumer.udharLimit) {
+        throw new ConflictAppException(
+          'UDHAR_LIMIT_EXCEEDED_BLOCKS_COMPLETION',
+          `This customer's udhar balance (${consumer.udharBalanceCache}) is over their limit (${consumer.udharLimit}). Raise the limit or have them repay before completing this order.`,
+        );
+      }
+
+      const result = (await this.orders.update(
+        orderId,
+        { pendingRepaymentAmount, adminVerifiedAt: new Date(), status: OrderStatus.COMPLETED, isDone: true },
+        ctx,
+      ))!;
+
+      await this.logEvent(
+        { agencyId, orderId: order._id, type: OrderEventType.ADMIN_VERIFIED, actorId: adminUserId },
+        ctx,
+      );
+      return result;
+    });
 
     await this.notificationsService.create({
       agencyId,
@@ -782,7 +690,7 @@ export class OrdersService {
       message: 'Your order has been verified and completed.',
       relatedOrderId: order._id,
     });
-    return order;
+    return updated;
   }
 
   /**
@@ -808,77 +716,15 @@ export class OrdersService {
       limit?: number;
     } = {},
   ) {
-    const match: Record<string, unknown> = { agency: new Types.ObjectId(agencyId) };
-    if (filters.customerId) match.consumer = new Types.ObjectId(filters.customerId);
-
-    const verified = filters.verified ?? 'verified';
     const page = filters.page ?? 1;
     const limit = Math.min(filters.limit ?? 50, 200);
-
-    const pipeline: PipelineStage[] = [{ $match: match }, { $unwind: '$paymentHistory' }];
-
-    const paymentMatch: Record<string, unknown> = {};
-    if (filters.method) paymentMatch['paymentHistory.method'] = filters.method;
-    const range = normalizeDateRange(filters.from, filters.to);
-    if (range) paymentMatch['paymentHistory.collectedAt'] = range;
-    if (verified === 'verified') paymentMatch.adminVerifiedAt = { $ne: null };
-    else if (verified === 'unverified') paymentMatch.adminVerifiedAt = null;
-    if (Object.keys(paymentMatch).length > 0) pipeline.push({ $match: paymentMatch });
-
-    pipeline.push({ $sort: { 'paymentHistory.collectedAt': -1 } });
-
-    pipeline.push({
-      $facet: {
-        data: [
-          { $skip: (page - 1) * limit },
-          { $limit: limit },
-          { $lookup: { from: 'users', localField: 'consumer', foreignField: '_id', as: 'consumer' } },
-          { $unwind: '$consumer' },
-          { $lookup: { from: 'users', localField: 'deliveryAgent', foreignField: '_id', as: 'deliveryAgent' } },
-          { $unwind: { path: '$deliveryAgent', preserveNullAndEmptyArrays: true } },
-          {
-            $project: {
-              _id: { $concat: [{ $toString: '$_id' }, '-', { $toString: '$paymentHistory.collectedAt' }] },
-              order: '$_id',
-              orderStatus: '$status',
-              verified: { $ne: ['$adminVerifiedAt', null] },
-              consumer: { _id: '$consumer._id', name: '$consumer.name', phone: '$consumer.phone' },
-              deliveryAgent: { _id: '$deliveryAgent._id', name: '$deliveryAgent.name' },
-              amount: '$paymentHistory.amount',
-              method: '$paymentHistory.method',
-              receiptNumber: '$paymentHistory.receiptNumber',
-              collectedAt: '$paymentHistory.collectedAt',
-            },
-          },
-        ],
-        totalCount: [{ $count: 'count' }],
-      },
-    });
-
-    const [result] = await this.orderModel.aggregate(pipeline);
-    return {
-      data: result?.data ?? [],
-      total: result?.totalCount?.[0]?.count ?? 0,
-      page,
-      limit,
-    };
+    const { data, total } = await this.orders.listPaymentsAggregate(agencyId, filters);
+    return { data, total, page, limit };
   }
 
   /** Sum of cash this agent is currently holding — orders they delivered that admin hasn't verified/reconciled yet. */
   async getAgentCashInHand(agencyId: string, agentId: string) {
-    const result = await this.orderModel.aggregate([
-      {
-        $match: {
-          agency: new Types.ObjectId(agencyId),
-          deliveryAgent: new Types.ObjectId(agentId),
-          adminVerifiedAt: null,
-        },
-      },
-      { $unwind: '$paymentHistory' },
-      { $match: { 'paymentHistory.method': PaymentMethod.CASH } },
-      { $group: { _id: null, total: { $sum: '$paymentHistory.amount' } } },
-    ]);
-    return { cashInHand: result[0]?.total ?? 0 };
+    return { cashInHand: await this.orders.getAgentCashInHand(agencyId, agentId) };
   }
 
   /**
@@ -888,18 +734,7 @@ export class OrdersService {
    * order at all and wouldn't show up there.
    */
   async getAgentCylinderStats(agencyId: string, agentId: string, filters: { from?: string; to?: string } = {}) {
-    const dateRange = normalizeDateRange(filters.from, filters.to);
-    const baseFilter: Record<string, unknown> = { agency: agencyId };
-    if (dateRange) baseFilter.createdAt = dateRange;
-
-    const [delivered, collected] = await Promise.all([
-      this.cylinderTransactionModel
-        .find({ ...baseFilter, from: agentId, type: CylinderMovementType.DROP })
-        .lean(),
-      this.cylinderTransactionModel
-        .find({ ...baseFilter, to: agentId, type: CylinderMovementType.PICKUP })
-        .lean(),
-    ]);
+    const { delivered, collected } = await this.cylinderTransactions.getAgentStats(agencyId, agentId, filters);
 
     const deliveredByType: Record<string, number> = {};
     const collectedByType: Record<string, number> = {};
@@ -945,20 +780,7 @@ export class OrdersService {
   ) {
     const page = filters.page ?? 1;
     const limit = Math.min(filters.limit ?? 20, 100);
-    const filter: Record<string, unknown> = { agency: agencyId, actor: agentId };
-    const range = normalizeDateRange(filters.from, filters.to);
-    if (range) filter.createdAt = range;
-
-    const [data, total] = await Promise.all([
-      this.orderEventModel
-        .find(filter)
-        .sort({ createdAt: -1 })
-        .skip((page - 1) * limit)
-        .limit(limit)
-        .populate('order', 'status totalAmount')
-        .lean(),
-      this.orderEventModel.countDocuments(filter),
-    ]);
+    const { data, total } = await this.orderEvents.listForActor(agencyId, agentId, filters);
     return { data, total, page, limit };
   }
 
@@ -974,55 +796,38 @@ export class OrdersService {
       OrderStatus.PARTIAL_DELIVERY,
     ].includes(order.status);
     if (stockWasTaken && order.deliveryAgent) {
-      const session = await this.connection.startSession();
-      try {
-        await session.withTransaction(async () => {
-          const remaining = { ...order.quantity };
-          await this.warehousesService.recordMovement({
-            agencyId,
-            warehouseId: order.sourceWarehouse.toString(),
-            type: FactoryMovementType.ORDER_RETURN,
-            changes: { filled: remaining },
-            recordedBy: actorId,
-            relatedOrder: order._id.toString(),
-            relatedAgent: order.deliveryAgent!.toString(),
-            session,
-          });
-          const agentModel = this.usersService.getModel();
-          const agent = await agentModel.findById(order.deliveryAgent).session(session);
-          for (const [type, qty] of Object.entries(order.quantity)) {
-            agent!.filledInventory[type] = (agent!.filledInventory[type] ?? 0) - qty;
-          }
-          agent!.markModified('filledInventory');
-          await agent!.save({ session });
-          order.status = OrderStatus.CANCELLED;
-          await order.save({ session });
+      await this.unitOfWork.runInTransaction(async (ctx) => {
+        const remaining = { ...order.quantity };
+        await this.warehousesService.recordMovement({
+          agencyId,
+          warehouseId: order.sourceWarehouse.toString(),
+          type: FactoryMovementType.ORDER_RETURN,
+          changes: { filled: remaining },
+          recordedBy: actorId,
+          relatedOrder: order._id.toString(),
+          relatedAgent: order.deliveryAgent!.toString(),
+          ctx,
         });
-      } finally {
-        await session.endSession();
-      }
+        const agent = await this.usersService.findByIdOrThrow(order.deliveryAgent!, ctx);
+        const filledInventory = { ...agent.filledInventory };
+        for (const [type, qty] of Object.entries(order.quantity)) {
+          filledInventory[type] = (filledInventory[type] ?? 0) - qty;
+        }
+        await this.usersService.setInventory(order.deliveryAgent!, { filledInventory }, ctx);
+        await this.orders.update(orderId, { status: OrderStatus.CANCELLED }, ctx);
+      });
     } else {
-      order.status = OrderStatus.CANCELLED;
-      await order.save();
+      await this.orders.update(orderId, { status: OrderStatus.CANCELLED });
     }
 
     await this.logEvent({ agencyId, orderId: order._id, type: OrderEventType.CANCELLED, actorId });
-    return order;
+    return { ...order, status: OrderStatus.CANCELLED };
   }
 
   /** Distance-sorted list of not-yet-delivered orders a delivery agent could take on next. */
   async getNearbyOrders(agencyId: string, agentId: string) {
     const agent = await this.usersService.findByIdOrThrow(agentId);
-    const orders = await this.orderModel
-      .find({
-        agency: agencyId,
-        status: { $in: [OrderStatus.PENDING, OrderStatus.ASSIGNED] },
-        $or: [{ deliveryAgent: null }, { deliveryAgent: agentId }],
-      })
-      .populate('consumer', 'name phone address location')
-      .sort({ createdAt: 1 })
-      .limit(50)
-      .lean();
+    const orders = await this.orders.findAvailableForAgent(agencyId, agentId, 50);
 
     const agentLoc = agent.currentLocation;
     const withDistance = orders.map((order: any) => {
@@ -1062,49 +867,45 @@ export class OrdersService {
       throw new ConflictAppException('NOT_A_CUSTOMER', 'This user is not a customer.');
     }
 
-    let collected: Record<string, number> = {};
-    const session = await this.connection.startSession();
-    try {
-      await session.withTransaction(async () => {
-        const userModel = this.usersService.getModel();
-        const agent = await userModel.findById(agentId).session(session);
-        const customer = await userModel.findById(customerId).session(session);
+    return this.unitOfWork.runInTransaction(async (ctx) => {
+      const collected: Record<string, number> = {};
+      const agent = await this.usersService.findByIdOrThrow(agentId, ctx);
+      const customer = await this.usersService.findByIdOrThrow(customerId, ctx);
+      const agentEmpty = { ...agent.emptyInventory };
+      const customerEmpty = { ...customer.emptyInventory };
+      const customerFilled = { ...customer.filledInventory };
 
-        for (const type of cylinderTypes) {
-          const qty = (customer!.emptyInventory[type] ?? 0) + (customer!.filledInventory[type] ?? 0);
-          if (qty <= 0) continue;
-          customer!.emptyInventory[type] = 0;
-          customer!.filledInventory[type] = 0;
-          agent!.emptyInventory[type] = (agent!.emptyInventory[type] ?? 0) + qty;
-          collected[type] = qty;
-        }
-        if (Object.keys(collected).length === 0) return;
+      for (const type of cylinderTypes) {
+        const qty = (customerEmpty[type] ?? 0) + (customerFilled[type] ?? 0);
+        if (qty <= 0) continue;
+        customerEmpty[type] = 0;
+        customerFilled[type] = 0;
+        agentEmpty[type] = (agentEmpty[type] ?? 0) + qty;
+        collected[type] = qty;
+      }
+      if (Object.keys(collected).length === 0) return collected;
 
-        customer!.markModified('emptyInventory');
-        customer!.markModified('filledInventory');
-        agent!.markModified('emptyInventory');
-        await customer!.save({ session });
-        await agent!.save({ session });
+      await this.usersService.setInventory(
+        customerId,
+        { emptyInventory: customerEmpty, filledInventory: customerFilled },
+        ctx,
+      );
+      await this.usersService.setInventory(agentId, { emptyInventory: agentEmpty }, ctx);
 
-        await this.cylinderTransactionModel.create(
-          [
-            {
-              agency: agencyId,
-              order: null,
-              type: CylinderMovementType.PICKUP,
-              from: customerId,
-              to: agentId,
-              cylinders: collected,
-            },
-          ],
-          { session },
-        );
-      });
-    } finally {
-      await session.endSession();
-    }
+      await this.cylinderTransactions.create(
+        {
+          agencyId,
+          orderId: null,
+          type: CylinderMovementType.PICKUP,
+          from: customerId,
+          to: agentId,
+          cylinders: collected,
+        },
+        ctx,
+      );
 
-    return collected;
+      return collected;
+    });
   }
 
   /**
@@ -1119,39 +920,33 @@ export class OrdersService {
     warehouseId: string,
     quantities: Record<string, number>,
   ) {
-    const session = await this.connection.startSession();
-    try {
-      await session.withTransaction(async () => {
-        const userModel = this.usersService.getModel();
-        const agent = await userModel.findById(agentId).session(session);
+    await this.unitOfWork.runInTransaction(async (ctx) => {
+      const agent = await this.usersService.findByIdOrThrow(agentId, ctx);
+      const emptyInventory = { ...agent.emptyInventory };
 
-        for (const [type, qty] of Object.entries(quantities)) {
-          if (qty <= 0) continue;
-          const agentHas = agent!.emptyInventory[type] ?? 0;
-          if (qty > agentHas) {
-            throw new ConflictAppException(
-              'INSUFFICIENT_TRUCK_INVENTORY',
-              `You only have ${agentHas} × ${type}kg empties in your truck — can't return ${qty}.`,
-            );
-          }
-          agent!.emptyInventory[type] = agentHas - qty;
+      for (const [type, qty] of Object.entries(quantities)) {
+        if (qty <= 0) continue;
+        const agentHas = emptyInventory[type] ?? 0;
+        if (qty > agentHas) {
+          throw new ConflictAppException(
+            'INSUFFICIENT_TRUCK_INVENTORY',
+            `You only have ${agentHas} × ${type}kg empties in your truck — can't return ${qty}.`,
+          );
         }
-        agent!.markModified('emptyInventory');
-        await agent!.save({ session });
+        emptyInventory[type] = agentHas - qty;
+      }
+      await this.usersService.setInventory(agentId, { emptyInventory }, ctx);
 
-        await this.warehousesService.recordMovement({
-          agencyId,
-          warehouseId,
-          type: FactoryMovementType.AGENT_EMPTY_RETURN,
-          changes: { empty: quantities },
-          recordedBy: agentId,
-          relatedAgent: agentId,
-          session,
-        });
+      await this.warehousesService.recordMovement({
+        agencyId,
+        warehouseId,
+        type: FactoryMovementType.AGENT_EMPTY_RETURN,
+        changes: { empty: quantities },
+        recordedBy: agentId,
+        relatedAgent: agentId,
+        ctx,
       });
-    } finally {
-      await session.endSession();
-    }
+    });
 
     return this.usersService.findByIdOrThrow(agentId);
   }

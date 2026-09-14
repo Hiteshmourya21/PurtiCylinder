@@ -11,7 +11,9 @@ import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAppSelector, useAppDispatch } from "@/redux/hooks";
 import { clearUserPortalUser } from "@/redux/slices/userPortalUser/userPortalUserSlice";
 import { useUserAgencyConfigurationApi } from "@/hooks/api/agency/useUserAgencyConfigurationApi";
+import { useUserLogoutApi } from "@/hooks/api/auth/useUserLogoutApi";
 import { userTokenStorage } from "@/utils/api/tokenStorage";
+import { currentPlatform, notifyNative } from "@/utils/nativeBridge";
 import { LanguageToggle } from "./LanguageToggle";
 import { ThemeToggle } from "./ThemeToggle";
 import { UserNotificationsBell } from "./UserNotificationsBell";
@@ -64,12 +66,15 @@ export function UserShell({ children }: { children: ReactNode }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const { data: agencyConfig } = useUserAgencyConfigurationApi();
   const agencyName = agencyConfig?.agency.name;
+  const logoutMutation = useUserLogoutApi();
 
   useEffect(() => {
     if (agencyName) document.title = agencyName;
   }, [agencyName]);
 
   function handleLogout() {
+    logoutMutation.mutate({ platform: currentPlatform() });
+    notifyNative({ type: "LOGGED_OUT" });
     userTokenStorage.clear();
     dispatch(clearUserPortalUser());
     router.replace("/user/login");
@@ -78,7 +83,7 @@ export function UserShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen">
       <aside className="hidden w-56 shrink-0 border-r bg-sidebar text-sidebar-foreground md:block">
-        <div className="truncate p-4 text-lg font-semibold">{agencyName ?? "PurtiCylinder"}</div>
+        <div className="truncate p-4 text-lg font-semibold">{agencyName ?? "CylinderKhata"}</div>
         <NavLinks features={agencyConfig?.features} />
       </aside>
       <div className="flex flex-1 flex-col">
@@ -91,7 +96,7 @@ export function UserShell({ children }: { children: ReactNode }) {
                 </Button>
               </SheetTrigger>
               <SheetContent side="left" className="w-56 bg-sidebar p-0 text-sidebar-foreground">
-                <SheetTitle className="truncate p-4 text-lg font-semibold">{agencyName ?? "PurtiCylinder"}</SheetTitle>
+                <SheetTitle className="truncate p-4 text-lg font-semibold">{agencyName ?? "CylinderKhata"}</SheetTitle>
                 <NavLinks onNavigate={() => setMobileNavOpen(false)} features={agencyConfig?.features} />
               </SheetContent>
             </Sheet>

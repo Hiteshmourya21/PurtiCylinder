@@ -1,40 +1,65 @@
-import { Injectable } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
-import { Notification, NotificationDocument, NotificationType } from './schemas/notification.schema';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { RealtimeGateway } from '../realtime/realtime.gateway';
+import { PushService } from '../../common/push/push.service';
+import {
+  CreateNotificationData,
+  NOTIFICATION_REPOSITORY,
+  NotificationRepository,
+} from './repositories/notification.repository';
 
 // Cap per recipient so this collection can never grow unbounded — a demo
 // or a small agency doesn't need thousands of stale read notifications kept
 // forever. Trimmed opportunistically on write, not via a separate cron.
 const MAX_PER_RECIPIENT = 200;
 
-export interface CreateNotificationInput {
-  agencyId: Types.ObjectId | string;
-  recipientId: Types.ObjectId | string;
-  type: NotificationType;
-  title: string;
-  message: string;
-  relatedOrderId?: Types.ObjectId | string | null;
-  relatedCustomerId?: Types.ObjectId | string | null;
-}
+export type CreateNotificationInput = CreateNotificationData;
 
 @Injectable()
 export class NotificationsService {
-  constructor(@InjectModel(Notification.name) private readonly model: Model<NotificationDocument>) {}
+  private readonly logger = new Logger(NotificationsService.name);
+
+  constructor(
+    @Inject(NOTIFICATION_REPOSITORY) private readonly notifications: NotificationRepository,
+    private readonly realtimeGateway: RealtimeGateway,
+    private readonly pushService: PushService,
+  ) {}
 
   async create(input: CreateNotificationInput) {
-    const doc = await this.model.create({
-      agency: input.agencyId,
-      recipient: input.recipientId,
-      type: input.type,
-      title: input.title,
-      message: input.message,
-      relatedOrder: input.relatedOrderId ?? null,
-      relatedCustomer: input.relatedCustomerId ?? null,
-    });
+    const doc = await this.notifications.create(input);
 
     // Fire-and-forget trim — never block the caller's request on this.
     this.trimOldest(input.recipientId).catch(() => undefined);
+
+    // This is the single choke point every notification-triggering call
+    // site already funnels through (orders, pickup-requests, ...) — pushing
+    // the same thin event here means none of those callers need to know
+    // sockets exist. A socket problem must never break notification
+    // creation, so this is best-effort and never thrown from `create()`.
+    try {
+      this.realtimeGateway.emitToUser(input.recipientId, {
+        type: doc.type,
+        notificationId: doc._id,
+        relatedOrder: doc.relatedOrder,
+        relatedCustomer: doc.relatedCustomer,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Failed to emit realtime event for notification ${doc._id}: ${(error as Error).message}`,
+      );
+    }
+
+    // Same choke point, same "never break notification creation" contract —
+    // PushService.sendToUser already catches internally, this is covered
+    // for every notification type for free (confirmed scope with the user
+    // rather than wiring push into just the two originally-named triggers).
+    this.pushService.sendToUser(input.recipientId, {
+      title: doc.title,
+      body: doc.message,
+      data: {
+        notificationId: doc._id,
+        ...(doc.relatedOrder ? { relatedOrder: doc.relatedOrder } : {}),
+      },
+    });
 
     return doc;
   }
@@ -44,46 +69,31 @@ export class NotificationsService {
     await Promise.all(inputs.map((input) => this.create(input)));
   }
 
-  private async trimOldest(recipientId: Types.ObjectId | string) {
-    const count = await this.model.countDocuments({ recipient: recipientId });
-    if (count <= MAX_PER_RECIPIENT) return;
-    const excess = count - MAX_PER_RECIPIENT;
-    const stale = await this.model
-      .find({ recipient: recipientId })
-      .sort({ createdAt: 1 })
-      .limit(excess)
-      .select('_id')
-      .lean();
-    await this.model.deleteMany({ _id: { $in: stale.map((d) => d._id) } });
+  private async trimOldest(recipientId: string) {
+    const staleIds = await this.notifications.findStaleIds(recipientId, MAX_PER_RECIPIENT);
+    await this.notifications.deleteByIds(staleIds);
   }
 
   async listForUser(recipientId: string, params: { page?: number; limit?: number; unreadOnly?: boolean }) {
     const page = params.page ?? 1;
     const limit = Math.min(params.limit ?? 20, 100);
-    const filter: Record<string, unknown> = { recipient: recipientId };
-    if (params.unreadOnly) filter.isRead = false;
-
-    const [data, total] = await Promise.all([
-      this.model
-        .find(filter)
-        .sort({ createdAt: -1 })
-        .skip((page - 1) * limit)
-        .limit(limit)
-        .lean(),
-      this.model.countDocuments(filter),
-    ]);
+    const { data, total } = await this.notifications.listForRecipient(recipientId, {
+      page,
+      limit,
+      unreadOnly: params.unreadOnly,
+    });
     return { data, total, page, limit };
   }
 
   getUnreadCount(recipientId: string) {
-    return this.model.countDocuments({ recipient: recipientId, isRead: false });
+    return this.notifications.countUnread(recipientId);
   }
 
-  async markRead(recipientId: string, id: string) {
-    await this.model.updateOne({ _id: id, recipient: recipientId }, { isRead: true });
+  markRead(recipientId: string, id: string) {
+    return this.notifications.markRead(recipientId, id);
   }
 
-  async markAllRead(recipientId: string) {
-    await this.model.updateMany({ recipient: recipientId, isRead: false }, { isRead: true });
+  markAllRead(recipientId: string) {
+    return this.notifications.markAllRead(recipientId);
   }
 }

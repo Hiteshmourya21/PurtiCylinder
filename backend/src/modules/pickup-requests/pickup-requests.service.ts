@@ -1,6 +1,4 @@
-import { Injectable } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Inject, Injectable } from '@nestjs/common';
 import { ConflictAppException, ForbiddenAppException, NotFoundAppException } from '../../common/exceptions/app.exception';
 import { assertSameAgency } from '../../common/utils/tenant.util';
 import { Role } from '../../common/enums/role.enum';
@@ -8,19 +6,18 @@ import { UsersService } from '../users/users.service';
 import { OrdersService } from '../orders/orders.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationType } from '../notifications/schemas/notification.schema';
-import { PickupRequest, PickupRequestDocument, PickupRequestStatus } from './schemas/pickup-request.schema';
+import { PickupRequestStatus } from './schemas/pickup-request.schema';
 import { CreatePickupRequestDto } from './dto/create-pickup-request.dto';
-
-export interface PickupRequestFilters {
-  status?: string;
-  page?: number;
-  limit?: number;
-}
+import {
+  PICKUP_REQUEST_REPOSITORY,
+  PickupRequestFilters,
+  PickupRequestRepository,
+} from './repositories/pickup-request.repository';
 
 @Injectable()
 export class PickupRequestsService {
   constructor(
-    @InjectModel(PickupRequest.name) private readonly model: Model<PickupRequestDocument>,
+    @Inject(PICKUP_REQUEST_REPOSITORY) private readonly pickupRequests: PickupRequestRepository,
     private readonly usersService: UsersService,
     private readonly ordersService: OrdersService,
     private readonly notificationsService: NotificationsService,
@@ -38,10 +35,10 @@ export class PickupRequestsService {
       snapshotQuantities[type] = (customer.emptyInventory[type] ?? 0) + (customer.filledInventory[type] ?? 0);
     }
 
-    const request = await this.model.create({
-      agency: agencyId,
-      agent: agentId,
-      customer: dto.customerId,
+    const request = await this.pickupRequests.create({
+      agencyId,
+      agentId,
+      customerId: dto.customerId,
       cylinderTypes: dto.cylinderTypes,
       snapshotQuantities,
     });
@@ -58,48 +55,24 @@ export class PickupRequestsService {
     return request;
   }
 
-  private buildFilter(base: Record<string, unknown>, filters: PickupRequestFilters) {
-    const filter = { ...base };
-    if (filters.status) filter.status = filters.status;
-    return filter;
-  }
-
-  async listForAgent(agencyId: string, agentId: string, filters: PickupRequestFilters = {}) {
+  listForAgent(agencyId: string, agentId: string, filters: PickupRequestFilters = {}) {
     const page = filters.page ?? 1;
     const limit = Math.min(filters.limit ?? 20, 100);
-    const filter = this.buildFilter({ agency: agencyId, agent: agentId }, filters);
-    const [data, total] = await Promise.all([
-      this.model
-        .find(filter)
-        .sort({ createdAt: -1 })
-        .skip((page - 1) * limit)
-        .limit(limit)
-        .populate('customer', 'name phone address')
-        .lean(),
-      this.model.countDocuments(filter),
-    ]);
-    return { data, total, page, limit };
+    return this.pickupRequests
+      .listForAgent(agencyId, agentId, filters)
+      .then(({ data, total }) => ({ data, total, page, limit }));
   }
 
-  async listForCustomer(agencyId: string, customerId: string, filters: PickupRequestFilters = {}) {
+  listForCustomer(agencyId: string, customerId: string, filters: PickupRequestFilters = {}) {
     const page = filters.page ?? 1;
     const limit = Math.min(filters.limit ?? 20, 100);
-    const filter = this.buildFilter({ agency: agencyId, customer: customerId }, filters);
-    const [data, total] = await Promise.all([
-      this.model
-        .find(filter)
-        .sort({ createdAt: -1 })
-        .skip((page - 1) * limit)
-        .limit(limit)
-        .populate('agent', 'name phone')
-        .lean(),
-      this.model.countDocuments(filter),
-    ]);
-    return { data, total, page, limit };
+    return this.pickupRequests
+      .listForCustomer(agencyId, customerId, filters)
+      .then(({ data, total }) => ({ data, total, page, limit }));
   }
 
   async respond(agencyId: string, requestId: string, customerId: string, approve: boolean) {
-    const request = await this.model.findById(requestId);
+    const request = await this.pickupRequests.findById(requestId);
     if (!request) throw new NotFoundAppException('PICKUP_REQUEST_NOT_FOUND', 'Pickup request not found.');
     assertSameAgency(request.agency, agencyId, 'PICKUP_REQUEST_NOT_IN_AGENCY');
     if (request.customer.toString() !== customerId) {
@@ -110,9 +83,10 @@ export class PickupRequestsService {
     }
 
     if (!approve) {
-      request.status = PickupRequestStatus.REJECTED;
-      request.respondedAt = new Date();
-      await request.save();
+      const rejected = await this.pickupRequests.resolve(requestId, {
+        status: PickupRequestStatus.REJECTED,
+        respondedAt: new Date(),
+      });
       await this.notificationsService.create({
         agencyId,
         recipientId: request.agent.toString(),
@@ -121,7 +95,7 @@ export class PickupRequestsService {
         message: 'The customer declined your cylinder pickup request.',
         relatedCustomerId: customerId,
       });
-      return request;
+      return rejected;
     }
 
     const collected = await this.ordersService.collectEmptiesFromCustomer(
@@ -130,10 +104,11 @@ export class PickupRequestsService {
       customerId,
       request.cylinderTypes,
     );
-    request.status = PickupRequestStatus.APPROVED;
-    request.respondedAt = new Date();
-    request.collectedQuantities = collected;
-    await request.save();
+    const approved = await this.pickupRequests.resolve(requestId, {
+      status: PickupRequestStatus.APPROVED,
+      respondedAt: new Date(),
+      collectedQuantities: collected,
+    });
 
     const collectedSummary = Object.entries(collected)
       .map(([type, qty]) => `${qty} × ${type}kg`)
@@ -149,6 +124,6 @@ export class PickupRequestsService {
       relatedCustomerId: customerId,
     });
 
-    return request;
+    return approved;
   }
 }

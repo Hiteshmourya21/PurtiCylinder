@@ -7,6 +7,9 @@ import { setAdminUser, clearAdminUser } from "@/redux/slices/adminUser/adminUser
 import { useMeApi } from "@/hooks/api/auth/useMeApi";
 import { useThemeApi } from "@/hooks/api/theme/useThemeApi";
 import { adminTokenStorage } from "@/utils/api/tokenStorage";
+import { useRealtimeInvalidation } from "@/hooks/realtime/useRealtimeInvalidation";
+import { useDeviceTokenRegistration } from "@/hooks/push/useDeviceTokenRegistration";
+import { useRegisterDeviceTokenApi } from "@/hooks/api/users/useRegisterDeviceTokenApi";
 import { RemoteThemeApplier } from "./RemoteThemeApplier";
 
 // Session bootstrap for the admin portal: calls GET /auth/me and blocks
@@ -23,6 +26,9 @@ export function AdminAuthWrapper({ children }: { children: ReactNode }) {
 
   const { data, isError, isSuccess } = useMeApi(hasToken);
   const { data: theme } = useThemeApi(!!user);
+  useRealtimeInvalidation(adminTokenStorage, !!user);
+  const registerDeviceToken = useRegisterDeviceTokenApi();
+  useDeviceTokenRegistration(registerDeviceToken.mutate, !!user);
 
   useEffect(() => {
     if (!hasToken) {

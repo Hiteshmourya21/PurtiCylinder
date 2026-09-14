@@ -11,6 +11,7 @@ interface LoginResponse {
 interface LoginPayload {
   email: string;
   password: string;
+  platform?: "web" | "app";
 }
 
 export function useDeliveryLoginApi() {

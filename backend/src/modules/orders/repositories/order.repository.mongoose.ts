@@ -1,0 +1,216 @@
+import { Injectable } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
+import { TransactionContext } from '../../../common/persistence/transaction.interface';
+import { unwrapSession } from '../../../common/persistence/mongoose/mongoose-transaction-context';
+import { IdGeneratorService } from '../../../common/identifiers/id-generator.service';
+import { ENTITY_CODES } from '../../../common/identifiers/id-format.util';
+import { OrderStatus, PaymentMethod } from '../../../common/enums/order-status.enum';
+import { normalizeDateRange } from '../../../common/utils/date-range.util';
+import { Order, OrderDocument } from '../schemas/order.schema';
+import {
+  CreateOrderData,
+  ListOptions,
+  OrderRecord,
+  OrderRepository,
+  OrderWithRelations,
+  PaymentsFilter,
+} from './order.repository';
+
+@Injectable()
+export class MongooseOrderRepository implements OrderRepository {
+  constructor(
+    @InjectModel(Order.name) private readonly orderModel: Model<OrderDocument>,
+    private readonly idGenerator: IdGeneratorService,
+  ) {}
+
+  async create(data: CreateOrderData): Promise<OrderRecord> {
+    const _id = await this.idGenerator.generateId(ENTITY_CODES.ORDER, data.agencyId);
+    const created = await this.orderModel.create({
+      _id,
+      agency: data.agencyId,
+      consumer: data.consumerId,
+      sourceWarehouse: data.sourceWarehouseId,
+      quantity: data.quantity,
+      originQuantity: data.originQuantity,
+      unitPrices: data.unitPrices,
+      totalAmount: data.totalAmount,
+      amountRemaining: data.amountRemaining,
+      status: data.status,
+      paymentStatus: data.paymentStatus,
+      deliveryOtp: data.deliveryOtp,
+    });
+    return created.toObject();
+  }
+
+  async list(
+    filter: Record<string, unknown>,
+    opts: ListOptions,
+  ): Promise<{ data: OrderWithRelations[]; total: number }> {
+    const [data, total] = await Promise.all([
+      this.orderModel
+        .find(filter)
+        .sort({ createdAt: -1 })
+        .skip((opts.page - 1) * opts.limit)
+        .limit(opts.limit)
+        .populate('consumer', 'name phone address location')
+        .populate('deliveryAgent', 'name phone')
+        .lean() as unknown as Promise<OrderWithRelations[]>,
+      this.orderModel.countDocuments(filter),
+    ]);
+    return { data, total };
+  }
+
+  async searchWithLookup(
+    filter: Record<string, unknown>,
+    searchTerm: string,
+    opts: ListOptions,
+  ): Promise<{ data: OrderWithRelations[]; total: number }> {
+    const re = new RegExp(searchTerm, 'i');
+    const pipeline: any[] = [
+      { $match: filter },
+      {
+        $lookup: {
+          from: 'users',
+          localField: 'consumer',
+          foreignField: '_id',
+          // A bare $lookup pulls the *entire* foreign document — including
+          // passwordHash, since `select: false` is a Mongoose query-builder
+          // feature that raw aggregation pipelines never see. Project down
+          // to the same fields the non-search path's .populate() exposes.
+          pipeline: [{ $project: { name: 1, phone: 1 } }],
+          as: 'consumer',
+        },
+      },
+      { $unwind: '$consumer' },
+      {
+        $lookup: {
+          from: 'users',
+          localField: 'deliveryAgent',
+          foreignField: '_id',
+          pipeline: [{ $project: { name: 1, phone: 1 } }],
+          as: 'deliveryAgent',
+        },
+      },
+      { $unwind: { path: '$deliveryAgent', preserveNullAndEmptyArrays: true } },
+      {
+        $match: {
+          $or: [{ 'consumer.name': re }, { 'consumer.phone': re }, { _id: searchTerm }],
+        },
+      },
+      { $sort: { createdAt: -1 } },
+    ];
+    const [data, countResult] = await Promise.all([
+      this.orderModel.aggregate([...pipeline, { $skip: (opts.page - 1) * opts.limit }, { $limit: opts.limit }]),
+      this.orderModel.aggregate([...pipeline, { $count: 'total' }]),
+    ]);
+    return { data, total: countResult[0]?.total ?? 0 };
+  }
+
+  findById(id: string, ctx?: TransactionContext): Promise<OrderRecord | null> {
+    return this.orderModel.findById(id).session(unwrapSession(ctx) ?? null).lean();
+  }
+
+  findByIdWithFullRelations(id: string): Promise<OrderWithRelations | null> {
+    return this.orderModel
+      .findById(id)
+      .populate('consumer', 'name phone address location')
+      .populate('deliveryAgent', 'name phone currentLocation')
+      .populate('sourceWarehouse', 'name address')
+      .lean() as unknown as Promise<OrderWithRelations | null>;
+  }
+
+  async existsActiveForAgent(agencyId: string, agentId: string, excludeOrderId: string): Promise<boolean> {
+    const found = await this.orderModel.exists({
+      agency: agencyId,
+      deliveryAgent: agentId,
+      _id: { $ne: excludeOrderId },
+      status: { $in: [OrderStatus.IN_TRANSIT, OrderStatus.PARTIAL_DELIVERY] },
+    });
+    return !!found;
+  }
+
+  update(id: string, patch: Partial<OrderRecord>, ctx?: TransactionContext): Promise<OrderRecord | null> {
+    return this.orderModel
+      .findByIdAndUpdate(id, { $set: patch }, { new: true, session: unwrapSession(ctx) })
+      .lean();
+  }
+
+  async listPaymentsAggregate(
+    agencyId: string,
+    filters: PaymentsFilter,
+  ): Promise<{ data: Record<string, unknown>[]; total: number }> {
+    const match: Record<string, unknown> = { agency: agencyId };
+    if (filters.customerId) match.consumer = filters.customerId;
+
+    const verified = filters.verified ?? 'verified';
+    const page = filters.page ?? 1;
+    const limit = Math.min(filters.limit ?? 50, 200);
+
+    const pipeline: any[] = [{ $match: match }, { $unwind: '$paymentHistory' }];
+
+    const paymentMatch: Record<string, unknown> = {};
+    if (filters.method) paymentMatch['paymentHistory.method'] = filters.method;
+    const range = normalizeDateRange(filters.from, filters.to);
+    if (range) paymentMatch['paymentHistory.collectedAt'] = range;
+    if (verified === 'verified') paymentMatch.adminVerifiedAt = { $ne: null };
+    else if (verified === 'unverified') paymentMatch.adminVerifiedAt = null;
+    if (Object.keys(paymentMatch).length > 0) pipeline.push({ $match: paymentMatch });
+
+    pipeline.push({ $sort: { 'paymentHistory.collectedAt': -1 } });
+
+    pipeline.push({
+      $facet: {
+        data: [
+          { $skip: (page - 1) * limit },
+          { $limit: limit },
+          { $lookup: { from: 'users', localField: 'consumer', foreignField: '_id', as: 'consumer' } },
+          { $unwind: '$consumer' },
+          { $lookup: { from: 'users', localField: 'deliveryAgent', foreignField: '_id', as: 'deliveryAgent' } },
+          { $unwind: { path: '$deliveryAgent', preserveNullAndEmptyArrays: true } },
+          {
+            $project: {
+              _id: { $concat: [{ $toString: '$_id' }, '-', { $toString: '$paymentHistory.collectedAt' }] },
+              order: '$_id',
+              orderStatus: '$status',
+              verified: { $ne: ['$adminVerifiedAt', null] },
+              consumer: { _id: '$consumer._id', name: '$consumer.name', phone: '$consumer.phone' },
+              deliveryAgent: { _id: '$deliveryAgent._id', name: '$deliveryAgent.name' },
+              amount: '$paymentHistory.amount',
+              method: '$paymentHistory.method',
+              receiptNumber: '$paymentHistory.receiptNumber',
+              collectedAt: '$paymentHistory.collectedAt',
+            },
+          },
+        ],
+        totalCount: [{ $count: 'count' }],
+      },
+    });
+
+    const [result] = await this.orderModel.aggregate(pipeline);
+    return { data: result?.data ?? [], total: result?.totalCount?.[0]?.count ?? 0 };
+  }
+
+  async getAgentCashInHand(agencyId: string, agentId: string): Promise<number> {
+    const result = await this.orderModel.aggregate([
+      { $match: { agency: agencyId, deliveryAgent: agentId, adminVerifiedAt: null } },
+      { $unwind: '$paymentHistory' },
+      { $match: { 'paymentHistory.method': PaymentMethod.CASH } },
+      { $group: { _id: null, total: { $sum: '$paymentHistory.amount' } } },
+    ]);
+    return result[0]?.total ?? 0;
+  }
+
+  findAvailableForAgent(agencyId: string, agentId: string, limit: number): Promise<OrderWithRelations[]> {
+    return this.orderModel
+      .find({
+        agency: agencyId,
+        status: { $in: [OrderStatus.PENDING, OrderStatus.ASSIGNED] },
+        $or: [{ deliveryAgent: null }, { deliveryAgent: agentId }],
+      })
+      .populate('consumer', 'name phone address location')
+      .sort({ createdAt: 1 })
+      .limit(limit)
+      .lean() as unknown as Promise<OrderWithRelations[]>;
+  }
+}

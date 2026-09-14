@@ -1,42 +1,4 @@
 {
-  "expo": {
-    "name": "PurtiCylinder",
-    "slug": "purtiCylinder",
-    "version": "1.0.0",
-    "runtimeVersion": "1.0.0",
-    "orientation": "portrait",
-    "icon": "./assets/image.png",
-    "userInterfaceStyle": "light",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
-    },
-    "updates": {
-      "url": "https://u.expo.dev/cd074639-c5d5-489d-b3d8-81996c551d40"
-    },
-    "assetBundlePatterns": [
-      "**/*"
-    ],
-    "ios": {
-      "supportsTablet": true,
-      "bundleIdentifier": "com.hitesh_mourya.purticylinder"
-    },
-    "android": {
-      "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
-      },
-      "package": "com.hitesh_mourya.purticylinder"
-    },
-    "web": {
-      "favicon": "./assets/favicon.png"
-    },
-    "owner": "hitesh_mourya",
-    "extra": {
-      "eas": {
-        "projectId": "cd074639-c5d5-489d-b3d8-81996c551d40"
-      }
-    }
-  }
+  "name": "CylinderKhata",
+  "displayName": "CylinderKhata"
 }

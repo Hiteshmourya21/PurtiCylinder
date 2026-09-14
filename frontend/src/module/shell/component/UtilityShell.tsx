@@ -61,7 +61,7 @@ export function UtilityShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen">
       <aside className="hidden w-56 shrink-0 border-r bg-sidebar text-sidebar-foreground md:block">
-        <div className="p-4 text-lg font-semibold">PurtiCylinder</div>
+        <div className="p-4 text-lg font-semibold">CylinderKhata</div>
         <NavLinks />
       </aside>
       <div className="flex flex-1 flex-col">
@@ -74,7 +74,7 @@ export function UtilityShell({ children }: { children: ReactNode }) {
                 </Button>
               </SheetTrigger>
               <SheetContent side="left" className="w-56 bg-sidebar p-0 text-sidebar-foreground">
-                <SheetTitle className="p-4 text-lg font-semibold">PurtiCylinder</SheetTitle>
+                <SheetTitle className="p-4 text-lg font-semibold">CylinderKhata</SheetTitle>
                 <NavLinks onNavigate={() => setMobileNavOpen(false)} />
               </SheetContent>
             </Sheet>

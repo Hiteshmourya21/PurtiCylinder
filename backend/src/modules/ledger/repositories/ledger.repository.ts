@@ -1,0 +1,35 @@
+import { TransactionContext } from '../../../common/persistence/transaction.interface';
+import { LedgerEntryType } from '../../../common/enums/ledger.enum';
+import { LedgerEntry } from '../schemas/ledger-entry.schema';
+
+export type LedgerEntryRecord = LedgerEntry & { _id: string; createdAt?: Date };
+
+export interface CreateLedgerEntryData {
+  agencyId: string;
+  customerId: string;
+  type: LedgerEntryType;
+  amount: number;
+  relatedOrderId?: string | null;
+  note?: string;
+  createdBy: string;
+  balanceAfter: number;
+}
+
+export interface LedgerTransactionFilters {
+  customerId?: string;
+  type?: string;
+  from?: string;
+  to?: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface LedgerRepository {
+  /** Generates its own _id internally — callers never see or supply one. */
+  create(data: CreateLedgerEntryData, ctx?: TransactionContext): Promise<LedgerEntryRecord>;
+  /** Most-recent-first, capped at 200 — for a customer's statement page. */
+  listByCustomer(agencyId: string, customerId: string): Promise<LedgerEntryRecord[]>;
+  list(agencyId: string, filters: LedgerTransactionFilters): Promise<{ data: LedgerEntryRecord[]; total: number }>;
+}
+
+export const LEDGER_REPOSITORY = Symbol('LEDGER_REPOSITORY');

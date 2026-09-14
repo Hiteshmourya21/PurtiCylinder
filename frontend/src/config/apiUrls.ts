@@ -7,6 +7,7 @@ export const API_URLS = {
     login: () => "/auth/login",
     refresh: () => "/auth/refresh",
     me: () => "/auth/me",
+    logout: () => "/auth/logout",
   },
   agency: {
     configuration: () => "/agency/configuration",
@@ -21,6 +22,8 @@ export const API_URLS = {
     create: () => "/users",
     detail: (id: string) => `/users/${id}`,
     me: () => "/users/me",
+    changePassword: () => "/users/me/password",
+    deviceToken: () => "/users/me/device-token",
     export: () => "/users/export",
   },
   warehouses: {

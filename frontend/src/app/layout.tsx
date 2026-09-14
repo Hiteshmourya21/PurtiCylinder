@@ -19,7 +19,7 @@ const notoSansDevanagari = Noto_Sans_Devanagari({
 });
 
 export const metadata: Metadata = {
-  title: "PurtiCylinder",
+  title: "CylinderKhata",
   description: "SaaS platform for commercial gas cylinder agencies",
 };
 

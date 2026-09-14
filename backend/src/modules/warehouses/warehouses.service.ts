@@ -1,14 +1,15 @@
-import { Injectable } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { ClientSession, Model, Types } from 'mongoose';
+import { Inject, Injectable } from '@nestjs/common';
+import { TransactionContext } from '../../common/persistence/transaction.interface';
 import { ConflictAppException, NotFoundAppException } from '../../common/exceptions/app.exception';
 import { assertSameAgency } from '../../common/utils/tenant.util';
-import { normalizeDateRange } from '../../common/utils/date-range.util';
 import { FactoryMovementType } from '../../common/enums/ledger.enum';
 import { AgenciesService } from '../agencies/agencies.service';
-import { Warehouse, WarehouseDocument } from './schemas/warehouse.schema';
-import { FactoryMovement, FactoryMovementDocument } from './schemas/factory-movement.schema';
 import { CreateWarehouseDto } from './dto/create-warehouse.dto';
+import { WAREHOUSE_REPOSITORY, WarehouseRepository } from './repositories/warehouse.repository';
+import {
+  FACTORY_MOVEMENT_REPOSITORY,
+  FactoryMovementRepository,
+} from './repositories/factory-movement.repository';
 
 type StockChange = { filled?: Record<string, number>; empty?: Record<string, number> };
 
@@ -22,19 +23,19 @@ interface RecordMovementParams {
   relatedOrder?: string;
   relatedAgent?: string;
   note?: string;
-  session?: ClientSession;
+  ctx?: TransactionContext;
 }
 
 @Injectable()
 export class WarehousesService {
   constructor(
-    @InjectModel(Warehouse.name) private readonly warehouseModel: Model<WarehouseDocument>,
-    @InjectModel(FactoryMovement.name) private readonly factoryMovementModel: Model<FactoryMovementDocument>,
+    @Inject(WAREHOUSE_REPOSITORY) private readonly warehouses: WarehouseRepository,
+    @Inject(FACTORY_MOVEMENT_REPOSITORY) private readonly movements: FactoryMovementRepository,
     private readonly agenciesService: AgenciesService,
   ) {}
 
-  async create(agencyId: string, dto: CreateWarehouseDto, session?: ClientSession) {
-    const existingCount = await this.warehouseModel.countDocuments({ agency: agencyId });
+  async create(agencyId: string, dto: CreateWarehouseDto, ctx?: TransactionContext) {
+    const existingCount = await this.warehouses.countByAgency(agencyId);
     if (existingCount > 0) {
       const { limits, features } = await this.agenciesService.getResolvedConfiguration(agencyId);
       if (!features.multiWarehouse) {
@@ -50,96 +51,77 @@ export class WarehousesService {
         );
       }
     }
-    const [warehouse] = await this.warehouseModel.create(
-      [
-        {
-          agency: agencyId,
-          name: dto.name,
-          address: dto.address,
-          isDefault: existingCount === 0 || !!dto.isDefault,
-        },
-      ],
-      { session },
+    return this.warehouses.create(
+      { agencyId, name: dto.name, address: dto.address, isDefault: existingCount === 0 || !!dto.isDefault },
+      ctx,
     );
-    return warehouse;
   }
 
   listByAgency(agencyId: string) {
-    return this.warehouseModel.find({ agency: agencyId }).lean();
+    return this.warehouses.findAllByAgency(agencyId);
   }
 
   async findByIdScopedOrThrow(id: string, agencyId: string) {
-    const warehouse = await this.warehouseModel.findById(id);
+    const warehouse = await this.warehouses.findById(id);
     if (!warehouse) throw new NotFoundAppException('WAREHOUSE_NOT_FOUND', 'Warehouse not found.');
     assertSameAgency(warehouse.agency, agencyId, 'WAREHOUSE_NOT_IN_AGENCY');
     return warehouse;
   }
 
-  async getDefaultWarehouse(agencyId: string) {
-    const warehouse = await this.warehouseModel.findOne({ agency: agencyId, isDefault: true });
-    if (warehouse) return warehouse;
-    return this.warehouseModel.findOne({ agency: agencyId }).sort({ createdAt: 1 });
+  getDefaultWarehouse(agencyId: string) {
+    return this.warehouses.findDefaultOrFirst(agencyId);
   }
 
   /** delta may be negative (debit) or positive (credit); throws if it would go negative. */
-  async adjustStock(
-    warehouseId: Types.ObjectId | string,
-    agencyId: string,
-    changes: StockChange,
-    session?: ClientSession,
-  ) {
-    const warehouse = await this.warehouseModel.findById(warehouseId).session(session ?? null);
+  async adjustStock(warehouseId: string, agencyId: string, changes: StockChange, ctx?: TransactionContext) {
+    const warehouse = await this.warehouses.findById(warehouseId, ctx);
     if (!warehouse) throw new NotFoundAppException('WAREHOUSE_NOT_FOUND', 'Warehouse not found.');
     assertSameAgency(warehouse.agency, agencyId, 'WAREHOUSE_NOT_IN_AGENCY');
 
+    const filledStock = { ...warehouse.filledStock };
+    const emptyStock = { ...warehouse.emptyStock };
     for (const [type, delta] of Object.entries(changes.filled ?? {})) {
-      const next = (warehouse.filledStock[type] ?? 0) + delta;
+      const next = (filledStock[type] ?? 0) + delta;
       if (next < 0) {
         throw new ConflictAppException(
           'INSUFFICIENT_STOCK',
           `Not enough filled stock for cylinder type ${type}.`,
         );
       }
-      warehouse.filledStock[type] = next;
+      filledStock[type] = next;
     }
     for (const [type, delta] of Object.entries(changes.empty ?? {})) {
-      const next = (warehouse.emptyStock[type] ?? 0) + delta;
+      const next = (emptyStock[type] ?? 0) + delta;
       if (next < 0) {
         throw new ConflictAppException(
           'INSUFFICIENT_STOCK',
           `Not enough empty stock for cylinder type ${type}.`,
         );
       }
-      warehouse.emptyStock[type] = next;
+      emptyStock[type] = next;
     }
-    // Plain-Object (Mixed) fields don't get automatic change-tracking on
-    // in-place mutation the way Mongoose Maps or typed sub-schemas do.
-    warehouse.markModified('filledStock');
-    warehouse.markModified('emptyStock');
-    await warehouse.save({ session });
-    return warehouse;
+    const updated = await this.warehouses.setStock(warehouseId, { filledStock, emptyStock }, ctx);
+    return updated!;
   }
 
   /** The single choke point every stock-mutating flow in the app should use — applies the
    * change AND writes the audit record in one call, so the two can never drift apart. */
   async recordMovement(params: RecordMovementParams) {
-    const warehouse = await this.adjustStock(params.warehouseId, params.agencyId, params.changes, params.session);
-    const [movement] = await this.factoryMovementModel.create(
-      [
-        {
-          agency: params.agencyId,
-          warehouse: params.warehouseId,
-          type: params.type,
-          filledChange: params.changes.filled ?? {},
-          emptyChange: params.changes.empty ?? {},
-          recordedBy: params.recordedBy,
-          relatedWarehouse: params.relatedWarehouse ?? null,
-          relatedOrder: params.relatedOrder ?? null,
-          relatedAgent: params.relatedAgent ?? null,
-          note: params.note,
-        },
-      ],
-      { session: params.session },
+    const warehouse = await this.adjustStock(params.warehouseId, params.agencyId, params.changes, params.ctx);
+    const movement = await this.movements.create(
+      {
+        agencyId: params.agencyId,
+        warehouseId: params.warehouseId,
+        type: params.type,
+        filledChange: params.changes.filled ?? {},
+        emptyChange: params.changes.empty ?? {},
+        recordedBy: params.recordedBy,
+        relatedWarehouse: params.relatedWarehouse ?? null,
+        relatedOrder: params.relatedOrder ?? null,
+        relatedAgent: params.relatedAgent ?? null,
+        note: params.note,
+      },
+      params.ctx,
     );
     return { warehouse, movement };
   }
@@ -211,34 +193,16 @@ export class WarehousesService {
     agencyId: string,
     params: { warehouseId?: string; type?: string; from?: string; to?: string; page?: number; limit?: number } = {},
   ) {
-    const filter: Record<string, unknown> = { agency: agencyId };
-    if (params.warehouseId) filter.warehouse = params.warehouseId;
-    if (params.type) filter.type = params.type;
-    const range = normalizeDateRange(params.from, params.to);
-    if (range) filter.orderedAt = range;
     const page = params.page ?? 1;
     const limit = Math.min(params.limit ?? 50, 200);
-
-    const [data, total] = await Promise.all([
-      this.factoryMovementModel
-        .find(filter)
-        .sort({ orderedAt: -1 })
-        .skip((page - 1) * limit)
-        .limit(limit)
-        .populate('recordedBy', 'name')
-        .populate('relatedAgent', 'name')
-        .populate('warehouse', 'name')
-        .populate('relatedWarehouse', 'name')
-        .lean(),
-      this.factoryMovementModel.countDocuments(filter),
-    ]);
+    const { data, total } = await this.movements.list(agencyId, params);
     return { data, total, page, limit };
   }
 
   /** Cylinder types at/below the agency's low-stock threshold, across all warehouses — for dashboard alerts. */
   async getLowStockSummary(agencyId: string) {
     const [warehouses, agency] = await Promise.all([
-      this.warehouseModel.find({ agency: agencyId }).lean(),
+      this.warehouses.findAllByAgency(agencyId),
       this.agenciesService.findByIdOrThrow(agencyId),
     ]);
     const threshold = agency.config?.lowStockThreshold ?? 10;

@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument, SchemaTypes, Types } from 'mongoose';
+import { HydratedDocument, SchemaTypes } from 'mongoose';
 import { LedgerEntryType } from '../../../common/enums/ledger.enum';
 
 export type LedgerEntryDocument = HydratedDocument<LedgerEntry>;
@@ -9,12 +9,16 @@ export type LedgerEntryDocument = HydratedDocument<LedgerEntry>;
 // `credit.current` counter with a real, traceable balance history.
 @Schema({ timestamps: { createdAt: true, updatedAt: false } })
 export class LedgerEntry {
-  // type: SchemaTypes.ObjectId, not Types.ObjectId — see User.agency's note.
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'Agency', required: true, index: true })
-  agency: Types.ObjectId;
+  // App-generated (see common/identifiers/id-generator.service.ts), not
+  // Mongo's auto ObjectId.
+  @Prop({ type: String })
+  _id: string;
 
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true, index: true })
-  customer: Types.ObjectId;
+  @Prop({ type: SchemaTypes.String, ref: 'Agency', required: true, index: true })
+  agency: string;
+
+  @Prop({ type: SchemaTypes.String, ref: 'User', required: true, index: true })
+  customer: string;
 
   @Prop({ enum: LedgerEntryType, required: true })
   type: LedgerEntryType;
@@ -24,14 +28,14 @@ export class LedgerEntry {
   @Prop({ required: true })
   amount: number;
 
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'Order', default: null })
-  relatedOrder: Types.ObjectId | null;
+  @Prop({ type: SchemaTypes.String, ref: 'Order', default: null })
+  relatedOrder: string | null;
 
   @Prop()
   note?: string;
 
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true })
-  createdBy: Types.ObjectId;
+  @Prop({ type: SchemaTypes.String, ref: 'User', required: true })
+  createdBy: string;
 
   // Running balance immediately after this entry — denormalized so a
   // statement page never has to replay the whole history to render.

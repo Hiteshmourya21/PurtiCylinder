@@ -1,20 +1,18 @@
-import { Injectable } from '@nestjs/common';
-import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import { ClientSession, Connection, Model, Types } from 'mongoose';
+import { Inject, Injectable } from '@nestjs/common';
 import { LedgerEntryType } from '../../common/enums/ledger.enum';
 import { ConflictAppException } from '../../common/exceptions/app.exception';
-import { normalizeDateRange } from '../../common/utils/date-range.util';
-import { LedgerEntry, LedgerEntryDocument } from './schemas/ledger-entry.schema';
-import { User, UserDocument } from '../users/schemas/user.schema';
+import { TransactionContext, UNIT_OF_WORK, UnitOfWork } from '../../common/persistence/transaction.interface';
+import { UsersService } from '../users/users.service';
+import { LEDGER_REPOSITORY, LedgerEntryRecord, LedgerRepository } from './repositories/ledger.repository';
 
 export interface RecordLedgerEntryInput {
-  agencyId: Types.ObjectId | string;
-  customerId: Types.ObjectId | string;
+  agencyId: string;
+  customerId: string;
   type: LedgerEntryType;
   amount: number; // positive increases the balance owed, negative decreases it
-  relatedOrderId?: Types.ObjectId | string | null;
+  relatedOrderId?: string | null;
   note?: string;
-  createdBy: Types.ObjectId | string;
+  createdBy: string;
   /** For udhar_given / order_credit_charge: check the customer's udhar ceiling. */
   enforceLimit?: boolean;
   /**
@@ -30,20 +28,20 @@ export interface RecordLedgerEntryInput {
 }
 
 export interface RecordLedgerEntryResult {
-  entry: LedgerEntryDocument;
+  entry: LedgerEntryRecord;
   exceededLimit: boolean;
 }
 
 @Injectable()
 export class LedgerService {
   constructor(
-    @InjectModel(LedgerEntry.name) private readonly ledgerModel: Model<LedgerEntryDocument>,
-    @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
-    @InjectConnection() private readonly connection: Connection,
+    @Inject(LEDGER_REPOSITORY) private readonly ledger: LedgerRepository,
+    private readonly usersService: UsersService,
+    @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
   ) {}
 
   /**
-   * Pass `existingSession` when calling this from inside a transaction the
+   * Pass `existingCtx` when calling this from inside a transaction the
    * caller already owns (e.g. OrdersService.deliver()) — starting a second,
    * independent transaction here would try to lock the same customer
    * document from two sessions at once and deadlock (each waits for the
@@ -52,15 +50,12 @@ export class LedgerService {
    */
   async recordEntry(
     input: RecordLedgerEntryInput,
-    existingSession?: ClientSession,
+    existingCtx?: TransactionContext,
   ): Promise<RecordLedgerEntryResult> {
     const blockOnExceed = input.blockOnExceed ?? true;
 
-    const runBody = async (session: ClientSession) => {
-      const customer = await this.userModel.findById(input.customerId).session(session);
-      if (!customer) {
-        throw new ConflictAppException('LEDGER_CUSTOMER_NOT_FOUND', 'Customer not found.');
-      }
+    const runBody = async (ctx: TransactionContext) => {
+      const customer = await this.usersService.findByIdOrThrow(input.customerId, ctx);
 
       const nextBalance = (customer.udharBalanceCache ?? 0) + input.amount;
       let exceededLimit = false;
@@ -75,47 +70,34 @@ export class LedgerService {
         }
       }
 
-      const [entry] = await this.ledgerModel.create(
-        [
-          {
-            agency: input.agencyId,
-            customer: input.customerId,
-            type: input.type,
-            amount: input.amount,
-            relatedOrder: input.relatedOrderId ?? null,
-            note: input.note,
-            createdBy: input.createdBy,
-            balanceAfter: nextBalance,
-          },
-        ],
-        { session },
+      const entry = await this.ledger.create(
+        {
+          agencyId: input.agencyId,
+          customerId: input.customerId,
+          type: input.type,
+          amount: input.amount,
+          relatedOrderId: input.relatedOrderId ?? null,
+          note: input.note,
+          createdBy: input.createdBy,
+          balanceAfter: nextBalance,
+        },
+        ctx,
       );
 
-      customer.udharBalanceCache = nextBalance;
-      await customer.save({ session });
+      await this.usersService.setUdharBalance(input.customerId, nextBalance, ctx);
 
       return { entry, exceededLimit };
     };
 
-    if (existingSession) {
-      return runBody(existingSession);
+    if (existingCtx) {
+      return runBody(existingCtx);
     }
-
-    const session = await this.connection.startSession();
-    try {
-      let created: RecordLedgerEntryResult;
-      await session.withTransaction(async () => {
-        created = await runBody(session);
-      });
-      return created!;
-    } finally {
-      await session.endSession();
-    }
+    return this.unitOfWork.runInTransaction(runBody);
   }
 
   async giveUdhar(
     params: { agencyId: string; customerId: string; amount: number; note?: string; createdBy: string },
-    session?: ClientSession,
+    ctx?: TransactionContext,
   ) {
     if (params.amount <= 0) {
       throw new ConflictAppException('INVALID_AMOUNT', 'Amount must be greater than zero.');
@@ -126,13 +108,13 @@ export class LedgerService {
         type: LedgerEntryType.UDHAR_GIVEN,
         enforceLimit: true,
       },
-      session,
+      ctx,
     );
   }
 
   async recordRepayment(
     params: { agencyId: string; customerId: string; amount: number; note?: string; createdBy: string },
-    session?: ClientSession,
+    ctx?: TransactionContext,
   ) {
     if (params.amount <= 0) {
       throw new ConflictAppException('INVALID_AMOUNT', 'Amount must be greater than zero.');
@@ -143,7 +125,7 @@ export class LedgerService {
         amount: -params.amount,
         type: LedgerEntryType.PAYMENT_RECEIVED,
       },
-      session,
+      ctx,
     );
   }
 
@@ -157,7 +139,7 @@ export class LedgerService {
    */
   async chargeOrderToCredit(
     params: { agencyId: string; customerId: string; amount: number; orderId: string; createdBy: string },
-    session?: ClientSession,
+    ctx?: TransactionContext,
   ) {
     return this.recordEntry(
       {
@@ -170,17 +152,15 @@ export class LedgerService {
         enforceLimit: true,
         blockOnExceed: false,
       },
-      session,
+      ctx,
     );
   }
 
   async getCustomerStatement(agencyId: string, customerId: string) {
-    const entries = await this.ledgerModel
-      .find({ agency: agencyId, customer: customerId })
-      .sort({ createdAt: -1 })
-      .limit(200)
-      .lean();
-    const customer = await this.userModel.findOne({ _id: customerId, agency: agencyId }).lean();
+    const [entries, customer] = await Promise.all([
+      this.ledger.listByCustomer(agencyId, customerId),
+      this.usersService.findByIdScopedOrNull(customerId, agencyId),
+    ]);
     return {
       currentBalance: customer?.udharBalanceCache ?? 0,
       udharLimit: customer?.udharLimit ?? null,
@@ -189,15 +169,8 @@ export class LedgerService {
   }
 
   /** Platform-wide (per-agency) "amount to receive" figure for the admin dashboard. */
-  async getOutstandingTotal(agencyId: string) {
-    const result = await this.userModel.aggregate([
-      { $match: { agency: new Types.ObjectId(agencyId), udharBalanceCache: { $gt: 0 } } },
-      { $group: { _id: null, total: { $sum: '$udharBalanceCache' }, customerCount: { $sum: 1 } } },
-    ]);
-    return {
-      totalOutstanding: result[0]?.total ?? 0,
-      customersWithBalance: result[0]?.customerCount ?? 0,
-    };
+  getOutstandingTotal(agencyId: string) {
+    return this.usersService.getUdharOutstandingSummary(agencyId);
   }
 
   /** Agency-wide transaction/payment ledger for the admin Transactions page. */
@@ -205,25 +178,9 @@ export class LedgerService {
     agencyId: string,
     params: { customerId?: string; type?: string; from?: string; to?: string; page?: number; limit?: number } = {},
   ) {
-    const filter: Record<string, unknown> = { agency: agencyId };
-    if (params.customerId) filter.customer = params.customerId;
-    if (params.type) filter.type = params.type;
-    const range = normalizeDateRange(params.from, params.to);
-    if (range) filter.createdAt = range;
     const page = params.page ?? 1;
     const limit = Math.min(params.limit ?? 50, 200);
-
-    const [data, total] = await Promise.all([
-      this.ledgerModel
-        .find(filter)
-        .sort({ createdAt: -1 })
-        .skip((page - 1) * limit)
-        .limit(limit)
-        .populate('customer', 'name phone')
-        .populate('createdBy', 'name')
-        .lean(),
-      this.ledgerModel.countDocuments(filter),
-    ]);
+    const { data, total } = await this.ledger.list(agencyId, params);
     return { data, total, page, limit };
   }
 }

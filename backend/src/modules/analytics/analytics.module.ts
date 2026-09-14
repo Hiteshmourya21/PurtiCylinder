@@ -6,6 +6,8 @@ import { AnalyticsService } from './analytics.service';
 import { AnalyticsController } from './analytics.controller';
 import { WarehousesModule } from '../warehouses/warehouses.module';
 import { LedgerModule } from '../ledger/ledger.module';
+import { ANALYTICS_REPOSITORY } from './repositories/analytics.repository';
+import { MongooseAnalyticsRepository } from './repositories/analytics.repository.mongoose';
 
 @Module({
   imports: [
@@ -17,6 +19,6 @@ import { LedgerModule } from '../ledger/ledger.module';
     LedgerModule,
   ],
   controllers: [AnalyticsController],
-  providers: [AnalyticsService],
+  providers: [AnalyticsService, { provide: ANALYTICS_REPOSITORY, useClass: MongooseAnalyticsRepository }],
 })
 export class AnalyticsModule {}
