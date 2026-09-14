@@ -4,6 +4,7 @@ import { Notification, NotificationSchema } from './schemas/notification.schema'
 import { NotificationsService } from './notifications.service';
 import { NotificationsController } from './notifications.controller';
 import { IdentifiersModule } from '../../common/identifiers/identifiers.module';
+import { RealtimeModule } from '../realtime/realtime.module';
 import { NOTIFICATION_REPOSITORY } from './repositories/notification.repository';
 import { MongooseNotificationRepository } from './repositories/notification.repository.mongoose';
 
@@ -11,6 +12,7 @@ import { MongooseNotificationRepository } from './repositories/notification.repo
   imports: [
     MongooseModule.forFeature([{ name: Notification.name, schema: NotificationSchema }]),
     IdentifiersModule,
+    RealtimeModule,
   ],
   controllers: [NotificationsController],
   providers: [

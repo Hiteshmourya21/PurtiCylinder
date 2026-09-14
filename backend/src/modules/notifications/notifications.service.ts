@@ -1,4 +1,5 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { RealtimeGateway } from '../realtime/realtime.gateway';
 import {
   CreateNotificationData,
   NOTIFICATION_REPOSITORY,
@@ -14,13 +15,36 @@ export type CreateNotificationInput = CreateNotificationData;
 
 @Injectable()
 export class NotificationsService {
-  constructor(@Inject(NOTIFICATION_REPOSITORY) private readonly notifications: NotificationRepository) {}
+  private readonly logger = new Logger(NotificationsService.name);
+
+  constructor(
+    @Inject(NOTIFICATION_REPOSITORY) private readonly notifications: NotificationRepository,
+    private readonly realtimeGateway: RealtimeGateway,
+  ) {}
 
   async create(input: CreateNotificationInput) {
     const doc = await this.notifications.create(input);
 
     // Fire-and-forget trim — never block the caller's request on this.
     this.trimOldest(input.recipientId).catch(() => undefined);
+
+    // This is the single choke point every notification-triggering call
+    // site already funnels through (orders, pickup-requests, ...) — pushing
+    // the same thin event here means none of those callers need to know
+    // sockets exist. A socket problem must never break notification
+    // creation, so this is best-effort and never thrown from `create()`.
+    try {
+      this.realtimeGateway.emitToUser(input.recipientId, {
+        type: doc.type,
+        notificationId: doc._id,
+        relatedOrder: doc.relatedOrder,
+        relatedCustomer: doc.relatedCustomer,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Failed to emit realtime event for notification ${doc._id}: ${(error as Error).message}`,
+      );
+    }
 
     return doc;
   }

@@ -18,9 +18,8 @@ See `backend/backend.md` §16 (string IDs) and §17 (repository/unit-of-work pat
 ### 2. App → WebView shell (React Native, "CylinderKhata") — DONE
 Built and merged to `claude`: Phase 1 (stability — bare RN CLI, New Architecture, API 36, UAT/prod build flavors) and Phase 2 (auth/session native↔web bridge), plus backend single-session enforcement (admin: independent web+app slots; delivery agent: one slot total). See `App/app.md` for the shell architecture and `superpower/2026-09-14-2330-rn-shell-and-session-enforcement.md` for what was built/verified. `App/deploy.md` + `App/scripts/` cover UAT/prod builds and Firebase App Distribution / Play Store deploy. User is doing on-device build/verification themselves. Real-time/sockets were deliberately deferred out of this phase — see `superpower/2026-09-14-2200-rn-shell-and-realtime-architecture.md`, now item 3 below.
 
-### 3. Real-time / sockets (not started)
-- Full design already done in `superpower/2026-09-14-2200-rn-shell-and-realtime-architecture.md` — the "thin event, fat refetch" principle (sockets carry only `{type, id}` invalidation signals, never payloads), where the socket connection should live (WebView vs. RN shell vs. both), auth/reconnection/backgrounding, UAT/PROD separation, Redis-only-when-multi-instance.
-- **Next step**: implement per that doc's phased plan (sections D/E/F/G) — no open design questions, this is a build task.
+### 3. Real-time / sockets — DONE
+Built on `feature/realtime-sockets`, not yet merged to `claude` (awaiting user verification). A NestJS `RealtimeGateway` (`backend/src/modules/realtime/`) hooks into `NotificationsService.create()` — the single existing choke point every notification-triggering call site already funnels through — and emits a thin `{type, notificationId, relatedOrder, relatedCustomer}` event to a JWT-authenticated per-user Socket.IO room. Frontend: `useRealtimeInvalidation` hook wired into the admin/user/delivery `AuthWrapper`s, invalidating the same React Query keys (`["notifications"]`, `["orders"]`) the existing mutations already use. See `superpower/2026-09-14-2345-realtime-sockets.md` for what was built and the live end-to-end verification performed. No Redis — single backend instance, per the architecture doc.
 
 ### 4. Mail notification service (not started)
 - **Goal**: provider-independent mail-sending abstraction (adapter pattern per `CLAUDE.md` §5), Brevo (free tier, 300/day) as the first/only provider for now.
@@ -38,4 +37,4 @@ Built and merged to `claude`: Phase 1 (stability — bare RN CLI, New Architectu
 - **Next step**: design the permission model + warehouse-scoping convention before writing any code.
 
 ## Next Claude session should
-User has confirmed the next three initiatives are sockets (3), mail (4), and push notifications (5), in some order — **check the most recent conversation/superpower entry for which one was actually started first** before assuming the order above. Item 3 has a complete design doc ready to build from; item 4 has open scope questions to confirm first; item 5 needs its own architecture pass before coding.
+Item 3 (sockets) is built and verified but sitting on `feature/realtime-sockets` — check whether it's been merged to `claude` yet; if not, that's likely the first thing to confirm/finish. After that, mail (4) is next per user confirmation — has open scope questions to confirm before building. Push notifications (5) needs its own architecture pass before coding.
