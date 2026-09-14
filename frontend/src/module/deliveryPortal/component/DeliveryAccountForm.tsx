@@ -10,11 +10,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/PageHeader";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useDeliverySelfApi, useDeliveryUpdateSelfApi } from "@/hooks/api/users/useDeliverySelfApi";
+import { useDeliveryChangePasswordApi } from "@/hooks/api/users/useDeliveryChangePasswordApi";
+import { ChangePasswordForm } from "@/components/ChangePasswordForm";
 
 export function DeliveryAccountForm() {
   const { t } = useTranslation();
   const { data: self, isLoading } = useDeliverySelfApi();
   const updateSelf = useDeliveryUpdateSelfApi();
+  const changePassword = useDeliveryChangePasswordApi();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
@@ -64,6 +67,8 @@ export function DeliveryAccountForm() {
           </Button>
         </CardContent>
       </Card>
+
+      <ChangePasswordForm onSubmit={changePassword.mutate} isPending={changePassword.isPending} />
     </div>
   );
 }

@@ -11,11 +11,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/PageHeader";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useUserSelfApi, useUserUpdateSelfApi } from "@/hooks/api/users/useUserSelfApi";
+import { useUserChangePasswordApi } from "@/hooks/api/users/useUserChangePasswordApi";
+import { ChangePasswordForm } from "@/components/ChangePasswordForm";
 
 export function UserAccountForm() {
   const { t } = useTranslation();
   const { data: self, isLoading } = useUserSelfApi();
   const updateSelf = useUserUpdateSelfApi();
+  const changePassword = useUserChangePasswordApi();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
@@ -99,6 +102,8 @@ export function UserAccountForm() {
           </Button>
         </CardContent>
       </Card>
+
+      <ChangePasswordForm onSubmit={changePassword.mutate} isPending={changePassword.isPending} />
     </div>
   );
 }

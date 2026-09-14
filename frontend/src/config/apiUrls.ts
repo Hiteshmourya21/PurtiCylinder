@@ -22,6 +22,7 @@ export const API_URLS = {
     create: () => "/users",
     detail: (id: string) => `/users/${id}`,
     me: () => "/users/me",
+    changePassword: () => "/users/me/password",
     export: () => "/users/export",
   },
   warehouses: {

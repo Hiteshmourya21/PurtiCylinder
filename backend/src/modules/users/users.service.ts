@@ -1,13 +1,19 @@
 import { Inject, Injectable } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
 import { TransactionContext } from '../../common/persistence/transaction.interface';
-import { ConflictAppException, NotFoundAppException } from '../../common/exceptions/app.exception';
+import {
+  ConflictAppException,
+  NotFoundAppException,
+  UnauthorizedAppException,
+} from '../../common/exceptions/app.exception';
 import { assertSameAgency } from '../../common/utils/tenant.util';
 import { Role } from '../../common/enums/role.enum';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UpdateSelfDto } from './dto/update-self.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
 import { InventoryUpdate, USER_REPOSITORY, UserRepository } from './repositories/user.repository';
+import { MailService } from '../../common/mail/mail.service';
 
 export interface ListUsersFilters {
   search?: string;
@@ -18,7 +24,10 @@ export interface ListUsersFilters {
 
 @Injectable()
 export class UsersService {
-  constructor(@Inject(USER_REPOSITORY) private readonly users: UserRepository) {}
+  constructor(
+    @Inject(USER_REPOSITORY) private readonly users: UserRepository,
+    private readonly mailService: MailService,
+  ) {}
 
   /** Always called with a real (already-allocated) agency id — see AuthService.provisionAgency. */
   async createAgencyAdmin(
@@ -55,6 +64,11 @@ export class UsersService {
     // select: false on passwordHash only guards future queries, not a
     // just-created in-memory record — strip it here too.
     const { passwordHash: _passwordHash, ...safe } = created;
+
+    this.mailService
+      .sendOnboardingEmail({ name: dto.name, email: dto.email, password: dto.password, role: dto.role })
+      .catch(() => undefined); // MailService already logs internally
+
     return safe;
   }
 
@@ -62,6 +76,19 @@ export class UsersService {
     if (await this.users.existsByEmail(email)) {
       throw new ConflictAppException('EMAIL_ALREADY_REGISTERED', 'This email is already registered.');
     }
+  }
+
+  async changePassword(userId: string, dto: ChangePasswordDto) {
+    const user = await this.users.findByIdWithPassword(userId);
+    if (!user) throw new NotFoundAppException('USER_NOT_FOUND', 'User not found.');
+
+    const matches = await bcrypt.compare(dto.currentPassword, user.passwordHash);
+    if (!matches) {
+      throw new UnauthorizedAppException('INVALID_CURRENT_PASSWORD', 'Current password is incorrect.');
+    }
+
+    const passwordHash = await bcrypt.hash(dto.newPassword, 10);
+    await this.users.setPasswordHash(userId, passwordHash);
   }
 
   findByEmailWithPassword(email: string) {

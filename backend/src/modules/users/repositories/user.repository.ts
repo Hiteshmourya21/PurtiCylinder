@@ -53,6 +53,7 @@ export interface UserRepository {
   /** Generates its own _id internally (agency-scoped). */
   createTenantUser(data: CreateTenantUserData): Promise<UserRecord>;
   findByEmailWithPassword(email: string): Promise<UserRecordWithPassword | null>;
+  findByIdWithPassword(id: string): Promise<UserRecordWithPassword | null>;
   findById(id: string, ctx?: TransactionContext): Promise<UserRecord | null>;
   /** Plain array, no pagination — internal callers (notification fan-out, etc.) that need "all of them". */
   listByAgency(agencyId: string, role?: Role): Promise<UserRecord[]>;
@@ -71,9 +72,13 @@ export interface UserRepository {
   /** Persists the caller-computed new udhar balance — caller (LedgerService) owns the balance math and limit checks. */
   setUdharBalance(id: string, balance: number, ctx?: TransactionContext): Promise<UserRecord>;
   /** Platform-wide (per-agency) "amount to receive" figure — sums udharBalanceCache across the agency's users. */
-  getUdharOutstandingSummary(agencyId: string): Promise<{ totalOutstanding: number; customersWithBalance: number }>;
+  getUdharOutstandingSummary(
+    agencyId: string,
+  ): Promise<{ totalOutstanding: number; customersWithBalance: number }>;
   /** Persists the caller-computed full { web, app } session-slot state — caller (AuthService) owns which slot(s) to touch/clear. */
   setSessionTokens(id: string, tokens: { web: string | null; app: string | null }): Promise<UserRecord>;
+  /** Caller (UsersService.changePassword) has already verified the current password and hashed the new one. */
+  setPasswordHash(id: string, passwordHash: string): Promise<void>;
 }
 
 export const USER_REPOSITORY = Symbol('USER_REPOSITORY');

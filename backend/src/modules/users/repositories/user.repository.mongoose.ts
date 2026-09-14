@@ -51,7 +51,14 @@ export class MongooseUserRepository implements UserRepository {
   async createPlatformAdmin(data: CreatePlatformAdminData): Promise<UserRecord> {
     const _id = await this.idGenerator.generatePlatformId(ENTITY_CODES.USER);
     const [user] = await this.userModel.create([
-      { _id, name: data.name, email: data.email, passwordHash: data.passwordHash, role: Role.PLATFORM_ADMIN, agency: null },
+      {
+        _id,
+        name: data.name,
+        email: data.email,
+        passwordHash: data.passwordHash,
+        role: Role.PLATFORM_ADMIN,
+        agency: null,
+      },
     ]);
     return user.toObject();
   }
@@ -75,8 +82,15 @@ export class MongooseUserRepository implements UserRepository {
     return this.userModel.findOne({ email: email.toLowerCase() }).select('+passwordHash').lean();
   }
 
+  findByIdWithPassword(id: string): Promise<UserRecordWithPassword | null> {
+    return this.userModel.findById(id).select('+passwordHash').lean();
+  }
+
   findById(id: string, ctx?: TransactionContext): Promise<UserRecord | null> {
-    return this.userModel.findById(id).session(unwrapSession(ctx) ?? null).lean();
+    return this.userModel
+      .findById(id)
+      .session(unwrapSession(ctx) ?? null)
+      .lean();
   }
 
   listByAgency(agencyId: string, role?: Role): Promise<UserRecord[]> {
@@ -173,9 +187,16 @@ export class MongooseUserRepository implements UserRepository {
     };
   }
 
-  async setSessionTokens(id: string, tokens: { web: string | null; app: string | null }): Promise<UserRecord> {
+  async setSessionTokens(
+    id: string,
+    tokens: { web: string | null; app: string | null },
+  ): Promise<UserRecord> {
     const user = await this.userModel.findByIdAndUpdate(id, { sessionTokens: tokens }, { new: true }).lean();
     if (!user) throw new Error(`User ${id} not found while persisting session tokens`);
     return user;
+  }
+
+  async setPasswordHash(id: string, passwordHash: string): Promise<void> {
+    await this.userModel.updateOne({ _id: id }, { passwordHash });
   }
 }

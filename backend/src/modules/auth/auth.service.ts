@@ -10,6 +10,7 @@ import { Role } from '../../common/enums/role.enum';
 import { UsersService } from '../users/users.service';
 import { AgenciesService } from '../agencies/agencies.service';
 import { WarehousesService } from '../warehouses/warehouses.service';
+import { MailService } from '../../common/mail/mail.service';
 import { RegisterAgencyDto } from './dto/register-agency.dto';
 import { CreateAgencyForPlatformDto } from './dto/create-agency-for-platform.dto';
 import { LoginDto } from './dto/login.dto';
@@ -37,12 +38,16 @@ export class AuthService {
     private readonly usersService: UsersService,
     private readonly agenciesService: AgenciesService,
     private readonly warehousesService: WarehousesService,
+    private readonly mailService: MailService,
     private readonly idGenerator: IdGeneratorService,
     @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
   ) {}
 
   /** Refresh-token payload only carries session info when the role is session-restricted — access tokens never carry it (validated only at refresh time, not on every request). */
-  private issueTokens(user: { _id: unknown; role: string }, session?: { sessionId: string; platform: Platform }) {
+  private issueTokens(
+    user: { _id: unknown; role: string },
+    session?: { sessionId: string; platform: Platform },
+  ) {
     const accessPayload = { sub: user._id!.toString() };
     const refreshPayload = session ? { ...accessPayload, ...session } : accessPayload;
     return {
@@ -103,15 +108,37 @@ export class AuthService {
   }
 
   async registerAgency(dto: RegisterAgencyDto) {
-    return this.unitOfWork.runInTransaction(async (ctx) => {
+    const result = await this.unitOfWork.runInTransaction(async (ctx) => {
       const { admin } = await this.provisionAgency(dto, ctx);
       return { ...this.issueTokens(admin), user: admin };
     });
+    // Sent only after the transaction has durably committed — never from
+    // inside provisionAgency itself, so a later step failing and rolling
+    // back can't still result in a "welcome" email for an account that
+    // doesn't exist.
+    this.sendAgencyAdminOnboardingEmail(dto);
+    return result;
   }
 
   /** Platform-operator-initiated agency creation (utility portal) — no tokens issued, no impersonation. */
   async createAgencyForPlatform(dto: CreateAgencyForPlatformDto) {
-    return this.unitOfWork.runInTransaction((ctx) => this.provisionAgency(dto, ctx, dto.customId));
+    const result = await this.unitOfWork.runInTransaction((ctx) =>
+      this.provisionAgency(dto, ctx, dto.customId),
+    );
+    this.sendAgencyAdminOnboardingEmail(dto);
+    return result;
+  }
+
+  private sendAgencyAdminOnboardingEmail(dto: RegisterAgencyDto): void {
+    this.mailService
+      .sendOnboardingEmail({
+        name: dto.adminName,
+        email: dto.adminEmail,
+        password: dto.adminPassword,
+        role: Role.ADMIN,
+        agencyName: dto.agencyName,
+      })
+      .catch(() => undefined); // MailService already logs internally; never let this reject unhandled
   }
 
   async login(dto: LoginDto) {
@@ -120,7 +147,10 @@ export class AuthService {
       throw new UnauthorizedAppException('AUTH_INVALID_CREDENTIALS', 'Invalid email or password.');
     }
     if (user.agency && (await this.agenciesService.isSuspended(user.agency.toString()))) {
-      throw new UnauthorizedAppException('AGENCY_SUSPENDED', 'This agency has been suspended. Contact support.');
+      throw new UnauthorizedAppException(
+        'AGENCY_SUSPENDED',
+        'This agency has been suspended. Contact support.',
+      );
     }
     const matches = await bcrypt.compare(dto.password, user.passwordHash);
     if (!matches) {
@@ -142,7 +172,10 @@ export class AuthService {
       throw new UnauthorizedAppException('AUTH_INVALID_REFRESH_TOKEN', 'Please log in again.');
     }
     if (user.agency && (await this.agenciesService.isSuspended(user.agency.toString()))) {
-      throw new UnauthorizedAppException('AGENCY_SUSPENDED', 'This agency has been suspended. Contact support.');
+      throw new UnauthorizedAppException(
+        'AGENCY_SUSPENDED',
+        'This agency has been suspended. Contact support.',
+      );
     }
     // A refresh token issued before the single-session feature shipped has no
     // sessionId — treated as still valid so this doesn't force-logout every

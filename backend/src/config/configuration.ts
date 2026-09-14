@@ -9,4 +9,11 @@ export default () => ({
     refreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN ?? '30d',
   },
   corsOrigins: (process.env.CORS_ORIGINS ?? '').split(',').filter(Boolean),
+  frontendBaseUrl: process.env.FRONTEND_BASE_URL ?? 'http://localhost:3000',
+  mail: {
+    provider: process.env.MAIL_PROVIDER,
+    brevoApiKey: process.env.BREVO_API_KEY,
+    fromEmail: process.env.MAIL_FROM_EMAIL,
+    fromName: process.env.MAIL_FROM_NAME,
+  },
 });

@@ -10,6 +10,7 @@ import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UpdateSelfDto } from './dto/update-self.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
 
 @ApiTags('users')
 @ApiBearerAuth()
@@ -74,6 +75,13 @@ export class UsersController {
   @Patch('me')
   updateMe(@CurrentUser() user: AuthenticatedUser, @Body() dto: UpdateSelfDto) {
     return this.usersService.updateSelf(user.userId as string, dto);
+  }
+
+  // No @Roles restriction — every role can change their own password.
+  @Patch('me/password')
+  async changePassword(@CurrentUser() user: AuthenticatedUser, @Body() dto: ChangePasswordDto) {
+    await this.usersService.changePassword(user.userId as string, dto);
+    return { success: true };
   }
 
   @Get(':id')

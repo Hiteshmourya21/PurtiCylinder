@@ -10,6 +10,7 @@ import { AgenciesModule } from '../agencies/agencies.module';
 import { WarehousesModule } from '../warehouses/warehouses.module';
 import { IdentifiersModule } from '../../common/identifiers/identifiers.module';
 import { PersistenceModule } from '../../common/persistence/persistence.module';
+import { MailModule } from '../../common/mail/mail.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { PersistenceModule } from '../../common/persistence/persistence.module';
     WarehousesModule,
     IdentifiersModule,
     PersistenceModule,
+    MailModule,
   ],
   controllers: [AuthController, PlatformAgenciesController],
   providers: [AuthService, JwtStrategy],
