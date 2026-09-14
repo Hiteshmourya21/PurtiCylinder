@@ -1,16 +1,13 @@
-import { Injectable } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
+import { Inject, Injectable } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
-import { ClientSession, Model } from 'mongoose';
+import { TransactionContext } from '../../common/persistence/transaction.interface';
 import { ConflictAppException, NotFoundAppException } from '../../common/exceptions/app.exception';
 import { assertSameAgency } from '../../common/utils/tenant.util';
 import { Role } from '../../common/enums/role.enum';
-import { IdGeneratorService } from '../../common/identifiers/id-generator.service';
-import { ENTITY_CODES } from '../../common/identifiers/id-format.util';
-import { User, UserDocument } from './schemas/user.schema';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UpdateSelfDto } from './dto/update-self.dto';
+import { InventoryUpdate, USER_REPOSITORY, UserRepository } from './repositories/user.repository';
 
 export interface ListUsersFilters {
   search?: string;
@@ -21,69 +18,58 @@ export interface ListUsersFilters {
 
 @Injectable()
 export class UsersService {
-  constructor(
-    @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
-    private readonly idGenerator: IdGeneratorService,
-  ) {}
+  constructor(@Inject(USER_REPOSITORY) private readonly users: UserRepository) {}
 
   /** Always called with a real (already-allocated) agency id — see AuthService.provisionAgency. */
   async createAgencyAdmin(
     params: { name: string; email: string; password: string; agencyId: string },
-    session?: ClientSession,
+    ctx?: TransactionContext,
   ) {
     await this.assertEmailAvailable(params.email);
     const passwordHash = await bcrypt.hash(params.password, 10);
-    const _id = await this.idGenerator.generateId(ENTITY_CODES.USER, params.agencyId, session);
-    const [user] = await this.userModel.create(
-      [{ _id, name: params.name, email: params.email, passwordHash, role: Role.ADMIN, agency: params.agencyId }],
-      { session },
+    return this.users.createAgencyAdmin(
+      { name: params.name, email: params.email, passwordHash, agencyId: params.agencyId },
+      ctx,
     );
-    return user;
   }
 
   /** The utility portal's one platform-operator role — never agency-scoped. */
   async createPlatformAdmin(params: { name: string; email: string; password: string }) {
     await this.assertEmailAvailable(params.email);
     const passwordHash = await bcrypt.hash(params.password, 10);
-    const _id = await this.idGenerator.generatePlatformId(ENTITY_CODES.USER);
-    const [user] = await this.userModel.create([
-      { _id, name: params.name, email: params.email, passwordHash, role: Role.PLATFORM_ADMIN, agency: null },
-    ]);
-    return user;
+    return this.users.createPlatformAdmin({ name: params.name, email: params.email, passwordHash });
   }
 
   async createTenantUser(agencyId: string, dto: CreateUserDto) {
     await this.assertEmailAvailable(dto.email);
     const passwordHash = await bcrypt.hash(dto.password, 10);
-    const _id = await this.idGenerator.generateId(ENTITY_CODES.USER, agencyId);
-    const created = await this.userModel.create({
-      _id,
+    const created = await this.users.createTenantUser({
       name: dto.name,
       email: dto.email,
       passwordHash,
       role: dto.role,
       phone: dto.phone,
       address: dto.address,
-      agency: agencyId,
+      agencyId,
     });
-    // `select: false` on passwordHash only guards future queries, not the
-    // in-memory document `.create()` just returned — must strip it here too.
-    const { passwordHash: _passwordHash, ...safe } = created.toObject();
+    // select: false on passwordHash only guards future queries, not a
+    // just-created in-memory record — strip it here too.
+    const { passwordHash: _passwordHash, ...safe } = created;
     return safe;
   }
 
   private async assertEmailAvailable(email: string) {
-    const existing = await this.userModel.exists({ email: email.toLowerCase() });
-    if (existing)
+    if (await this.users.existsByEmail(email)) {
       throw new ConflictAppException('EMAIL_ALREADY_REGISTERED', 'This email is already registered.');
+    }
   }
 
   findByEmailWithPassword(email: string) {
-    return this.userModel.findOne({ email: email.toLowerCase() }).select('+passwordHash');
+    return this.users.findByEmailWithPassword(email);
   }
 
-  async findByIdOrThrow(id: string) {
-    const user = await this.userModel.findById(id).lean();
+  async findByIdOrThrow(id: string, ctx?: TransactionContext) {
+    const user = await this.users.findById(id, ctx);
     if (!user) throw new NotFoundAppException('USER_NOT_FOUND', 'User not found.');
     return user;
   }
@@ -96,73 +82,51 @@ export class UsersService {
 
   /** Plain array, no pagination — for internal callers (notifications fan-out, etc.) that need "all of them". */
   listByAgency(agencyId: string, role?: Role) {
-    const filter: Record<string, unknown> = { agency: agencyId };
-    if (role) filter.role = role;
-    return this.userModel.find(filter).select('-passwordHash').lean();
+    return this.users.listByAgency(agencyId, role);
   }
 
   /** Paginated + searchable — for the admin list UI. */
   async searchByAgency(agencyId: string, role: Role | undefined, filters: ListUsersFilters) {
-    const filter: Record<string, unknown> = { agency: agencyId };
-    if (role) filter.role = role;
-    if (filters.isActive != null) filter.isActive = filters.isActive;
-    if (filters.search) {
-      const re = new RegExp(filters.search.trim(), 'i');
-      filter.$or = [{ name: re }, { phone: re }, { email: re }];
-    }
-
     const page = filters.page ?? 1;
     const limit = Math.min(filters.limit ?? 20, 200);
-    const [data, total] = await Promise.all([
-      this.userModel
-        .find(filter)
-        .select('-passwordHash')
-        .sort({ createdAt: -1 })
-        .skip((page - 1) * limit)
-        .limit(limit)
-        .lean(),
-      this.userModel.countDocuments(filter),
-    ]);
+    const { data, total } = await this.users.searchByAgency(agencyId, role, filters);
     return { data, total, page, limit };
   }
 
   async update(id: string, agencyId: string, dto: UpdateUserDto) {
     await this.findByIdScopedOrThrow(id, agencyId);
-    const update: Record<string, unknown> = { ...dto };
-    const user = await this.userModel.findByIdAndUpdate(id, update, { new: true }).select('-passwordHash');
-    return user;
+    return this.users.update(id, { ...dto });
   }
 
   async updateSelf(userId: string, dto: UpdateSelfDto) {
-    const user = await this.userModel.findByIdAndUpdate(userId, { ...dto }, { new: true }).select('-passwordHash');
-    return user;
+    return this.users.update(userId, { ...dto });
   }
 
   async updateOwnLocation(userId: string, location: { lat: number; lng: number }) {
-    return this.userModel.findByIdAndUpdate(
-      userId,
-      { currentLocation: { ...location, updatedAt: new Date() } },
-      { new: true },
-    );
+    return this.users.updateLocation(userId, location);
   }
 
   async setOwnDestination(userId: string, location: { lat: number; lng: number }) {
-    return this.userModel.findByIdAndUpdate(userId, { location }, { new: true });
+    return this.users.setDestination(userId, location);
   }
 
   async setAvailability(userId: string, isAvailable: boolean) {
-    return this.userModel.findByIdAndUpdate(userId, { isAvailable }, { new: true });
+    return this.users.setAvailability(userId, isAvailable);
   }
 
   /** Delivery agents currently sharing a location — for the admin live-tracking view. */
   listAgentsWithLocation(agencyId: string) {
-    return this.userModel
-      .find({ agency: agencyId, role: Role.DELIVERY_AGENT, currentLocation: { $ne: null } })
-      .select('-passwordHash')
-      .lean();
+    return this.users.listAgentsWithLocation(agencyId);
   }
 
-  getModel() {
-    return this.userModel;
+  /**
+   * Persists a user's full updated inventory map(s) — e.g. a delivery
+   * agent's truck stock or a consumer's home stock. The caller (OrdersService)
+   * computes the new values and any business-rule checks (insufficient
+   * stock, etc.) itself; this is a pure persistence operation, not a
+   * user-domain rule.
+   */
+  setInventory(userId: string, data: InventoryUpdate, ctx?: TransactionContext) {
+    return this.users.setInventory(userId, data, ctx);
   }
 }

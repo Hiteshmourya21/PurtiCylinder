@@ -1,0 +1,156 @@
+import { Injectable } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
+import { TransactionContext } from '../../../common/persistence/transaction.interface';
+import { unwrapSession } from '../../../common/persistence/mongoose/mongoose-transaction-context';
+import { IdGeneratorService } from '../../../common/identifiers/id-generator.service';
+import { ENTITY_CODES } from '../../../common/identifiers/id-format.util';
+import { Role } from '../../../common/enums/role.enum';
+import { User, UserDocument } from '../schemas/user.schema';
+import {
+  CreateAgencyAdminData,
+  CreatePlatformAdminData,
+  CreateTenantUserData,
+  InventoryUpdate,
+  ListUsersFilters,
+  UserRecord,
+  UserRecordWithPassword,
+  UserRepository,
+} from './user.repository';
+
+@Injectable()
+export class MongooseUserRepository implements UserRepository {
+  constructor(
+    @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
+    private readonly idGenerator: IdGeneratorService,
+  ) {}
+
+  async existsByEmail(email: string): Promise<boolean> {
+    return !!(await this.userModel.exists({ email: email.toLowerCase() }));
+  }
+
+  async createAgencyAdmin(data: CreateAgencyAdminData, ctx?: TransactionContext): Promise<UserRecord> {
+    const session = unwrapSession(ctx);
+    const _id = await this.idGenerator.generateId(ENTITY_CODES.USER, data.agencyId, session);
+    const [user] = await this.userModel.create(
+      [
+        {
+          _id,
+          name: data.name,
+          email: data.email,
+          passwordHash: data.passwordHash,
+          role: Role.ADMIN,
+          agency: data.agencyId,
+        },
+      ],
+      { session },
+    );
+    return user.toObject();
+  }
+
+  async createPlatformAdmin(data: CreatePlatformAdminData): Promise<UserRecord> {
+    const _id = await this.idGenerator.generatePlatformId(ENTITY_CODES.USER);
+    const [user] = await this.userModel.create([
+      { _id, name: data.name, email: data.email, passwordHash: data.passwordHash, role: Role.PLATFORM_ADMIN, agency: null },
+    ]);
+    return user.toObject();
+  }
+
+  async createTenantUser(data: CreateTenantUserData): Promise<UserRecord> {
+    const _id = await this.idGenerator.generateId(ENTITY_CODES.USER, data.agencyId);
+    const created = await this.userModel.create({
+      _id,
+      name: data.name,
+      email: data.email,
+      passwordHash: data.passwordHash,
+      role: data.role,
+      phone: data.phone,
+      address: data.address,
+      agency: data.agencyId,
+    });
+    return created.toObject();
+  }
+
+  findByEmailWithPassword(email: string): Promise<UserRecordWithPassword | null> {
+    return this.userModel.findOne({ email: email.toLowerCase() }).select('+passwordHash').lean();
+  }
+
+  findById(id: string, ctx?: TransactionContext): Promise<UserRecord | null> {
+    return this.userModel.findById(id).session(unwrapSession(ctx) ?? null).lean();
+  }
+
+  listByAgency(agencyId: string, role?: Role): Promise<UserRecord[]> {
+    const filter: Record<string, unknown> = { agency: agencyId };
+    if (role) filter.role = role;
+    return this.userModel.find(filter).select('-passwordHash').lean();
+  }
+
+  async searchByAgency(
+    agencyId: string,
+    role: Role | undefined,
+    filters: ListUsersFilters,
+  ): Promise<{ data: UserRecord[]; total: number }> {
+    const filter: Record<string, unknown> = { agency: agencyId };
+    if (role) filter.role = role;
+    if (filters.isActive != null) filter.isActive = filters.isActive;
+    if (filters.search) {
+      const re = new RegExp(filters.search.trim(), 'i');
+      filter.$or = [{ name: re }, { phone: re }, { email: re }];
+    }
+
+    const page = filters.page ?? 1;
+    const limit = Math.min(filters.limit ?? 20, 200);
+    const [data, total] = await Promise.all([
+      this.userModel
+        .find(filter)
+        .select('-passwordHash')
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+      this.userModel.countDocuments(filter),
+    ]);
+    return { data, total };
+  }
+
+  update(id: string, data: Record<string, unknown>): Promise<UserRecord | null> {
+    return this.userModel.findByIdAndUpdate(id, data, { new: true }).select('-passwordHash').lean();
+  }
+
+  updateLocation(id: string, location: { lat: number; lng: number }): Promise<UserRecord | null> {
+    return this.userModel
+      .findByIdAndUpdate(id, { currentLocation: { ...location, updatedAt: new Date() } }, { new: true })
+      .lean();
+  }
+
+  setDestination(id: string, location: { lat: number; lng: number }): Promise<UserRecord | null> {
+    return this.userModel.findByIdAndUpdate(id, { location }, { new: true }).lean();
+  }
+
+  setAvailability(id: string, isAvailable: boolean): Promise<UserRecord | null> {
+    return this.userModel.findByIdAndUpdate(id, { isAvailable }, { new: true }).lean();
+  }
+
+  listAgentsWithLocation(agencyId: string): Promise<UserRecord[]> {
+    return this.userModel
+      .find({ agency: agencyId, role: Role.DELIVERY_AGENT, currentLocation: { $ne: null } })
+      .select('-passwordHash')
+      .lean();
+  }
+
+  async setInventory(id: string, data: InventoryUpdate, ctx?: TransactionContext): Promise<UserRecord> {
+    const session = unwrapSession(ctx);
+    const user = await this.userModel.findById(id).session(session ?? null);
+    if (!user) throw new Error(`User ${id} not found while persisting inventory`);
+    if (data.filledInventory) {
+      user.filledInventory = data.filledInventory;
+      user.markModified('filledInventory');
+    }
+    if (data.emptyInventory) {
+      user.emptyInventory = data.emptyInventory;
+      user.markModified('emptyInventory');
+    }
+    await user.save({ session });
+    return user.toObject();
+  }
+}

@@ -1,44 +1,23 @@
-import { Injectable } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
-import { IdGeneratorService } from '../../common/identifiers/id-generator.service';
-import { ENTITY_CODES } from '../../common/identifiers/id-format.util';
-import { Notification, NotificationDocument, NotificationType } from './schemas/notification.schema';
+import { Inject, Injectable } from '@nestjs/common';
+import {
+  CreateNotificationData,
+  NOTIFICATION_REPOSITORY,
+  NotificationRepository,
+} from './repositories/notification.repository';
 
 // Cap per recipient so this collection can never grow unbounded — a demo
 // or a small agency doesn't need thousands of stale read notifications kept
 // forever. Trimmed opportunistically on write, not via a separate cron.
 const MAX_PER_RECIPIENT = 200;
 
-export interface CreateNotificationInput {
-  agencyId: string;
-  recipientId: string;
-  type: NotificationType;
-  title: string;
-  message: string;
-  relatedOrderId?: string | null;
-  relatedCustomerId?: string | null;
-}
+export type CreateNotificationInput = CreateNotificationData;
 
 @Injectable()
 export class NotificationsService {
-  constructor(
-    @InjectModel(Notification.name) private readonly model: Model<NotificationDocument>,
-    private readonly idGenerator: IdGeneratorService,
-  ) {}
+  constructor(@Inject(NOTIFICATION_REPOSITORY) private readonly notifications: NotificationRepository) {}
 
   async create(input: CreateNotificationInput) {
-    const _id = await this.idGenerator.generateId(ENTITY_CODES.NOTIFICATION, input.agencyId);
-    const doc = await this.model.create({
-      _id,
-      agency: input.agencyId,
-      recipient: input.recipientId,
-      type: input.type,
-      title: input.title,
-      message: input.message,
-      relatedOrder: input.relatedOrderId ?? null,
-      relatedCustomer: input.relatedCustomerId ?? null,
-    });
+    const doc = await this.notifications.create(input);
 
     // Fire-and-forget trim — never block the caller's request on this.
     this.trimOldest(input.recipientId).catch(() => undefined);
@@ -52,45 +31,30 @@ export class NotificationsService {
   }
 
   private async trimOldest(recipientId: string) {
-    const count = await this.model.countDocuments({ recipient: recipientId });
-    if (count <= MAX_PER_RECIPIENT) return;
-    const excess = count - MAX_PER_RECIPIENT;
-    const stale = await this.model
-      .find({ recipient: recipientId })
-      .sort({ createdAt: 1 })
-      .limit(excess)
-      .select('_id')
-      .lean();
-    await this.model.deleteMany({ _id: { $in: stale.map((d) => d._id) } });
+    const staleIds = await this.notifications.findStaleIds(recipientId, MAX_PER_RECIPIENT);
+    await this.notifications.deleteByIds(staleIds);
   }
 
   async listForUser(recipientId: string, params: { page?: number; limit?: number; unreadOnly?: boolean }) {
     const page = params.page ?? 1;
     const limit = Math.min(params.limit ?? 20, 100);
-    const filter: Record<string, unknown> = { recipient: recipientId };
-    if (params.unreadOnly) filter.isRead = false;
-
-    const [data, total] = await Promise.all([
-      this.model
-        .find(filter)
-        .sort({ createdAt: -1 })
-        .skip((page - 1) * limit)
-        .limit(limit)
-        .lean(),
-      this.model.countDocuments(filter),
-    ]);
+    const { data, total } = await this.notifications.listForRecipient(recipientId, {
+      page,
+      limit,
+      unreadOnly: params.unreadOnly,
+    });
     return { data, total, page, limit };
   }
 
   getUnreadCount(recipientId: string) {
-    return this.model.countDocuments({ recipient: recipientId, isRead: false });
+    return this.notifications.countUnread(recipientId);
   }
 
-  async markRead(recipientId: string, id: string) {
-    await this.model.updateOne({ _id: id, recipient: recipientId }, { isRead: true });
+  markRead(recipientId: string, id: string) {
+    return this.notifications.markRead(recipientId, id);
   }
 
-  async markAllRead(recipientId: string) {
-    await this.model.updateMany({ recipient: recipientId, isRead: false }, { isRead: true });
+  markAllRead(recipientId: string) {
+    return this.notifications.markAllRead(recipientId);
   }
 }

@@ -1,0 +1,73 @@
+import { TransactionContext } from '../../../common/persistence/transaction.interface';
+import { Role } from '../../../common/enums/role.enum';
+import { User } from '../schemas/user.schema';
+
+export type UserRecord = User & { _id: string; createdAt?: Date; updatedAt?: Date };
+export type UserRecordWithPassword = UserRecord & { passwordHash: string };
+
+export interface CreateAgencyAdminData {
+  name: string;
+  email: string;
+  passwordHash: string;
+  agencyId: string;
+}
+
+export interface CreatePlatformAdminData {
+  name: string;
+  email: string;
+  passwordHash: string;
+}
+
+export interface CreateTenantUserData {
+  name: string;
+  email: string;
+  passwordHash: string;
+  role: Role;
+  phone?: string;
+  address?: string;
+  agencyId: string;
+}
+
+export interface ListUsersFilters {
+  search?: string;
+  isActive?: boolean;
+  page?: number;
+  limit?: number;
+}
+
+export interface InventoryUpdate {
+  filledInventory?: Record<string, number>;
+  emptyInventory?: Record<string, number>;
+}
+
+// Bespoke to what the app actually needs — not a generic CRUD box. Every
+// method here is the DB-agnostic replacement for a direct Mongoose call that
+// used to live in UsersService (or, for inventory/session-aware reads, in
+// OrdersService via the now-removed UsersService.getModel() escape hatch).
+export interface UserRepository {
+  existsByEmail(email: string): Promise<boolean>;
+  /** Generates its own _id internally (agency-scoped) — callers never see or supply one. */
+  createAgencyAdmin(data: CreateAgencyAdminData, ctx?: TransactionContext): Promise<UserRecord>;
+  /** Generates its own _id internally (platform-scoped). */
+  createPlatformAdmin(data: CreatePlatformAdminData): Promise<UserRecord>;
+  /** Generates its own _id internally (agency-scoped). */
+  createTenantUser(data: CreateTenantUserData): Promise<UserRecord>;
+  findByEmailWithPassword(email: string): Promise<UserRecordWithPassword | null>;
+  findById(id: string, ctx?: TransactionContext): Promise<UserRecord | null>;
+  /** Plain array, no pagination — internal callers (notification fan-out, etc.) that need "all of them". */
+  listByAgency(agencyId: string, role?: Role): Promise<UserRecord[]>;
+  searchByAgency(
+    agencyId: string,
+    role: Role | undefined,
+    filters: ListUsersFilters,
+  ): Promise<{ data: UserRecord[]; total: number }>;
+  update(id: string, data: Record<string, unknown>): Promise<UserRecord | null>;
+  updateLocation(id: string, location: { lat: number; lng: number }): Promise<UserRecord | null>;
+  setDestination(id: string, location: { lat: number; lng: number }): Promise<UserRecord | null>;
+  setAvailability(id: string, isAvailable: boolean): Promise<UserRecord | null>;
+  listAgentsWithLocation(agencyId: string): Promise<UserRecord[]>;
+  /** Persists the full updated inventory map(s) — caller computes the new values and any business-rule checks first. */
+  setInventory(id: string, data: InventoryUpdate, ctx?: TransactionContext): Promise<UserRecord>;
+}
+
+export const USER_REPOSITORY = Symbol('USER_REPOSITORY');

@@ -12,8 +12,9 @@ import { WarehousesService } from '../warehouses/warehouses.service';
 import { RegisterAgencyDto } from './dto/register-agency.dto';
 import { CreateAgencyForPlatformDto } from './dto/create-agency-for-platform.dto';
 import { LoginDto } from './dto/login.dto';
-import { UserDocument } from '../users/schemas/user.schema';
+import { UserRecord } from '../users/repositories/user.repository';
 import { AgencyDocument } from '../agencies/schemas/agency.schema';
+import { MongooseTransactionContext } from '../../common/persistence/mongoose/mongoose-transaction-context';
 
 @Injectable()
 export class AuthService {
@@ -57,7 +58,7 @@ export class AuthService {
     const agencyId = await this.idGenerator.generateAgencyId(customAgencyId, session);
     const admin = await this.usersService.createAgencyAdmin(
       { name: dto.adminName, email: dto.adminEmail, password: dto.adminPassword, agencyId },
-      session,
+      new MongooseTransactionContext(session),
     );
     const agency = await this.agenciesService.createWithDefaultPlan(
       { _id: agencyId, name: dto.agencyName, ownerId: admin._id },
@@ -70,7 +71,7 @@ export class AuthService {
   async registerAgency(dto: RegisterAgencyDto) {
     const session = await this.connection.startSession();
     try {
-      let result: ReturnType<typeof this.issueTokens> & { user: UserDocument };
+      let result: ReturnType<typeof this.issueTokens> & { user: UserRecord };
       await session.withTransaction(async () => {
         const { admin } = await this.provisionAgency(dto, session);
         result = { ...this.issueTokens(admin), user: admin };
@@ -85,7 +86,7 @@ export class AuthService {
   async createAgencyForPlatform(dto: CreateAgencyForPlatformDto) {
     const session = await this.connection.startSession();
     try {
-      let result: { agency: AgencyDocument; admin: UserDocument };
+      let result: { agency: AgencyDocument; admin: UserRecord };
       await session.withTransaction(async () => {
         result = await this.provisionAgency(dto, session, dto.customId);
       });

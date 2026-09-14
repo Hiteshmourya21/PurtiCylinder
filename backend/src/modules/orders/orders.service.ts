@@ -14,6 +14,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationType } from '../notifications/schemas/notification.schema';
 import { IdGeneratorService } from '../../common/identifiers/id-generator.service';
 import { ENTITY_CODES, isValidGeneratedId } from '../../common/identifiers/id-format.util';
+import { MongooseTransactionContext } from '../../common/persistence/mongoose/mongoose-transaction-context';
 import { Order, OrderDocument } from './schemas/order.schema';
 import { CylinderTransaction, CylinderTransactionDocument } from './schemas/cylinder-transaction.schema';
 import { OrderEvent, OrderEventDocument, OrderEventType } from './schemas/order-event.schema';
@@ -372,13 +373,13 @@ export class OrdersService {
           session,
         });
 
-        const agentModel = this.usersService.getModel();
-        const agent = await agentModel.findById(deliveryAgentUserId).session(session);
+        const ctx = new MongooseTransactionContext(session);
+        const agent = await this.usersService.findByIdOrThrow(deliveryAgentUserId, ctx);
+        const filledInventory = { ...agent.filledInventory };
         for (const [type, qty] of Object.entries(order.originQuantity)) {
-          agent!.filledInventory[type] = (agent!.filledInventory[type] ?? 0) + qty;
+          filledInventory[type] = (filledInventory[type] ?? 0) + qty;
         }
-        agent!.markModified('filledInventory');
-        await agent!.save({ session });
+        await this.usersService.setInventory(deliveryAgentUserId, { filledInventory }, ctx);
         order.status = OrderStatus.PICKED_UP;
         await order.save({ session });
 
@@ -474,9 +475,12 @@ export class OrdersService {
     let exceededCreditLimit = false;
     try {
       await session.withTransaction(async () => {
-        const agentModel = this.usersService.getModel();
-        const agent = await agentModel.findById(deliveryAgentUserId).session(session);
-        const consumer = await agentModel.findById(order.consumer).session(session);
+        const ctx = new MongooseTransactionContext(session);
+        const agent = await this.usersService.findByIdOrThrow(deliveryAgentUserId, ctx);
+        const consumer = await this.usersService.findByIdOrThrow(order.consumer, ctx);
+        const agentFilled = { ...agent.filledInventory };
+        const agentEmpty = { ...agent.emptyInventory };
+        const consumerEmpty = { ...consumer.emptyInventory };
 
         // The agent's truck inventory is a shared pool across every order
         // they're carrying stock for — this is the only place that actually
@@ -486,7 +490,7 @@ export class OrdersService {
         // truck).
         for (const [type, qty] of Object.entries(dto.deliveredQuantity)) {
           if (qty <= 0) continue;
-          const inTruck = agent!.filledInventory[type] ?? 0;
+          const inTruck = agentFilled[type] ?? 0;
           if (qty > inTruck) {
             throw new ConflictAppException(
               'INSUFFICIENT_TRUCK_INVENTORY',
@@ -505,28 +509,29 @@ export class OrdersService {
         // empty. `consumer.filledInventory` is intentionally left at 0 going
         // forward (kept on the schema only for backward compatibility).
         for (const [type, qty] of Object.entries(dto.deliveredQuantity)) {
-          agent!.filledInventory[type] = (agent!.filledInventory[type] ?? 0) - qty;
-          consumer!.emptyInventory[type] = (consumer!.emptyInventory[type] ?? 0) + qty;
+          agentFilled[type] = (agentFilled[type] ?? 0) - qty;
+          consumerEmpty[type] = (consumerEmpty[type] ?? 0) + qty;
           order.quantity[type] = (order.quantity[type] ?? 0) - qty;
         }
         for (const [type, qty] of Object.entries(dto.collectedEmpties ?? {})) {
           if (qty <= 0) continue;
-          const consumerHas = consumer!.emptyInventory[type] ?? 0;
+          const consumerHas = consumerEmpty[type] ?? 0;
           if (qty > consumerHas) {
             throw new ConflictAppException(
               'INSUFFICIENT_CUSTOMER_EMPTIES',
               `This customer only has ${consumerHas} × ${type}kg empties on record — can't collect ${qty}.`,
             );
           }
-          consumer!.emptyInventory[type] = consumerHas - qty;
-          agent!.emptyInventory[type] = (agent!.emptyInventory[type] ?? 0) + qty;
+          consumerEmpty[type] = consumerHas - qty;
+          agentEmpty[type] = (agentEmpty[type] ?? 0) + qty;
         }
-        agent!.markModified('filledInventory');
-        agent!.markModified('emptyInventory');
-        consumer!.markModified('emptyInventory');
         order.markModified('quantity');
-        await agent!.save({ session });
-        await consumer!.save({ session });
+        await this.usersService.setInventory(
+          deliveryAgentUserId,
+          { filledInventory: agentFilled, emptyInventory: agentEmpty },
+          ctx,
+        );
+        await this.usersService.setInventory(order.consumer, { emptyInventory: consumerEmpty }, ctx);
 
         await this.cylinderTransactionModel.create(
           [
@@ -755,12 +760,11 @@ export class OrdersService {
           order.pendingRepaymentAmount = 0;
         }
 
-        const userModel = this.usersService.getModel();
-        const consumer = await userModel.findById(order.consumer).session(session);
-        if (consumer!.udharLimit != null && (consumer!.udharBalanceCache ?? 0) > consumer!.udharLimit) {
+        const consumer = await this.usersService.findByIdOrThrow(order.consumer, new MongooseTransactionContext(session));
+        if (consumer.udharLimit != null && (consumer.udharBalanceCache ?? 0) > consumer.udharLimit) {
           throw new ConflictAppException(
             'UDHAR_LIMIT_EXCEEDED_BLOCKS_COMPLETION',
-            `This customer's udhar balance (${consumer!.udharBalanceCache}) is over their limit (${consumer!.udharLimit}). Raise the limit or have them repay before completing this order.`,
+            `This customer's udhar balance (${consumer.udharBalanceCache}) is over their limit (${consumer.udharLimit}). Raise the limit or have them repay before completing this order.`,
           );
         }
 
@@ -992,13 +996,13 @@ export class OrdersService {
             relatedAgent: order.deliveryAgent!.toString(),
             session,
           });
-          const agentModel = this.usersService.getModel();
-          const agent = await agentModel.findById(order.deliveryAgent).session(session);
+          const ctx = new MongooseTransactionContext(session);
+          const agent = await this.usersService.findByIdOrThrow(order.deliveryAgent!, ctx);
+          const filledInventory = { ...agent.filledInventory };
           for (const [type, qty] of Object.entries(order.quantity)) {
-            agent!.filledInventory[type] = (agent!.filledInventory[type] ?? 0) - qty;
+            filledInventory[type] = (filledInventory[type] ?? 0) - qty;
           }
-          agent!.markModified('filledInventory');
-          await agent!.save({ session });
+          await this.usersService.setInventory(order.deliveryAgent!, { filledInventory }, ctx);
           order.status = OrderStatus.CANCELLED;
           await order.save({ session });
         });
@@ -1070,25 +1074,29 @@ export class OrdersService {
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
-        const userModel = this.usersService.getModel();
-        const agent = await userModel.findById(agentId).session(session);
-        const customer = await userModel.findById(customerId).session(session);
+        const ctx = new MongooseTransactionContext(session);
+        const agent = await this.usersService.findByIdOrThrow(agentId, ctx);
+        const customer = await this.usersService.findByIdOrThrow(customerId, ctx);
+        const agentEmpty = { ...agent.emptyInventory };
+        const customerEmpty = { ...customer.emptyInventory };
+        const customerFilled = { ...customer.filledInventory };
 
         for (const type of cylinderTypes) {
-          const qty = (customer!.emptyInventory[type] ?? 0) + (customer!.filledInventory[type] ?? 0);
+          const qty = (customerEmpty[type] ?? 0) + (customerFilled[type] ?? 0);
           if (qty <= 0) continue;
-          customer!.emptyInventory[type] = 0;
-          customer!.filledInventory[type] = 0;
-          agent!.emptyInventory[type] = (agent!.emptyInventory[type] ?? 0) + qty;
+          customerEmpty[type] = 0;
+          customerFilled[type] = 0;
+          agentEmpty[type] = (agentEmpty[type] ?? 0) + qty;
           collected[type] = qty;
         }
         if (Object.keys(collected).length === 0) return;
 
-        customer!.markModified('emptyInventory');
-        customer!.markModified('filledInventory');
-        agent!.markModified('emptyInventory');
-        await customer!.save({ session });
-        await agent!.save({ session });
+        await this.usersService.setInventory(
+          customerId,
+          { emptyInventory: customerEmpty, filledInventory: customerFilled },
+          ctx,
+        );
+        await this.usersService.setInventory(agentId, { emptyInventory: agentEmpty }, ctx);
 
         await this.cylinderTransactionModel.create(
           [
@@ -1127,22 +1135,22 @@ export class OrdersService {
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
-        const userModel = this.usersService.getModel();
-        const agent = await userModel.findById(agentId).session(session);
+        const ctx = new MongooseTransactionContext(session);
+        const agent = await this.usersService.findByIdOrThrow(agentId, ctx);
+        const emptyInventory = { ...agent.emptyInventory };
 
         for (const [type, qty] of Object.entries(quantities)) {
           if (qty <= 0) continue;
-          const agentHas = agent!.emptyInventory[type] ?? 0;
+          const agentHas = emptyInventory[type] ?? 0;
           if (qty > agentHas) {
             throw new ConflictAppException(
               'INSUFFICIENT_TRUCK_INVENTORY',
               `You only have ${agentHas} × ${type}kg empties in your truck — can't return ${qty}.`,
             );
           }
-          agent!.emptyInventory[type] = agentHas - qty;
+          emptyInventory[type] = agentHas - qty;
         }
-        agent!.markModified('emptyInventory');
-        await agent!.save({ session });
+        await this.usersService.setInventory(agentId, { emptyInventory }, ctx);
 
         await this.warehousesService.recordMovement({
           agencyId,

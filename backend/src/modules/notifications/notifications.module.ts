@@ -4,6 +4,8 @@ import { Notification, NotificationSchema } from './schemas/notification.schema'
 import { NotificationsService } from './notifications.service';
 import { NotificationsController } from './notifications.controller';
 import { IdentifiersModule } from '../../common/identifiers/identifiers.module';
+import { NOTIFICATION_REPOSITORY } from './repositories/notification.repository';
+import { MongooseNotificationRepository } from './repositories/notification.repository.mongoose';
 
 @Module({
   imports: [
@@ -11,7 +13,10 @@ import { IdentifiersModule } from '../../common/identifiers/identifiers.module';
     IdentifiersModule,
   ],
   controllers: [NotificationsController],
-  providers: [NotificationsService],
+  providers: [
+    NotificationsService,
+    { provide: NOTIFICATION_REPOSITORY, useClass: MongooseNotificationRepository },
+  ],
   exports: [NotificationsService],
 })
 export class NotificationsModule {}
