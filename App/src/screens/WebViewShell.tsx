@@ -7,6 +7,7 @@ import {
 } from 'react-native-webview';
 import { WEB_BASE_URL } from '../config/appConfig';
 import { handleBridgeMessage } from '../bridge/nativeBridge';
+import { registerPush } from '../push/registerPush';
 import BootSplash from 'react-native-bootsplash';
 
 // The entire app, business-logic-wise, is this one screen: a full-bleed
@@ -53,6 +54,14 @@ export function WebViewShell() {
       },
     );
     return () => subscription.remove();
+  }, []);
+
+  // The FCM token can only reach the backend through the WebView (it owns
+  // the authenticated API calls) — this just relays it over the same
+  // postMessage bridge AUTH_STATE/LOGGED_OUT already use, one level in the
+  // other direction. See App/app.md's push section.
+  useEffect(() => {
+    return registerPush(message => webViewRef.current?.postMessage(message));
   }, []);
 
   return (

@@ -16,3 +16,13 @@ jest.mock('react-native-webview', () => {
   const { View } = require('react-native');
   return { WebView: View };
 });
+
+jest.mock('@react-native-firebase/messaging', () => () => ({
+  getToken: () => Promise.resolve('test-fcm-token'),
+  onTokenRefresh: () => () => {},
+}));
+
+jest.mock('react-native-bootsplash', () => ({
+  hide: () => Promise.resolve(),
+  isVisible: () => Promise.resolve(false),
+}));

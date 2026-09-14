@@ -102,13 +102,26 @@ All satisfied by the current RN CLI template defaults, verified rather than assu
 - 16 KB native-page-size compliance: `ndkVersion="27.1.12297006"` (NDK r27+ is 16KB-compliant by default).
 - `minSdkVersion=24`.
 
-## 8. What's Deliberately Not Here Yet
+## 8. Push Notifications
 
-- **Sockets / real-time** — deferred per the architecture doc; the web app's own polling/refetch behavior is unchanged for now.
-- **Push notifications (FCM)** — next-but-one initiative after real-time, per current sequencing.
-- **Mail notifications** — a backend-only initiative, sequenced between real-time and push.
+`@react-native-firebase/app` + `@react-native-firebase/messaging` — the community-standard, actively-maintained RN FCM libraries, New-Architecture-compatible. `src/push/registerPush.ts` requests the Android 13+ (API 33) `POST_NOTIFICATIONS` runtime permission, fetches the FCM token via `messaging().getToken()`, and re-sends on `messaging().onTokenRefresh(...)`.
+
+**The shell never registers the token with the backend itself.** It only relays `{type: 'FCM_TOKEN', token}` to the WebView via `webViewRef.current.postMessage(...)` — the one native→web direction of the bridge (§5's `AUTH_STATE`/`LOGGED_OUT` are web→native; this is the reverse), wired up in `WebViewShell.tsx`'s own effect. The web app (already authenticated, already the thing that owns every other API call) is what actually calls `POST /users/me/device-token` — same "web app owns the API calls" principle as everything else in this design.
+
+**No foreground-notification display library** (e.g. `notifee`) — deliberately. The backend sends FCM messages as a standard "notification" payload (not data-only), so Android's system tray displays it automatically when the app is backgrounded/killed, with zero extra native code. That's the actual re-engagement case push exists for; when the app is foregrounded, the socket layer (web-only, see the real-time architecture doc) already delivers updates live, so a foreground banner isn't needed and skipping it keeps this genuinely minimal.
+
+**One-time setup required before push actually works** (can't be done from code):
+1. In the same Firebase project already used for App Distribution (`deploy.md` §1.3), download `google-services.json` from **Project settings → General** — one file covers both registered Android apps (`com.cylinderkhata.app` / `.uat`); the Google Services Gradle plugin picks the right client entry by `applicationId` at build time.
+2. Place it at `android/app/google-services.json`.
+3. The plugin (`android/app/build.gradle`, applied at the bottom of the file per Google's own requirement) is conditional on that file existing — a checkout without it still builds everything else normally, just without push.
+4. Backend also needs a service-account key (`FIREBASE_SERVICE_ACCOUNT_JSON`, see `backend/.env.example`) — see `backend.md` §19.
+
+## 9. What's Deliberately Not Here Yet
+
+- **Sockets / real-time** — lives entirely in the web app's JS (see the real-time architecture doc); by design, nothing socket-related ever touches this project. The web app's own polling/refetch is the fallback if a socket connection drops.
+- **Mail notifications** — a backend-only initiative; nothing here either.
 - Any navigation library, state management, or UI kit — there's one screen; adding any of these would be solving a problem this app doesn't have.
 
-## 9. Verification
+## 10. Verification
 
-This project's `tsc --noEmit`, ESLint, and `npm test` (Jest, with `NativeModules.AppConfig`/`react-native-webview`/`AsyncStorage` mocked in `jest.setup.js`) are all clean. Android build/run/device verification (Gradle, `react-native doctor`, `adb`, emulators) is intentionally **not** part of this project's automated checks — that's done manually, on-device, outside this repo's tooling.
+This project's `tsc --noEmit`, ESLint, and `npm test` (Jest, with `NativeModules.AppConfig`/`react-native-webview`/`AsyncStorage`/`@react-native-firebase/messaging`/`react-native-bootsplash` mocked in `jest.setup.js`) are all clean. Android build/run/device verification (Gradle, `react-native doctor`, `adb`, emulators) is intentionally **not** part of this project's automated checks — that's done manually, on-device, outside this repo's tooling. Push notifications specifically also can't be verified end-to-end without a real `google-services.json` + backend service-account key + physical device — the code path was verified as far as static analysis and mocks allow, not with a real FCM send.

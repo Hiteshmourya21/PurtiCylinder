@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
+import { PushService } from '../../common/push/push.service';
 import {
   CreateNotificationData,
   NOTIFICATION_REPOSITORY,
@@ -20,6 +21,7 @@ export class NotificationsService {
   constructor(
     @Inject(NOTIFICATION_REPOSITORY) private readonly notifications: NotificationRepository,
     private readonly realtimeGateway: RealtimeGateway,
+    private readonly pushService: PushService,
   ) {}
 
   async create(input: CreateNotificationInput) {
@@ -45,6 +47,19 @@ export class NotificationsService {
         `Failed to emit realtime event for notification ${doc._id}: ${(error as Error).message}`,
       );
     }
+
+    // Same choke point, same "never break notification creation" contract —
+    // PushService.sendToUser already catches internally, this is covered
+    // for every notification type for free (confirmed scope with the user
+    // rather than wiring push into just the two originally-named triggers).
+    this.pushService.sendToUser(input.recipientId, {
+      title: doc.title,
+      body: doc.message,
+      data: {
+        notificationId: doc._id,
+        ...(doc.relatedOrder ? { relatedOrder: doc.relatedOrder } : {}),
+      },
+    });
 
     return doc;
   }

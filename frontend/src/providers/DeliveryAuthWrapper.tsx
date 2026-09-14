@@ -8,6 +8,8 @@ import { useDeliveryMeApi } from "@/hooks/api/auth/useDeliveryMeApi";
 import { useDeliveryThemeApi } from "@/hooks/api/theme/useDeliveryThemeApi";
 import { deliveryTokenStorage } from "@/utils/api/tokenStorage";
 import { useRealtimeInvalidation } from "@/hooks/realtime/useRealtimeInvalidation";
+import { useDeviceTokenRegistration } from "@/hooks/push/useDeviceTokenRegistration";
+import { useDeliveryRegisterDeviceTokenApi } from "@/hooks/api/users/useDeliveryRegisterDeviceTokenApi";
 import { RemoteThemeApplier } from "./RemoteThemeApplier";
 
 // Session bootstrap for the delivery-agent (/delivery) portal — mirrors
@@ -22,6 +24,8 @@ export function DeliveryAuthWrapper({ children }: { children: ReactNode }) {
   const { data, isError, isSuccess } = useDeliveryMeApi(hasToken);
   const { data: theme } = useDeliveryThemeApi(!!user);
   useRealtimeInvalidation(deliveryTokenStorage, !!user);
+  const registerDeviceToken = useDeliveryRegisterDeviceTokenApi();
+  useDeviceTokenRegistration(registerDeviceToken.mutate, !!user);
 
   useEffect(() => {
     if (!hasToken) {

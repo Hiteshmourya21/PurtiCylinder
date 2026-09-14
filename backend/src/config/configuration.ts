@@ -16,4 +16,7 @@ export default () => ({
     fromEmail: process.env.MAIL_FROM_EMAIL,
     fromName: process.env.MAIL_FROM_NAME,
   },
+  firebase: {
+    serviceAccountJson: process.env.FIREBASE_SERVICE_ACCOUNT_JSON,
+  },
 });

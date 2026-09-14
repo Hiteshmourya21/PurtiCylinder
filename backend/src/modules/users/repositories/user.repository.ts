@@ -79,6 +79,12 @@ export interface UserRepository {
   setSessionTokens(id: string, tokens: { web: string | null; app: string | null }): Promise<UserRecord>;
   /** Caller (UsersService.changePassword) has already verified the current password and hashed the new one. */
   setPasswordHash(id: string, passwordHash: string): Promise<void>;
+  /** Idempotent — adds only if not already present. */
+  addDeviceToken(id: string, token: string): Promise<void>;
+  /** Only what PushService needs to send — no ctx, this is never called mid-transaction. */
+  getDeviceTokens(id: string): Promise<string[]>;
+  /** Prunes tokens FCM reported as dead (uninstalled app, expired registration). */
+  removeDeviceTokens(id: string, tokens: string[]): Promise<void>;
 }
 
 export const USER_REPOSITORY = Symbol('USER_REPOSITORY');

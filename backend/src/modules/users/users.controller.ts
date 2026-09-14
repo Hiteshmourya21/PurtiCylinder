@@ -11,6 +11,7 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UpdateSelfDto } from './dto/update-self.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { RegisterDeviceTokenDto } from './dto/register-device-token.dto';
 
 @ApiTags('users')
 @ApiBearerAuth()
@@ -81,6 +82,14 @@ export class UsersController {
   @Patch('me/password')
   async changePassword(@CurrentUser() user: AuthenticatedUser, @Body() dto: ChangePasswordDto) {
     await this.usersService.changePassword(user.userId as string, dto);
+    return { success: true };
+  }
+
+  // Called by the web app once it receives an FCM token from the native
+  // shell over the bridge — the shell never calls this API itself. Idempotent.
+  @Post('me/device-token')
+  async registerDeviceToken(@CurrentUser() user: AuthenticatedUser, @Body() dto: RegisterDeviceTokenDto) {
+    await this.usersService.registerDeviceToken(user.userId as string, dto.token);
     return { success: true };
   }
 

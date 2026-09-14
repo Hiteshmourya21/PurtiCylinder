@@ -199,4 +199,18 @@ export class MongooseUserRepository implements UserRepository {
   async setPasswordHash(id: string, passwordHash: string): Promise<void> {
     await this.userModel.updateOne({ _id: id }, { passwordHash });
   }
+
+  async addDeviceToken(id: string, token: string): Promise<void> {
+    await this.userModel.updateOne({ _id: id }, { $addToSet: { deviceTokens: token } });
+  }
+
+  async getDeviceTokens(id: string): Promise<string[]> {
+    const user = await this.userModel.findById(id).select('deviceTokens').lean();
+    return user?.deviceTokens ?? [];
+  }
+
+  async removeDeviceTokens(id: string, tokens: string[]): Promise<void> {
+    if (tokens.length === 0) return;
+    await this.userModel.updateOne({ _id: id }, { $pullAll: { deviceTokens: tokens } });
+  }
 }

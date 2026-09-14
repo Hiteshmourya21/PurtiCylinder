@@ -102,6 +102,15 @@ export class User {
   // token doesn't match the stored value for its slot is rejected.
   @Prop({ type: Object, default: () => ({ web: null, app: null }) })
   sessionTokens: { web: string | null; app: string | null };
+
+  // FCM registration tokens for the Android shell — a plain set, not a
+  // single value, since one account can be logged into multiple devices.
+  // Populated by the web app once it receives a token from the native
+  // shell over the bridge (App/src/push/registerPush.ts); never touched by
+  // native directly, same "web app owns the API calls" principle as
+  // everything else in the shell architecture.
+  @Prop({ type: [String], default: () => [] })
+  deviceTokens: string[];
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);

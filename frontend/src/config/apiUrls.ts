@@ -23,6 +23,7 @@ export const API_URLS = {
     detail: (id: string) => `/users/${id}`,
     me: () => "/users/me",
     changePassword: () => "/users/me/password",
+    deviceToken: () => "/users/me/device-token",
     export: () => "/users/export",
   },
   warehouses: {

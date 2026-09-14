@@ -91,6 +91,18 @@ export class UsersService {
     await this.users.setPasswordHash(userId, passwordHash);
   }
 
+  registerDeviceToken(userId: string, token: string) {
+    return this.users.addDeviceToken(userId, token);
+  }
+
+  getDeviceTokens(userId: string) {
+    return this.users.getDeviceTokens(userId);
+  }
+
+  removeDeviceTokens(userId: string, tokens: string[]) {
+    return this.users.removeDeviceTokens(userId, tokens);
+  }
+
   findByEmailWithPassword(email: string) {
     return this.users.findByEmailWithPassword(email);
   }

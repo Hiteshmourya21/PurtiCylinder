@@ -167,4 +167,20 @@ dependencies {
     } else {
         implementation jscFlavor
     }
+
+    implementation platform("com.google.firebase:firebase-bom:33.5.1")
+}
+
+// Push notifications (FCM). Applied conditionally, and only at the very
+// bottom of this file (Google's own documented requirement) — a fresh
+// checkout with no google-services.json must still build everything else;
+// the Google Services plugin hard-fails the whole build if it's applied
+// with the file missing. Get the file from Firebase console -> Project
+// settings -> General -> your Android app -> google-services.json (the
+// same Firebase project already used for App Distribution — see
+// App/deploy.md §1.3). One file works for both the uat and prod flavors
+// since they're two apps registered under the same project; the plugin
+// picks the right client entry by applicationId at build time.
+if (file("google-services.json").exists()) {
+    apply plugin: "com.google.gms.google-services"
 }

@@ -33,3 +33,37 @@ export function notifyNative(message: NativeBridgeMessage): void {
   if (!isInNativeShell()) return;
   window.ReactNativeWebView!.postMessage(JSON.stringify(message));
 }
+
+// The one native -> web direction (App/src/push/registerPush.ts sends this
+// via webViewRef.current.postMessage(...), which react-native-webview
+// delivers as a standard `message` event on `window` — Android only, no
+// `document` fallback needed since this project has no iOS build).
+type NativeToWebMessage = { type: "FCM_TOKEN"; token: string };
+
+function isNativeToWebMessage(value: unknown): value is NativeToWebMessage {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    (value as { type?: unknown }).type === "FCM_TOKEN" &&
+    typeof (value as { token?: unknown }).token === "string"
+  );
+}
+
+/** No-op outside the native shell (nothing ever posts a `message` event there in this shape). Returns an unsubscribe. */
+export function onNativeMessage(handler: (message: NativeToWebMessage) => void): () => void {
+  if (typeof window === "undefined") return () => {};
+
+  const listener = (event: MessageEvent) => {
+    if (typeof event.data !== "string") return;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(event.data);
+    } catch {
+      return; // not JSON, or not ours — ignore rather than throw
+    }
+    if (isNativeToWebMessage(parsed)) handler(parsed);
+  };
+
+  window.addEventListener("message", listener);
+  return () => window.removeEventListener("message", listener);
+}
