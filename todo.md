@@ -11,14 +11,18 @@ This session's job so far: set up the persistent-context system (`CLAUDE.md`, th
 ## Active initiatives — status
 
 ### 1. Database independence (IN PROGRESS — Phase 1a: human-readable string IDs)
+- **Branch**: `feature/db-independence-string-ids` (off `claude`). Commits so far: persistent-context setup, then the ID-migration itself (schemas/services/tsconfig). Per user instruction: keep committing to this branch as work continues; merge to `main` only once a batch of features is ready to deploy.
 - **Goal**: remove MongoDB-specific coupling from the domain model so swapping providers later doesn't require rewriting business logic.
-- **Phase 1a (current, approved plan at `C:\Users\amdev\.claude\plans\robust-whistling-gadget.md`)**: replace auto-generated `ObjectId` as the identity/foreign-key mechanism with app-generated human-readable string IDs — `{agencyId}-{entityCode}-{seq}` (e.g. `purti-o-000042`), zero-padded 6 digits. Agency's own `_id` *is* the prefix (custom, platform-admin-settable at creation only, or auto `ag1`/`ag2`/...). Entity codes: u=User, o=Order, w=Warehouse, l=LedgerEntry, n=Notification, ct=CylinderTransaction, oe=OrderEvent, pr=PickupRequest, p=Plan, ao=AddOn.
-  - Confirmed with user: no data migration — wipe dev DB and reseed after the change; only `platform_admin` can set a custom agency prefix (self-serve signup always auto-generates); use the entity-code list above as proposed.
-  - New `backend/src/common/identifiers/` module: `Counter` schema + `IdGeneratorService` (atomic per-scope sequence, optional session join) + `id-format.util.ts` + `IsGeneratedId()` validator (replaces the one `@IsMongoId()` usage in `pickup-requests/dto/create-pickup-request.dto.ts`).
-  - Touches all 12 schema files (`_id`/ref fields ObjectId→String) and ~10 services' create-sites, plus removes ~30 now-dead `Types.ObjectId` casts. `AuthService.provisionAgency` gets simplified (no more create-admin-with-null-agency-then-patch dance) as a side effect.
-  - Scope check already done: frontend types `_id` as `string` everywhere already (no frontend changes expected); only one backend DTO used `@IsMongoId()`.
-  - **Not yet done**: any of the actual file edits. Plan is approved, implementation about to start.
-  - **Reminder before running any DB-drop command**: confirm the exact Atlas connection/database target with the user first — this is a real (if demo-stage) cluster, not a disposable local DB.
+- **Phase 1a — code complete, typecheck+build clean, NOT YET reseeded/live-tested.** Plan: `C:\Users\amdev\.claude\plans\robust-whistling-gadget.md`. Full writeup: `backend/backend.md` §16.
+  - Every document `_id` is now `{agencyId}-{entityCode}-{seq}` (zero-padded 6 digits, e.g. `purti-o-000042`) instead of Mongo ObjectId. Agency's own `_id` is the prefix (platform-admin-settable custom value, or auto `ag000001`/`ag000002`/...). Entity codes incl. one added mid-implementation that the original plan missed: `fm`=FactoryMovement (see backend.md §16).
+  - New `backend/src/common/identifiers/` module (`Counter` schema, `IdGeneratorService`, `id-format.util.ts`, `IsGeneratedId()` validator) — done. All 12 schemas + ~10 services' create-sites converted — done. `AuthService.provisionAgency` simplified (agency ID allocated up front, no more null-agency-then-patch) — done. `CreateAgencyForPlatformDto` (optional `customId`) wired into `POST /platform/agencies` — done.
+  - **Unplanned but necessary side fix**: `tsconfig.json`'s `declaration: true` had to be removed — the new `_id: string` schema fields pushed several Mongoose-inferred types past the TS declaration-printer's serialization limit (TS7056, ~40 call sites). Not a real type error, and this backend has no `.d.ts` consumers (`node dist/main`) — see backend.md §16 for the full reasoning before ever re-enabling it.
+  - Verified so far: `tsc --noEmit` clean, `npm run build` (`nest build`) clean.
+  - **Next steps to close this feature**:
+    1. Confirm with user, then wipe the dev Atlas DB (`purticylinder_dev` on `cluster0.wq2dn.mongodb.net`, per `backend/.env`'s `MONGO_URL`) and run `npm run seed`.
+    2. Manual smoke test per the plan's Verification section: register a 2nd agency with a custom prefix from the utility portal (confirm duplicate-prefix rejection), then a full order lifecycle (create warehouse/agent/customer → place → assign → pickup → deliver → verify) to exercise populate/$lookup/transactions together.
+    3. Spot-check `GET /analytics/dashboard` (heaviest `$lookup`/aggregation usage).
+    4. Update this file to DONE and add a `superpower/` entry once verified live.
 - **Phase 2+ (not designed yet)**: an actual repository/abstraction interface in front of Mongoose (per-entity repository pattern), and a strategy for re-solving the other Mongoose-specific gotchas in `backend/backend.md` §12 (the `.`-key-rejecting `Map` type, nested-schema defaults, transaction-session joining) for a hypothetical second provider. Revisit once Phase 1a is verified working end-to-end.
 
 ### 2. App → WebView shell (not started, blocked on user input)
