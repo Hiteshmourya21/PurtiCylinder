@@ -1,0 +1,64 @@
+# PurtiCylinder — Root Project Guide
+
+Read this first. It is the entry point; it does not repeat what's already documented in detail elsewhere — it tells you where to look and states the cross-cutting rules that apply everywhere.
+
+## 1. What this project is
+
+A multi-tenant SaaS for LPG cylinder distribution agencies: inventory/warehouse management, delivery-agent dispatch, customer ordering, udhar (credit/debt) ledger, and a platform-operator utility portal for managing agencies/plans/add-ons. Originally a single-agency Express+CRA+Expo stack; being rebuilt (started 2026-09-12) into a proper multi-tenant SaaS.
+
+## 2. Where the real documentation lives
+
+**Read the relevant one(s) before touching that part of the codebase — they are detailed and kept current.**
+
+| Doc | Covers |
+|---|---|
+| `backend/backend.md` | NestJS backend: tech stack, folder structure, auth model, multi-tenancy, plans/feature-flags, warehouses, udhar/ledger, order lifecycle, error shape, theming, **hard-won Mongoose gotchas (§12 — read before touching any schema)**, known gaps |
+| `frontend/frontend.md` | Next.js frontend: tech stack, portal architecture (`/admin` `/user` `/delivery` `/utility`), the `module/`-owns-logic convention, API layer, state management, i18n, theming, auth flow, full feature-by-page inventory, known gaps |
+| `App/app.md` | Current Expo RN app (delivery agent + consumer screens) — documents the *current* state as a migration source, not a target architecture. Everything in it is slated to move into the web frontend, then `App/` becomes a thin WebView shell (see `futureImprovement.md` §5) |
+| `featureGating.md` | Living reference: every Plan feature / Add-on, what it should hide/restrict, whether it's actually enforced frontend-only or backend-too. Update this file whenever gating changes |
+| `futureImprovement.md` | Full roadmap/backlog with a "Progress so far" log at the top — check this before assuming something is or isn't built yet |
+| `todo.md` (root) | **Current work state** — what's in progress right now, blockers, next step. Read every session. |
+| `superpower/` (root) | Timestamped session history for major milestones — architectural decisions, problems hit and how they were solved. Check the most recent relevant entry before starting related work. |
+
+A new session must read `todo.md`, then whichever module doc(s) the task touches, before writing code. Documentation describes intent; the actual source/tests/runtime behavior is the final authority when they disagree — verify, don't assume.
+
+## 3. Tech stack at a glance
+
+- **Backend**: NestJS 10 (pinned — 12.x is ESM-only, would break the CommonJS/Jest toolchain), MongoDB Atlas + Mongoose 8, JWT access+refresh, class-validator DTOs, Swagger, Jest.
+- **Frontend**: Next.js 16 (App Router, Turbopack), Tailwind v4 + shadcn/ui, TanStack Query v5, Redux Toolkit (one slice per portal), React Hook Form + Zod, axios (one instance per portal).
+- **Mobile**: Expo SDK 52 / RN 0.76.9, JS (no TS) — being phased out in favor of a WebView shell around the web frontend.
+
+## 4. Architectural conventions (non-negotiable unless a doc above says otherwise)
+
+- **Multi-tenancy**: `Agency` is the tenant boundary. Every tenant-scoped service method that fetches-then-mutates/returns a document by id must call `assertSameAgency()` (`backend/src/common/utils/tenant.util.ts`). Grep for it when adding a new tenant-scoped resource.
+- **Plans/feature-flags**: never hardcode a plan-code check. Resolve `GET /agency/configuration` and branch on the resolved `features`/`limits` object. Backend re-checks the gated feature/limit on every write it protects — a frontend hide is UX only, not security. Record every new gate in `featureGating.md`.
+- **"Routes are dumb, `module/` is where logic lives"** (frontend): `src/app/**/page.tsx` are thin wrappers around `src/module/<feature>/`. Don't put real logic in a page file.
+- **Per-portal isolation** (frontend): `/admin`, `/user`, `/delivery`, `/utility` each get their own auth wrapper, Redux slice, token-storage key prefix, and axios instance. A new hook file must import the matching portal's `useApiQuery`/`useApiMutation` — importing the bare admin-bound version from a `/user` or `/delivery` hook silently sends the wrong bearer token.
+- **Error shape**: every backend error is `{ success, code, message, errors? }`. Backend never localizes — it emits a stable `code` + English `message`; frontend i18n translates by `code`, falling back to `message`.
+- **i18n**: literal-English-key dictionary (`t("English text")`), guaranteed fallback to the literal — no missing-key risk. `/user` portal must stay fully bilingual (EN/HI); admin/delivery grow coverage incrementally.
+- **Mongoose landmines** (read `backend/backend.md` §12 in full before writing a new schema): use `SchemaTypes.ObjectId`, not `Types.ObjectId`, in `@Prop({ type })`; cylinder-type keys contain `.` (e.g. `"14.2"`) so quantity maps are `type: Object`, never Mongoose `Map`, and mutating them in place needs `markModified()`; nested schema classes need their own `@Schema()` to apply defaults; any service method that might run inside another transaction needs an optional `ClientSession` param, never opens its own competing transaction.
+- **CSV exports** are generated on-demand, never stored server-side (storage-efficiency constraint on MongoDB Atlas free tier). Same constraint applies to invoices/receipts.
+
+## 5. Engineering principles (apply throughout, not just to new features)
+
+- Modular code, single responsibility. Separate UI, state, business logic, data transformation, API/persistence, external integrations.
+- Normalize external data at the boundary (API/DB/third-party) into an application model before it reaches business logic/UI — don't let provider shapes leak inward.
+- One source of truth per piece of state; know who owns it before adding or duplicating it.
+- Prefer a repository/abstraction boundary between business logic and the concrete database — see §6 below, this is about to become a live initiative, not just a principle.
+- Reuse existing components/hooks/services/utilities before writing new ones; don't force unrelated functionality into an existing abstraction just to avoid a new module.
+- Use design patterns only when they remove real coupling/complexity — simplest solution that stays maintainable wins over pattern-for-its-own-sake.
+- Validate at system boundaries; don't propagate malformed external data inward.
+- Every external operation considers loading/success/empty/error states; never swallow an error silently.
+- All frontend work is mobile-friendly by default (responsive, touch-friendly, keyboard-aware) unless told otherwise.
+- Never commit secrets. Never weaken auth/validation for developer convenience.
+- Focused changes: don't bundle a feature with an unrelated refactor or cleanup pass.
+- Verify after meaningful changes (typecheck/lint/tests/build/manual) and say explicitly when verification wasn't possible — never claim success unverified.
+
+## 6. Active initiatives (as of 2026-09-14)
+
+See `todo.md` for live status. Four items are queued for discussion/build, roughly in this order of how they were raised:
+
+1. **Database independence** — introduce a repository/abstraction layer so the app isn't hard-wired to Mongoose/MongoDB. Currently every module imports `@nestjs/mongoose` schemas directly into its service — this is a real, non-trivial refactor (Mongoose is used pervasively, including several DB-specific workarounds documented in `backend/backend.md` §12 that a swap would need to re-solve for a new provider).
+2. **App → WebView shell** — already on the roadmap as `futureImprovement.md` §5 (last phase, after `/user`/`/delivery` portals are fully ported from `App/`). User wants to build a thin RN shell with UAT/PROD config switching; full detail to be provided when this phase starts.
+3. **Mail notification service** — provider-independent (adapter boundary), initially backed by Brevo free tier (300/day). Onboarding email (welcome + credentials + site link) for admin/delivery-agent/customer on creation; add a change-password option to Settings.
+4. **New sellable features/add-ons** — currently only `liveTracking` exists as a paid add-on. Candidates raised: admin-configurable scheduled email reports; a warehouse-manager role (one per warehouse, expandable via plan/add-on) with admin-configurable granular permissions (order creation/verification/cancellation, user/agent creation, etc.) — see `todo.md` for the live discussion state.
