@@ -93,6 +93,15 @@ export class User {
   // and from admin's "active agents" view when off.
   @Prop({ default: true })
   isAvailable: boolean;
+
+  // Single-session enforcement (admin: one web + one app slot, independently;
+  // delivery agent: one slot total, on whichever platform they last logged
+  // into — see AuthService.login/refresh/logout). Ignored for consumer and
+  // platform_admin, who have no session restriction. Each value is an opaque
+  // session id embedded in that platform's refresh token; a refresh whose
+  // token doesn't match the stored value for its slot is rejected.
+  @Prop({ type: Object, default: () => ({ web: null, app: null }) })
+  sessionTokens: { web: string | null; app: string | null };
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);

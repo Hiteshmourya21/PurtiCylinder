@@ -2,10 +2,11 @@ import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
+import { randomUUID } from 'node:crypto';
 import { UnauthorizedAppException } from '../../common/exceptions/app.exception';
 import { IdGeneratorService } from '../../common/identifiers/id-generator.service';
 import { TransactionContext, UNIT_OF_WORK, UnitOfWork } from '../../common/persistence/transaction.interface';
-import { unwrapSession } from '../../common/persistence/mongoose/mongoose-transaction-context';
+import { Role } from '../../common/enums/role.enum';
 import { UsersService } from '../users/users.service';
 import { AgenciesService } from '../agencies/agencies.service';
 import { WarehousesService } from '../warehouses/warehouses.service';
@@ -14,6 +15,19 @@ import { CreateAgencyForPlatformDto } from './dto/create-agency-for-platform.dto
 import { LoginDto } from './dto/login.dto';
 import { UserRecord } from '../users/repositories/user.repository';
 import { AgencyRecord } from '../agencies/repositories/agency.repository';
+import { unwrapSession } from '../../common/persistence/mongoose/mongoose-transaction-context';
+
+type Platform = 'web' | 'app';
+
+// Roles the single-session rule applies to — see login()/refresh()/logout().
+// Consumer and platform_admin have no session restriction.
+const SESSION_RESTRICTED_ROLES: Role[] = [Role.ADMIN, Role.DELIVERY_AGENT];
+
+interface RefreshTokenPayload {
+  sub: string;
+  sessionId?: string;
+  platform?: Platform;
+}
 
 @Injectable()
 export class AuthService {
@@ -27,18 +41,39 @@ export class AuthService {
     @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
   ) {}
 
-  private issueTokens(user: { _id: unknown; role: string }) {
-    const payload = { sub: user._id!.toString() };
+  /** Refresh-token payload only carries session info when the role is session-restricted — access tokens never carry it (validated only at refresh time, not on every request). */
+  private issueTokens(user: { _id: unknown; role: string }, session?: { sessionId: string; platform: Platform }) {
+    const accessPayload = { sub: user._id!.toString() };
+    const refreshPayload = session ? { ...accessPayload, ...session } : accessPayload;
     return {
-      accessToken: this.jwtService.sign(payload, {
+      accessToken: this.jwtService.sign(accessPayload, {
         secret: this.configService.get('jwt.accessSecret'),
         expiresIn: this.configService.get('jwt.accessExpiresIn'),
       }),
-      refreshToken: this.jwtService.sign(payload, {
+      refreshToken: this.jwtService.sign(refreshPayload, {
         secret: this.configService.get('jwt.refreshSecret'),
         expiresIn: this.configService.get('jwt.refreshExpiresIn'),
       }),
     };
+  }
+
+  /**
+   * Single-session enforcement: admin gets one web slot + one app slot,
+   * independent of each other; delivery agent gets exactly one slot total,
+   * on whichever platform they most recently logged into (logging in on the
+   * other platform ends the first). Returns the new session info to embed in
+   * the refresh token, or undefined for roles with no restriction.
+   */
+  private async claimSession(user: UserRecord, platform: Platform) {
+    if (!SESSION_RESTRICTED_ROLES.includes(user.role)) return undefined;
+    const sessionId = randomUUID();
+    const current = user.sessionTokens ?? { web: null, app: null };
+    const next =
+      user.role === Role.DELIVERY_AGENT
+        ? { web: null, app: null, [platform]: sessionId } // single slot total
+        : { ...current, [platform]: sessionId }; // admin: independent slots
+    await this.usersService.setSessionTokens(user._id, next);
+    return { sessionId, platform };
   }
 
   /**
@@ -91,11 +126,12 @@ export class AuthService {
     if (!matches) {
       throw new UnauthorizedAppException('AUTH_INVALID_CREDENTIALS', 'Invalid email or password.');
     }
-    return { ...this.issueTokens(user), user };
+    const session = await this.claimSession(user, dto.platform ?? 'web');
+    return { ...this.issueTokens(user, session), user };
   }
 
   async refresh(refreshToken: string) {
-    let payload: { sub: string };
+    let payload: RefreshTokenPayload;
     try {
       payload = this.jwtService.verify(refreshToken, { secret: this.configService.get('jwt.refreshSecret') });
     } catch {
@@ -108,7 +144,32 @@ export class AuthService {
     if (user.agency && (await this.agenciesService.isSuspended(user.agency.toString()))) {
       throw new UnauthorizedAppException('AGENCY_SUSPENDED', 'This agency has been suspended. Contact support.');
     }
-    return this.issueTokens(user);
+    // A refresh token issued before the single-session feature shipped has no
+    // sessionId — treated as still valid so this doesn't force-logout every
+    // currently-logged-in admin/agent the moment it deploys; enforcement only
+    // starts applying from each user's next fresh login onward.
+    let session: { sessionId: string; platform: Platform } | undefined;
+    if (payload.sessionId && payload.platform && SESSION_RESTRICTED_ROLES.includes(user.role)) {
+      const current = (user.sessionTokens ?? { web: null, app: null })[payload.platform];
+      if (current !== payload.sessionId) {
+        throw new UnauthorizedAppException(
+          'SESSION_INVALIDATED',
+          'You have been logged out because this account signed in elsewhere.',
+        );
+      }
+      // Re-affirm the same session id — only login() mints a new one, so a
+      // refresh never needs to touch the database.
+      session = { sessionId: payload.sessionId, platform: payload.platform };
+    }
+    return this.issueTokens(user, session);
+  }
+
+  /** Clears one session slot server-side — a no-op for roles with no session restriction. */
+  async logout(userId: string, platform: Platform = 'web') {
+    const user = await this.usersService.findByIdOrThrow(userId);
+    if (!SESSION_RESTRICTED_ROLES.includes(user.role)) return;
+    const current = user.sessionTokens ?? { web: null, app: null };
+    await this.usersService.setSessionTokens(userId, { ...current, [platform]: null });
   }
 
   async me(userId: string) {

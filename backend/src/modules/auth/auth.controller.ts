@@ -8,6 +8,7 @@ import { AuthService } from './auth.service';
 import { RegisterAgencyDto } from './dto/register-agency.dto';
 import { LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
+import { LogoutDto } from './dto/logout.dto';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -39,5 +40,15 @@ export class AuthController {
   async me(@CurrentUser() user: AuthenticatedUser) {
     const record = await this.authService.me(user.userId as string);
     return sanitizeUser(record);
+  }
+
+  // Clears this session's slot server-side (admin/delivery-agent single-
+  // session enforcement — see AuthService.logout) — a no-op for roles with
+  // no session restriction. Previously logout was purely client-side.
+  @ApiBearerAuth()
+  @Post('logout')
+  async logout(@CurrentUser() user: AuthenticatedUser, @Body() dto: LogoutDto) {
+    await this.authService.logout(user.userId as string, dto.platform ?? 'web');
+    return { success: true };
   }
 }

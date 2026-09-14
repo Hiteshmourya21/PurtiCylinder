@@ -1,123 +1,114 @@
-# PurtiCylinder App — Architecture (Current State)
+# CylinderKhata Android Shell — Architecture
 
-_Last documented: 2026-09-12. This reflects the codebase as it exists today, not the target architecture._
+_Last documented: 2026-09-14. This reflects the codebase as it exists today._
 
-## 1. Tech Stack
+## 1. What this project is (and isn't)
+
+`App/` is a **thin native Android wrapper** around the existing Next.js web app (`frontend/`), not an independent application. All business UI and business logic — dashboards, orders, ledgers, everything — lives in the web app and is rendered inside a full-screen WebView. This project owns only:
+
+- The WebView container and its lifecycle.
+- A native↔web bridge for auth/session state.
+- Build-time UAT/PROD environment separation.
+- (Later, per the phased plan below) push notifications and native capabilities the web can't reach.
+
+See `superpower/2026-09-14-2200-rn-shell-and-realtime-architecture.md` for the full architecture rationale (why no sockets yet, the "thin event, fat refetch" real-time design, the auth lifecycle, deployment model). This file documents just the shell itself.
+
+The prior Expo-managed `App/` (JS, `delivery_agent`/`consumer` screens hitting REST directly) has been fully replaced — its screens were dead weight once `/user` and `/delivery` shipped as web portals (see `frontend.md` §10). That migration is complete; this is the resulting shell.
+
+## 2. Tech Stack
 
 | Concern | Choice |
 |---|---|
-| Framework | Expo SDK 52 (managed workflow), React Native 0.76.9, React 18.3.1 |
-| Language | JavaScript (no TypeScript) |
-| Navigation | `@react-navigation` v7 — `native-stack` (root) + `bottom-tabs` (role-based tab bars). `drawer` and `stack` packages are installed but unused. |
-| Server state | `@tanstack/react-query` v5 |
-| Global state | React Context only (`AuthContext`, `LanguageContext`) — no Redux/Zustand |
-| HTTP | `axios` with interceptors |
-| Local storage | `@react-native-async-storage/async-storage` (token, user, language) |
-| Charts | `react-native-chart-kit` + a hand-rolled SVG chart in `UserDashboardScreen.js` |
-| Notifications | `react-native-toast-message` (actually rendered) **and** a custom `NotificationManager` singleton (dead — its provider is never mounted) |
-| Build/deploy | `eas.json` — EAS Build profiles for development/preview/production Android APKs; `expo-updates` configured with a real EAS project ID |
-| Installed but unused anywhere in `src/` | `react-native-maps`, `expo-location`, `jwt-decode`, `lucide-react-native`, `react-native-vector-icons`, `@react-native-community/masked-view`, `@react-navigation/drawer`, `@react-navigation/stack` |
+| Framework | Bare React Native CLI (not Expo — see `futureImprovement.md`), RN 0.87.1, React 19.2.3 |
+| Architecture | New Architecture (`newArchEnabled=true`, template default) |
+| Language | TypeScript |
+| Platform | Android only — no `ios/` folder |
+| Core dependency | `react-native-webview` — the WebView itself |
+| Session marker | `@react-native-async-storage/async-storage` |
+| Package | `com.cylinderkhata.app` |
 
-`package.json`'s `"name"` is still `"mallyatra"` — a leftover from an unrelated prior project (a mall app); `app.json` correctly identifies the app as PurtiCylinder.
+Only two runtime dependencies were added beyond the RN template: `react-native-webview` and `@react-native-async-storage/async-storage`. No navigation library, no state management library, no UI kit — there's exactly one screen, and all real state lives in the web app.
 
-## 2. Managed vs Bare Workflow
-
-This is an **Expo-managed project** with a checked-in `expo prebuild` output. `android/` exists and is committed to git (Expo-generated boilerplate, package `com.hitesh_mourya.purticylinder`, no hand-written native modules) — treat it as disposable generated output, not a hand-maintained bare RN project. No `ios/` folder exists; iOS is still purely config-driven via `app.json`. For planning purposes, all real functionality lives in JS under `src/`.
+`react-native-mmkv` was considered for the session marker and rejected: v4 is a "Nitro Modules" rewrite (`createMMKV()` instead of `new MMKV()`, plus a `react-native-nitro-modules` peer dependency) — too bleeding-edge for data that isn't sensitive (a role name and two ids, not tokens). AsyncStorage's plain async API is the better fit for the boring/stable mandate here.
 
 ## 3. Folder Structure
 
 ```
 App/
-  App.js                     root: providers + role-based navigation
-  index.js                   Expo entry (registerRootComponent)
-  app.json / eas.json        Expo config / EAS Build profiles
-  android/                   generated prebuild output, checked into git
-  assets/
-    icon.png, adaptive-icon.png, splash-icon.png, favicon.png, image.png, logo.png
-    brand/                    brand.png, brandBanner.png
-    mall/                     m1-m9.jpg, n1.jpg, 4.jpg, activities.png — leftover from the prior "mallyatra" app, unrelated to this domain
-    Offer_images/             4 numbered jpgs + generic stock images, not referenced by any screen
-    Ecom Cert.pdf, ecom front.pdf   business/compliance PDFs sitting inside the asset folder, not referenced anywhere — likely misplaced
+  App.tsx                          root: SafeAreaProvider + StatusBar + WebViewShell
+  android/
+    app/build.gradle               product flavors (uat/prod), BuildConfig fields
+    app/src/main/java/com/cylinderkhata/app/
+      MainActivity.kt, MainApplication.kt   RN template
+      AppConfigModule.kt, AppConfigPackage.kt   legacy native module exposing BuildConfig to JS
   src/
-    api/
-      api.js                  axios instance + interceptors
-      services.js              per-endpoint wrapper functions + react-query cache keys
-    context/
-      AuthContext.js           auth state, login/logout, session persistence
-      LanguageContext.js       i18n (en/hi), flat key→string dictionaries, AsyncStorage-persisted
-    components/
-      AnimatedCard.js          fade/slide/scale/pulse animation wrappers
-      NotificationManager.js   custom singleton toast system — dead code, provider never mounted
+    config/
+      appConfig.ts                 reads NativeModules.AppConfig → WEB_BASE_URL, ENVIRONMENT
+    session/
+      sessionStore.ts              AsyncStorage-backed session marker (not tokens)
+    bridge/
+      nativeBridge.ts              parses WebView → native postMessage protocol
     screens/
-      LoginScreen.js
-      DashboardScreen.js, OrdersScreen.js, OrderHistoryScreen.js, ProfileScreen.js,
-      SingleOrderScreen.js, CustomerDetailScreen.js        (delivery agent flow)
-      User/
-        UserDashboardScreen.js, UserOrdersScreen.js, UserProfileScreen.js   (consumer flow)
+      WebViewShell.tsx             the one screen: full-bleed WebView + back-button handling
+  jest.config.js, jest.setup.js    native-module mocks for `npm test`
 ```
 
-## 4. Roles & Screens
+## 4. The WebView Shell
 
-Only **two roles** exist: `delivery_agent` and `consumer` — no admin role/screens anywhere in this app (admin lives in the separate web `frontend/`).
+`WebViewShell.tsx` renders a full-screen `WebView` pointed at `WEB_BASE_URL` (root `/`) — the web app's own existing per-portal redirect logic (reads `localStorage`, see `frontend.md` §9) decides where to land, so the shell has no routing logic of its own.
 
-**Delivery Agent** (bottom tabs: Dashboard / Orders / History / Profile):
-- `DashboardScreen.js` — stats, weekly delivery chart, full customer list (→ `CustomerDetail`).
-- `OrdersScreen.js` — assigned orders list (→ `SingleOrder`).
-- `OrderHistoryScreen.js` — completed orders grouped by date.
-- `ProfileScreen.js` — profile, delivery stats, truck inventory grid, pickup/drop inventory form, logout.
-- `SingleOrderScreen.js` — order detail, call/navigate customer, payment breakdown/history, delivery-update form, status transitions.
-- `CustomerDetailScreen.js` — customer's filled-cylinder inventory, pickup form.
+- **Hardware back button**: `BackHandler` delegates to `webViewRef.current.goBack()` while the WebView has history to go back through; falls through to the OS default (exit) once there's nowhere left to go.
+- **Loading state**: a simple `ActivityIndicator` overlay shown until `onLoadEnd` fires.
+- **WebView config**: `javaScriptEnabled`, `domStorageEnabled`, `sharedCookiesEnabled` — the web app's login/session/token-refresh logic runs entirely inside the WebView, unchanged from a real browser tab.
+- **Typing note**: `react-native-webview`'s own type declarations (`class WebView<P = undefined>`) collapse to `never` when used as a JSX tag without an explicit generic, because `WebViewProps & undefined` is `never`. Both the `useRef<WebView<object>>` and the `<WebView<object> ...>` JSX tag explicitly instantiate the generic to work around this upstream typing quirk — purely a compile-time fix, no runtime effect.
 
-**Consumer** (bottom tabs: Dashboard / Orders / Profile):
-- `UserDashboardScreen.js` — welcome banner, stat cards, credit balance, custom SVG charts, cylinder-type breakdown, recent orders.
-- `UserOrdersScreen.js` — place-order form + order history.
-- `UserProfileScreen.js` — profile, filled-cylinder inventory, agency info, settings (language toggle, non-functional notification switch, placeholder help/about).
+## 5. Native ↔ Web Bridge
 
-Shared stack screens (`SingleOrder`, `CustomerDetail`) are registered globally regardless of role, though only meaningfully reachable from the agent flow.
+A small typed JSON protocol carried over `window.ReactNativeWebView.postMessage(...)` (web → native only, for now):
 
-## 5. API Layer
+```ts
+type NativeBridgeMessage =
+  | { type: 'AUTH_STATE'; userId: string; role: string; agencyId: string | null }
+  | { type: 'LOGGED_OUT' };
+```
 
-`src/api/api.js` — axios base URL is **hardcoded** to the production Railway URL, with three other candidate URLs left commented out (localhost, LAN IP, two other hostnames) — evidence of unstable backend-environment history. Request interceptor attaches `Authorization: Bearer <token>` from AsyncStorage. Response interceptor clears AsyncStorage on 401 but never forces a navigation/state update — a stale screen can persist until the next query/navigation triggers a re-check.
+- Web side: `frontend/src/utils/nativeBridge.ts` — `notifyNative(...)` is a no-op outside the WebView (zero effect on desktop browser tabs). Called from each portal's login success handler and each shell's `handleLogout()`.
+- Native side: `src/bridge/nativeBridge.ts`'s `handleBridgeMessage()` parses the message and writes/clears the AsyncStorage session marker (`src/session/sessionStore.ts`) accordingly.
 
-`src/api/services.js` centralizes delivery-agent and customer(agent-facing) endpoints plus `queryKeys`, but the **consumer screens bypass this file** and call `api.get/post` inline with hardcoded paths (`/users/dashboard`, `/users/orders`, `/users/profile`, `/users/order`) — an inconsistency to normalize during migration. `queryKeys.customer` and `queryKeys.customerDetails` are referenced by screens but never defined in `services.js` (silently become `undefined` cache keys).
+**The marker is not the auth token.** Actual access/refresh tokens stay exactly where they've always been — the WebView's own `localStorage` — because the backend already returns them in the JSON response body specifically so this works with zero WebView-side changes. The native marker exists only so native code can eventually make UX decisions (splash routing, push-topic subscription) without waiting on the WebView to boot. Native → web messages (e.g. a forced-logout push) are out of scope until push notifications exist.
 
-## 6. State Management
+## 6. Build Flavors (UAT/PROD)
 
-- **`AuthContext.js`** — `isAuthenticated`, `user`, `loading`, `error`; `login(email, password)` (the `role` argument passed from `LoginScreen` is silently dropped — real role comes back from the backend); `logout()`; persists token+user to AsyncStorage; sets/clears the axios default header; restores session on mount.
-- **`LanguageContext.js`** — `language` (`en`/`hi`), `setLanguage`, flat `translations` dictionary hardcoded in the file, persisted to AsyncStorage. Only consumed by the three consumer screens — delivery-agent screens hardcode English inline.
-- No cart/order-draft context, no theme context, no real push-notification context.
+Environment separation is **build-time**, not runtime, via Gradle product flavors in `android/app/build.gradle`:
 
-## 7. Navigation
+```gradle
+flavorDimensions "environment"
+productFlavors {
+    uat  { applicationIdSuffix ".uat"; buildConfigField "String", "WEB_BASE_URL", "\"https://uat.cylinderkhata.app\"" }
+    prod { buildConfigField "String", "WEB_BASE_URL", "\"https://app.cylinderkhata.app\"" }
+}
+```
 
-Single root in `App.js`: `QueryClientProvider` → `SafeAreaProvider` → `AuthProvider` → `LanguageProvider` → `AppNavigator` + global `<Toast/>`. `AppNavigator` shows a spinner while `loading`, an unauthenticated stack (`LoginScreen` only) when logged out, or an authenticated stack (`DeliveryTabs` or `ConsumerTabs` chosen by `user.role === "delivery_agent"`, plus `SingleOrder`/`CustomerDetail` pushed on top) when logged in. No deep linking.
+This removes the "which environment am I even pointed at" failure mode entirely — there's no runtime toggle to get wrong, and both flavors can install side by side on one device (the `uat` suffix gives it a distinct `applicationId`). `AppConfigModule.kt` (a legacy `ReactContextBaseJavaModule` — New Architecture still supports legacy modules via its interop layer, and this doesn't need a TurboModule) exposes the active flavor's `BuildConfig.WEB_BASE_URL`/`BuildConfig.FLAVOR` to JS as `NativeModules.AppConfig`.
 
-## 8. Authentication Flow
+**The URLs above are placeholders** — pending confirmation of the real hosted UAT/PROD URLs before a real build targets them.
 
-1. `LoginScreen.js` — email/password fields **pre-filled with hardcoded dev credentials** (`hitesh@delivery.com` / `123456`), plus a cosmetic "Account Type" selector that has no real effect (see AuthContext note above).
-2. `AuthContext.login()` → `POST /auth/login`, persists token+user, sets axios header.
-3. Session restore on app start from AsyncStorage.
-4. Logout clears AsyncStorage + axios header.
-5. No token refresh, no signup screen (users must be pre-provisioned server-side), no forgot-password handler (button exists, no handler wired).
+## 7. Android Platform Requirements
 
-## 9. Known Gaps / Placeholder Code
+All satisfied by the current RN CLI template defaults, verified rather than assumed:
 
-- Role selection at login is cosmetic; real role comes from the server.
-- `queryKeys.customer` / `queryKeys.customerDetails` referenced but undefined — silent cache-key bugs.
-- Consumer screens bypass the `services.js` API layer.
-- 401 handling clears storage but doesn't force logout navigation.
-- Two parallel toast/notification systems — the custom one (`NotificationManager`) is entirely dead since its provider is never mounted.
-- Hardcoded dev login credentials shipped in `LoginScreen.js`.
-- Multiple stale, commented-out backend URLs in `api.js`.
-- Dead dependencies (see tech stack table).
-- `package.json` name still says `"mallyatra"`; `assets/mall/` and `assets/Offer_images/` are leftovers from that unrelated prior app.
-- Settings screens are placeholders ("coming soon" toasts); the notification `Switch` has no handler; "Help & Support"/"About" have no navigation target.
-- No error boundary / global crash handling.
-- Business PDFs (`Ecom Cert.pdf`, `ecom front.pdf`) sitting inside `assets/`, untracked and unreferenced — likely misplaced.
+- New Architecture: `newArchEnabled=true`.
+- Target API level 36 (Android 16): `compileSdkVersion=37`, `targetSdkVersion=36`.
+- 16 KB native-page-size compliance: `ndkVersion="27.1.12297006"` (NDK r27+ is 16KB-compliant by default).
+- `minSdkVersion=24`.
 
-## 10. Migration Note
+## 8. What's Deliberately Not Here Yet
 
-Everything here is plain JS UI logic on top of a REST API — no native module is actually exercised in practice (maps/location are dead code), so folding this functionality into a webview-hosted web app is very feasible. What needs to carry over: the axios base-URL + Bearer-token pattern, the full endpoint list in `services.js` (plus the three inline `/users/*` calls that should be normalized into it), the two-role branching logic that drives tab/screen selection, the react-query cache-key setup (fixing the undefined-key bugs), and the `en`/`hi` translation dictionary from `LanguageContext.js`.
+- **Sockets / real-time** — deferred per the architecture doc; the web app's own polling/refetch behavior is unchanged for now.
+- **Push notifications (FCM)** — next-but-one initiative after real-time, per current sequencing.
+- **Mail notifications** — a backend-only initiative, sequenced between real-time and push.
+- Any navigation library, state management, or UI kit — there's one screen; adding any of these would be solving a problem this app doesn't have.
 
----
+## 9. Verification
 
-_See `futureImprovement.md` at the repo root: this app's screens/logic are planned to move into the unified web frontend (as user + delivery portals), with the `App/` project becoming a thin WebView shell modeled on `Refrence/MeraDhandaApp` — done last, once the web frontend is ready._
+This project's `tsc --noEmit`, ESLint, and `npm test` (Jest, with `NativeModules.AppConfig`/`react-native-webview`/`AsyncStorage` mocked in `jest.setup.js`) are all clean. Android build/run/device verification (Gradle, `react-native doctor`, `adb`, emulators) is intentionally **not** part of this project's automated checks — that's done manually, on-device, outside this repo's tooling.

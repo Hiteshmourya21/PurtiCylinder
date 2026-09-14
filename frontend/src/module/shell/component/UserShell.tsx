@@ -11,7 +11,9 @@ import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAppSelector, useAppDispatch } from "@/redux/hooks";
 import { clearUserPortalUser } from "@/redux/slices/userPortalUser/userPortalUserSlice";
 import { useUserAgencyConfigurationApi } from "@/hooks/api/agency/useUserAgencyConfigurationApi";
+import { useUserLogoutApi } from "@/hooks/api/auth/useUserLogoutApi";
 import { userTokenStorage } from "@/utils/api/tokenStorage";
+import { currentPlatform, notifyNative } from "@/utils/nativeBridge";
 import { LanguageToggle } from "./LanguageToggle";
 import { ThemeToggle } from "./ThemeToggle";
 import { UserNotificationsBell } from "./UserNotificationsBell";
@@ -64,12 +66,15 @@ export function UserShell({ children }: { children: ReactNode }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const { data: agencyConfig } = useUserAgencyConfigurationApi();
   const agencyName = agencyConfig?.agency.name;
+  const logoutMutation = useUserLogoutApi();
 
   useEffect(() => {
     if (agencyName) document.title = agencyName;
   }, [agencyName]);
 
   function handleLogout() {
+    logoutMutation.mutate({ platform: currentPlatform() });
+    notifyNative({ type: "LOGGED_OUT" });
     userTokenStorage.clear();
     dispatch(clearUserPortalUser());
     router.replace("/user/login");

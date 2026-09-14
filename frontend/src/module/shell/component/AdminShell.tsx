@@ -11,7 +11,9 @@ import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAppSelector, useAppDispatch } from "@/redux/hooks";
 import { clearAdminUser } from "@/redux/slices/adminUser/adminUserSlice";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
+import { useLogoutApi } from "@/hooks/api/auth/useLogoutApi";
 import { adminTokenStorage } from "@/utils/api/tokenStorage";
+import { currentPlatform, notifyNative } from "@/utils/nativeBridge";
 import { LanguageToggle } from "./LanguageToggle";
 import { ThemeToggle } from "./ThemeToggle";
 import { NotificationsBell } from "./NotificationsBell";
@@ -64,12 +66,17 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const { data: agencyConfig } = useAgencyConfigurationApi();
   const agencyName = agencyConfig?.agency.name;
+  const logoutMutation = useLogoutApi();
 
   useEffect(() => {
     if (agencyName) document.title = agencyName;
   }, [agencyName]);
 
   function handleLogout() {
+    // Fire-and-forget — the local session clear below must always happen,
+    // even if this call fails (offline, server error, etc.).
+    logoutMutation.mutate({ platform: currentPlatform() });
+    notifyNative({ type: "LOGGED_OUT" });
     adminTokenStorage.clear();
     dispatch(clearAdminUser());
     router.replace("/admin/login");

@@ -145,4 +145,9 @@ export class UsersService {
   getUdharOutstandingSummary(agencyId: string) {
     return this.users.getUdharOutstandingSummary(agencyId);
   }
+
+  /** Persists the caller-computed full session-slot state — the single-session policy (which slot(s) to touch/clear per role) is AuthService's business rule, not a user-domain concern. */
+  setSessionTokens(userId: string, tokens: { web: string | null; app: string | null }) {
+    return this.users.setSessionTokens(userId, tokens);
+  }
 }

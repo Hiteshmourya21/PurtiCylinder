@@ -172,4 +172,10 @@ export class MongooseUserRepository implements UserRepository {
       customersWithBalance: result[0]?.customerCount ?? 0,
     };
   }
+
+  async setSessionTokens(id: string, tokens: { web: string | null; app: string | null }): Promise<UserRecord> {
+    const user = await this.userModel.findByIdAndUpdate(id, { sessionTokens: tokens }, { new: true }).lean();
+    if (!user) throw new Error(`User ${id} not found while persisting session tokens`);
+    return user;
+  }
 }

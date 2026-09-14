@@ -72,6 +72,8 @@ export interface UserRepository {
   setUdharBalance(id: string, balance: number, ctx?: TransactionContext): Promise<UserRecord>;
   /** Platform-wide (per-agency) "amount to receive" figure — sums udharBalanceCache across the agency's users. */
   getUdharOutstandingSummary(agencyId: string): Promise<{ totalOutstanding: number; customersWithBalance: number }>;
+  /** Persists the caller-computed full { web, app } session-slot state — caller (AuthService) owns which slot(s) to touch/clear. */
+  setSessionTokens(id: string, tokens: { web: string | null; app: string | null }): Promise<UserRecord>;
 }
 
 export const USER_REPOSITORY = Symbol('USER_REPOSITORY');
