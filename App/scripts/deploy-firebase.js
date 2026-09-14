@@ -14,6 +14,7 @@
 
 const { spawnSync } = require('child_process');
 const fs = require('fs');
+const path = require('path');
 const { apkPath } = require('./artifactPaths');
 
 const flavor = (process.argv[2] || '').toLowerCase();
@@ -24,6 +25,7 @@ if (!['uat', 'prod'].includes(flavor)) {
 
 const appIdEnvVar = flavor === 'uat' ? 'FIREBASE_APP_ID_UAT' : 'FIREBASE_APP_ID_PROD';
 const appId = process.env[appIdEnvVar];
+console.log(`Deploying ${flavor} build to Firebase App Distribution (app id: ${appId})...`);
 if (!appId) {
   console.error(
     `Missing ${appIdEnvVar} — set it to this flavor's Firebase Android app id ` +
@@ -35,20 +37,20 @@ if (!appId) {
 const groups = process.env.FIREBASE_TESTER_GROUPS || 'testers';
 const releaseNotes = process.env.RELEASE_NOTES || `Automated ${flavor} build`;
 const artifact = apkPath(flavor, 'release');
+const firebaseCli = require.resolve('firebase-tools/lib/bin/firebase.js');
 
-if (!fs.existsSync(artifact)) {
+if (!fs.existsSync(firebaseCli)) {
   console.error(
-    `Build artifact not found at ${artifact}. Run "npm run build:${flavor}:release" first ` +
-      '(deploy:firebase:* scripts do this automatically).',
+    'Firebase CLI not found. Install it with: npm install --save-dev firebase-tools',
   );
   process.exit(1);
 }
 
-console.log(`Distributing ${artifact} to Firebase App Distribution (${flavor}, groups: ${groups})...`);
+console.log(`Using Firebase CLI: ${firebaseCli}`);
 const result = spawnSync(
-  'npx',
+  process.execPath,
   [
-    'firebase-tools',
+    firebaseCli,
     'appdistribution:distribute',
     artifact,
     '--app',
@@ -58,7 +60,19 @@ const result = spawnSync(
     '--release-notes',
     releaseNotes,
   ],
-  { stdio: 'inherit', shell: true },
+  {
+    stdio: 'inherit',
+  },
 );
 
-process.exit(result.status ?? 1);
+if (result.error) {
+  console.error('Failed to execute Firebase CLI:', result.error);
+  process.exit(1);
+}
+
+if (result.status !== 0) {
+  console.error(`Firebase CLI exited with status ${result.status}`);
+  process.exit(result.status ?? 1);
+}
+
+console.log('Firebase App Distribution upload completed successfully.');
