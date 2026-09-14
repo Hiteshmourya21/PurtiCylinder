@@ -1,7 +1,7 @@
 {
   "name": "com.cylinderkhata.app",
-  "version": "0.0.1",
-  "androidVersionCode": 1,
+  "version": "0.0.2",
+  "androidVersionCode": 2,
   "private": true,
   "scripts": {
     "android": "react-native run-android",
@@ -23,6 +23,7 @@
     "@react-native-async-storage/async-storage": "^3.1.1",
     "react": "19.2.3",
     "react-native": "0.87.1",
+    "react-native-bootsplash": "^7.3.3",
     "react-native-safe-area-context": "^5.5.2",
     "react-native-webview": "^14.0.1"
   },
