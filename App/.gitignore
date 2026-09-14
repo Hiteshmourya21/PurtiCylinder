@@ -42,6 +42,7 @@ local.properties
 android/keystore.properties
 scripts/firebase-service-account.json
 scripts/play-store-service-account.json
+android/app/google-services.json
 
 # node.js
 #

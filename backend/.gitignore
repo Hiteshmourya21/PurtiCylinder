@@ -4,3 +4,9 @@ coverage
 .env
 .env.local
 *.log
+
+# Firebase service-account keys (FIREBASE_SERVICE_ACCOUNT_JSON) — real
+# private credentials, never committed. Matches whatever filename is
+# actually used (cylinder-khata-fcm.json today) without hardcoding it.
+*firebase*.json
+*fcm*.json

@@ -44,6 +44,10 @@ export class MailService {
         password: input.password,
         loginUrl: `${frontendBaseUrl}${loginPath}`,
         agencyName: input.agencyName,
+        // No dedicated "support" address configured yet — the from-address
+        // is already a real monitored inbox, so it doubles as the contact
+        // shown in the footer rather than adding a new required env var.
+        supportEmail: this.configService.get<string>('mail.fromEmail'),
       });
       await this.provider.send({ to: { email: input.email, name: input.name }, subject, html, text });
     } catch (error) {

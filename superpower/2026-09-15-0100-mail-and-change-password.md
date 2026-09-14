@@ -45,3 +45,17 @@ The user had already configured **real, live Brevo credentials** in `backend/.en
 
 - `tsc --noEmit` + `nest build` clean (backend); `tsc --noEmit` + `eslint` clean (frontend, all touched files).
 - Live end-to-end on a standalone instance (port 5099, stopped afterward): registered a throwaway agency (admin onboarding email sent via real Brevo), created a delivery agent and a consumer (their onboarding emails also sent), then verified change-password fully: wrong current password rejected with `INVALID_CURRENT_PASSWORD`, correct flow succeeds, and a subsequent login attempt with the old password fails (401) while the new password succeeds — confirming the hash was actually updated, not just accepted.
+
+## Follow-up: template redesign + password generator (2026-09-15, later same day)
+
+User shared a reference screenshot of a real onboarding email (a different product) and asked for the same look — branded header, welcome heading, credentials shown as plain text (no "Accept Invitation" button, just the link), footer with a support contact and copyright. Rewrote `templates/onboarding-email.ts`'s HTML/text output to match that structure, using colors sampled from the product's actual `Logo.png` (dark navy header, blue links).
+
+**Did not embed the actual logo image**: `Logo.png` is 1.5MB at 1403×1536 — far too large to inline as base64 in a transactional email (bloats every single send, risks Gmail's clip-at-102KB truncation) and there's no asset-hosting pipeline yet to serve a small optimized version from a URL. Used a text wordmark in the brand navy color instead — the reference screenshot's own header does the same (plain bold text, not a logo graphic), so this doesn't compromise the intended look. Flagged as swappable later once a properly-sized hosted logo exists.
+
+Also added `MailService`/`renderOnboardingEmail`'s new `supportEmail` field, sourced from the existing `MAIL_FROM_EMAIL` config rather than a new required env var — reused, not duplicated.
+
+**Frontend**: added a "generate password" button (`generatePassword()` util — excludes ambiguous characters, sent over HTTPS and bcrypt-hashed immediately same as any admin-typed password) plus a show/hide toggle to `CreateTenantUserDialog.tsx` (the admin's create-delivery-agent/create-customer form), so an admin can fill a strong temp password in one click instead of typing one.
+
+**Caught a real secret-leak risk mid-task**: the user had added two real credential files to the working tree — `backend/cylinder-khata-fcm.json` (a genuine Firebase service-account private key — confirmed by checking its top-level JSON keys, not its values) and `App/android/app/google-services.json` — and **neither was gitignored**. Added `*firebase*.json`/`*fcm*.json` patterns to `backend/.gitignore` and `android/app/google-services.json` to `App/.gitignore` before touching anything else, verified via `git check-ignore` that both are now excluded, and confirmed no legitimate same-named file exists that the new patterns would wrongly shadow. This repo already has one prior "rotate leaked secrets" commit in its history from exactly this class of mistake.
+
+Verified live again (standalone instance, `MAIL_PROVIDER=console` override so this test didn't consume real Brevo quota): registered a fresh throwaway agency, confirmed the console-logged text version renders with the correct subject, agency name, credentials, login link, and support contact.
