@@ -359,6 +359,7 @@ export class OrdersService {
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
+        const ctx = new MongooseTransactionContext(session);
         const negatedOrigin = Object.fromEntries(
           Object.entries(order.originQuantity).map(([k, v]) => [k, -v]),
         );
@@ -370,10 +371,9 @@ export class OrdersService {
           recordedBy: deliveryAgentUserId,
           relatedOrder: order._id.toString(),
           relatedAgent: deliveryAgentUserId,
-          session,
+          ctx,
         });
 
-        const ctx = new MongooseTransactionContext(session);
         const agent = await this.usersService.findByIdOrThrow(deliveryAgentUserId, ctx);
         const filledInventory = { ...agent.filledInventory };
         for (const [type, qty] of Object.entries(order.originQuantity)) {
@@ -985,6 +985,7 @@ export class OrdersService {
       const session = await this.connection.startSession();
       try {
         await session.withTransaction(async () => {
+          const ctx = new MongooseTransactionContext(session);
           const remaining = { ...order.quantity };
           await this.warehousesService.recordMovement({
             agencyId,
@@ -994,9 +995,8 @@ export class OrdersService {
             recordedBy: actorId,
             relatedOrder: order._id.toString(),
             relatedAgent: order.deliveryAgent!.toString(),
-            session,
+            ctx,
           });
-          const ctx = new MongooseTransactionContext(session);
           const agent = await this.usersService.findByIdOrThrow(order.deliveryAgent!, ctx);
           const filledInventory = { ...agent.filledInventory };
           for (const [type, qty] of Object.entries(order.quantity)) {
@@ -1159,7 +1159,7 @@ export class OrdersService {
           changes: { empty: quantities },
           recordedBy: agentId,
           relatedAgent: agentId,
-          session,
+          ctx,
         });
       });
     } finally {

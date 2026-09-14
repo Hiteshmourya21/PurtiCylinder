@@ -1,26 +1,19 @@
-import { Injectable } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { ClientSession, Model } from 'mongoose';
+import { Inject, Injectable } from '@nestjs/common';
+import { TransactionContext } from '../../common/persistence/transaction.interface';
 import { ConflictAppException, NotFoundAppException } from '../../common/exceptions/app.exception';
 import { DEFAULT_THEME } from '../../common/theme/default-theme';
 import { PlansService } from '../plans/plans.service';
 import { AddOnsService } from '../add-ons/add-ons.service';
-import { Agency, AgencyDocument } from './schemas/agency.schema';
 import { UpdateAgencyConfigDto } from './dto/update-agency-config.dto';
 import { UpdateThemeDto } from './dto/update-theme.dto';
+import { AGENCY_REPOSITORY, AgencyRepository, AgencySearchFilters } from './repositories/agency.repository';
 
-export interface AgencySearchFilters {
-  search?: string;
-  status?: 'active' | 'suspended';
-  page?: number;
-  limit?: number;
-  includeArchived?: boolean;
-}
+export type { AgencySearchFilters };
 
 @Injectable()
 export class AgenciesService {
   constructor(
-    @InjectModel(Agency.name) private readonly agencyModel: Model<AgencyDocument>,
+    @Inject(AGENCY_REPOSITORY) private readonly agencies: AgencyRepository,
     private readonly plansService: PlansService,
     private readonly addOnsService: AddOnsService,
   ) {}
@@ -28,35 +21,26 @@ export class AgenciesService {
   /** `_id` (the agency's own ID prefix) is allocated by the caller before this
    * runs — see AuthService.provisionAgency, which needs it up front to
    * compute the admin user's ID too. */
-  async createWithDefaultPlan(
-    params: { _id: string; name: string; ownerId: string },
-    session?: ClientSession,
-  ) {
+  async createWithDefaultPlan(params: { _id: string; name: string; ownerId: string }, ctx?: TransactionContext) {
     const defaultPlan = await this.plansService.findDefault();
-    const [agency] = await this.agencyModel.create(
-      [{ _id: params._id, name: params.name, owner: params.ownerId, plan: defaultPlan._id }],
-      { session },
-    );
-    return agency;
+    return this.agencies.create({ _id: params._id, name: params.name, ownerId: params.ownerId, planId: defaultPlan._id }, ctx);
   }
 
   async findByIdOrThrow(id: string) {
-    const agency = await this.agencyModel.findById(id).lean();
+    const agency = await this.agencies.findById(id);
     if (!agency) throw new NotFoundAppException('AGENCY_NOT_FOUND', 'Agency not found.');
     return agency;
   }
 
   async updateConfig(agencyId: string, dto: UpdateAgencyConfigDto) {
-    const agency = await this.agencyModel.findById(agencyId);
+    const agency = await this.agencies.mergeConfig(agencyId, dto);
     if (!agency) throw new NotFoundAppException('AGENCY_NOT_FOUND', 'Agency not found.');
-    Object.assign(agency.config, dto);
-    await agency.save();
     return agency;
   }
 
   async assignPlan(agencyId: string, planId: string) {
     await this.plansService.findById(planId); // throws if not found
-    const agency = await this.agencyModel.findByIdAndUpdate(agencyId, { plan: planId }, { new: true });
+    const agency = await this.agencies.assignPlan(agencyId, planId);
     if (!agency) throw new NotFoundAppException('AGENCY_NOT_FOUND', 'Agency not found.');
     return agency;
   }
@@ -82,24 +66,9 @@ export class AgenciesService {
 
   /** Effective plan limits/features + business config, for the "/agency/configuration" endpoint. */
   async getResolvedConfiguration(agencyId: string) {
-    const agency = await this.agencyModel
-      .findById(agencyId)
-      .populate('plan')
-      .populate('activeAddOns.addOn')
-      .lean();
+    const agency = await this.agencies.findByIdWithPlanAndAddOns(agencyId);
     if (!agency) throw new NotFoundAppException('AGENCY_NOT_FOUND', 'Agency not found.');
-    const plan = agency.plan as unknown as {
-      name: string;
-      slug: string;
-      limits: Record<string, number>;
-      features: Record<string, boolean>;
-      billingPeriod: string;
-      price: number;
-    } | null;
-    const activeAddOns = agency.activeAddOns as unknown as {
-      addOn: { _id: unknown; name: string; slug: string; feature: string; price: number; billingPeriod: string; isActive: boolean } | null;
-      assignedAt: Date;
-    }[];
+    const { plan, activeAddOns } = agency;
     const resolved = this.resolveFeaturesWithAddOns(plan, agency.planOverrides, activeAddOns);
     return {
       agency: { id: agency._id, name: agency.name, subscriptionStatus: agency.subscriptionStatus },
@@ -125,8 +94,8 @@ export class AgenciesService {
 
   /** Lean read used by AuthService at login/refresh — never throws, missing == suspended. */
   async isSuspended(agencyId: string): Promise<boolean> {
-    const agency = await this.agencyModel.findById(agencyId).select('subscriptionStatus').lean();
-    return !agency || agency.subscriptionStatus === 'suspended';
+    const status = await this.agencies.getSubscriptionStatus(agencyId);
+    return status == null || status === 'suspended';
   }
 
   /**
@@ -142,57 +111,25 @@ export class AgenciesService {
   }
 
   async search(filters: AgencySearchFilters = {}) {
-    const filter: Record<string, unknown> = {};
-    if (!filters.includeArchived) filter.isArchived = { $ne: true };
-    if (filters.status) filter.subscriptionStatus = filters.status;
-    if (filters.search) {
-      filter.name = new RegExp(filters.search.trim(), 'i');
-    }
-
     const page = filters.page ?? 1;
     const limit = Math.min(filters.limit ?? 20, 100);
-    const [data, total] = await Promise.all([
-      this.agencyModel
-        .find(filter)
-        .sort({ createdAt: -1 })
-        .skip((page - 1) * limit)
-        .limit(limit)
-        .populate('plan', 'name slug')
-        .populate('owner', 'name email')
-        .lean(),
-      this.agencyModel.countDocuments(filter),
-    ]);
+    const { data, total } = await this.agencies.search(filters);
     return { data, total, page, limit };
   }
 
   /** Full detail for the utility portal's agency detail page. */
   async getPlatformDetail(agencyId: string) {
-    const agency = await this.agencyModel
-      .findById(agencyId)
-      .populate('plan')
-      .populate('owner', 'name email')
-      .populate('activeAddOns.addOn')
-      .lean();
+    const agency = await this.agencies.findByIdWithFullRelations(agencyId);
     if (!agency) throw new NotFoundAppException('AGENCY_NOT_FOUND', 'Agency not found.');
-    const plan = agency.plan as unknown as {
-      _id: string;
-      name: string;
-      slug: string;
-      limits: Record<string, number>;
-      features: Record<string, boolean>;
-    } | null;
-    const resolved = this.resolveFeaturesWithAddOns(
-      plan,
-      agency.planOverrides,
-      agency.activeAddOns as unknown as { addOn: { feature: string; isActive: boolean } | null }[],
-    );
+    const { plan } = agency;
+    const resolved = this.resolveFeaturesWithAddOns(plan, agency.planOverrides, agency.activeAddOns);
     return {
       agency: {
         id: agency._id,
         name: agency.name,
         subscriptionStatus: agency.subscriptionStatus,
         isArchived: agency.isArchived,
-        createdAt: (agency as any).createdAt,
+        createdAt: agency.createdAt,
       },
       owner: agency.owner,
       plan: plan ? { id: plan._id, name: plan.name, slug: plan.slug } : null,
@@ -203,56 +140,37 @@ export class AgenciesService {
   }
 
   async suspend(agencyId: string) {
-    const agency = await this.agencyModel.findByIdAndUpdate(
-      agencyId,
-      { subscriptionStatus: 'suspended' },
-      { new: true },
-    );
+    const agency = await this.agencies.suspend(agencyId);
     if (!agency) throw new NotFoundAppException('AGENCY_NOT_FOUND', 'Agency not found.');
     return agency;
   }
 
   /** Single "undo" action — clears both suspension and archival in one step. */
   async reactivate(agencyId: string) {
-    const agency = await this.agencyModel.findByIdAndUpdate(
-      agencyId,
-      { subscriptionStatus: 'active', isArchived: false },
-      { new: true },
-    );
+    const agency = await this.agencies.reactivate(agencyId);
     if (!agency) throw new NotFoundAppException('AGENCY_NOT_FOUND', 'Agency not found.');
     return agency;
   }
 
   /** Soft delete — never a real deleteOne. Archiving always implies suspended. */
   async archive(agencyId: string) {
-    const agency = await this.agencyModel.findByIdAndUpdate(
-      agencyId,
-      { isArchived: true, subscriptionStatus: 'suspended' },
-      { new: true },
-    );
+    const agency = await this.agencies.archive(agencyId);
     if (!agency) throw new NotFoundAppException('AGENCY_NOT_FOUND', 'Agency not found.');
     return agency;
   }
 
   async assignAddOn(agencyId: string, addOnId: string) {
     await this.addOnsService.findById(addOnId); // throws if not found
-    const agency = await this.agencyModel.findById(agencyId);
-    if (!agency) throw new NotFoundAppException('AGENCY_NOT_FOUND', 'Agency not found.');
+    const agency = await this.findByIdOrThrow(agencyId);
     const alreadyAssigned = agency.activeAddOns.some((entry) => entry.addOn.toString() === addOnId);
     if (alreadyAssigned) {
       throw new ConflictAppException('ADDON_ALREADY_ASSIGNED', 'This add-on is already assigned to this agency.');
     }
-    agency.activeAddOns.push({ addOn: addOnId, assignedAt: new Date() });
-    await agency.save();
-    return agency;
+    return this.agencies.addActiveAddOn(agencyId, addOnId);
   }
 
   async removeAddOn(agencyId: string, addOnId: string) {
-    const agency = await this.agencyModel.findByIdAndUpdate(
-      agencyId,
-      { $pull: { activeAddOns: { addOn: addOnId } } },
-      { new: true },
-    );
+    const agency = await this.agencies.removeActiveAddOn(agencyId, addOnId);
     if (!agency) throw new NotFoundAppException('AGENCY_NOT_FOUND', 'Agency not found.');
     return agency;
   }
@@ -261,11 +179,11 @@ export class AgenciesService {
    * null for platform_admin (no agency) or a pre-login context. */
   async getResolvedTheme(agencyId: string | null) {
     if (!agencyId) return DEFAULT_THEME;
-    const agency = await this.agencyModel.findById(agencyId).lean();
-    if (!agency) return DEFAULT_THEME;
+    const theme = await this.agencies.getTheme(agencyId);
+    if (!theme) return DEFAULT_THEME;
     return {
-      light: { ...DEFAULT_THEME.light, ...agency.theme?.light },
-      dark: { ...DEFAULT_THEME.dark, ...agency.theme?.dark },
+      light: { ...DEFAULT_THEME.light, ...theme.light },
+      dark: { ...DEFAULT_THEME.dark, ...theme.dark },
     };
   }
 
@@ -277,13 +195,8 @@ export class AgenciesService {
         'Your current plan does not include custom branding. Upgrade to customize your theme.',
       );
     }
-    const agency = await this.agencyModel.findById(agencyId);
+    const agency = await this.agencies.mergeTheme(agencyId, { light: dto.light, dark: dto.dark });
     if (!agency) throw new NotFoundAppException('AGENCY_NOT_FOUND', 'Agency not found.');
-    agency.theme = {
-      light: { ...agency.theme?.light, ...dto.light },
-      dark: { ...agency.theme?.dark, ...dto.dark },
-    };
-    await agency.save();
     return this.getResolvedTheme(agencyId);
   }
 }

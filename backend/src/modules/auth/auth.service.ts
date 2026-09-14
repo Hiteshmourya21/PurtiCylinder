@@ -13,7 +13,7 @@ import { RegisterAgencyDto } from './dto/register-agency.dto';
 import { CreateAgencyForPlatformDto } from './dto/create-agency-for-platform.dto';
 import { LoginDto } from './dto/login.dto';
 import { UserRecord } from '../users/repositories/user.repository';
-import { AgencyDocument } from '../agencies/schemas/agency.schema';
+import { AgencyRecord } from '../agencies/repositories/agency.repository';
 import { MongooseTransactionContext } from '../../common/persistence/mongoose/mongoose-transaction-context';
 
 @Injectable()
@@ -56,15 +56,16 @@ export class AuthService {
     customAgencyId?: string | null,
   ) {
     const agencyId = await this.idGenerator.generateAgencyId(customAgencyId, session);
+    const ctx = new MongooseTransactionContext(session);
     const admin = await this.usersService.createAgencyAdmin(
       { name: dto.adminName, email: dto.adminEmail, password: dto.adminPassword, agencyId },
-      new MongooseTransactionContext(session),
+      ctx,
     );
     const agency = await this.agenciesService.createWithDefaultPlan(
       { _id: agencyId, name: dto.agencyName, ownerId: admin._id },
-      session,
+      ctx,
     );
-    await this.warehousesService.create(agencyId, { name: 'Main Warehouse', isDefault: true }, session);
+    await this.warehousesService.create(agencyId, { name: 'Main Warehouse', isDefault: true }, ctx);
     return { agency, admin };
   }
 
@@ -86,7 +87,7 @@ export class AuthService {
   async createAgencyForPlatform(dto: CreateAgencyForPlatformDto) {
     const session = await this.connection.startSession();
     try {
-      let result: { agency: AgencyDocument; admin: UserRecord };
+      let result: { agency: AgencyRecord; admin: UserRecord };
       await session.withTransaction(async () => {
         result = await this.provisionAgency(dto, session, dto.customId);
       });

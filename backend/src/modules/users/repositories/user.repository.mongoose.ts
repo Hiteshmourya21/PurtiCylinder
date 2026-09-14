@@ -139,18 +139,16 @@ export class MongooseUserRepository implements UserRepository {
   }
 
   async setInventory(id: string, data: InventoryUpdate, ctx?: TransactionContext): Promise<UserRecord> {
-    const session = unwrapSession(ctx);
-    const user = await this.userModel.findById(id).session(session ?? null);
+    // Atomic $set of the caller-computed final map(s) — no need to load,
+    // mutate, markModified, and save a live document when the destination
+    // value is already fully known.
+    const set: Record<string, unknown> = {};
+    if (data.filledInventory) set.filledInventory = data.filledInventory;
+    if (data.emptyInventory) set.emptyInventory = data.emptyInventory;
+    const user = await this.userModel
+      .findByIdAndUpdate(id, { $set: set }, { new: true, session: unwrapSession(ctx) })
+      .lean();
     if (!user) throw new Error(`User ${id} not found while persisting inventory`);
-    if (data.filledInventory) {
-      user.filledInventory = data.filledInventory;
-      user.markModified('filledInventory');
-    }
-    if (data.emptyInventory) {
-      user.emptyInventory = data.emptyInventory;
-      user.markModified('emptyInventory');
-    }
-    await user.save({ session });
-    return user.toObject();
+    return user;
   }
 }

@@ -5,6 +5,8 @@ import { AgenciesService } from './agencies.service';
 import { AgenciesController } from './agencies.controller';
 import { PlansModule } from '../plans/plans.module';
 import { AddOnsModule } from '../add-ons/add-ons.module';
+import { AGENCY_REPOSITORY } from './repositories/agency.repository';
+import { MongooseAgencyRepository } from './repositories/agency.repository.mongoose';
 
 @Module({
   imports: [
@@ -13,7 +15,7 @@ import { AddOnsModule } from '../add-ons/add-ons.module';
     AddOnsModule,
   ],
   controllers: [AgenciesController],
-  providers: [AgenciesService],
+  providers: [AgenciesService, { provide: AGENCY_REPOSITORY, useClass: MongooseAgencyRepository }],
   exports: [AgenciesService],
 })
 export class AgenciesModule {}

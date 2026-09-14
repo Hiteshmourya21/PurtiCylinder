@@ -1,0 +1,69 @@
+import { TransactionContext } from '../../../common/persistence/transaction.interface';
+import { Agency } from '../schemas/agency.schema';
+import { UpdateAgencyConfigDto } from '../dto/update-agency-config.dto';
+
+export type AgencyRecord = Agency & { _id: string; createdAt?: Date; updatedAt?: Date };
+
+export interface AgencySearchFilters {
+  search?: string;
+  status?: 'active' | 'suspended';
+  page?: number;
+  limit?: number;
+  includeArchived?: boolean;
+}
+
+// Loosely typed populated-relation shapes — mirrors what the current code
+// already does with inline `as unknown as {...}` casts after `.populate()`,
+// since Mongoose's static types don't reflect populate() results anyway.
+export interface ResolvedPlanRef {
+  _id: string;
+  name: string;
+  slug: string;
+  limits: Record<string, number>;
+  features: Record<string, boolean>;
+  billingPeriod: string;
+  price: number;
+}
+export interface ResolvedAddOnRef {
+  addOn: {
+    _id: string;
+    name: string;
+    slug: string;
+    feature: string;
+    price: number;
+    billingPeriod: string;
+    isActive: boolean;
+  } | null;
+  assignedAt: Date;
+}
+export interface AgencyWithRelations extends Omit<AgencyRecord, 'plan' | 'activeAddOns' | 'owner'> {
+  plan: ResolvedPlanRef | null;
+  activeAddOns: ResolvedAddOnRef[];
+  owner: { _id: string; name: string; email: string } | string;
+}
+
+export interface AgencyRepository {
+  /** Generates no id itself — `_id` (the agency's own ID prefix) is allocated
+   * by the caller (AuthService) before this runs. */
+  create(data: { _id: string; name: string; ownerId: string; planId: string }, ctx?: TransactionContext): Promise<AgencyRecord>;
+  findById(id: string): Promise<AgencyRecord | null>;
+  /** `plan` + `activeAddOns.addOn` populated — for /agency/configuration. */
+  findByIdWithPlanAndAddOns(id: string): Promise<AgencyWithRelations | null>;
+  /** `plan` + `owner` + `activeAddOns.addOn` populated — for the utility portal's agency detail page. */
+  findByIdWithFullRelations(id: string): Promise<AgencyWithRelations | null>;
+  getSubscriptionStatus(id: string): Promise<'active' | 'suspended' | null>;
+  /** Merges the partial into the existing config subdocument (not a full replace). */
+  mergeConfig(id: string, patch: UpdateAgencyConfigDto): Promise<AgencyRecord | null>;
+  assignPlan(id: string, planId: string): Promise<AgencyRecord | null>;
+  search(filters: AgencySearchFilters): Promise<{ data: AgencyWithRelations[]; total: number }>;
+  suspend(id: string): Promise<AgencyRecord | null>;
+  reactivate(id: string): Promise<AgencyRecord | null>;
+  archive(id: string): Promise<AgencyRecord | null>;
+  addActiveAddOn(id: string, addOnId: string): Promise<AgencyRecord | null>;
+  removeActiveAddOn(id: string, addOnId: string): Promise<AgencyRecord | null>;
+  getTheme(id: string): Promise<{ light?: Record<string, string>; dark?: Record<string, string> } | null>;
+  /** Merges the partial into the existing theme (not a full replace). */
+  mergeTheme(id: string, patch: { light?: Record<string, string>; dark?: Record<string, string> }): Promise<AgencyRecord | null>;
+}
+
+export const AGENCY_REPOSITORY = Symbol('AGENCY_REPOSITORY');
