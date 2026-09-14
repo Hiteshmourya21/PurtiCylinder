@@ -10,6 +10,7 @@ import { UsersModule } from '../users/users.module';
 import { WarehousesModule } from '../warehouses/warehouses.module';
 import { LedgerModule } from '../ledger/ledger.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { IdentifiersModule } from '../../common/identifiers/identifiers.module';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
     WarehousesModule,
     LedgerModule,
     NotificationsModule,
+    IdentifiersModule,
   ],
   controllers: [OrdersController],
   providers: [OrdersService],

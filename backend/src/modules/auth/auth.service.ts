@@ -5,10 +5,12 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { ClientSession, Connection } from 'mongoose';
 import { UnauthorizedAppException } from '../../common/exceptions/app.exception';
+import { IdGeneratorService } from '../../common/identifiers/id-generator.service';
 import { UsersService } from '../users/users.service';
 import { AgenciesService } from '../agencies/agencies.service';
 import { WarehousesService } from '../warehouses/warehouses.service';
 import { RegisterAgencyDto } from './dto/register-agency.dto';
+import { CreateAgencyForPlatformDto } from './dto/create-agency-for-platform.dto';
 import { LoginDto } from './dto/login.dto';
 import { UserDocument } from '../users/schemas/user.schema';
 import { AgencyDocument } from '../agencies/schemas/agency.schema';
@@ -22,6 +24,7 @@ export class AuthService {
     private readonly usersService: UsersService,
     private readonly agenciesService: AgenciesService,
     private readonly warehousesService: WarehousesService,
+    private readonly idGenerator: IdGeneratorService,
   ) {}
 
   private issueTokens(user: { _id: unknown; role: string }) {
@@ -38,23 +41,29 @@ export class AuthService {
     };
   }
 
-  /** Shared transactional core for both self-serve signup and platform-initiated agency creation. */
-  private async provisionAgency(dto: RegisterAgencyDto, session: ClientSession) {
+  /**
+   * Shared transactional core for both self-serve signup and platform-initiated
+   * agency creation. Allocates the agency's own ID (its ID-prefix) up front,
+   * before either document exists — this lets the admin user be created with
+   * the right `agency`/id in one shot, instead of the old
+   * create-admin-with-no-agency-then-patch-it-in dance that Mongo's own
+   * auto-ObjectId ordering used to force.
+   */
+  private async provisionAgency(
+    dto: RegisterAgencyDto,
+    session: ClientSession,
+    customAgencyId?: string | null,
+  ) {
+    const agencyId = await this.idGenerator.generateAgencyId(customAgencyId, session);
     const admin = await this.usersService.createAgencyAdmin(
-      { name: dto.adminName, email: dto.adminEmail, password: dto.adminPassword, agencyId: null },
+      { name: dto.adminName, email: dto.adminEmail, password: dto.adminPassword, agencyId },
       session,
     );
     const agency = await this.agenciesService.createWithDefaultPlan(
-      { name: dto.agencyName, ownerId: admin._id },
+      { _id: agencyId, name: dto.agencyName, ownerId: admin._id },
       session,
     );
-    admin.agency = agency._id;
-    await admin.save({ session });
-    await this.warehousesService.create(
-      agency._id.toString(),
-      { name: 'Main Warehouse', isDefault: true },
-      session,
-    );
+    await this.warehousesService.create(agencyId, { name: 'Main Warehouse', isDefault: true }, session);
     return { agency, admin };
   }
 
@@ -73,12 +82,12 @@ export class AuthService {
   }
 
   /** Platform-operator-initiated agency creation (utility portal) — no tokens issued, no impersonation. */
-  async createAgencyForPlatform(dto: RegisterAgencyDto) {
+  async createAgencyForPlatform(dto: CreateAgencyForPlatformDto) {
     const session = await this.connection.startSession();
     try {
       let result: { agency: AgencyDocument; admin: UserDocument };
       await session.withTransaction(async () => {
-        result = await this.provisionAgency(dto, session);
+        result = await this.provisionAgency(dto, session, dto.customId);
       });
       return result!;
     } finally {

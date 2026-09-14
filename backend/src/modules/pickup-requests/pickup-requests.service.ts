@@ -8,6 +8,8 @@ import { UsersService } from '../users/users.service';
 import { OrdersService } from '../orders/orders.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationType } from '../notifications/schemas/notification.schema';
+import { IdGeneratorService } from '../../common/identifiers/id-generator.service';
+import { ENTITY_CODES } from '../../common/identifiers/id-format.util';
 import { PickupRequest, PickupRequestDocument, PickupRequestStatus } from './schemas/pickup-request.schema';
 import { CreatePickupRequestDto } from './dto/create-pickup-request.dto';
 
@@ -24,6 +26,7 @@ export class PickupRequestsService {
     private readonly usersService: UsersService,
     private readonly ordersService: OrdersService,
     private readonly notificationsService: NotificationsService,
+    private readonly idGenerator: IdGeneratorService,
   ) {}
 
   async create(agencyId: string, agentId: string, dto: CreatePickupRequestDto) {
@@ -38,7 +41,9 @@ export class PickupRequestsService {
       snapshotQuantities[type] = (customer.emptyInventory[type] ?? 0) + (customer.filledInventory[type] ?? 0);
     }
 
+    const _id = await this.idGenerator.generateId(ENTITY_CODES.PICKUP_REQUEST, agencyId);
     const request = await this.model.create({
+      _id,
       agency: agencyId,
       agent: agentId,
       customer: dto.customerId,

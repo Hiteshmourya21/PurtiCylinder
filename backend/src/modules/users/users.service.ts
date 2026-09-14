@@ -1,10 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import * as bcrypt from 'bcryptjs';
-import { ClientSession, Model, Types } from 'mongoose';
+import { ClientSession, Model } from 'mongoose';
 import { ConflictAppException, NotFoundAppException } from '../../common/exceptions/app.exception';
 import { assertSameAgency } from '../../common/utils/tenant.util';
 import { Role } from '../../common/enums/role.enum';
+import { IdGeneratorService } from '../../common/identifiers/id-generator.service';
+import { ENTITY_CODES } from '../../common/identifiers/id-format.util';
 import { User, UserDocument } from './schemas/user.schema';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -19,16 +21,21 @@ export interface ListUsersFilters {
 
 @Injectable()
 export class UsersService {
-  constructor(@InjectModel(User.name) private readonly userModel: Model<UserDocument>) {}
+  constructor(
+    @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
+    private readonly idGenerator: IdGeneratorService,
+  ) {}
 
+  /** Always called with a real (already-allocated) agency id — see AuthService.provisionAgency. */
   async createAgencyAdmin(
-    params: { name: string; email: string; password: string; agencyId: Types.ObjectId | string | null },
+    params: { name: string; email: string; password: string; agencyId: string },
     session?: ClientSession,
   ) {
     await this.assertEmailAvailable(params.email);
     const passwordHash = await bcrypt.hash(params.password, 10);
+    const _id = await this.idGenerator.generateId(ENTITY_CODES.USER, params.agencyId, session);
     const [user] = await this.userModel.create(
-      [{ name: params.name, email: params.email, passwordHash, role: Role.ADMIN, agency: params.agencyId }],
+      [{ _id, name: params.name, email: params.email, passwordHash, role: Role.ADMIN, agency: params.agencyId }],
       { session },
     );
     return user;
@@ -38,8 +45,9 @@ export class UsersService {
   async createPlatformAdmin(params: { name: string; email: string; password: string }) {
     await this.assertEmailAvailable(params.email);
     const passwordHash = await bcrypt.hash(params.password, 10);
+    const _id = await this.idGenerator.generatePlatformId(ENTITY_CODES.USER);
     const [user] = await this.userModel.create([
-      { name: params.name, email: params.email, passwordHash, role: Role.PLATFORM_ADMIN, agency: null },
+      { _id, name: params.name, email: params.email, passwordHash, role: Role.PLATFORM_ADMIN, agency: null },
     ]);
     return user;
   }
@@ -47,7 +55,9 @@ export class UsersService {
   async createTenantUser(agencyId: string, dto: CreateUserDto) {
     await this.assertEmailAvailable(dto.email);
     const passwordHash = await bcrypt.hash(dto.password, 10);
+    const _id = await this.idGenerator.generateId(ENTITY_CODES.USER, agencyId);
     const created = await this.userModel.create({
+      _id,
       name: dto.name,
       email: dto.email,
       passwordHash,

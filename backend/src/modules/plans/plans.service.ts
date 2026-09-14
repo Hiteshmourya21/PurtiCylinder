@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { NotFoundAppException } from '../../common/exceptions/app.exception';
+import { IdGeneratorService } from '../../common/identifiers/id-generator.service';
+import { ENTITY_CODES } from '../../common/identifiers/id-format.util';
 import { Plan, PlanDocument } from './schemas/plan.schema';
 import { UpsertPlanDto } from './dto/upsert-plan.dto';
 
@@ -25,7 +27,10 @@ export const DEFAULT_PLAN_SEED: UpsertPlanDto = {
 
 @Injectable()
 export class PlansService {
-  constructor(@InjectModel(Plan.name) private readonly planModel: Model<PlanDocument>) {}
+  constructor(
+    @InjectModel(Plan.name) private readonly planModel: Model<PlanDocument>,
+    private readonly idGenerator: IdGeneratorService,
+  ) {}
 
   findAll(opts?: { includeInactive?: boolean }) {
     const filter = opts?.includeInactive ? {} : { isActive: true };
@@ -41,12 +46,14 @@ export class PlansService {
   async findDefault() {
     const existing = await this.planModel.findOne({ isDefault: true }).lean();
     if (existing) return existing;
-    const created = await this.planModel.create(DEFAULT_PLAN_SEED);
+    const _id = await this.idGenerator.generatePlatformId(ENTITY_CODES.PLAN);
+    const created = await this.planModel.create({ _id, ...DEFAULT_PLAN_SEED });
     return created.toObject();
   }
 
-  create(dto: UpsertPlanDto) {
-    return this.planModel.create(dto);
+  async create(dto: UpsertPlanDto) {
+    const _id = await this.idGenerator.generatePlatformId(ENTITY_CODES.PLAN);
+    return this.planModel.create({ _id, ...dto });
   }
 
   async update(id: string, dto: Partial<UpsertPlanDto>) {

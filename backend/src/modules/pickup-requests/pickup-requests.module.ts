@@ -6,6 +6,7 @@ import { PickupRequestsController } from './pickup-requests.controller';
 import { UsersModule } from '../users/users.module';
 import { OrdersModule } from '../orders/orders.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { IdentifiersModule } from '../../common/identifiers/identifiers.module';
 
 @Module({
   imports: [
@@ -13,6 +14,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
     UsersModule,
     OrdersModule,
     NotificationsModule,
+    IdentifiersModule,
   ],
   controllers: [PickupRequestsController],
   providers: [PickupRequestsService],

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import { ClientSession, Connection, Model, PipelineStage, Types } from 'mongoose';
+import { ClientSession, Connection, Model, PipelineStage } from 'mongoose';
 import { ConflictAppException, NotFoundAppException, ForbiddenAppException } from '../../common/exceptions/app.exception';
 import { assertSameAgency } from '../../common/utils/tenant.util';
 import { normalizeDateRange } from '../../common/utils/date-range.util';
@@ -12,6 +12,8 @@ import { WarehousesService } from '../warehouses/warehouses.service';
 import { LedgerService } from '../ledger/ledger.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationType } from '../notifications/schemas/notification.schema';
+import { IdGeneratorService } from '../../common/identifiers/id-generator.service';
+import { ENTITY_CODES, isValidGeneratedId } from '../../common/identifiers/id-format.util';
 import { Order, OrderDocument } from './schemas/order.schema';
 import { CylinderTransaction, CylinderTransactionDocument } from './schemas/cylinder-transaction.schema';
 import { OrderEvent, OrderEventDocument, OrderEventType } from './schemas/order-event.schema';
@@ -45,6 +47,7 @@ export class OrdersService {
     private readonly warehousesService: WarehousesService,
     private readonly ledgerService: LedgerService,
     private readonly notificationsService: NotificationsService,
+    private readonly idGenerator: IdGeneratorService,
   ) {}
 
   private async resolvePrice(agencyId: string, consumerId: string, cylinderType: string): Promise<number> {
@@ -73,10 +76,10 @@ export class OrdersService {
     return plain;
   }
 
-  private logEvent(
+  private async logEvent(
     params: {
       agencyId: string;
-      orderId: Types.ObjectId | string;
+      orderId: string;
       type: OrderEventType;
       actorId?: string | null;
       note?: string;
@@ -84,9 +87,11 @@ export class OrdersService {
     },
     session?: ClientSession,
   ) {
+    const _id = await this.idGenerator.generateId(ENTITY_CODES.ORDER_EVENT, params.agencyId, session);
     return this.orderEventModel.create(
       [
         {
+          _id,
           agency: params.agencyId,
           order: params.orderId,
           type: params.type,
@@ -126,7 +131,9 @@ export class OrdersService {
       totalAmount += price * qty;
     }
 
+    const _id = await this.idGenerator.generateId(ENTITY_CODES.ORDER, agencyId);
     const order = await this.orderModel.create({
+      _id,
       agency: agencyId,
       consumer: consumerId,
       sourceWarehouse: warehouse._id,
@@ -160,22 +167,17 @@ export class OrdersService {
   }
 
   async listForUser(agencyId: string, user: AuthenticatedUser, filters: OrderListFilters = {}) {
-    // Cast every ref field to a real ObjectId rather than leaving it a plain
-    // string: Mongoose's find() auto-casts against the schema, but the
-    // aggregation $match below (used for the search path) does raw BSON
-    // comparison with no such casting, so a string id would never match the
-    // ObjectId-typed field and silently return zero results.
-    const filter: Record<string, unknown> = { agency: new Types.ObjectId(agencyId) };
-    if (user.role === Role.CONSUMER) filter.consumer = new Types.ObjectId(user.userId as string);
+    const filter: Record<string, unknown> = { agency: agencyId };
+    if (user.role === Role.CONSUMER) filter.consumer = user.userId as string;
     if (user.role === Role.DELIVERY_AGENT && filters.deliveryAgent !== 'unassigned') {
-      filter.deliveryAgent = new Types.ObjectId(user.userId as string);
+      filter.deliveryAgent = user.userId as string;
     }
 
     if (filters.status) filter.status = filters.status;
     if (filters.paymentStatus) filter.paymentStatus = filters.paymentStatus;
-    if (filters.consumer && user.role !== Role.CONSUMER) filter.consumer = new Types.ObjectId(filters.consumer);
+    if (filters.consumer && user.role !== Role.CONSUMER) filter.consumer = filters.consumer;
     if (filters.deliveryAgent && filters.deliveryAgent !== 'unassigned' && user.role === Role.ADMIN) {
-      filter.deliveryAgent = new Types.ObjectId(filters.deliveryAgent);
+      filter.deliveryAgent = filters.deliveryAgent;
     }
     if (filters.deliveryAgent === 'unassigned' && user.role === Role.ADMIN) {
       filter.deliveryAgent = null;
@@ -190,8 +192,8 @@ export class OrdersService {
     // consumer's name/phone (or the order's own id) — a plain find() can't
     // reach into a ref'd collection, so this path only runs when searching.
     if (filters.search?.trim()) {
-      const re = new RegExp(filters.search.trim(), 'i');
-      const isObjectId = Types.ObjectId.isValid(filters.search.trim());
+      const searchTerm = filters.search.trim();
+      const re = new RegExp(searchTerm, 'i');
       const pipeline: any[] = [
         { $match: filter },
         {
@@ -223,7 +225,7 @@ export class OrdersService {
             $or: [
               { 'consumer.name': re },
               { 'consumer.phone': re },
-              ...(isObjectId ? [{ _id: new Types.ObjectId(filters.search.trim()) }] : []),
+              ...(isValidGeneratedId(searchTerm) ? [{ _id: searchTerm }] : []),
             ],
           },
         },
@@ -311,7 +313,7 @@ export class OrdersService {
     if (order.status !== OrderStatus.PENDING) {
       throw new ConflictAppException('ORDER_NOT_PENDING', 'Only pending orders can be assigned.');
     }
-    order.deliveryAgent = new Types.ObjectId(deliveryAgentId);
+    order.deliveryAgent = deliveryAgentId;
     order.status = OrderStatus.ASSIGNED;
     await order.save();
 
@@ -529,6 +531,7 @@ export class OrdersService {
         await this.cylinderTransactionModel.create(
           [
             {
+              _id: await this.idGenerator.generateId(ENTITY_CODES.CYLINDER_TRANSACTION, agencyId, session),
               agency: agencyId,
               order: order._id,
               type: CylinderMovementType.DROP,
@@ -543,6 +546,7 @@ export class OrdersService {
           await this.cylinderTransactionModel.create(
             [
               {
+                _id: await this.idGenerator.generateId(ENTITY_CODES.CYLINDER_TRANSACTION, agencyId, session),
                 agency: agencyId,
                 order: order._id,
                 type: CylinderMovementType.PICKUP,
@@ -808,8 +812,8 @@ export class OrdersService {
       limit?: number;
     } = {},
   ) {
-    const match: Record<string, unknown> = { agency: new Types.ObjectId(agencyId) };
-    if (filters.customerId) match.consumer = new Types.ObjectId(filters.customerId);
+    const match: Record<string, unknown> = { agency: agencyId };
+    if (filters.customerId) match.consumer = filters.customerId;
 
     const verified = filters.verified ?? 'verified';
     const page = filters.page ?? 1;
@@ -869,8 +873,8 @@ export class OrdersService {
     const result = await this.orderModel.aggregate([
       {
         $match: {
-          agency: new Types.ObjectId(agencyId),
-          deliveryAgent: new Types.ObjectId(agentId),
+          agency: agencyId,
+          deliveryAgent: agentId,
           adminVerifiedAt: null,
         },
       },
@@ -1089,6 +1093,7 @@ export class OrdersService {
         await this.cylinderTransactionModel.create(
           [
             {
+              _id: await this.idGenerator.generateId(ENTITY_CODES.CYLINDER_TRANSACTION, agencyId, session),
               agency: agencyId,
               order: null,
               type: CylinderMovementType.PICKUP,

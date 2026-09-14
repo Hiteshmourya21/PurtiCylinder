@@ -5,6 +5,7 @@ import { FactoryMovement, FactoryMovementSchema } from './schemas/factory-moveme
 import { WarehousesService } from './warehouses.service';
 import { WarehousesController } from './warehouses.controller';
 import { AgenciesModule } from '../agencies/agencies.module';
+import { IdentifiersModule } from '../../common/identifiers/identifiers.module';
 
 @Module({
   imports: [
@@ -13,6 +14,7 @@ import { AgenciesModule } from '../agencies/agencies.module';
       { name: FactoryMovement.name, schema: FactoryMovementSchema },
     ]),
     AgenciesModule,
+    IdentifiersModule,
   ],
   controllers: [WarehousesController],
   providers: [WarehousesService],

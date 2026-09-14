@@ -8,9 +8,17 @@ import { JwtStrategy } from './strategies/jwt.strategy';
 import { UsersModule } from '../users/users.module';
 import { AgenciesModule } from '../agencies/agencies.module';
 import { WarehousesModule } from '../warehouses/warehouses.module';
+import { IdentifiersModule } from '../../common/identifiers/identifiers.module';
 
 @Module({
-  imports: [PassportModule, JwtModule.register({}), UsersModule, AgenciesModule, WarehousesModule],
+  imports: [
+    PassportModule,
+    JwtModule.register({}),
+    UsersModule,
+    AgenciesModule,
+    WarehousesModule,
+    IdentifiersModule,
+  ],
   controllers: [AuthController, PlatformAgenciesController],
   providers: [AuthService, JwtStrategy],
 })

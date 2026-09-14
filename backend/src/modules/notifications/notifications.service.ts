@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { Model } from 'mongoose';
+import { IdGeneratorService } from '../../common/identifiers/id-generator.service';
+import { ENTITY_CODES } from '../../common/identifiers/id-format.util';
 import { Notification, NotificationDocument, NotificationType } from './schemas/notification.schema';
 
 // Cap per recipient so this collection can never grow unbounded — a demo
@@ -9,21 +11,26 @@ import { Notification, NotificationDocument, NotificationType } from './schemas/
 const MAX_PER_RECIPIENT = 200;
 
 export interface CreateNotificationInput {
-  agencyId: Types.ObjectId | string;
-  recipientId: Types.ObjectId | string;
+  agencyId: string;
+  recipientId: string;
   type: NotificationType;
   title: string;
   message: string;
-  relatedOrderId?: Types.ObjectId | string | null;
-  relatedCustomerId?: Types.ObjectId | string | null;
+  relatedOrderId?: string | null;
+  relatedCustomerId?: string | null;
 }
 
 @Injectable()
 export class NotificationsService {
-  constructor(@InjectModel(Notification.name) private readonly model: Model<NotificationDocument>) {}
+  constructor(
+    @InjectModel(Notification.name) private readonly model: Model<NotificationDocument>,
+    private readonly idGenerator: IdGeneratorService,
+  ) {}
 
   async create(input: CreateNotificationInput) {
+    const _id = await this.idGenerator.generateId(ENTITY_CODES.NOTIFICATION, input.agencyId);
     const doc = await this.model.create({
+      _id,
       agency: input.agencyId,
       recipient: input.recipientId,
       type: input.type,
@@ -44,7 +51,7 @@ export class NotificationsService {
     await Promise.all(inputs.map((input) => this.create(input)));
   }
 
-  private async trimOldest(recipientId: Types.ObjectId | string) {
+  private async trimOldest(recipientId: string) {
     const count = await this.model.countDocuments({ recipient: recipientId });
     if (count <= MAX_PER_RECIPIENT) return;
     const excess = count - MAX_PER_RECIPIENT;

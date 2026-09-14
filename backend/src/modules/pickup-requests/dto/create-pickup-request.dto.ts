@@ -1,9 +1,10 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { ArrayMinSize, IsArray, IsMongoId, IsString } from 'class-validator';
+import { ArrayMinSize, IsArray, IsString } from 'class-validator';
+import { IsGeneratedId } from '../../../common/identifiers/is-generated-id.decorator';
 
 export class CreatePickupRequestDto {
   @ApiProperty()
-  @IsMongoId()
+  @IsGeneratedId()
   customerId: string;
 
   @ApiProperty({ type: [String], example: ['14.2'] })

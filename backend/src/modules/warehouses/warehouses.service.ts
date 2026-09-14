@@ -1,10 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { ClientSession, Model, Types } from 'mongoose';
+import { ClientSession, Model } from 'mongoose';
 import { ConflictAppException, NotFoundAppException } from '../../common/exceptions/app.exception';
 import { assertSameAgency } from '../../common/utils/tenant.util';
 import { normalizeDateRange } from '../../common/utils/date-range.util';
 import { FactoryMovementType } from '../../common/enums/ledger.enum';
+import { IdGeneratorService } from '../../common/identifiers/id-generator.service';
+import { ENTITY_CODES } from '../../common/identifiers/id-format.util';
 import { AgenciesService } from '../agencies/agencies.service';
 import { Warehouse, WarehouseDocument } from './schemas/warehouse.schema';
 import { FactoryMovement, FactoryMovementDocument } from './schemas/factory-movement.schema';
@@ -31,6 +33,7 @@ export class WarehousesService {
     @InjectModel(Warehouse.name) private readonly warehouseModel: Model<WarehouseDocument>,
     @InjectModel(FactoryMovement.name) private readonly factoryMovementModel: Model<FactoryMovementDocument>,
     private readonly agenciesService: AgenciesService,
+    private readonly idGenerator: IdGeneratorService,
   ) {}
 
   async create(agencyId: string, dto: CreateWarehouseDto, session?: ClientSession) {
@@ -50,9 +53,11 @@ export class WarehousesService {
         );
       }
     }
+    const _id = await this.idGenerator.generateId(ENTITY_CODES.WAREHOUSE, agencyId, session);
     const [warehouse] = await this.warehouseModel.create(
       [
         {
+          _id,
           agency: agencyId,
           name: dto.name,
           address: dto.address,
@@ -83,7 +88,7 @@ export class WarehousesService {
 
   /** delta may be negative (debit) or positive (credit); throws if it would go negative. */
   async adjustStock(
-    warehouseId: Types.ObjectId | string,
+    warehouseId: string,
     agencyId: string,
     changes: StockChange,
     session?: ClientSession,
@@ -124,9 +129,11 @@ export class WarehousesService {
    * change AND writes the audit record in one call, so the two can never drift apart. */
   async recordMovement(params: RecordMovementParams) {
     const warehouse = await this.adjustStock(params.warehouseId, params.agencyId, params.changes, params.session);
+    const _id = await this.idGenerator.generateId(ENTITY_CODES.FACTORY_MOVEMENT, params.agencyId, params.session);
     const [movement] = await this.factoryMovementModel.create(
       [
         {
+          _id,
           agency: params.agencyId,
           warehouse: params.warehouseId,
           type: params.type,

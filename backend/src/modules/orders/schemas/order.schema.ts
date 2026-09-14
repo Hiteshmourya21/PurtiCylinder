@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument, SchemaTypes, Types } from 'mongoose';
+import { HydratedDocument, SchemaTypes } from 'mongoose';
 import { OrderStatus, PaymentMethod, PaymentStatus } from '../../../common/enums/order-status.enum';
 
 export type OrderDocument = HydratedDocument<Order>;
@@ -20,20 +20,22 @@ export class PaymentHistoryEntry {
 
 @Schema({ timestamps: true })
 export class Order {
-  // type: SchemaTypes.ObjectId (schema-type descriptor), not Types.ObjectId
-  // (the id-value class) — see the note in User.agency for why that
-  // distinction matters (the latter silently degrades to Mixed).
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'Agency', required: true, index: true })
-  agency: Types.ObjectId;
+  // App-generated (see common/identifiers/id-generator.service.ts), not
+  // Mongo's auto ObjectId — see backend.md's "Human-Readable String IDs".
+  @Prop({ type: String })
+  _id: string;
 
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true, index: true })
-  consumer: Types.ObjectId;
+  @Prop({ type: SchemaTypes.String, ref: 'Agency', required: true, index: true })
+  agency: string;
 
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', default: null, index: true })
-  deliveryAgent: Types.ObjectId | null;
+  @Prop({ type: SchemaTypes.String, ref: 'User', required: true, index: true })
+  consumer: string;
 
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'Warehouse', required: true })
-  sourceWarehouse: Types.ObjectId;
+  @Prop({ type: SchemaTypes.String, ref: 'User', default: null, index: true })
+  deliveryAgent: string | null;
+
+  @Prop({ type: SchemaTypes.String, ref: 'Warehouse', required: true })
+  sourceWarehouse: string;
 
   // Remaining quantity to be delivered per cylinder type. Plain Object, not
   // Mongoose Map — see the note on User.cylinderPrices.

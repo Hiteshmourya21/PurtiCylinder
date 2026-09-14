@@ -9,6 +9,11 @@ export type AddOnDocument = HydratedDocument<AddOn>;
 // payment gateway/invoicing wired up yet.
 @Schema({ timestamps: true, minimize: false })
 export class AddOn {
+  // App-generated (see common/identifiers/id-generator.service.ts), not
+  // Mongo's auto ObjectId.
+  @Prop({ type: String })
+  _id: string;
+
   @Prop({ required: true, unique: true })
   name: string;
 

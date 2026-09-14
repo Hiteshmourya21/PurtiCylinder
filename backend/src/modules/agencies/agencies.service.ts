@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { ClientSession, Model, Types } from 'mongoose';
+import { ClientSession, Model } from 'mongoose';
 import { ConflictAppException, NotFoundAppException } from '../../common/exceptions/app.exception';
 import { DEFAULT_THEME } from '../../common/theme/default-theme';
 import { PlansService } from '../plans/plans.service';
@@ -25,13 +25,16 @@ export class AgenciesService {
     private readonly addOnsService: AddOnsService,
   ) {}
 
+  /** `_id` (the agency's own ID prefix) is allocated by the caller before this
+   * runs — see AuthService.provisionAgency, which needs it up front to
+   * compute the admin user's ID too. */
   async createWithDefaultPlan(
-    params: { name: string; ownerId: Types.ObjectId | string },
+    params: { _id: string; name: string; ownerId: string },
     session?: ClientSession,
   ) {
     const defaultPlan = await this.plansService.findDefault();
     const [agency] = await this.agencyModel.create(
-      [{ name: params.name, owner: params.ownerId, plan: defaultPlan._id }],
+      [{ _id: params._id, name: params.name, owner: params.ownerId, plan: defaultPlan._id }],
       { session },
     );
     return agency;
@@ -172,7 +175,7 @@ export class AgenciesService {
       .lean();
     if (!agency) throw new NotFoundAppException('AGENCY_NOT_FOUND', 'Agency not found.');
     const plan = agency.plan as unknown as {
-      _id: Types.ObjectId;
+      _id: string;
       name: string;
       slug: string;
       limits: Record<string, number>;
@@ -239,7 +242,7 @@ export class AgenciesService {
     if (alreadyAssigned) {
       throw new ConflictAppException('ADDON_ALREADY_ASSIGNED', 'This add-on is already assigned to this agency.');
     }
-    agency.activeAddOns.push({ addOn: new Types.ObjectId(addOnId), assignedAt: new Date() });
+    agency.activeAddOns.push({ addOn: addOnId, assignedAt: new Date() });
     await agency.save();
     return agency;
   }

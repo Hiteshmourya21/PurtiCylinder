@@ -1,20 +1,22 @@
 import { Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import { ClientSession, Connection, Model, Types } from 'mongoose';
+import { ClientSession, Connection, Model } from 'mongoose';
 import { LedgerEntryType } from '../../common/enums/ledger.enum';
 import { ConflictAppException } from '../../common/exceptions/app.exception';
 import { normalizeDateRange } from '../../common/utils/date-range.util';
+import { IdGeneratorService } from '../../common/identifiers/id-generator.service';
+import { ENTITY_CODES } from '../../common/identifiers/id-format.util';
 import { LedgerEntry, LedgerEntryDocument } from './schemas/ledger-entry.schema';
 import { User, UserDocument } from '../users/schemas/user.schema';
 
 export interface RecordLedgerEntryInput {
-  agencyId: Types.ObjectId | string;
-  customerId: Types.ObjectId | string;
+  agencyId: string;
+  customerId: string;
   type: LedgerEntryType;
   amount: number; // positive increases the balance owed, negative decreases it
-  relatedOrderId?: Types.ObjectId | string | null;
+  relatedOrderId?: string | null;
   note?: string;
-  createdBy: Types.ObjectId | string;
+  createdBy: string;
   /** For udhar_given / order_credit_charge: check the customer's udhar ceiling. */
   enforceLimit?: boolean;
   /**
@@ -40,6 +42,7 @@ export class LedgerService {
     @InjectModel(LedgerEntry.name) private readonly ledgerModel: Model<LedgerEntryDocument>,
     @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
     @InjectConnection() private readonly connection: Connection,
+    private readonly idGenerator: IdGeneratorService,
   ) {}
 
   /**
@@ -75,9 +78,11 @@ export class LedgerService {
         }
       }
 
+      const _id = await this.idGenerator.generateId(ENTITY_CODES.LEDGER_ENTRY, input.agencyId, session);
       const [entry] = await this.ledgerModel.create(
         [
           {
+            _id,
             agency: input.agencyId,
             customer: input.customerId,
             type: input.type,
@@ -191,7 +196,7 @@ export class LedgerService {
   /** Platform-wide (per-agency) "amount to receive" figure for the admin dashboard. */
   async getOutstandingTotal(agencyId: string) {
     const result = await this.userModel.aggregate([
-      { $match: { agency: new Types.ObjectId(agencyId), udharBalanceCache: { $gt: 0 } } },
+      { $match: { agency: agencyId, udharBalanceCache: { $gt: 0 } } },
       { $group: { _id: null, total: { $sum: '$udharBalanceCache' }, customerCount: { $sum: 1 } } },
     ]);
     return {

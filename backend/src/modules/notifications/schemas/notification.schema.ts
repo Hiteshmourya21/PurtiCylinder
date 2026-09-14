@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument, SchemaTypes, Types } from 'mongoose';
+import { HydratedDocument, SchemaTypes } from 'mongoose';
 
 export type NotificationDocument = HydratedDocument<Notification>;
 
@@ -29,11 +29,16 @@ export enum NotificationType {
 // rather than growing forever, per the storage-efficiency constraint.
 @Schema({ timestamps: { createdAt: true, updatedAt: false } })
 export class Notification {
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'Agency', required: true, index: true })
-  agency: Types.ObjectId;
+  // App-generated (see common/identifiers/id-generator.service.ts), not
+  // Mongo's auto ObjectId.
+  @Prop({ type: String })
+  _id: string;
 
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true, index: true })
-  recipient: Types.ObjectId;
+  @Prop({ type: SchemaTypes.String, ref: 'Agency', required: true, index: true })
+  agency: string;
+
+  @Prop({ type: SchemaTypes.String, ref: 'User', required: true, index: true })
+  recipient: string;
 
   @Prop({ enum: NotificationType, required: true })
   type: NotificationType;
@@ -44,11 +49,11 @@ export class Notification {
   @Prop({ required: true })
   message: string;
 
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'Order', default: null })
-  relatedOrder: Types.ObjectId | null;
+  @Prop({ type: SchemaTypes.String, ref: 'Order', default: null })
+  relatedOrder: string | null;
 
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', default: null })
-  relatedCustomer: Types.ObjectId | null;
+  @Prop({ type: SchemaTypes.String, ref: 'User', default: null })
+  relatedCustomer: string | null;
 
   @Prop({ default: false, index: true })
   isRead: boolean;

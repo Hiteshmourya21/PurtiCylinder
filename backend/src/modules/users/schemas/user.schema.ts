@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument, SchemaTypes, Types } from 'mongoose';
+import { HydratedDocument, SchemaTypes } from 'mongoose';
 import { Role } from '../../../common/enums/role.enum';
 
 export type UserDocument = HydratedDocument<User>;
@@ -12,6 +12,11 @@ export type UserDocument = HydratedDocument<User>;
 // crashing the first bit of code that does `user.filledInventory[type]`.
 @Schema({ timestamps: true, minimize: false })
 export class User {
+  // App-generated (see common/identifiers/id-generator.service.ts), not
+  // Mongo's auto ObjectId — see backend.md's "Human-Readable String IDs".
+  @Prop({ type: String })
+  _id: string;
+
   @Prop({ required: true, trim: true })
   name: string;
 
@@ -31,14 +36,8 @@ export class User {
   role: Role;
 
   // null only for PLATFORM_ADMIN (the utility-portal operator role).
-  //
-  // `type: SchemaTypes.ObjectId` (the schema-type descriptor), NOT
-  // `Types.ObjectId` (the ID-value class used to construct ids) — passing
-  // the latter here is a classic Mongoose mistake that silently degrades
-  // the field to Mixed (no casting on read or write) instead of ObjectId.
-  // Every ref field in this codebase follows this same convention.
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'Agency', index: true, default: null })
-  agency: Types.ObjectId | null;
+  @Prop({ type: SchemaTypes.String, ref: 'Agency', index: true, default: null })
+  agency: string | null;
 
   // Per-customer price override by cylinder type; falls back to the agency's
   // config.defaultCylinderPrices when a type has no entry here.

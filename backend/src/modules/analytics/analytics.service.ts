@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { Model } from 'mongoose';
 import { Order, OrderDocument } from '../orders/schemas/order.schema';
 import { User, UserDocument } from '../users/schemas/user.schema';
 import { Role } from '../../common/enums/role.enum';
@@ -31,9 +31,8 @@ export class AnalyticsService {
   ) {}
 
   async getDashboard(agencyId: string, filters: AnalyticsFilters = {}) {
-    const agencyObjectId = new Types.ObjectId(agencyId);
     const { from, to } = defaultRange(filters);
-    const rangeMatch = { agency: agencyObjectId, createdAt: { $gte: from, $lte: to } };
+    const rangeMatch = { agency: agencyId, createdAt: { $gte: from, $lte: to } };
 
     const [
       ordersByStatusAll,
@@ -52,7 +51,7 @@ export class AnalyticsService {
     ] = await Promise.all([
       // Orders by status is a current-state breakdown, not date-ranged.
       this.orderModel.aggregate([
-        { $match: { agency: agencyObjectId } },
+        { $match: { agency: agencyId } },
         { $group: { _id: '$status', count: { $sum: 1 } } },
       ]),
       this.orderModel.aggregate([
@@ -171,14 +170,13 @@ export class AnalyticsService {
    * not a trend line.
    */
   async getPeriodComparison(agencyId: string, filters: AnalyticsFilters = {}) {
-    const agencyObjectId = new Types.ObjectId(agencyId);
     const { from, to } = defaultRange(filters);
     const spanMs = to.getTime() - from.getTime();
     const previousTo = new Date(from.getTime() - 1);
     const previousFrom = new Date(previousTo.getTime() - spanMs);
 
     const summarize = async (rangeFrom: Date, rangeTo: Date) => {
-      const rangeMatch = { agency: agencyObjectId, createdAt: { $gte: rangeFrom, $lte: rangeTo } };
+      const rangeMatch = { agency: agencyId, createdAt: { $gte: rangeFrom, $lte: rangeTo } };
       const [orderAgg, newCustomers, cylinderAgg] = await Promise.all([
         this.orderModel.aggregate([
           { $match: rangeMatch },
