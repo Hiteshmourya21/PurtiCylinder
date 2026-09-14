@@ -7,6 +7,8 @@ import { UsersModule } from '../users/users.module';
 import { OrdersModule } from '../orders/orders.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { IdentifiersModule } from '../../common/identifiers/identifiers.module';
+import { PICKUP_REQUEST_REPOSITORY } from './repositories/pickup-request.repository';
+import { MongoosePickupRequestRepository } from './repositories/pickup-request.repository.mongoose';
 
 @Module({
   imports: [
@@ -17,6 +19,9 @@ import { IdentifiersModule } from '../../common/identifiers/identifiers.module';
     IdentifiersModule,
   ],
   controllers: [PickupRequestsController],
-  providers: [PickupRequestsService],
+  providers: [
+    PickupRequestsService,
+    { provide: PICKUP_REQUEST_REPOSITORY, useClass: MongoosePickupRequestRepository },
+  ],
 })
 export class PickupRequestsModule {}
