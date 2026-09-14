@@ -74,6 +74,13 @@ export class UsersService {
     return user;
   }
 
+  /** Nullable, agency-scoped — never throws. For callers that treat "not found"/"wrong agency" as the same as "no data" rather than an error (e.g. a ledger statement for a customer who may not exist). */
+  async findByIdScopedOrNull(id: string, agencyId: string) {
+    const user = await this.users.findById(id);
+    if (!user || user.agency !== agencyId) return null;
+    return user;
+  }
+
   async findByIdScopedOrThrow(id: string, agencyId: string) {
     const user = await this.findByIdOrThrow(id);
     assertSameAgency(user.agency, agencyId, 'USER_NOT_IN_AGENCY');
@@ -128,5 +135,14 @@ export class UsersService {
    */
   setInventory(userId: string, data: InventoryUpdate, ctx?: TransactionContext) {
     return this.users.setInventory(userId, data, ctx);
+  }
+
+  /** Persists the caller-computed new udhar balance — the balance math and limit checks are LedgerService's business rules, not a user-domain concern. */
+  setUdharBalance(userId: string, balance: number, ctx?: TransactionContext) {
+    return this.users.setUdharBalance(userId, balance, ctx);
+  }
+
+  getUdharOutstandingSummary(agencyId: string) {
+    return this.users.getUdharOutstandingSummary(agencyId);
   }
 }

@@ -68,6 +68,10 @@ export interface UserRepository {
   listAgentsWithLocation(agencyId: string): Promise<UserRecord[]>;
   /** Persists the full updated inventory map(s) — caller computes the new values and any business-rule checks first. */
   setInventory(id: string, data: InventoryUpdate, ctx?: TransactionContext): Promise<UserRecord>;
+  /** Persists the caller-computed new udhar balance — caller (LedgerService) owns the balance math and limit checks. */
+  setUdharBalance(id: string, balance: number, ctx?: TransactionContext): Promise<UserRecord>;
+  /** Platform-wide (per-agency) "amount to receive" figure — sums udharBalanceCache across the agency's users. */
+  getUdharOutstandingSummary(agencyId: string): Promise<{ totalOutstanding: number; customersWithBalance: number }>;
 }
 
 export const USER_REPOSITORY = Symbol('USER_REPOSITORY');

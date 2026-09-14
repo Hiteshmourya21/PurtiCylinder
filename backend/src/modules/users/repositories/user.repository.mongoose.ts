@@ -151,4 +151,25 @@ export class MongooseUserRepository implements UserRepository {
     if (!user) throw new Error(`User ${id} not found while persisting inventory`);
     return user;
   }
+
+  async setUdharBalance(id: string, balance: number, ctx?: TransactionContext): Promise<UserRecord> {
+    const user = await this.userModel
+      .findByIdAndUpdate(id, { udharBalanceCache: balance }, { new: true, session: unwrapSession(ctx) })
+      .lean();
+    if (!user) throw new Error(`User ${id} not found while persisting udhar balance`);
+    return user;
+  }
+
+  async getUdharOutstandingSummary(
+    agencyId: string,
+  ): Promise<{ totalOutstanding: number; customersWithBalance: number }> {
+    const result = await this.userModel.aggregate([
+      { $match: { agency: agencyId, udharBalanceCache: { $gt: 0 } } },
+      { $group: { _id: null, total: { $sum: '$udharBalanceCache' }, customerCount: { $sum: 1 } } },
+    ]);
+    return {
+      totalOutstanding: result[0]?.total ?? 0,
+      customersWithBalance: result[0]?.customerCount ?? 0,
+    };
+  }
 }

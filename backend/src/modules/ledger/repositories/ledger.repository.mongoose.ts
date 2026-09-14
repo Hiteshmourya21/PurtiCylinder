@@ -1,0 +1,79 @@
+import { Injectable } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
+import { TransactionContext } from '../../../common/persistence/transaction.interface';
+import { unwrapSession } from '../../../common/persistence/mongoose/mongoose-transaction-context';
+import { IdGeneratorService } from '../../../common/identifiers/id-generator.service';
+import { ENTITY_CODES } from '../../../common/identifiers/id-format.util';
+import { normalizeDateRange } from '../../../common/utils/date-range.util';
+import { LedgerEntry, LedgerEntryDocument } from '../schemas/ledger-entry.schema';
+import {
+  CreateLedgerEntryData,
+  LedgerEntryRecord,
+  LedgerRepository,
+  LedgerTransactionFilters,
+} from './ledger.repository';
+
+@Injectable()
+export class MongooseLedgerRepository implements LedgerRepository {
+  constructor(
+    @InjectModel(LedgerEntry.name) private readonly ledgerModel: Model<LedgerEntryDocument>,
+    private readonly idGenerator: IdGeneratorService,
+  ) {}
+
+  async create(data: CreateLedgerEntryData, ctx?: TransactionContext): Promise<LedgerEntryRecord> {
+    const session = unwrapSession(ctx);
+    const _id = await this.idGenerator.generateId(ENTITY_CODES.LEDGER_ENTRY, data.agencyId, session);
+    const [entry] = await this.ledgerModel.create(
+      [
+        {
+          _id,
+          agency: data.agencyId,
+          customer: data.customerId,
+          type: data.type,
+          amount: data.amount,
+          relatedOrder: data.relatedOrderId ?? null,
+          note: data.note,
+          createdBy: data.createdBy,
+          balanceAfter: data.balanceAfter,
+        },
+      ],
+      { session },
+    );
+    return entry.toObject();
+  }
+
+  listByCustomer(agencyId: string, customerId: string): Promise<LedgerEntryRecord[]> {
+    return this.ledgerModel
+      .find({ agency: agencyId, customer: customerId })
+      .sort({ createdAt: -1 })
+      .limit(200)
+      .lean();
+  }
+
+  async list(
+    agencyId: string,
+    filters: LedgerTransactionFilters,
+  ): Promise<{ data: LedgerEntryRecord[]; total: number }> {
+    const filter: Record<string, unknown> = { agency: agencyId };
+    if (filters.customerId) filter.customer = filters.customerId;
+    if (filters.type) filter.type = filters.type;
+    const range = normalizeDateRange(filters.from, filters.to);
+    if (range) filter.createdAt = range;
+    const page = filters.page ?? 1;
+    const limit = Math.min(filters.limit ?? 50, 200);
+
+    const [data, total] = await Promise.all([
+      this.ledgerModel
+        .find(filter)
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .populate('customer', 'name phone')
+        .populate('createdBy', 'name')
+        .lean(),
+      this.ledgerModel.countDocuments(filter),
+    ]);
+    return { data, total };
+  }
+}

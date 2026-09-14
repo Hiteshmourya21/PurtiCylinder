@@ -614,7 +614,7 @@ export class OrdersService {
                 orderId: order._id.toString(),
                 createdBy: deliveryAgentUserId,
               },
-              session,
+              ctx,
             );
             exceededCreditLimit = exceededLimit;
           }
@@ -746,6 +746,7 @@ export class OrdersService {
     const session = await this.connection.startSession();
     try {
       await session.withTransaction(async () => {
+        const ctx = new MongooseTransactionContext(session);
         if (order.pendingRepaymentAmount > 0) {
           await this.ledgerService.recordRepayment(
             {
@@ -755,12 +756,12 @@ export class OrdersService {
               note: `Overpayment on order #${order._id.toString().slice(-6).toUpperCase()} applied as repayment`,
               createdBy: adminUserId,
             },
-            session,
+            ctx,
           );
           order.pendingRepaymentAmount = 0;
         }
 
-        const consumer = await this.usersService.findByIdOrThrow(order.consumer, new MongooseTransactionContext(session));
+        const consumer = await this.usersService.findByIdOrThrow(order.consumer, ctx);
         if (consumer.udharLimit != null && (consumer.udharBalanceCache ?? 0) > consumer.udharLimit) {
           throw new ConflictAppException(
             'UDHAR_LIMIT_EXCEEDED_BLOCKS_COMPLETION',
