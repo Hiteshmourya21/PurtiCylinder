@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { ConflictAppException, NotFoundAppException, ForbiddenAppException } from '../../common/exceptions/app.exception';
 import { assertSameAgency } from '../../common/utils/tenant.util';
 import { normalizeDateRange } from '../../common/utils/date-range.util';
+import { haversineKm, sortByDistanceKm } from '../../common/utils/geo.util';
 import { CylinderMovementType, FactoryMovementType } from '../../common/enums/ledger.enum';
 import { OrderStatus, PaymentMethod, PaymentStatus } from '../../common/enums/order-status.enum';
 import { AgenciesService } from '../agencies/agencies.service';
@@ -22,6 +23,7 @@ import {
   CylinderTransactionRepository,
 } from './repositories/cylinder-transaction.repository';
 import { ORDER_EVENT_REPOSITORY, OrderEventRepository } from './repositories/order-event.repository';
+import { AgentSuggestionService, AgentSuggestionInput } from './services/agent-suggestion.service';
 
 export interface OrderListFilters {
   status?: string;
@@ -46,6 +48,7 @@ export class OrdersService {
     private readonly warehousesService: WarehousesService,
     private readonly ledgerService: LedgerService,
     private readonly notificationsService: NotificationsService,
+    private readonly agentSuggestionService: AgentSuggestionService,
     @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
   ) {}
 
@@ -57,6 +60,20 @@ export class OrdersService {
     const overrideValue = consumer.cylinderPrices?.[cylinderType];
     if (overrideValue != null) return overrideValue;
     return agency.config?.defaultCylinderPrices?.[cylinderType] ?? 0;
+  }
+
+  // Real (not just UI-hidden) gate, same discipline as liveTracking on
+  // PATCH /delivery/location — Delivery Pro's assignment-suggestions and
+  // nearest-drop endpoints are its paid surface, so both must be re-checked
+  // server-side regardless of what the frontend shows.
+  private async assertDeliveryProEnabled(agencyId: string): Promise<void> {
+    const hasDeliveryPro = await this.agenciesService.hasFeature(agencyId, 'deliveryPro');
+    if (!hasDeliveryPro) {
+      throw new ConflictAppException(
+        'DELIVERY_PRO_NOT_ON_PLAN',
+        'Delivery Pro is not enabled for your agency. Ask your admin to add the Delivery Pro add-on.',
+      );
+    }
   }
 
   private generateOtp(): string {
@@ -836,14 +853,89 @@ export class OrdersService {
       return { order: this.stripOtpForAgent(order), distanceKm };
     });
 
-    withDistance.sort((a, b) => {
-      if (a.distanceKm == null && b.distanceKm == null) return 0;
-      if (a.distanceKm == null) return 1;
-      if (b.distanceKm == null) return -1;
-      return a.distanceKm - b.distanceKm;
+    return sortByDistanceKm(withDistance, (item) => item.distanceKm);
+  }
+
+  /**
+   * Delivery Pro's "nearest drop" — an agent's OWN already-assigned active
+   * orders (not unassigned ones, see getNearbyOrders above), sorted by
+   * straight-line distance from their current location. A proximity
+   * indicator only, never a road route — the agent still picks (or takes
+   * the top suggestion) and taps Navigate, which hands off to Google Maps.
+   */
+  async getActiveOrdersByProximity(agencyId: string, agentId: string) {
+    await this.assertDeliveryProEnabled(agencyId);
+    const agent = await this.usersService.findByIdOrThrow(agentId);
+    const orders = await this.orders.listActiveForAgents(agencyId, [agentId]);
+
+    const agentLoc = agent.currentLocation;
+    const withDistance = orders.map((order: any) => {
+      const dest = order.consumer?.location;
+      const distanceKm = agentLoc && dest ? haversineKm(agentLoc, dest) : null;
+      return { order: this.stripOtpForAgent(order), distanceKm };
     });
 
-    return withDistance;
+    return sortByDistanceKm(withDistance, (item) => item.distanceKm);
+  }
+
+  /**
+   * Delivery Pro's "assisted assignment" — ranks available agents for a
+   * pending order by distance + current workload (see AgentSuggestionService
+   * for the scoring itself). The admin still makes the final call via the
+   * existing assignDeliveryAgent(); this is advisory only.
+   */
+  async getAssignmentSuggestions(agencyId: string, orderId: string) {
+    await this.assertDeliveryProEnabled(agencyId);
+    const order = await this.orders.findByIdWithFullRelations(orderId);
+    if (!order) throw new NotFoundAppException('ORDER_NOT_FOUND', 'Order not found.');
+    assertSameAgency(order.agency, agencyId, 'ORDER_NOT_IN_AGENCY');
+
+    const consumer = order.consumer as any;
+    const customerLocation = consumer?.location ?? null;
+
+    const agents = await this.usersService.listByAgency(agencyId, Role.DELIVERY_AGENT);
+    const agentIds = agents.map((a) => a._id);
+    const activeOrders = agentIds.length > 0 ? await this.orders.listActiveForAgents(agencyId, agentIds) : [];
+
+    const activeByAgent = new Map<string, any[]>();
+    for (const activeOrder of activeOrders) {
+      const key = String(activeOrder.deliveryAgent);
+      if (!activeByAgent.has(key)) activeByAgent.set(key, []);
+      activeByAgent.get(key)!.push(activeOrder);
+    }
+
+    const inputs: AgentSuggestionInput[] = agents.map((agent) => {
+      const active = activeByAgent.get(agent._id) ?? [];
+      const cylindersAssigned = active.reduce(
+        (sum, o) => sum + Object.values(o.quantity ?? {}).reduce((s: number, q: number) => s + q, 0),
+        0,
+      );
+      const activeDelivery =
+        active.length > 0
+          ? { orderId: active[0]._id, customerName: (active[0].consumer as any)?.name ?? 'Customer' }
+          : null;
+      return {
+        agentId: agent._id,
+        agentName: agent.name,
+        agentPhone: agent.phone,
+        isActive: agent.isActive,
+        isAvailable: agent.isAvailable !== false,
+        currentLocation: agent.currentLocation ? { lat: agent.currentLocation.lat, lng: agent.currentLocation.lng } : null,
+        activeOrderCount: active.length,
+        cylindersAssigned,
+        activeDelivery,
+      };
+    });
+
+    return {
+      order: {
+        _id: order._id,
+        customerName: consumer?.name ?? 'Customer',
+        quantity: order.quantity,
+        customerLocation,
+      },
+      suggestions: this.agentSuggestionService.rank(customerLocation, inputs),
+    };
   }
 
   /**
@@ -950,15 +1042,4 @@ export class OrdersService {
 
     return this.usersService.findByIdOrThrow(agentId);
   }
-}
-
-function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
-  const toRad = (deg: number) => (deg * Math.PI) / 180;
-  const R = 6371;
-  const dLat = toRad(b.lat - a.lat);
-  const dLng = toRad(b.lng - a.lng);
-  const lat1 = toRad(a.lat);
-  const lat2 = toRad(b.lat);
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h));
 }

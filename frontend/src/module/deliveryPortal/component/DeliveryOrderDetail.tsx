@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
+import { NavigateButton } from "@/components/NavigateButton";
 import {
   useDeliveryOrderDetailApi,
   useDeliveryOrderActivityApi,
@@ -17,6 +18,7 @@ import {
 import { formatCylinderMap, formatDateTime, formatMoney, refField, refName } from "@/utils/format";
 import { OrderStatusBadge, PaymentStatusBadge } from "@/module/orders/component/StatusBadge";
 import { CompleteDeliveryDialog } from "./CompleteDeliveryDialog";
+import type { GeoPoint } from "@/types";
 
 const EVENT_LABELS: Record<string, string> = {
   created: "Order created",
@@ -67,8 +69,9 @@ export function DeliveryOrderDetail({ orderId }: { orderId: string }) {
       </div>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle className="text-base">{t("Customer")}</CardTitle>
+          <NavigateButton destination={refField<GeoPoint>(order.consumer, "location")} />
         </CardHeader>
         <CardContent className="space-y-2 text-sm">
           {consumerPhone && (

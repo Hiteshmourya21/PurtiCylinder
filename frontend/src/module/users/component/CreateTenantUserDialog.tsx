@@ -19,7 +19,9 @@ import { Plus, Eye, EyeOff, Wand2 } from "lucide-react";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useCreateUserApi } from "@/hooks/api/users/useUsersApi";
 import { generatePassword } from "@/utils/generatePassword";
+import { LocationPickerMap } from "@/components/LocationPickerMap";
 import { createTenantUserSchema, type CreateTenantUserFormValues } from "../util/createTenantUserSchema";
+import type { GeoPoint } from "@/types";
 
 interface CreateTenantUserDialogProps {
   role: "consumer" | "delivery_agent";
@@ -31,6 +33,7 @@ export function CreateTenantUserDialog({ role, triggerLabel, dialogTitle }: Crea
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [location, setLocation] = useState<GeoPoint | null>(null);
   const createUser = useCreateUserApi(role);
 
   const {
@@ -48,12 +51,13 @@ export function CreateTenantUserDialog({ role, triggerLabel, dialogTitle }: Crea
 
   const onSubmit = handleSubmit((values) => {
     createUser.mutate(
-      { ...values, role },
+      { ...values, role, ...(role === "consumer" && location ? { location } : {}) },
       {
         onSuccess: () => {
           toast.success(t("Created successfully."));
           reset();
           setShowPassword(false);
+          setLocation(null);
           setOpen(false);
         },
       },
@@ -115,6 +119,12 @@ export function CreateTenantUserDialog({ role, triggerLabel, dialogTitle }: Crea
             <Label htmlFor="address">{t("Address")}</Label>
             <Input id="address" {...register("address")} />
           </div>
+          {role === "consumer" && (
+            <div className="space-y-1.5">
+              <Label>{t("Delivery location (Delivery Pro)")}</Label>
+              <LocationPickerMap value={location} onChange={setLocation} />
+            </div>
+          )}
           <DialogFooter>
             <Button type="submit" disabled={createUser.isPending}>
               {t("Save")}

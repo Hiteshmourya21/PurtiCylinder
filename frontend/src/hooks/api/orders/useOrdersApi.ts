@@ -1,7 +1,7 @@
 import { useApiQuery } from "@/hooks/utilities/useApiQuery";
 import { useApiMutation } from "@/hooks/utilities/useApiMutation";
 import { API_URLS, buildQuery } from "@/config/apiUrls";
-import type { Order, OrderEvent, OrderTracking, PaginatedResult, PaymentRecord } from "@/types";
+import type { AssignmentSuggestions, Order, OrderEvent, OrderTracking, PaginatedResult, PaymentRecord } from "@/types";
 
 export interface OrderFilters {
   status?: string;
@@ -46,6 +46,17 @@ export function usePlaceOrderApi() {
     url: API_URLS.orders.place(),
     invalidateKeys: [["orders"], ["admin", "dashboard"]],
   });
+}
+
+// Delivery Pro's "assisted assignment" panel — ranked agent suggestions for
+// a pending order. Only fetched when the dialog is actually open (`enabled`)
+// — no point calling it for every order row in the table.
+export function useAssignmentSuggestionsApi(orderId: string | undefined, enabled: boolean) {
+  return useApiQuery<AssignmentSuggestions>(
+    ["orders", "assignment-suggestions", orderId],
+    API_URLS.orders.assignmentSuggestions(orderId ?? ""),
+    { enabled: !!orderId && enabled },
+  );
 }
 
 export function useAssignDeliveryAgentApi() {

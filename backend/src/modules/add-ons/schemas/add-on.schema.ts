@@ -3,10 +3,12 @@ import { HydratedDocument } from 'mongoose';
 
 export type AddOnDocument = HydratedDocument<AddOn>;
 
-// A paid extra, independent of an agency's Plan — unlocks exactly one
-// feature key (see AgenciesService.resolveFeaturesWithAddOns) for a
-// configurable price/billing period. Billing is metadata only here — no
-// payment gateway/invoicing wired up yet.
+// A paid extra, independent of an agency's Plan — unlocks one or more
+// feature keys at once (see AgenciesService.resolveFeaturesWithAddOns) for a
+// configurable price/billing period, so a "bundle" add-on (e.g. Delivery Pro
+// including Live Tracking) doesn't need to be sold/assigned as several
+// separate rows. Billing is metadata only here — no payment gateway/
+// invoicing wired up yet.
 @Schema({ timestamps: true, minimize: false })
 export class AddOn {
   // App-generated (see common/identifiers/id-generator.service.ts), not
@@ -23,11 +25,18 @@ export class AddOn {
   @Prop({ default: '' })
   description: string;
 
-  // The feature key this add-on grants once assigned to an agency and
-  // active — e.g. "liveTracking". Plain string, not an enum, so a new
-  // add-on can unlock a new feature without a schema change.
-  @Prop({ required: true })
-  feature: string;
+  // The feature keys this add-on grants once assigned to an agency and
+  // active — e.g. ["deliveryPro", "liveTracking"]. Plain strings, not an
+  // enum, so a new add-on can unlock a new feature without a schema change.
+  @Prop({ type: [String], default: [] })
+  features: string[];
+
+  // Deprecated — the single-feature shape every add-on used before
+  // bundling existed. Kept ONLY so add-ons created before this change keep
+  // resolving correctly (see resolveFeaturesWithAddOns's fallback); every
+  // new create/update writes `features` instead and never touches this.
+  @Prop({ type: String, default: null })
+  feature: string | null;
 
   @Prop({ default: 0 })
   price: number;

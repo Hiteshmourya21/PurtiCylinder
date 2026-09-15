@@ -70,17 +70,23 @@ Legend — **Existing** / **Partial** / **Missing**. Priority: P0 = first paid v
 
 ### Delivery Pro
 
+**MVP shipped 2026-09-15** (built to the user's own reduced-scope spec, not the fuller P0 list this section originally proposed — see `superpower/2026-09-15-0500-delivery-pro-mvp.md`): customer coordinates (map picker, no paid geocoding), assisted agent assignment (ranked suggestions, admin decides), nearest-drop (agent's own active orders sorted by proximity), and a Google Maps Navigate button everywhere a destination is shown — deliberately **no** route optimization, no SLA/delay detection, no delivery-ops dashboard yet. Gated behind a new `deliveryPro` add-on.
+
 | Feature | State | Priority | Depends on |
 |---|---|---|---|
-| Delivery ops dashboard (pending/assigned/delayed counts, agent workload) | Missing | **P0** | Infra #5, #6 |
-| Delayed-delivery detection + alert | Missing | **P0** | Infra #1, #5 |
-| Smart-assignment recommendation (distance + workload, admin decides) | Missing | **P0** | reuse `haversineKm()`, `listAgentsWithLocation` |
+| Customer coordinates (map picker + GPS, admin or self-service) | **Existing** | — | `LocationPickerMap` (Leaflet/OSM, no paid API) |
+| Assisted assignment (ranked suggestions: distance + workload, admin decides) | **Existing** | — | `AgentSuggestionService`, reuses `haversineKm` |
+| Nearest-drop (agent's own active orders, proximity-sorted) | **Existing** | — | `GET /delivery/active-by-proximity` |
+| Google Maps Navigate button (free URL scheme, no Directions API) | **Existing** | — | `NavigateButton` |
+| Mandatory location sharing while Delivery Pro is active | **Existing** | — | `useDeliveryLocationSharing(mandatory)` |
+| Delivery ops dashboard (pending/assigned/delayed counts, agent workload) | Missing | P1 | Infra #5, #6 |
+| Delayed-delivery detection + alert | Missing | P1 | Infra #1, #5 |
 | Delivery status timeline (per-order) | Partial (OrderEvent log exists, no UI timeline) | P1 | none |
 | Priority deliveries | Missing | P1 | Infra #5 |
 | Agent-facing performance view (deliveries/day, avg time, failed/partial rate) | Partial (raw stats endpoints exist) | P1 | Infra #8 |
 | Area-wise delivery performance | Missing | P1 | needs area/zone tagging on customer/order |
 | Delivery slots (customer-picked time window) | Missing | P2 | none |
-| Route optimization / batching | Missing | P3 | external routing service — evaluate cost/value first, see §7 |
+| Route optimization / batching | Missing — **explicitly out of scope for now** | P3 | external routing service — evaluate cost/value first, see §7 |
 | Background/native GPS tracking | Missing | P3 | new native module, only if business case justifies |
 
 ### Communication Pro

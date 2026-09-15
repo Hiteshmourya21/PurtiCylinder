@@ -29,14 +29,19 @@ export class DeliveryController {
   @Patch('location')
   @Roles(Role.DELIVERY_AGENT)
   async updateLocation(@CurrentUser() user: AuthenticatedUser, @Body() dto: UpdateLocationDto) {
-    // Real (not just UI-hidden) gate — Live Tracking is a paid add-on, not a
-    // base plan feature, so an agency without it can't have agents write
-    // location updates at all, regardless of what the frontend shows.
-    const hasLiveTracking = await this.agenciesService.hasFeature(user.agencyId as string, 'liveTracking');
-    if (!hasLiveTracking) {
+    // Real (not just UI-hidden) gate — location writes are a paid-add-on
+    // capability, not a base plan feature. Either Live Tracking OR Delivery
+    // Pro unlocks it (Delivery Pro's assisted-assignment/nearest-drop
+    // features depend on this same write path, even for an agency that
+    // never bought the standalone live-map add-on).
+    const [hasLiveTracking, hasDeliveryPro] = await Promise.all([
+      this.agenciesService.hasFeature(user.agencyId as string, 'liveTracking'),
+      this.agenciesService.hasFeature(user.agencyId as string, 'deliveryPro'),
+    ]);
+    if (!hasLiveTracking && !hasDeliveryPro) {
       throw new ConflictAppException(
         'LIVE_TRACKING_NOT_ON_PLAN',
-        'Live tracking is not enabled for your agency. Ask your admin to add the Live Tracking add-on.',
+        'Live tracking is not enabled for your agency. Ask your admin to add the Live Tracking or Delivery Pro add-on.',
       );
     }
     return this.usersService.updateOwnLocation(user.userId as string, dto);
@@ -52,6 +57,15 @@ export class DeliveryController {
   @Roles(Role.DELIVERY_AGENT)
   nearbyOrders(@CurrentUser() user: AuthenticatedUser) {
     return this.ordersService.getNearbyOrders(user.agencyId as string, user.userId as string);
+  }
+
+  // Delivery Pro's "nearest drop" — the agent's OWN active deliveries
+  // (already assigned to them), sorted by distance from their current
+  // location, distinct from nearby-orders above (unassigned, pull-based).
+  @Get('active-by-proximity')
+  @Roles(Role.DELIVERY_AGENT)
+  activeByProximity(@CurrentUser() user: AuthenticatedUser) {
+    return this.ordersService.getActiveOrdersByProximity(user.agencyId as string, user.userId as string);
   }
 
   @Get('active-agents')

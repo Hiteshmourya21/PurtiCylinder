@@ -68,7 +68,7 @@ export interface AgencyConfiguration {
     id: string;
     name: string;
     slug: string;
-    feature: string;
+    features: string[];
     price: number;
     billingPeriod: BillingPeriod;
     isActive: boolean;
@@ -104,7 +104,9 @@ export interface AddOn {
   name: string;
   slug: string;
   description: string;
-  feature: string;
+  // Bundle — e.g. ["deliveryPro", "liveTracking"] so a customer buying
+  // Delivery Pro gets Live Tracking included, not as a separate purchase.
+  features: string[];
   price: number;
   billingPeriod: BillingPeriod;
   isActive: boolean;
@@ -273,6 +275,28 @@ export interface OrderTracking {
   isActive: boolean;
   agent: { name: string; phone?: string; location: AgentLocation | null } | null;
   destination: GeoPoint | null;
+}
+
+// Delivery Pro — assisted assignment (advisory ranking, not auto-assignment;
+// the admin still picks). Mirrors AgentSuggestion on the backend
+// (modules/orders/services/agent-suggestion.service.ts).
+export interface AgentSuggestion {
+  agentId: string;
+  agentName: string;
+  agentPhone?: string;
+  isActive: boolean;
+  isAvailable: boolean;
+  currentLocation: GeoPoint | null;
+  activeOrderCount: number;
+  cylindersAssigned: number;
+  activeDelivery: { orderId: string; customerName: string } | null;
+  distanceKm: number | null;
+  recommended: boolean;
+}
+
+export interface AssignmentSuggestions {
+  order: { _id: string; customerName: string; quantity: Record<string, number>; customerLocation: GeoPoint | null };
+  suggestions: AgentSuggestion[];
 }
 
 export type OrderEventType =

@@ -18,7 +18,9 @@ export interface AddOnFieldsPayload {
   name: string;
   slug: string;
   description?: string;
-  feature: string;
+  // Bundle — every feature key this add-on unlocks together (e.g. Delivery
+  // Pro + Live Tracking as one purchase).
+  features: string[];
   price: number;
   billingPeriod: BillingPeriod;
   isActive?: boolean;

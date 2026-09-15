@@ -26,6 +26,10 @@ export interface CreateTenantUserData {
   phone?: string;
   address?: string;
   agencyId: string;
+  // Consumer's delivery destination, settable at creation time (admin
+  // picking it on a map for the customer) rather than only after the fact
+  // via PATCH — see UpdateUserDto.location for the same field post-create.
+  location?: { lat: number; lng: number };
 }
 
 export interface ListUsersFilters {

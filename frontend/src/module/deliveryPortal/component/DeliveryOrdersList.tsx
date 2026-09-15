@@ -20,11 +20,15 @@ import {
 } from "@/hooks/api/orders/useDeliveryOrdersApi";
 import { useDeliverySelfApi } from "@/hooks/api/users/useDeliverySelfApi";
 import { useDeliveryPickupRequestsListApi } from "@/hooks/api/pickupRequests/useDeliveryPickupRequestsApi";
-import { formatCylinderMap, formatMoney, refName } from "@/utils/format";
+import { useDeliveryAgencyConfigurationApi } from "@/hooks/api/agency/useDeliveryAgencyConfigurationApi";
+import { NavigateButton } from "@/components/NavigateButton";
+import { formatCylinderMap, formatMoney, refField, refName } from "@/utils/format";
 import { OrderStatusBadge } from "@/module/orders/component/StatusBadge";
 import { CompleteDeliveryDialog } from "./CompleteDeliveryDialog";
 import { RequestPickupDialog } from "./RequestPickupDialog";
 import { ReturnEmptiesDialog } from "./ReturnEmptiesDialog";
+import { NearestDropCard } from "./NearestDropCard";
+import type { GeoPoint } from "@/types";
 
 const ACTIVE_DELIVERY_STATUSES = ["in-transit", "partial-delivery"];
 
@@ -40,6 +44,8 @@ export function DeliveryOrdersList() {
   const { data: allMyOrders } = useDeliveryOrdersListApi({ limit: 100 });
   const { data: self } = useDeliverySelfApi();
   const { data: pickupRequests } = useDeliveryPickupRequestsListApi({ limit: 5 });
+  const { data: agencyConfig } = useDeliveryAgencyConfigurationApi();
+  const hasDeliveryPro = agencyConfig?.features.deliveryPro ?? false;
   const pickup = useDeliveryPickupOrderApi();
   const inTransit = useDeliveryInTransitOrderApi();
 
@@ -72,6 +78,8 @@ export function DeliveryOrdersList() {
           </div>
         </CardContent>
       </Card>
+
+      {hasDeliveryPro && <NearestDropCard />}
 
       {pickupRequests && pickupRequests.data.length > 0 && (
         <Card>
@@ -179,6 +187,11 @@ export function DeliveryOrdersList() {
                       {(order.status === "in-transit" || order.status === "partial-delivery") && (
                         <CompleteDeliveryDialog order={order} />
                       )}
+                      <NavigateButton
+                        destination={refField<GeoPoint>(order.consumer, "location")}
+                        variant="ghost"
+                        iconOnly
+                      />
                       <Button variant="ghost" size="sm" asChild>
                         <Link href={`/delivery/orders/${order._id}`}>{t("View")}</Link>
                       </Button>

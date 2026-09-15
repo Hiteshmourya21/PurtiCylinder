@@ -60,6 +60,7 @@ export class UsersService {
       phone: dto.phone,
       address: dto.address,
       agencyId,
+      location: dto.location,
     });
     // select: false on passwordHash only guards future queries, not a
     // just-created in-memory record — strip it here too.

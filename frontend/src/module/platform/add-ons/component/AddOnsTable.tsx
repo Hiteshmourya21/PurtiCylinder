@@ -41,7 +41,7 @@ export function AddOnsTable() {
             <TableHeader>
               <TableRow>
                 <TableHead>{t("Name")}</TableHead>
-                <TableHead>{t("Feature Unlocked")}</TableHead>
+                <TableHead>{t("Features Unlocked")}</TableHead>
                 <TableHead>{t("Billing Period")}</TableHead>
                 <TableHead className="text-right">{t("Price")}</TableHead>
                 <TableHead>{t("Status")}</TableHead>
@@ -53,7 +53,13 @@ export function AddOnsTable() {
                 <TableRow key={addOn._id}>
                   <TableCell className="font-medium">{addOn.name}</TableCell>
                   <TableCell>
-                    {t(ADDON_FEATURE_KEY_LABELS[addOn.feature as AddOnFeatureKey] ?? addOn.feature)}
+                    <div className="flex flex-wrap gap-1">
+                      {addOn.features.map((feature) => (
+                        <Badge key={feature} variant="outline">
+                          {t(ADDON_FEATURE_KEY_LABELS[feature as AddOnFeatureKey] ?? feature)}
+                        </Badge>
+                      ))}
+                    </div>
                   </TableCell>
                   <TableCell className="capitalize">{t(addOn.billingPeriod)}</TableCell>
                   <TableCell className="text-right">{formatMoney(addOn.price)}</TableCell>

@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEmail, IsEnum, IsOptional, IsString, MinLength } from 'class-validator';
+import { IsEmail, IsEnum, IsObject, IsOptional, IsString, MinLength } from 'class-validator';
 import { Role } from '../../../common/enums/role.enum';
 
 export class CreateUserDto {
@@ -29,4 +29,13 @@ export class CreateUserDto {
   @IsOptional()
   @IsString()
   address?: string;
+
+  // Consumer's delivery destination coordinates (Delivery Pro) — the admin
+  // can set this at creation time via the map picker; ignored for a
+  // delivery agent (they use currentLocation instead, written via PATCH
+  // /delivery/location once they log in, not at creation).
+  @ApiProperty({ required: false, example: { lat: 28.6139, lng: 77.209 } })
+  @IsOptional()
+  @IsObject()
+  location?: { lat: number; lng: number };
 }
