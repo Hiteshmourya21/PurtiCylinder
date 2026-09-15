@@ -22,6 +22,7 @@ export function LoginForm() {
   const {
     register,
     handleSubmit,
+    setError,
     formState: { errors },
   } = useForm<LoginFormValues>({ resolver: zodResolver(loginSchema) });
 
@@ -30,6 +31,10 @@ export function LoginForm() {
       { ...values, platform: currentPlatform() },
       {
         onSuccess: (data) => {
+          if (data.user.role !== "admin") {
+            setError("email", { message: "This login is for agency admins only." });
+            return;
+          }
           adminTokenStorage.save(data.accessToken, data.refreshToken);
           notifyNative({ type: "AUTH_STATE", userId: data.user._id, role: data.user.role, agencyId: data.user.agency });
           router.push("/admin/dashboard");
@@ -49,12 +54,12 @@ export function LoginForm() {
           <div className="space-y-2">
             <Label htmlFor="email">{t("Email address")}</Label>
             <Input id="email" type="email" autoComplete="email" {...register("email")} />
-            {errors.email && <p className="text-sm text-destructive">{errors.email.message}</p>}
+            {errors.email && <p className="text-sm text-destructive">{t(errors.email.message ?? "")}</p>}
           </div>
           <div className="space-y-2">
             <Label htmlFor="password">{t("Password")}</Label>
             <Input id="password" type="password" autoComplete="current-password" {...register("password")} />
-            {errors.password && <p className="text-sm text-destructive">{errors.password.message}</p>}
+            {errors.password && <p className="text-sm text-destructive">{t(errors.password.message ?? "")}</p>}
           </div>
           <Button type="submit" className="w-full" disabled={loginMutation.isPending}>
             {t("Log in")}
