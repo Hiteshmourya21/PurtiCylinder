@@ -61,7 +61,13 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          // Mobile (default, no breakpoint prefix): a full-screen sheet, not
+          // a small centered popup — a long form gets its own real scroll
+          // region instead of being clipped, and never renders mispositioned
+          // against the app's viewport. sm: and up restores the original
+          // centered modal.
+          "fixed inset-0 z-50 grid h-dvh w-full gap-4 overflow-y-auto rounded-none bg-popover p-4 text-sm text-popover-foreground outline-none duration-100 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
+          "sm:inset-auto sm:top-1/2 sm:left-1/2 sm:h-auto sm:max-h-[85vh] sm:w-full sm:max-w-[calc(100%-2rem)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:ring-1 sm:ring-foreground/10 sm:data-open:zoom-in-95 sm:data-closed:zoom-out-95 sm:max-w-sm",
           className
         )}
         {...props}
@@ -71,7 +77,13 @@ function DialogContent({
           <DialogPrimitive.Close data-slot="dialog-close" asChild>
             <Button
               variant="ghost"
-              className="absolute top-2 right-2"
+              // On the full-screen mobile sheet, `top/right` resolve against
+              // the screen's true edge (the parent's padding box, which
+              // ignores its own p-4) — top-2/right-2 (8px) sat right on top
+              // of that edge, reading as clipped/overlapping it. More
+              // clearance on mobile; back to the original tighter offset
+              // once sm: restores the small inset popup.
+              className="absolute top-4 right-4 sm:top-2 sm:right-2"
               size="icon-sm"
             >
               <XIcon
@@ -107,7 +119,7 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        "-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-muted/50 p-4 sm:flex-row sm:justify-end",
+        "-mx-4 -mb-4 flex flex-col-reverse gap-2 border-t bg-muted/50 p-4 sm:flex-row sm:justify-end sm:rounded-b-xl",
         className
       )}
       {...props}

@@ -17,6 +17,8 @@ A multi-tenant SaaS for LPG cylinder distribution agencies: inventory/warehouse 
 | `App/app.md` | Current Expo RN app (delivery agent + consumer screens) — documents the *current* state as a migration source, not a target architecture. Everything in it is slated to move into the web frontend, then `App/` becomes a thin WebView shell (see `futureImprovement.md` §5) |
 | `featureGating.md` | Living reference: every Plan feature / Add-on, what it should hide/restrict, whether it's actually enforced frontend-only or backend-too. Update this file whenever gating changes |
 | `futureImprovement.md` | Full roadmap/backlog with a "Progress so far" log at the top — check this before assuming something is or isn't built yet |
+| `premiumModules.md` | Architecture/product plan for the five premium modules (Delivery/Communication/Intelligence/Managing/Engagement Pro) — current-state inventory, missing infrastructure, feature matrix with priorities, data model plan, backend/frontend/mobile architecture, monetization, phased roadmap. Living reference — update as each module ships |
+| `manualSetup.md` | Checklist of external accounts/credentials the user must set up manually (WhatsApp Business Platform, Firebase push verification, etc.) — companion to `premiumModules.md` |
 | `todo.md` (root) | **Current work state** — what's in progress right now, blockers, next step. Read every session. |
 | `superpower/` (root) | Timestamped session history for major milestones — architectural decisions, problems hit and how they were solved. Check the most recent relevant entry before starting related work. |
 

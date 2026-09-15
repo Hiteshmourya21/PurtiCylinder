@@ -15,6 +15,7 @@ import { useUserSelfApi } from "@/hooks/api/users/useUserSelfApi";
 import { useUserAgencyConfigurationApi } from "@/hooks/api/agency/useUserAgencyConfigurationApi";
 import { useUserPlaceOrderApi } from "@/hooks/api/orders/useUserOrdersApi";
 import { formatMoney } from "@/utils/format";
+import { DeliveryLocationNotice } from "./DeliveryLocationNotice";
 
 export function OrderCylindersForm() {
   const { t } = useTranslation();
@@ -51,6 +52,8 @@ export function OrderCylindersForm() {
   return (
     <div className="space-y-6">
       <PageHeader title={t("Order Cylinders")} description={t("Choose the cylinders you need and place your order.")} />
+
+      {!isSelfLoading && <DeliveryLocationNotice location={self?.location} />}
 
       {isLoading ? (
         <Skeleton className="h-64 w-full" />

@@ -9,6 +9,7 @@ import { useUserThemeApi } from "@/hooks/api/theme/useUserThemeApi";
 import { userTokenStorage } from "@/utils/api/tokenStorage";
 import { useRealtimeInvalidation } from "@/hooks/realtime/useRealtimeInvalidation";
 import { useDeviceTokenRegistration } from "@/hooks/push/useDeviceTokenRegistration";
+import { useNotificationTapNavigation } from "@/hooks/push/useNotificationTapNavigation";
 import { useUserRegisterDeviceTokenApi } from "@/hooks/api/users/useUserRegisterDeviceTokenApi";
 import { RemoteThemeApplier } from "./RemoteThemeApplier";
 
@@ -26,6 +27,7 @@ export function UserAuthWrapper({ children }: { children: ReactNode }) {
   useRealtimeInvalidation(userTokenStorage, !!user);
   const registerDeviceToken = useUserRegisterDeviceTokenApi();
   useDeviceTokenRegistration(registerDeviceToken.mutate, !!user);
+  useNotificationTapNavigation("/user", !!user);
 
   useEffect(() => {
     if (!hasToken) {

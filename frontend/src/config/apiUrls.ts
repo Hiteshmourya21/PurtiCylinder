@@ -24,6 +24,7 @@ export const API_URLS = {
     me: () => "/users/me",
     changePassword: () => "/users/me/password",
     deviceToken: () => "/users/me/device-token",
+    destination: () => "/users/me/destination",
     export: () => "/users/export",
   },
   warehouses: {

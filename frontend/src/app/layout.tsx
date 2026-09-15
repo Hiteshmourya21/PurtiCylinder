@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Poppins, Noto_Sans_Devanagari } from "next/font/google";
 import "./globals.css";
 import { Providers } from "./providers";
@@ -21,6 +21,21 @@ const notoSansDevanagari = Noto_Sans_Devanagari({
 export const metadata: Metadata = {
   title: "CylinderKhata",
   description: "SaaS platform for commercial gas cylinder agencies",
+};
+
+// Without an explicit viewport meta tag, Android WebView falls back to its
+// legacy "wide viewport" heuristic (renders the page as if it were ~980px
+// wide, a laptop-era default, then shrinks the whole thing to fit the
+// screen) the moment any element — most commonly a wide table — pushes
+// layout width past the device width. That's the "UI zooms out" bug: every
+// fixed-position element (dialogs included) then gets positioned against
+// that wrong, zoomed-out viewport instead of the real device size. This
+// pins the viewport to the actual device width so wide tables scroll inside
+// their own container (already `overflow-x-auto`, see components/ui/
+// table.tsx) instead of blowing out the whole page's layout width.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

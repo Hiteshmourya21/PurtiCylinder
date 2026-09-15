@@ -1,6 +1,6 @@
 # CylinderKhata Android Shell — Architecture
 
-_Last documented: 2026-09-14. This reflects the codebase as it exists today._
+_Last documented: 2026-09-15. This reflects the codebase as it exists today._
 
 ## 1. What this project is (and isn't)
 
@@ -45,7 +45,8 @@ App/
     config/
       appConfig.ts                 reads NativeModules.AppConfig → WEB_BASE_URL, ENVIRONMENT
     session/
-      sessionStore.ts              AsyncStorage-backed session marker (not tokens)
+      sessionStore.ts              AsyncStorage-backed session marker (who's logged in)
+      tokenStore.ts                AsyncStorage-backed *copy* of each portal's tokens + lastUserType
     bridge/
       nativeBridge.ts              parses WebView → native postMessage protocol
     screens/
@@ -55,27 +56,35 @@ App/
 
 ## 4. The WebView Shell
 
-`WebViewShell.tsx` renders a full-screen `WebView` pointed at `WEB_BASE_URL` (root `/`) — the web app's own existing per-portal redirect logic (reads `localStorage`, see `frontend.md` §9) decides where to land, so the shell has no routing logic of its own.
+`WebViewShell.tsx` reads native's cached session (§5) once on mount, then renders a full-screen `WebView` pointed at either that portal's dashboard (tokens seeded into `localStorage` before the page's own JS runs, via `injectedJavaScriptBeforeContentLoaded`) or its login page (no tokens cached, but a remembered `lastUserType`) or `WEB_BASE_URL` as a last resort. The web app's own per-portal redirect/auth logic (reads `localStorage`, see `frontend.md` §9) still owns the actual auth decision — the shell is only choosing a better starting point than always loading `/` and always defaulting to `/admin/login`, which is what caused login to appear "not persisting" for non-admin users.
 
 - **Hardware back button**: `BackHandler` delegates to `webViewRef.current.goBack()` while the WebView has history to go back through; falls through to the OS default (exit) once there's nowhere left to go.
-- **Loading state**: a simple `ActivityIndicator` overlay shown until `onLoadEnd` fires.
-- **WebView config**: `javaScriptEnabled`, `domStorageEnabled`, `sharedCookiesEnabled` — the web app's login/session/token-refresh logic runs entirely inside the WebView, unchanged from a real browser tab.
+- **Loading state**: an `ActivityIndicator` overlay while the cached session resolves (near-instant — a couple of AsyncStorage reads) and again until `onLoadEnd` fires.
+- **WebView config**: `javaScriptEnabled`, `domStorageEnabled`, `sharedCookiesEnabled`, `geolocationEnabled` (needed for `LocationSharingToggle`'s `navigator.geolocation` calls to work at all — `react-native-webview` defaults this to `false`; the underlying Android runtime permission prompt is handled automatically by the library itself once `ACCESS_FINE_LOCATION` is declared in the manifest, no JS-side prompt hook needed or available in this version) — the web app's login/session/token-refresh logic runs entirely inside the WebView, unchanged from a real browser tab.
+- **Native → web message buffering**: `registerPush`'s messages (FCM token, notification taps) can fire before the WebView has loaded and registered its own listener; `WebViewShell` buffers them and flushes on `onLoadEnd` instead of losing them.
 - **Typing note**: `react-native-webview`'s own type declarations (`class WebView<P = undefined>`) collapse to `never` when used as a JSX tag without an explicit generic, because `WebViewProps & undefined` is `never`. Both the `useRef<WebView<object>>` and the `<WebView<object> ...>` JSX tag explicitly instantiate the generic to work around this upstream typing quirk — purely a compile-time fix, no runtime effect.
 
 ## 5. Native ↔ Web Bridge
 
-A small typed JSON protocol carried over `window.ReactNativeWebView.postMessage(...)` (web → native only, for now):
+A small typed JSON protocol carried over `window.ReactNativeWebView.postMessage(...)`:
 
 ```ts
+// web → native
 type NativeBridgeMessage =
   | { type: 'AUTH_STATE'; userId: string; role: string; agencyId: string | null }
-  | { type: 'LOGGED_OUT' };
+  | { type: 'AUTH_TOKENS'; portal: string; accessToken: string; refreshToken: string }
+  | { type: 'LOGGED_OUT'; portal?: string };
+
+// native → web
+type NativeToWebMessage =
+  | { type: 'FCM_TOKEN'; token: string }
+  | { type: 'NOTIFICATION_TAPPED'; data: { notificationId?: string; relatedOrder?: string; relatedCustomer?: string } };
 ```
 
-- Web side: `frontend/src/utils/nativeBridge.ts` — `notifyNative(...)` is a no-op outside the WebView (zero effect on desktop browser tabs). Called from each portal's login success handler and each shell's `handleLogout()`.
-- Native side: `src/bridge/nativeBridge.ts`'s `handleBridgeMessage()` parses the message and writes/clears the AsyncStorage session marker (`src/session/sessionStore.ts`) accordingly.
+- Web side: `frontend/src/utils/nativeBridge.ts` — `notifyNative(...)` is a no-op outside the WebView (zero effect on desktop browser tabs). `AUTH_STATE` fires from each portal's login success handler; `AUTH_TOKENS`/`LOGGED_OUT` now fire from `tokenStorage.ts`'s `save()`/`clear()` directly (both login *and* every silent token refresh go through `save()`, so native's copy stays current without extra wiring at each call site).
+- Native side: `src/bridge/nativeBridge.ts`'s `handleBridgeMessage()` writes/clears the AsyncStorage session marker (`src/session/sessionStore.ts`) and the per-portal token cache + `lastUserType` (`src/session/tokenStore.ts`).
 
-**The marker is not the auth token.** Actual access/refresh tokens stay exactly where they've always been — the WebView's own `localStorage` — because the backend already returns them in the JSON response body specifically so this works with zero WebView-side changes. The native marker exists only so native code can eventually make UX decisions (splash routing, push-topic subscription) without waiting on the WebView to boot. Native → web messages (e.g. a forced-logout push) are out of scope until push notifications exist.
+**Tokens now DO cross this bridge, as of 2026-09-15 — this replaces the original "tokens never leave the WebView" design** (see `superpower/2026-09-14-2200-rn-shell-and-realtime-architecture.md` §C/E for that original rationale, and `superpower/2026-09-15-*-login-persistence-and-bug-fixes.md` for why it changed). The web app is still the source of truth for the actual session lifecycle (login, refresh, logout, every API call) — native's copy is a *durable mirror* purely so `WebViewShell` can re-seed `localStorage` on a cold start, surviving cases where the WebView's own storage gets reset. `lastUserType` is deliberately never cleared on logout, so a logged-out return visit still opens the right portal's login page instead of always defaulting to admin.
 
 ## 6. Build Flavors (UAT/PROD)
 
@@ -102,13 +111,19 @@ All satisfied by the current RN CLI template defaults, verified rather than assu
 - 16 KB native-page-size compliance: `ndkVersion="27.1.12297006"` (NDK r27+ is 16KB-compliant by default).
 - `minSdkVersion=24`.
 
+**`AndroidManifest.xml` permissions**: `INTERNET`, `ACCESS_FINE_LOCATION` + `ACCESS_COARSE_LOCATION` (for `LocationSharingToggle`'s geolocation calls inside the WebView, §4), `POST_NOTIFICATIONS` (for push display on Android 13+, §8). Both location and notification permissions are still *requested* at runtime (by the WebView library itself for location, by `registerPush.ts` for notifications) — the manifest entries are a prerequisite for that runtime request to work at all, not a substitute for it.
+
 ## 8. Push Notifications
 
 `@react-native-firebase/app` + `@react-native-firebase/messaging` — the community-standard, actively-maintained RN FCM libraries, New-Architecture-compatible. `src/push/registerPush.ts` requests the Android 13+ (API 33) `POST_NOTIFICATIONS` runtime permission, fetches the FCM token via `messaging().getToken()`, and re-sends on `messaging().onTokenRefresh(...)`.
 
-**The shell never registers the token with the backend itself.** It only relays `{type: 'FCM_TOKEN', token}` to the WebView via `webViewRef.current.postMessage(...)` — the one native→web direction of the bridge (§5's `AUTH_STATE`/`LOGGED_OUT` are web→native; this is the reverse), wired up in `WebViewShell.tsx`'s own effect. The web app (already authenticated, already the thing that owns every other API call) is what actually calls `POST /users/me/device-token` — same "web app owns the API calls" principle as everything else in this design.
+**The shell never registers the token with the backend itself.** It only relays `{type: 'FCM_TOKEN', token}` to the WebView via `webViewRef.current.postMessage(...)`, wired up in `WebViewShell.tsx`'s own effect (buffered until the page is ready to receive it — see §4). The web app (already authenticated, already the thing that owns every other API call) is what actually calls `POST /users/me/device-token` — same "web app owns the API calls" principle as everything else in this design.
 
-**No foreground-notification display library** (e.g. `notifee`) — deliberately. The backend sends FCM messages as a standard "notification" payload (not data-only), so Android's system tray displays it automatically when the app is backgrounded/killed, with zero extra native code. That's the actual re-engagement case push exists for; when the app is foregrounded, the socket layer (web-only, see the real-time architecture doc) already delivers updates live, so a foreground banner isn't needed and skipping it keeps this genuinely minimal.
+**Tapping a notification navigates to the same place the in-app bell would have**, whether the app was backgrounded or fully killed. `registerPush.ts` uses `messaging().onNotificationOpenedApp()` (backgrounded) and `messaging().getInitialNotification()` (cold start) — both part of `@react-native-firebase/messaging` already in the project, no `notifee` needed for this: the backend already sends a standard `notification` payload (which is what lets the OS render/tap-detect it at all) plus a `data` payload carrying `notificationId`/`relatedOrder`/`relatedCustomer` (`backend/src/modules/notifications/notifications.service.ts`), and relaying that `data` to the web app as `{type: 'NOTIFICATION_TAPPED', data}` is enough for `frontend/src/hooks/push/useNotificationTapNavigation.ts` to resolve the exact same route `NotificationsBellView` would (`frontend/src/utils/notificationLink.ts`'s `resolveNotificationLink`, shared by both). `notifee` would only earn its keep if this needed custom notification channels/actions/appearance beyond what the OS default renders — revisit if that becomes a real requirement.
+
+**No foreground-notification display library** — deliberately, for the same reason as above. The backend sends FCM messages as a standard "notification" payload (not data-only), so Android's system tray displays it automatically when the app is backgrounded/killed, with zero extra native code. That's the actual re-engagement case push exists for; when the app is foregrounded, the socket layer (web-only, see the real-time architecture doc) already delivers updates live, so a foreground banner isn't needed and skipping it keeps this genuinely minimal.
+
+**`POST_NOTIFICATIONS` must be declared in `AndroidManifest.xml`** (added 2026-09-15), not just requested at runtime — `PermissionsAndroid.request()` for it silently fails on Android 13+ if the manifest doesn't declare it first, which was one cause of "push notifications not coming." The other is real Firebase credentials being in place — still a manual step, see the one-time setup list below / `manualSetup.md`.
 
 **One-time setup required before push actually works** (can't be done from code):
 1. In the same Firebase project already used for App Distribution (`deploy.md` §1.3), download `google-services.json` from **Project settings → General** — one file covers both registered Android apps (`com.cylinderkhata.app` / `.uat`); the Google Services Gradle plugin picks the right client entry by `applicationId` at build time.

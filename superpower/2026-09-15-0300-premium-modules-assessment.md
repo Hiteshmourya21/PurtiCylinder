@@ -1,0 +1,32 @@
+# Premium Modules — Product & Architecture Assessment
+
+**Date**: 2026-09-15
+
+## What was being built or changed
+
+Not code — this session's output is a planning artifact. The user shared a full product brief for five premium modules (Delivery Pro, Communication Pro, Intelligence Pro, Managing Pro, Engagement Pro) intended to sit on top of the now-complete core ERP (items 1–5 in `todo.md`, "core module and setup"). Per `CLAUDE.md` §30/§36, the instruction was explicit: **understand the existing codebase before designing anything, and don't start coding until the assessment is done.** The user also gave two constraints up front: keep Engagement Pro lower priority than the other four, and compile any external-account/manual-setup steps into their own file.
+
+## What was done
+
+### Research (three parallel background agents, no context spent on raw file dumps)
+- **Backend inventory**: read `backend/backend.md` + inspected actual source for delivery/order/agent-location logic, the `NotificationsService.create()` choke point, the Plan/AddOn feature-gating schema, background-job infra (confirmed: none exists — no Bull/agenda/`@nestjs/schedule`), analytics/CSV-export patterns, and confirmed attendance/CRM/segmentation are fully greenfield.
+- **Frontend inventory**: read `frontend/frontend.md` + inspected `src/module/**` for delivery tracking UI, notification bell/realtime wiring, the utility portal's already-generic add-on assignment UI, undocumented additions not yet in `frontend.md` (`actionCenter` module, `AdvancedAnalytics.tsx`/`GrowthCard.tsx`, pickup-request UI) — confirmed `recharts` is already installed, confirmed attendance/CRM/campaign UI is fully greenfield.
+- **Mobile/docs inventory**: read `App/app.md`, `featureGating.md`, `futureImprovement.md`, and the five most recent superpower entries — confirmed the RN shell has zero location/GPS module today (`liveTracking` is web-geolocation-only, foreground-only), compiled every "user must do this manually" step already documented anywhere in the repo (Firebase credentials, hosted UAT/PROD URLs) as a starting point for the new manual-setup doc.
+
+### Output
+- **`premiumModules.md`** (new, root) — the full Step 1–6 assessment per `CLAUDE.md` §30: current state per module, a consolidated missing-infrastructure list (no job scheduler, `AddOn.feature` needs to become `features[]` to support bundling, no WhatsApp abstraction, no SLA/priority field on `Order`, no persisted insight/action model, no communication-preference data, a delivery-agent cross-order authorization gap, no native background GPS), a feature matrix with P0–P3 priorities per module, a data model plan (new schemas: `CommunicationRule`, `WhatsAppMessageLog`, `InsightAction`, `AttendanceRecord`, `Shift`, `PerformanceTarget`, `IncentiveRule`, plus modifications to `Order`/`AgencyConfig`/`AddOn`/`User`/`Role`), backend/frontend/mobile architecture sections, an external-services section separating required (WhatsApp) from optional-defer (maps/routing, payment gateway, AI), a monetization section (add-ons stay manual-assignment via the already-generic utility portal, usage tracked not auto-billed), a phased roadmap, and a first-build recommendation.
+- **`manualSetup.md`** (new, root) — WhatsApp Business Platform account walkthrough (Meta Business Manager → Developer App → WABA → permanent access token → business verification → template submission → webhook, with a direct-Meta-vs-BSP tradeoff table), Firebase/FCM verification status (code done, real-device send still unverified — confirm the credential files noted in a prior session are actually in place), and explicit "not needed yet" notes for maps/routing and payment gateway so they aren't chased prematurely.
+- `todo.md` item 6 rewritten to point at both new docs and state the recommended phase order + immediate next step.
+- `CLAUDE.md`'s doc table updated with rows for both new files.
+
+## Decisions made
+
+- **Reordered the user's own phase hypothesis**: moved Intelligence Pro ahead of Engagement Pro (user's original order was Delivery→Communication→Managing→Engagement→Intelligence). Rationale, cited directly from the user's own brief §20 cross-module example: Engagement Pro's segments/campaigns consume Intelligence Pro's detection output (expected-refill-date, churn signals), so building Engagement first would mean duplicating throwaway detection logic inside it. This still satisfies "keep Engagement lower priority" — it's still last — while making the dependency order correct.
+- **First build recommendation: Delivery Pro's P0 slice** (ops dashboard + delayed-delivery detection + smart-assignment recommendation panel) — zero new external-account dependency, reuses the most existing code (haversine helper, agent-location endpoints, order/event data) of any module, and is the fastest path to a demonstrable, measurable win.
+- **`AddOn.feature: string` → `features: string[]`** flagged as a required (small, backward-compatible) migration before any premium module can be sold as a single bundled purchase — today's schema only supports one feature key per add-on row, which doesn't match "Delivery Pro" needing to unlock 3+ capabilities at once.
+- **No new queue/broker technology** — recommended `@nestjs/schedule` + a DB-backed status-polling pattern for WhatsApp sends, explicitly avoiding Bull/Redis, consistent with the existing realtime-sockets architecture doc's "single instance, no Redis until an actual horizontal-scaling decision" stance.
+- **WhatsApp provider abstraction** designed to support either direct Meta Cloud API or a BSP without a rewrite, per the user's brief's explicit "do not hardcode a WhatsApp provider" instruction — `manualSetup.md` presents both paths with a tradeoff table rather than picking one for the user.
+
+## Remaining work / what's next
+
+This is a planning-only session — **no code was written**. Per the user's own brief §36 ("Only after this assessment is approved should implementation begin"), the next Claude session should confirm the user has reviewed `premiumModules.md`'s roadmap/first-build recommendation, then start Phase 0 (foundation: `@nestjs/schedule`, `InsightAction` model, `AddOn.features[]` migration) and Phase 1 (Delivery Pro P0 slice) together as one branch. The user should start the WhatsApp Business Platform account process (`manualSetup.md` §2) in parallel, since Meta's business verification step has the longest lead time in the whole roadmap and doesn't block Phase 1 coding.

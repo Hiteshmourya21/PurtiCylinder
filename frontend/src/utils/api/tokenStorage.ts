@@ -5,6 +5,8 @@
 // logged in at once in the same browser (different tabs) without clobbering
 // each other's tokens — this matters for the live demo, where all three
 // portals interact in the same session.
+import { notifyNative } from "../nativeBridge";
+
 function isBrowser() {
   return typeof window !== "undefined";
 }
@@ -34,6 +36,12 @@ export function createTokenStorage(portal: string): TokenStorage {
       if (!isBrowser()) return;
       window.localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
       window.localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+      // Mirror into native AsyncStorage (no-op outside the app shell) — runs
+      // on both login AND every silent token refresh, since this is the one
+      // place both paths write through. Native re-seeds the WebView's
+      // localStorage from this copy on next cold start, so a login survives
+      // even if the WebView's own storage gets reset. See nativeBridge.ts.
+      notifyNative({ type: "AUTH_TOKENS", portal, accessToken, refreshToken });
     },
     saveAccessToken(accessToken: string) {
       if (!isBrowser()) return;
@@ -43,6 +51,7 @@ export function createTokenStorage(portal: string): TokenStorage {
       if (!isBrowser()) return;
       window.localStorage.removeItem(ACCESS_TOKEN_KEY);
       window.localStorage.removeItem(REFRESH_TOKEN_KEY);
+      notifyNative({ type: "LOGGED_OUT", portal });
     },
   };
 }
