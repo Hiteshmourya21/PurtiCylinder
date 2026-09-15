@@ -12,7 +12,17 @@ async function ensureNotificationPermission(): Promise<void> {
   // onward; earlier versions grant notification display by default. Also
   // must be declared in AndroidManifest.xml or this request silently fails.
   if (Platform.OS !== 'android' || Platform.Version < 33) return;
-  await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
+  const result = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
+  // Deliberately NOT throwing on denial — an FCM token is still obtainable
+  // and worth registering even without display permission (the user can
+  // grant it later from system Settings without the app re-registering).
+  // But a denial here means the OS will silently drop every displayable
+  // push until that's fixed, so it must be visible somewhere — this was
+  // previously discarded entirely, making a denied-permission device
+  // indistinguishable from a working one from the outside.
+  if (result !== PermissionsAndroid.RESULTS.GRANTED) {
+    console.warn(`[registerPush] POST_NOTIFICATIONS not granted (result: ${result}) — pushes will be silently dropped by Android until the user enables notifications for this app in system Settings.`);
+  }
 }
 
 function sendToken(sendToWeb: SendToWeb, token: string): void {

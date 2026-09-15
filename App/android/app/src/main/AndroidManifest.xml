@@ -35,5 +35,22 @@
         <category android:name="android.intent.category.LAUNCHER" />
       </intent-filter>
     </activity>
+
+    <!-- Without these, FCM's Android SDK falls back to the app's launcher
+         icon (an adaptive icon, mipmap/ic_launcher) as the notification's
+         small icon when auto-displaying a backgrounded/killed-app push —
+         Notification.Builder can't render an adaptive icon as a status-bar
+         icon, which silently drops the notification with no error visible
+         anywhere in our own logs (it fails inside Play Services/the FCM
+         SDK, not our code). ic_notification (a proper flat single-color
+         icon) already existed at every density in res/drawable-*/ but was
+         never wired up — this is what was actually breaking background
+         push display. -->
+    <meta-data
+      android:name="com.google.firebase.messaging.default_notification_icon"
+      android:resource="@drawable/ic_notification" />
+    <meta-data
+      android:name="com.google.firebase.messaging.default_notification_channel_id"
+      android:value="@string/default_notification_channel_id" />
   </application>
 </manifest>
