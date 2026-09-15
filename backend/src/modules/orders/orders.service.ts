@@ -941,18 +941,23 @@ export class OrdersService {
   /**
    * A delivery agent collecting cylinders from a customer once the customer
    * has approved the pickup request (see PickupRequestsService) — not tied
-   * to a specific order. The customer never tracks filled-vs-empty, so this
-   * takes their ENTIRE current holding of each requested type (whatever mix
-   * of filled/empty it happens to be) straight into the agent's empty truck
-   * inventory, rather than a pre-agreed quantity that could go stale between
-   * request and approval. Returns exactly what was collected (a type absent
-   * from the result means the customer already had none of it).
+   * to a specific order. `requestedQuantities` (optional) is the customer's
+   * own confirmed count per type from the approval dialog — always clamped
+   * here to what they actually have, never trusted outright, since holdings
+   * can shift between request and approval. Omitted entirely (or a type
+   * missing from it), the full current holding of that type is taken, same
+   * as before this parameter existed. The customer never tracks filled-vs-
+   * empty, so a partial amount is drawn from empty stock first, then filled
+   * only if the confirmed count exceeds what's empty. Returns exactly what
+   * was collected (a type absent from the result means nothing was taken
+   * for it, whether because the customer had none or confirmed zero).
    */
   async collectEmptiesFromCustomer(
     agencyId: string,
     agentId: string,
     customerId: string,
     cylinderTypes: string[],
+    requestedQuantities?: Record<string, number>,
   ): Promise<Record<string, number>> {
     const customerCheck = await this.usersService.findByIdScopedOrThrow(customerId, agencyId);
     if (customerCheck.role !== Role.CONSUMER) {
@@ -968,10 +973,19 @@ export class OrdersService {
       const customerFilled = { ...customer.filledInventory };
 
       for (const type of cylinderTypes) {
-        const qty = (customerEmpty[type] ?? 0) + (customerFilled[type] ?? 0);
+        const availableEmpty = customerEmpty[type] ?? 0;
+        const availableFilled = customerFilled[type] ?? 0;
+        const available = availableEmpty + availableFilled;
+        if (available <= 0) continue;
+
+        const requested = requestedQuantities?.[type];
+        const qty = requested == null ? available : Math.min(Math.max(Math.trunc(requested), 0), available);
         if (qty <= 0) continue;
-        customerEmpty[type] = 0;
-        customerFilled[type] = 0;
+
+        const fromEmpty = Math.min(qty, availableEmpty);
+        const fromFilled = qty - fromEmpty;
+        customerEmpty[type] = availableEmpty - fromEmpty;
+        customerFilled[type] = availableFilled - fromFilled;
         agentEmpty[type] = (agentEmpty[type] ?? 0) + qty;
         collected[type] = qty;
       }
@@ -1041,5 +1055,10 @@ export class OrdersService {
     });
 
     return this.usersService.findByIdOrThrow(agentId);
+  }
+
+  /** Managing Pro's target-achievement tracking — see OrderRepository.countDeliveredForAgent. */
+  countDeliveredForAgent(agencyId: string, agentId: string, from: Date, to: Date): Promise<number> {
+    return this.orders.countDeliveredForAgent(agencyId, agentId, from, to);
   }
 }

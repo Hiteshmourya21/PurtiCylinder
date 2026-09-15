@@ -299,6 +299,40 @@ export interface AssignmentSuggestions {
   suggestions: AgentSuggestion[];
 }
 
+// Managing Pro
+export interface AttendanceRecord {
+  _id: string;
+  agency: string;
+  user: PopulatedRef<{ name: string; phone?: string }>;
+  clockInAt: string;
+  clockInLocation: GeoPoint | null;
+  clockOutAt: string | null;
+  clockOutLocation: GeoPoint | null;
+  workingMinutes: number | null;
+  createdAt: string;
+}
+
+export interface AttendanceStatus {
+  clockedIn: boolean;
+  since: string | null;
+}
+
+export type PerformanceTargetPeriod = "daily" | "weekly" | "monthly";
+
+export interface PerformanceTarget {
+  _id: string;
+  agency: string;
+  user: string;
+  metricKey: string;
+  period: PerformanceTargetPeriod;
+  targetValue: number;
+  periodStart: string;
+  periodEnd: string;
+  actualValue: number;
+  achievementPercent: number;
+  createdAt: string;
+}
+
 export type OrderEventType =
   | "created"
   | "assigned"

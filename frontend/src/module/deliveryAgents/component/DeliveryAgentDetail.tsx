@@ -15,10 +15,13 @@ import { Wallet, Flame } from "lucide-react";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useUserDetailApi } from "@/hooks/api/users/useUsersApi";
 import { useOrdersListApi, useAgentActivityApi, useAgentCashInHandApi } from "@/hooks/api/orders/useOrdersApi";
+import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { formatCylinderMap, formatDateTime, formatMoney } from "@/utils/format";
 import { OrderStatusBadge } from "@/module/orders/component/StatusBadge";
 import { ProfileEditForm } from "@/module/users/component/ProfileEditForm";
 import { AgentPerformance } from "./AgentPerformance";
+import { AttendanceHistoryCard } from "./AttendanceHistoryCard";
+import { AgentTargetsCard } from "./AgentTargetsCard";
 
 const EVENT_LABELS: Record<string, string> = {
   created: "Order created",
@@ -45,6 +48,8 @@ export function DeliveryAgentDetail({ agentId }: { agentId: string }) {
   });
   const { data: cashInHand } = useAgentCashInHandApi(agentId);
   const { data: activity } = useAgentActivityApi(agentId, { from: dateRange?.from, to: dateRange?.to, limit: 20 });
+  const { data: agencyConfig } = useAgencyConfigurationApi();
+  const hasManagingPro = agencyConfig?.features.managingPro ?? false;
 
   if (isLoading) return <Skeleton className="h-96 w-full" />;
   if (!agent) return <p className="text-muted-foreground">{t("Delivery agent not found.")}</p>;
@@ -83,6 +88,7 @@ export function DeliveryAgentDetail({ agentId }: { agentId: string }) {
         <TabsList>
           <TabsTrigger value="overview">{t("Overview")}</TabsTrigger>
           <TabsTrigger value="performance">{t("Performance")}</TabsTrigger>
+          {hasManagingPro && <TabsTrigger value="attendance">{t("Attendance & Targets")}</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="overview" className="space-y-6 pt-4">
@@ -190,6 +196,13 @@ export function DeliveryAgentDetail({ agentId }: { agentId: string }) {
         <TabsContent value="performance" className="pt-4">
           <AgentPerformance agentId={agentId} filters={{ from: dateRange?.from, to: dateRange?.to }} />
         </TabsContent>
+
+        {hasManagingPro && (
+          <TabsContent value="attendance" className="space-y-6 pt-4">
+            <AgentTargetsCard agentId={agentId} />
+            <AttendanceHistoryCard agentId={agentId} />
+          </TabsContent>
+        )}
       </Tabs>
     </div>
   );

@@ -70,6 +70,12 @@ All gating reads the resolved `features`/`limits` from `GET /agency/configuratio
   - `LocationSharingToggle.tsx` + `useDeliveryLocationSharing`: when `deliveryPro` is on, sharing auto-enables on login and the UI shows a status badge instead of a switch — the agent can't turn it off from here (see the hook's own comment for why a failed geolocation attempt still doesn't flip it back off). Plain `liveTracking` (without `deliveryPro`) keeps the original opt-in switch.
 - **Customer/admin coordinate entry** (not the add-on gate itself, but load-bearing for it to be useful): `User.location` is set via the existing `PATCH /users/me` (customer self-service, `DeliveryLocationNotice.tsx` on the order page) or `PATCH /users/:id` / `POST /users` (admin, `CreateTenantUserDialog.tsx`'s consumer-role location picker) — both now use the shared `LocationPickerMap` (Leaflet/OpenStreetMap, no paid geocoding API). Admin editing an *existing* customer's location has no dedicated UI yet (only set-at-creation or customer self-service) — a known gap, not built since there's no general "edit customer profile" admin form at all yet, for any field.
 
+### `managingPro` (feature key unlocked: `managingPro`)
+- **What it should do**: unlock delivery-agent attendance (clock-in/out) and configurable performance targets, both admin- and agent-facing. See `superpower/2026-09-15-0700-managing-pro-mvp.md` for the full feature writeup — this row is gating only.
+- **Enforced, backend** (real server-side checks): `AttendanceService` and `PerformanceTargetsService` each call their own private `assertManagingProEnabled()` (same `hasFeature()` pattern as `deliveryPro`/`liveTracking`) on every method, throwing `MANAGING_PRO_NOT_ON_PLAN` if the add-on is off.
+- **Enforced, frontend**: the delivery portal's Attendance/My Targets cards and the admin's "Attendance & Targets" tab on `DeliveryAgentDetail.tsx` only render when `features.managingPro` is on.
+- **Not bundled with anything by default** — unlike `deliveryPro` (which bundles `liveTracking`), `managingPro` is independent; an agency can have any combination of the three delivery/agent-related add-ons.
+
 ### WhatsApp transactional messaging (planned, not built)
 - Not yet modeled as an `AddOn` row or a feature key. When built: add a `whatsappNotifications` (or similarly named) feature key to `KNOWN_ADDON_FEATURE_KEYS`, create the actual send integration, and gate every place a transactional message would fire behind it.
 

@@ -17,9 +17,15 @@ export class PushService {
   async sendToUser(userId: string, message: PushMessage): Promise<void> {
     try {
       const tokens = await this.usersService.getDeviceTokens(userId);
-      if (tokens.length === 0) return;
+      if (tokens.length === 0) {
+        this.logger.debug(`No device tokens registered for user ${userId} — nothing to push`);
+        return;
+      }
 
       const { invalidTokens } = await this.provider.send(tokens, message);
+      this.logger.log(
+        `Pushed "${message.title}" to user ${userId} (${tokens.length} token(s), ${invalidTokens.length} pruned)`,
+      );
       if (invalidTokens.length > 0) {
         await this.usersService.removeDeviceTokens(userId, invalidTokens);
       }

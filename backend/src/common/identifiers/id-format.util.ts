@@ -22,6 +22,9 @@ export const ENTITY_CODES = {
   // "purti-w-000001" would ambiguously refer to either a warehouse or a
   // movement record.
   FACTORY_MOVEMENT: 'fm',
+  // Managing Pro.
+  ATTENDANCE_RECORD: 'ar',
+  PERFORMANCE_TARGET: 'pt',
 } as const;
 
 export type EntityCode = (typeof ENTITY_CODES)[keyof typeof ENTITY_CODES];

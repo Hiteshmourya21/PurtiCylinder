@@ -118,12 +118,15 @@ Legend — **Existing** / **Partial** / **Missing**. Priority: P0 = first paid v
 
 ### Managing Pro
 
+**MVP shipped 2026-09-15** (see `superpower/2026-09-15-0700-managing-pro-mvp.md`): attendance clock-in/out and a generic, configurable performance-target model (only `deliveriesCompleted` actually computed today). Gated behind a new `managingPro` add-on, independent of `deliveryPro`/`liveTracking`.
+
 | Feature | State | Priority | Depends on |
 |---|---|---|---|
-| Attendance (clock-in/out, history, late/absent/leave) | Missing | **P0** | new `AttendanceRecord` model |
+| Attendance (clock-in/out, history) | **Existing** | — | `AttendanceRecord` — no late/absent/leave classification yet |
+| Targets (configurable metric, admin sets/views achievement) | **Existing** | — | `PerformanceTarget` — only `deliveriesCompleted` has real achievement computation |
+| Late/absent/leave classification | Missing | P1 | extend `AttendanceRecord` or a derived view |
 | Working hours / shift support | Missing | P1 | new `Shift` model |
-| Performance metrics (generic, per role) | Partial (raw delivery stats exist) | **P0** | new `PerformanceTarget` model, reuse existing stats endpoints |
-| Targets (configurable metric, not delivery-count-only) | Missing | **P0** | `PerformanceTarget` model |
+| Performance metrics (generic, per role) | Partial (raw delivery stats + one target metric exist) | P1 | reuse existing stats endpoints, add more metric-key cases |
 | Incentive engine | Missing | P2 | Infra #1, `IncentiveRule` model — configurable only, no payroll integration |
 | Warehouse-manager role + granular permissions | Missing | P1 (already a captured decision in `todo.md`) | `Role` enum extension + warehouse-scoped `assertSameAgency`-equivalent |
 | Admin action audit log | Missing | P1 | separate from performance, general accountability |

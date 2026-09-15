@@ -71,7 +71,13 @@ export class PickupRequestsService {
       .then(({ data, total }) => ({ data, total, page, limit }));
   }
 
-  async respond(agencyId: string, requestId: string, customerId: string, approve: boolean) {
+  async respond(
+    agencyId: string,
+    requestId: string,
+    customerId: string,
+    approve: boolean,
+    collectedQuantities?: Record<string, number>,
+  ) {
     const request = await this.pickupRequests.findById(requestId);
     if (!request) throw new NotFoundAppException('PICKUP_REQUEST_NOT_FOUND', 'Pickup request not found.');
     assertSameAgency(request.agency, agencyId, 'PICKUP_REQUEST_NOT_IN_AGENCY');
@@ -103,6 +109,7 @@ export class PickupRequestsService {
       request.agent.toString(),
       customerId,
       request.cylinderTypes,
+      collectedQuantities,
     );
     const approved = await this.pickupRequests.resolve(requestId, {
       status: PickupRequestStatus.APPROVED,

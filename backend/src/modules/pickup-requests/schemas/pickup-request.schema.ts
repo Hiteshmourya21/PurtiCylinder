@@ -11,10 +11,13 @@ export enum PickupRequestStatus {
 
 // An agent asking a customer's permission before collecting cylinders from
 // their home — the customer only ever sees "how many of each type," never
-// filled/empty, so the request is scoped to cylinder TYPES rather than an
-// exact quantity: on approval the agent collects the customer's ENTIRE
-// current holding of each requested type (see OrdersService.collectEmptiesFromCustomer),
-// not a number that could go stale between request and approval.
+// filled/empty, so the request is scoped to cylinder TYPES, not an exact
+// quantity, at creation time. On approval the customer confirms their own
+// per-type pickup count (defaulting to snapshotQuantities in the frontend's
+// approval dialog); the backend clamps it to whatever's actually still on
+// hand and never trusts it outright (see
+// OrdersService.collectEmptiesFromCustomer) — a customer can under-report
+// (e.g. some were already used) but never claim more than they have.
 // minimize: false — collectedQuantities stays {} until responded to (and can
 // legitimately stay {} even after approval if the customer had nothing left);
 // see the note on User's schema for why that needs disabling.

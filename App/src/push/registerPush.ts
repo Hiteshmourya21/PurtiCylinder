@@ -31,8 +31,13 @@ function sendNotificationTap(sendToWeb: SendToWeb, remoteMessage: FirebaseMessag
 
 // Best-effort, fire-and-forget — a permission denial or a missing
 // google-services.json (no Firebase config yet) must never crash the app;
-// it just means push doesn't work until that's set up. Returns an unsubscribe
-// for the token-refresh/tap listeners, to call from the caller's effect cleanup.
+// it just means push doesn't work until that's set up. Errors are logged
+// (not swallowed silently) so a broken Firebase config is visible in
+// `adb logcat` / Metro instead of looking identical to a granted, working
+// setup — a prior version of this file swallowed everything, which made a
+// real device's "push never arrives" report undiagnosable from the outside.
+// Returns an unsubscribe for the token-refresh/tap listeners, to call from
+// the caller's effect cleanup.
 export function registerPush(sendToWeb: SendToWeb): () => void {
   let cancelled = false;
 
@@ -46,20 +51,31 @@ export function registerPush(sendToWeb: SendToWeb): () => void {
       // only available here, not via onNotificationOpenedApp below.
       const initialMessage = await messaging().getInitialNotification();
       if (!cancelled && initialMessage) sendNotificationTap(sendToWeb, initialMessage);
-    } catch {
-      // No Firebase config yet, or permission denied — push just doesn't
-      // work until that's resolved; nothing else in the app depends on it.
+    } catch (err) {
+      // No Firebase config yet, permission denied, or Firebase app not
+      // initialized (missing google-services.json at build time) — push
+      // just doesn't work until that's resolved; nothing else in the app
+      // depends on it. Logged so this is diagnosable on a real device.
+      console.warn('[registerPush] initial token/permission flow failed', err);
     }
   })();
 
-  const unsubscribeTokenRefresh = messaging().onTokenRefresh(token => {
-    sendToken(sendToWeb, token);
-  });
+  let unsubscribeTokenRefresh = () => {};
+  let unsubscribeNotificationOpened = () => {};
+  try {
+    unsubscribeTokenRefresh = messaging().onTokenRefresh(token => {
+      sendToken(sendToWeb, token);
+    });
 
-  // App was backgrounded (not killed) and got reopened via a notification tap.
-  const unsubscribeNotificationOpened = messaging().onNotificationOpenedApp(remoteMessage => {
-    sendNotificationTap(sendToWeb, remoteMessage);
-  });
+    // App was backgrounded (not killed) and got reopened via a notification tap.
+    unsubscribeNotificationOpened = messaging().onNotificationOpenedApp(remoteMessage => {
+      sendNotificationTap(sendToWeb, remoteMessage);
+    });
+  } catch (err) {
+    // messaging() itself throws synchronously if the native Firebase app
+    // was never initialized — must not crash the WebViewShell mount.
+    console.warn('[registerPush] failed to attach token-refresh/tap listeners', err);
+  }
 
   return () => {
     cancelled = true;

@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
 import { TransactionContext } from '../../common/persistence/transaction.interface';
 import {
@@ -24,6 +24,8 @@ export interface ListUsersFilters {
 
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
+
   constructor(
     @Inject(USER_REPOSITORY) private readonly users: UserRepository,
     private readonly mailService: MailService,
@@ -92,8 +94,9 @@ export class UsersService {
     await this.users.setPasswordHash(userId, passwordHash);
   }
 
-  registerDeviceToken(userId: string, token: string) {
-    return this.users.addDeviceToken(userId, token);
+  async registerDeviceToken(userId: string, token: string) {
+    this.logger.log(`Registering device token for user ${userId} (token suffix …${token.slice(-8)})`);
+    await this.users.addDeviceToken(userId, token);
   }
 
   getDeviceTokens(userId: string) {
