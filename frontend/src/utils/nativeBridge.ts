@@ -39,8 +39,15 @@ export function notifyNative(message: NativeBridgeMessage): void {
 
 // The native -> web direction (App/src/push/registerPush.ts and
 // App/src/bridge/nativeBridge.ts send these via webViewRef.current.
-// postMessage(...), which react-native-webview delivers as a standard
-// `message` event on `window` — Android only, no iOS build exists here).
+// postMessage(...)). On Android (the only platform this shell targets),
+// react-native-webview's native side dispatches this as a `message` event on
+// `document`, NOT `window` — verified directly in the installed package's
+// Android source (RNCWebViewManagerImpl.kt / RNCWebViewManager.java, both
+// old and new architecture). A window-only listener never fires; this was a
+// real bug that silently broke every native->web message (FCM_TOKEN and
+// NOTIFICATION_TAPPED) on real devices. Listen on both — document because
+// that's what Android actually uses, window in case a future iOS build or a
+// react-native-webview version change ever dispatches there instead.
 type NativeToWebMessage =
   | { type: "FCM_TOKEN"; token: string }
   | {
@@ -71,8 +78,12 @@ export function onNativeMessage(handler: (message: NativeToWebMessage) => void):
     if (isNativeToWebMessage(parsed)) handler(parsed);
   };
 
+  document.addEventListener("message", listener as EventListener);
   window.addEventListener("message", listener);
-  return () => window.removeEventListener("message", listener);
+  return () => {
+    document.removeEventListener("message", listener as EventListener);
+    window.removeEventListener("message", listener);
+  };
 }
 
 // An FCM token can arrive from native (see WebViewShell.tsx's registerPush)
