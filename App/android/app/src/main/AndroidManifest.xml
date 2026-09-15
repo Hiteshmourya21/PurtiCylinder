@@ -1,5 +1,17 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.INTERNET" />
+  <!-- Delivery agents opt into live-location sharing from inside the
+       WebView (navigator.geolocation) — Android requires BOTH of these
+       declared here AND granted at runtime (WebViewShell requests it via
+       PermissionsAndroid before enabling geolocationEnabled on the
+       WebView) before the web app's browser-geolocation calls succeed. -->
+  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+  <!-- Required from Android 13 (API 33) for any notification to show —
+       requested at runtime in App/src/push/registerPush.ts, but the OS
+       silently refuses that runtime request unless it's also declared
+       here. -->
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
   <application
     android:name=".MainApplication"

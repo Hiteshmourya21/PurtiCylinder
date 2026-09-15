@@ -3,9 +3,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LogOut, Menu } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAppSelector, useAppDispatch } from "@/redux/hooks";
@@ -17,7 +17,15 @@ import { currentPlatform, notifyNative } from "@/utils/nativeBridge";
 import { LanguageToggle } from "./LanguageToggle";
 import { ThemeToggle } from "./ThemeToggle";
 import { UserNotificationsBell } from "./UserNotificationsBell";
+import { BottomNav } from "./BottomNav";
 import { USER_NAV_ITEMS } from "../constant/userNavigation";
+import type { NavItem } from "../constant/navigation";
+
+function visibleNavItems(features: Record<string, boolean> | undefined): NavItem[] {
+  return USER_NAV_ITEMS.filter(
+    (item) => !item.requiresFeature || (features?.[item.requiresFeature] ?? item.featureDefault ?? true),
+  );
+}
 
 function NavLinks({
   onNavigate,
@@ -28,9 +36,7 @@ function NavLinks({
 }) {
   const { t } = useTranslation();
   const pathname = usePathname();
-  const items = USER_NAV_ITEMS.filter(
-    (item) => !item.requiresFeature || (features?.[item.requiresFeature] ?? item.featureDefault ?? true),
-  );
+  const items = visibleNavItems(features);
 
   return (
     <nav className="flex flex-col gap-1 px-2">
@@ -86,23 +92,17 @@ export function UserShell({ children }: { children: ReactNode }) {
         <div className="truncate p-4 text-lg font-semibold">{agencyName ?? "CylinderKhata"}</div>
         <NavLinks features={agencyConfig?.features} />
       </aside>
-      <div className="flex flex-1 flex-col">
+      {/* Opened only from BottomNav's "Menu" tab on mobile — no header trigger. */}
+      <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
+        <SheetContent side="left" className="w-56 bg-sidebar p-0 text-sidebar-foreground">
+          <SheetTitle className="truncate p-4 text-lg font-semibold">{agencyName ?? "CylinderKhata"}</SheetTitle>
+          <NavLinks onNavigate={() => setMobileNavOpen(false)} features={agencyConfig?.features} />
+        </SheetContent>
+      </Sheet>
+      <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 items-center justify-between border-b px-4">
-          <div className="flex items-center gap-2">
-            <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
-              <SheetTrigger asChild>
-                <Button type="button" variant="ghost" size="icon" className="md:hidden" aria-label="Open menu">
-                  <Menu className="h-5 w-5" />
-                </Button>
-              </SheetTrigger>
-              <SheetContent side="left" className="w-56 bg-sidebar p-0 text-sidebar-foreground">
-                <SheetTitle className="truncate p-4 text-lg font-semibold">{agencyName ?? "CylinderKhata"}</SheetTitle>
-                <NavLinks onNavigate={() => setMobileNavOpen(false)} features={agencyConfig?.features} />
-              </SheetContent>
-            </Sheet>
-            <div className="text-sm text-muted-foreground">
-              {t("Welcome")}, {user?.name}
-            </div>
+          <div className="min-w-0 text-sm text-muted-foreground">
+            {t("Welcome")}, {user?.name}
           </div>
           <div className="flex items-center gap-2">
             <UserNotificationsBell />
@@ -115,11 +115,12 @@ export function UserShell({ children }: { children: ReactNode }) {
         </header>
         <main
           key={pathname}
-          className="flex-1 animate-in fade-in slide-in-from-bottom-2 p-4 duration-300 sm:p-6"
+          className="min-w-0 flex-1 animate-in fade-in slide-in-from-bottom-2 p-4 pb-24 duration-300 sm:p-6 md:pb-6"
         >
           {children}
         </main>
       </div>
+      <BottomNav items={visibleNavItems(agencyConfig?.features)} onMenuClick={() => setMobileNavOpen(true)} />
     </div>
   );
 }

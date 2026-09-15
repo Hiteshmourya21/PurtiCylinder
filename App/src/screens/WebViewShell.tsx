@@ -8,6 +8,7 @@ import {
 import { WEB_BASE_URL } from '../config/appConfig';
 import { handleBridgeMessage } from '../bridge/nativeBridge';
 import { registerPush } from '../push/registerPush';
+import { readLastUserType, readTokens, type Portal } from '../session/tokenStore';
 import BootSplash from 'react-native-bootsplash';
 
 // The entire app, business-logic-wise, is this one screen: a full-bleed
@@ -24,6 +25,53 @@ export function WebViewShell() {
   const webViewRef = useRef<WebView<object>>(null);
   const canGoBackRef = useRef(false);
   const [isLoading, setIsLoading] = useState(true);
+
+  // Resolved once on mount from native AsyncStorage — which portal's
+  // dashboard/login to open, and the localStorage-seeding script that
+  // restores that portal's tokens before the page's own JS runs (so a
+  // returning user never sees a login screen just because the WebView's own
+  // storage was reset). null while resolving; startupUri stays null forever
+  // if there's nothing to restore, which falls back to WEB_BASE_URL as-is.
+  const [startupUri, setStartupUri] = useState<string | null>(null);
+  const [seedScript, setSeedScript] = useState<string | null>(null);
+  const [resolvedStartup, setResolvedStartup] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const lastUserType = await readLastUserType();
+      if (!lastUserType) {
+        if (!cancelled) setResolvedStartup(true);
+        return;
+      }
+      const tokens = await readTokens(lastUserType);
+      if (cancelled) return;
+      if (tokens) {
+        setStartupUri(`${WEB_BASE_URL}/${lastUserType}/${dashboardPathFor(lastUserType)}`);
+        setSeedScript(buildSeedScript(lastUserType, tokens.accessToken, tokens.refreshToken));
+      } else {
+        setStartupUri(`${WEB_BASE_URL}/${lastUserType}/login`);
+      }
+      setResolvedStartup(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Native → web messages (FCM token, notification taps) can fire before
+  // the WebView has finished loading and registered its own listener —
+  // buffer them and flush once onLoadEnd confirms the page is ready, rather
+  // than losing them silently.
+  const pendingMessagesRef = useRef<string[]>([]);
+  const isWebReadyRef = useRef(false);
+  const sendToWeb = useCallback((message: string) => {
+    if (isWebReadyRef.current) {
+      webViewRef.current?.postMessage(message);
+    } else {
+      pendingMessagesRef.current.push(message);
+    }
+  }, []);
 
   const handleNavigationStateChange = useCallback(
     (navState: WebViewNavigation) => {
@@ -56,32 +104,58 @@ export function WebViewShell() {
     return () => subscription.remove();
   }, []);
 
-  // The FCM token can only reach the backend through the WebView (it owns
-  // the authenticated API calls) — this just relays it over the same
-  // postMessage bridge AUTH_STATE/LOGGED_OUT already use, one level in the
-  // other direction. See App/app.md's push section.
+  // The FCM token / a tapped notification can only reach the backend/router
+  // through the WebView (it owns the authenticated API calls and routing) —
+  // this just relays them over the same postMessage bridge AUTH_STATE/
+  // LOGGED_OUT already use, one level in the other direction. See
+  // App/app.md's push section.
   useEffect(() => {
-    return registerPush(message => webViewRef.current?.postMessage(message));
-  }, []);
+    return registerPush(sendToWeb);
+  }, [sendToWeb]);
+
+  if (!resolvedStartup) {
+    return (
+      <View style={styles.loadingOverlay}>
+        <ActivityIndicator size="large" />
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
       <WebView<object>
         ref={webViewRef}
-        source={{ uri: WEB_BASE_URL }}
+        source={{ uri: startupUri ?? WEB_BASE_URL }}
         style={styles.webview}
         onNavigationStateChange={handleNavigationStateChange}
         onMessage={handleMessage}
         onLoadEnd={() => {
           BootSplash.hide({ fade: true });
           setIsLoading(false);
+          isWebReadyRef.current = true;
+          if (pendingMessagesRef.current.length > 0) {
+            pendingMessagesRef.current.forEach(message => webViewRef.current?.postMessage(message));
+            pendingMessagesRef.current = [];
+          }
         }}
         // The web app's own login/session/token-refresh logic runs entirely
         // inside this WebView, unchanged from a real browser tab — see
         // superpower/2026-09-14-2200-rn-shell-and-realtime-architecture.md.
+        // seedScript (when set) restores the last-known session's tokens
+        // into localStorage before any of the page's own JS runs.
+        injectedJavaScriptBeforeContentLoaded={seedScript ?? undefined}
         javaScriptEnabled
         domStorageEnabled
         sharedCookiesEnabled
+        // Delivery agents opt into live-location sharing from inside the web
+        // app (LocationSharingToggle), which calls navigator.geolocation —
+        // this lets that call through at all (default false). The Android
+        // WebView layer requests the ACCESS_FINE_LOCATION runtime permission
+        // itself, automatically, the first time the page actually asks for a
+        // location (react-native-webview's RNCWebChromeClient), so nothing
+        // else is needed here — never prompts a user who doesn't touch that
+        // toggle.
+        geolocationEnabled
       />
       {isLoading && (
         <View style={styles.loadingOverlay} pointerEvents="none">
@@ -90,6 +164,20 @@ export function WebViewShell() {
       )}
     </View>
   );
+}
+
+function dashboardPathFor(portal: Portal): string {
+  // Matches each login form's own post-login router.push target exactly
+  // (LoginForm.tsx / UserLoginForm.tsx / DeliveryLoginForm.tsx) — delivery
+  // has no /delivery/dashboard route, its landing screen is the order queue.
+  return portal === 'delivery' ? 'orders' : 'dashboard';
+}
+
+function buildSeedScript(portal: Portal, accessToken: string, refreshToken: string): string {
+  // Key names must match frontend/src/utils/api/tokenStorage.ts's
+  // createTokenStorage() exactly. injectedJavaScriptBeforeContentLoaded
+  // must end with `true;` per react-native-webview's Android requirement.
+  return `(function(){try{window.localStorage.setItem(${JSON.stringify(`pc_${portal}_access_token`)},${JSON.stringify(accessToken)});window.localStorage.setItem(${JSON.stringify(`pc_${portal}_refresh_token`)},${JSON.stringify(refreshToken)});}catch(e){}})();true;`;
 }
 
 const styles = StyleSheet.create({

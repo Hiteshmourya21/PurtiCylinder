@@ -9,6 +9,7 @@ import { useDeliveryThemeApi } from "@/hooks/api/theme/useDeliveryThemeApi";
 import { deliveryTokenStorage } from "@/utils/api/tokenStorage";
 import { useRealtimeInvalidation } from "@/hooks/realtime/useRealtimeInvalidation";
 import { useDeviceTokenRegistration } from "@/hooks/push/useDeviceTokenRegistration";
+import { useNotificationTapNavigation } from "@/hooks/push/useNotificationTapNavigation";
 import { useDeliveryRegisterDeviceTokenApi } from "@/hooks/api/users/useDeliveryRegisterDeviceTokenApi";
 import { RemoteThemeApplier } from "./RemoteThemeApplier";
 
@@ -26,6 +27,7 @@ export function DeliveryAuthWrapper({ children }: { children: ReactNode }) {
   useRealtimeInvalidation(deliveryTokenStorage, !!user);
   const registerDeviceToken = useDeliveryRegisterDeviceTokenApi();
   useDeviceTokenRegistration(registerDeviceToken.mutate, !!user);
+  useNotificationTapNavigation("/delivery", !!user);
 
   useEffect(() => {
     if (!hasToken) {

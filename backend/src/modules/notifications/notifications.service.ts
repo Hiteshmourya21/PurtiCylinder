@@ -52,12 +52,18 @@ export class NotificationsService {
     // PushService.sendToUser already catches internally, this is covered
     // for every notification type for free (confirmed scope with the user
     // rather than wiring push into just the two originally-named triggers).
+    // relatedOrder/relatedCustomer travel in the data payload so a tapped
+    // notification (background/killed — see App/src/push/registerPush.ts)
+    // can resolve to the exact same in-portal route the in-app bell uses
+    // (frontend's resolveNotificationLink) — must stay in sync with what
+    // NotificationsBellView / resolveNotificationLink expect.
     this.pushService.sendToUser(input.recipientId, {
       title: doc.title,
       body: doc.message,
       data: {
         notificationId: doc._id,
         ...(doc.relatedOrder ? { relatedOrder: doc.relatedOrder } : {}),
+        ...(doc.relatedCustomer ? { relatedCustomer: doc.relatedCustomer } : {}),
       },
     });
 

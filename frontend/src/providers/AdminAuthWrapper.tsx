@@ -9,6 +9,7 @@ import { useThemeApi } from "@/hooks/api/theme/useThemeApi";
 import { adminTokenStorage } from "@/utils/api/tokenStorage";
 import { useRealtimeInvalidation } from "@/hooks/realtime/useRealtimeInvalidation";
 import { useDeviceTokenRegistration } from "@/hooks/push/useDeviceTokenRegistration";
+import { useNotificationTapNavigation } from "@/hooks/push/useNotificationTapNavigation";
 import { useRegisterDeviceTokenApi } from "@/hooks/api/users/useRegisterDeviceTokenApi";
 import { RemoteThemeApplier } from "./RemoteThemeApplier";
 
@@ -29,6 +30,7 @@ export function AdminAuthWrapper({ children }: { children: ReactNode }) {
   useRealtimeInvalidation(adminTokenStorage, !!user);
   const registerDeviceToken = useRegisterDeviceTokenApi();
   useDeviceTokenRegistration(registerDeviceToken.mutate, !!user);
+  useNotificationTapNavigation("/admin", !!user);
 
   useEffect(() => {
     if (!hasToken) {

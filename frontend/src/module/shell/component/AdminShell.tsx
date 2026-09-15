@@ -3,9 +3,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LogOut, Menu } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAppSelector, useAppDispatch } from "@/redux/hooks";
@@ -17,7 +17,8 @@ import { currentPlatform, notifyNative } from "@/utils/nativeBridge";
 import { LanguageToggle } from "./LanguageToggle";
 import { ThemeToggle } from "./ThemeToggle";
 import { NotificationsBell } from "./NotificationsBell";
-import { ADMIN_NAV_ITEMS } from "../constant/navigation";
+import { BottomNav } from "./BottomNav";
+import { ADMIN_NAV_ITEMS, ADMIN_BOTTOM_NAV_ITEMS } from "../constant/navigation";
 
 function NavLinks({
   onNavigate,
@@ -88,23 +89,19 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <div className="truncate p-4 text-lg font-semibold">{agencyName ?? "CylinderKhata"}</div>
         <NavLinks features={agencyConfig?.features} />
       </aside>
-      <div className="flex flex-1 flex-col">
+      {/* The sidebar drawer is now opened only from BottomNav's "Menu" tab on
+          mobile (no header trigger) — kept as a controlled Sheet with no
+          SheetTrigger of its own. */}
+      <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
+        <SheetContent side="left" className="w-56 bg-sidebar p-0 text-sidebar-foreground">
+          <SheetTitle className="truncate p-4 text-lg font-semibold">{agencyName ?? "CylinderKhata"}</SheetTitle>
+          <NavLinks onNavigate={() => setMobileNavOpen(false)} features={agencyConfig?.features} />
+        </SheetContent>
+      </Sheet>
+      <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 items-center justify-between border-b px-4">
-          <div className="flex items-center gap-2">
-            <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
-              <SheetTrigger asChild>
-                <Button type="button" variant="ghost" size="icon" className="md:hidden" aria-label="Open menu">
-                  <Menu className="h-5 w-5" />
-                </Button>
-              </SheetTrigger>
-              <SheetContent side="left" className="w-56 bg-sidebar p-0 text-sidebar-foreground">
-                <SheetTitle className="truncate p-4 text-lg font-semibold">{agencyName ?? "CylinderKhata"}</SheetTitle>
-                <NavLinks onNavigate={() => setMobileNavOpen(false)} features={agencyConfig?.features} />
-              </SheetContent>
-            </Sheet>
-            <div className="text-sm text-muted-foreground">
-              {t("Welcome")}, {user?.name}
-            </div>
+          <div className="min-w-0 text-sm text-muted-foreground">
+            {t("Welcome")}, {user?.name}
           </div>
           <div className="flex items-center gap-2">
             <NotificationsBell />
@@ -115,10 +112,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
             </Button>
           </div>
         </header>
-        <main key={pathname} className="flex-1 animate-in fade-in slide-in-from-bottom-2 p-6 duration-300">
+        <main
+          key={pathname}
+          className="min-w-0 flex-1 animate-in fade-in slide-in-from-bottom-2 p-6 pb-24 duration-300 md:pb-6"
+        >
           {children}
         </main>
       </div>
+      <BottomNav items={ADMIN_BOTTOM_NAV_ITEMS} onMenuClick={() => setMobileNavOpen(true)} />
     </div>
   );
 }

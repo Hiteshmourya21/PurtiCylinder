@@ -10,6 +10,9 @@ type RegisterFn = (payload: { token: string }) => void;
 export function useDeviceTokenRegistration(registerToken: RegisterFn, enabled: boolean) {
   useEffect(() => {
     if (!enabled || !isInNativeShell()) return;
-    return onNativeMessage(message => registerToken({ token: message.token }));
+    return onNativeMessage(message => {
+      if (message.type !== "FCM_TOKEN") return;
+      registerToken({ token: message.token });
+    });
   }, [enabled, registerToken]);
 }

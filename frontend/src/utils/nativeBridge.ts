@@ -4,9 +4,11 @@
 // this file changes desktop-web behavior.
 //
 // See superpower/2026-09-14-2200-rn-shell-and-realtime-architecture.md §C/§E
-// for the full design — tokens themselves never cross this bridge, only a
-// lightweight "who's logged in" signal the shell uses for its own session
-// marker and (later) push-topic subscription.
+// for the original design, and superpower/2026-09-15-* (login persistence +
+// push tap-to-navigate fixes) for why AUTH_TOKENS/NOTIFICATION_TAPPED were
+// added on top of it: tokens now also get mirrored into native AsyncStorage
+// (durable across WebView data resets) so the shell can re-seed localStorage
+// on next launch instead of showing a login screen every cold start.
 
 declare global {
   interface Window {
@@ -27,26 +29,31 @@ export function currentPlatform(): "web" | "app" {
 
 type NativeBridgeMessage =
   | { type: "AUTH_STATE"; userId: string; role: string; agencyId: string | null }
-  | { type: "LOGGED_OUT" };
+  | { type: "AUTH_TOKENS"; portal: string; accessToken: string; refreshToken: string }
+  | { type: "LOGGED_OUT"; portal?: string };
 
 export function notifyNative(message: NativeBridgeMessage): void {
   if (!isInNativeShell()) return;
   window.ReactNativeWebView!.postMessage(JSON.stringify(message));
 }
 
-// The one native -> web direction (App/src/push/registerPush.ts sends this
-// via webViewRef.current.postMessage(...), which react-native-webview
-// delivers as a standard `message` event on `window` — Android only, no
-// `document` fallback needed since this project has no iOS build).
-type NativeToWebMessage = { type: "FCM_TOKEN"; token: string };
+// The native -> web direction (App/src/push/registerPush.ts and
+// App/src/bridge/nativeBridge.ts send these via webViewRef.current.
+// postMessage(...), which react-native-webview delivers as a standard
+// `message` event on `window` — Android only, no iOS build exists here).
+type NativeToWebMessage =
+  | { type: "FCM_TOKEN"; token: string }
+  | {
+      type: "NOTIFICATION_TAPPED";
+      data: { notificationId?: string; relatedOrder?: string; relatedCustomer?: string };
+    };
 
 function isNativeToWebMessage(value: unknown): value is NativeToWebMessage {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    (value as { type?: unknown }).type === "FCM_TOKEN" &&
-    typeof (value as { token?: unknown }).token === "string"
-  );
+  if (typeof value !== "object" || value === null) return false;
+  const type = (value as { type?: unknown }).type;
+  if (type === "FCM_TOKEN") return typeof (value as { token?: unknown }).token === "string";
+  if (type === "NOTIFICATION_TAPPED") return typeof (value as { data?: unknown }).data === "object";
+  return false;
 }
 
 /** No-op outside the native shell (nothing ever posts a `message` event there in this shape). Returns an unsubscribe. */

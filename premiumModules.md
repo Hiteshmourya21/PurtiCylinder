@@ -1,0 +1,245 @@
+# Premium Modules — Product & Architecture Plan
+
+_Written 2026-09-15. This is the living reference for the five premium modules (Delivery Pro, Communication Pro, Intelligence Pro, Managing Pro, Engagement Pro) described in the user's product brief. Update it as modules are built — check off feature-matrix rows, record architecture decisions, don't let it go stale like `frontend.md` did on the utility portal._
+
+Core ERP (items 1–5 in `todo.md`) is done. This doc is the Step 1–6 output (Understand → Inventory → Dependency Map → Product Design → Prioritize → Architecture) for item 6 ("new sellable add-ons/features") per `CLAUDE.md` §30. **Engagement Pro is deliberately deprioritized throughout, per explicit user instruction.**
+
+---
+
+## 1. Current State — what already exists per module
+
+### Delivery Pro
+- **Order lifecycle** fully modeled: `backend/src/modules/orders/schemas/order.schema.ts`, status enum `pending→assigned→pickedup→in-transit→(delivered|partial-delivery)→delivered→completed/cancelled`, append-only `OrderEvent` log (`orders.service.ts` `logEvent()`).
+- **Assignment**: 100% manual (`OrdersService.assignDeliveryAgent()`, `orders.service.ts:235`). No nearest-agent logic. `OrdersService.getNearbyOrders()` (`orders.service.ts:828`) already has a `haversineKm()` helper (line 955) — agent-facing pull, not admin-facing push — reusable for smart-assignment scoring.
+- **Live location**: `User.currentLocation {lat,lng,updatedAt}`, single-point overwrite (no history — Atlas M0 storage constraint). Write path `PATCH /delivery/location` already gated on the `liveTracking` add-on via `AgenciesService.hasFeature()`. Read paths: `GET /delivery/active-agents`, `GET /orders/:id/tracking`. **Pull-only (REST, 60s poll on frontend), no socket-pushed location stream.**
+- **OTP + partial delivery**: fully built (`deliver()`, `orders.service.ts:355`), truck inventory is a shared pool per agent, not per-order.
+- **Agent stats that already exist**: cash-in-hand, cylinder-stats, activity log (`orders.service.ts:726/736/776`) — all transaction-derived, not a dedicated performance module.
+- **Frontend**: admin live map (`src/module/deliveryTracking/`, react-leaflet, client-side O(agents×orders) join — known limitation), `AssignAgentDialog.tsx` (manual picker, no distance/workload shown yet), delivery portal order queue/detail/OTP/partial-delivery screens, `DeliveryNearbyOrders.tsx` (haversine-sorted, informational only), `LocationSharingToggle.tsx` + `useShareLocation.ts` (explicit opt-in toggle).
+- **Gaps**: no SLA/ETA/priority field on `Order` (`DELIVERY_DELAYED` notification type exists in the enum but is dead code — nothing ever emits it); no delivery slots; no route optimization; no background/native GPS (RN shell has zero location module — tracking only works while the WebView tab is foregrounded); delivery-agent authorization gap (an agent can view any order in their agency, not just assigned ones).
+
+### Communication Pro
+- **Single choke point confirmed**: `NotificationsService.create()` (`backend/src/modules/notifications/notifications.service.ts:27`) — persist → trim → socket emit → push send, never throws, every notification call site already funnels through it or `createMany()`.
+- **Push**: `backend/src/common/push/` — `PushProvider` interface, `FcmPushProvider` vs `NoopPushProvider`, already wired into the choke point (every notification type gets push for free). RN shell relays FCM token over the bridge; backend never calls the device directly. **Real FCM send unverified end-to-end** — implemented/typechecked only, no live device test performed by any prior session.
+- **Realtime sockets**: `backend/src/modules/realtime/realtime.gateway.ts`, per-user rooms only (`user:<id>`), thin-event payload, frontend `useRealtimeInvalidation` wired into all three portal auth wrappers.
+- **Mail**: `backend/src/common/mail/` — swappable `MailProvider` (Brevo vs console), but only ONE template exists (onboarding email) and mail is **not** integrated into the `NotificationsService.create()` choke point — it's a separate call path used only at account-creation time.
+- **Gaps**: no channel-selection layer at all (every notification always goes in-app+socket+push simultaneously — no way to say "this one should also go by WhatsApp/email"); no communication-preference model on `User`; **no WhatsApp integration or abstraction whatsoever** (confirmed zero hits); no in-app UI for preference toggles.
+
+### Intelligence Pro
+- **`AnalyticsService`** (`backend/src/modules/analytics/analytics.service.ts`): `getDashboard()` (KPIs, ordersByStatus, ordersOverTime, cylinderDemand, paymentVsUdhar, topCustomers, agentPerformance), `getPeriodComparison()` (current vs. prior period % deltas), `getUsage()` (plan-limit usage). Admin-only, agency-scoped, one big aggregation per call (`AnalyticsRepository`).
+- **Frontend**: `recharts` already installed, `DashboardCharts.tsx`, and an undocumented `AdvancedAnalytics.tsx` + `GrowthCard.tsx` already building period-over-period growth cards — this is already partially "Intelligence Pro Level 1" territory.
+- **CSV export pattern** established and must be followed: `backend/src/common/utils/csv.util.ts` `toCsv()`, in-memory only, no `fs` writes (Atlas free-tier storage constraint — same rule as invoices/receipts).
+- **Undocumented `actionCenter` frontend module** (`src/module/actionCenter/`, `ActionCenter.tsx`, `RestockDialog.tsx`) — appears to be a low-stock/order-queue operational surface already. Natural home to extend into the cross-module "Action Center" described in the product brief §8/§29 — **no backend model backs it yet**, worth checking what it currently reads before assuming it needs a new endpoint.
+- **Gaps**: no cohort/segmentation analysis, no forecasting/prediction (stock-out, churn, demand), no cross-agency/platform-wide analytics for the utility portal, no persisted "insight" — everything today is computed live per request, nothing is generated-and-stored for an Action Center to consume/dismiss.
+
+### Managing Pro
+- **Confirmed fully greenfield.** Zero hits for attendance/clock-in/incentive/target/employee across backend and frontend. `Role` enum is still just `platform_admin | admin | delivery_agent | consumer` — no warehouse-manager role (already flagged as an open gap in `todo.md` item 6).
+- Existing adjacent pieces: warehouse movement audit trail (`MovementsTable.tsx`), agent cash-in-hand/cylinder-stats/activity endpoints (reusable as performance-metric inputs).
+
+### Engagement Pro _(lower priority — sketched only)_
+- Customer 360 partially exists: `CustomerDetail.tsx`, `LedgerStatementCard.tsx`, `UdharActions.tsx`, order/pickup history. `topCustomers` aggregation is the closest thing to segmentation.
+- **Confirmed fully greenfield beyond that**: no segments, no campaigns, no loyalty/referral, no CRM notes.
+
+### Cross-cutting foundation (all modules)
+- **Multi-tenancy**: `assertSameAgency()` (`backend/src/common/utils/tenant.util.ts`) — every new tenant-scoped service method must call it before returning/mutating a fetched document.
+- **Repository/Unit-of-Work pattern** (backend.md §16–17): every new schema needs an entity code in `common/identifiers/id-format.util.ts`, a repository interface + Mongoose impl + DI token, a service that injects the repository token (never `@InjectModel` directly), optional `ctx?: TransactionContext` for transaction joining.
+- **Feature gating**: `AgenciesService.hasFeature(agencyId, key)` is the reusable backend gate (same pattern `liveTracking` uses on `DeliveryController.updateLocation`). `AddOn` schema currently has **one feature key per add-on** (`feature: string`) — see §6 for why this needs to become `features: string[]` before bundling a "module" of several capabilities under one purchase.
+- **No job scheduler exists at all** — confirmed zero `@nestjs/schedule`/Bull/agenda anywhere. Every "periodic"-looking thing today runs inline at write time. This blocks SLA detection, scheduled reports, inactivity/refill detection, attendance auto-marking — needed starting Delivery Pro Phase 1.
+- **Utility portal add-on assignment UI already generic** (`AddOnsAssignmentCard.tsx`, `useAssignAddOnApi`) — adding a new add-on row is close to a one-line change to `KNOWN_ADDON_FEATURE_KEYS` today; will need a small extension once add-ons carry multiple feature keys.
+
+---
+
+## 2. Missing Foundational Infrastructure (build once, all modules depend on it)
+
+| # | Gap | Needed by | Fix |
+|---|---|---|---|
+| 1 | No background job scheduler | Delivery Pro (SLA), Communication Pro (scheduled reports), Intelligence Pro (nightly aggregation), Managing Pro (auto-absent marking), Engagement Pro (inactivity detection, campaign sends) | Add `@nestjs/schedule` — no Redis/Bull needed at this scale (matches existing "no Redis, single instance" stance from the realtime architecture doc). DB-backed simple queue pattern for anything that needs retry (e.g. WhatsApp send queue), not a message broker. |
+| 2 | `AddOn.feature` is a single key, not a bundle | Every module (each bundles 2–6 capabilities under one commercial purchase) | Migrate `AddOn.feature: string` → `AddOn.features: string[]` (backward-compatible: wrap existing values in an array on migration). Utility portal `AddOnFormDialog`/`AddOnsAssignmentCard` need a multi-select instead of single-select. |
+| 3 | No notification channel-selection layer | Communication Pro (core requirement — "Order Delivered → Push + WhatsApp") | New `CommunicationRule` collection (agency-configurable event→channels mapping, sensible seeded defaults) sitting *inside* the `NotificationsService.create()` choke point, not a parallel path. |
+| 4 | No WhatsApp abstraction | Communication Pro (P0), later Engagement Pro campaigns | `WhatsAppService → WhatsAppProvider` interface, mirroring `MailProvider`/`PushProvider`. First real implementation via Meta Cloud API or a BSP (see `manualSetup.md`). |
+| 5 | No SLA/priority/delay concept on `Order` | Delivery Pro (P0) | Add `priority`, `promisedDeliveryBy` (computed at assignment from agency-configurable default SLA minutes), a cron that flags breaches. |
+| 6 | No persisted "insight/action" model | Intelligence Pro, cross-module automation (brief §20) | New `InsightAction` collection — the single place Delivery Pro delay alerts, Intelligence Pro churn/stock predictions, and Managing Pro underperformance flags all surface as dismissible/actionable cards, backing the existing (currently ad-hoc) `actionCenter` frontend module. |
+| 7 | No communication-preference data on `User` | Communication Pro | `User.whatsappOptIn: boolean` (default true — Meta's utility-template messages sent in response to a user-initiated action like placing an order don't require separate opt-in the way marketing does; note the compliance nuance in `manualSetup.md`). Push already exists via `deviceTokens`. |
+| 8 | Delivery-agent can view any order in their agency, not just assigned ones | Delivery Pro (agent-facing performance/analytics) | Close before building agent-facing dashboards that assume ownership scoping. |
+| 9 | No native/background GPS in the RN shell | Delivery Pro, if true background tracking becomes a requirement | Not needed for Phase 1 (current foreground-only web-geolocation tracking is enough for a recommendation-based assignment UI); flag as a later native module addition (`react-native-background-geolocation` or similar) only if the business case justifies it — don't build speculatively. |
+
+---
+
+## 3. Feature Matrix
+
+Legend — **Existing** / **Partial** / **Missing**. Priority: P0 = first paid version, P1 = high-value follow-up, P2 = advanced, P3 = future/experimental.
+
+### Delivery Pro
+
+| Feature | State | Priority | Depends on |
+|---|---|---|---|
+| Delivery ops dashboard (pending/assigned/delayed counts, agent workload) | Missing | **P0** | Infra #5, #6 |
+| Delayed-delivery detection + alert | Missing | **P0** | Infra #1, #5 |
+| Smart-assignment recommendation (distance + workload, admin decides) | Missing | **P0** | reuse `haversineKm()`, `listAgentsWithLocation` |
+| Delivery status timeline (per-order) | Partial (OrderEvent log exists, no UI timeline) | P1 | none |
+| Priority deliveries | Missing | P1 | Infra #5 |
+| Agent-facing performance view (deliveries/day, avg time, failed/partial rate) | Partial (raw stats endpoints exist) | P1 | Infra #8 |
+| Area-wise delivery performance | Missing | P1 | needs area/zone tagging on customer/order |
+| Delivery slots (customer-picked time window) | Missing | P2 | none |
+| Route optimization / batching | Missing | P3 | external routing service — evaluate cost/value first, see §7 |
+| Background/native GPS tracking | Missing | P3 | new native module, only if business case justifies |
+
+### Communication Pro
+
+| Feature | State | Priority | Depends on |
+|---|---|---|---|
+| Push notifications (all types) | **Existing** (code-complete, unverified live) | — | verify real FCM send (see `manualSetup.md`) |
+| Realtime in-app (sockets) | **Existing** | — | none |
+| Notification channel rules (event→channel config) | Missing | **P0** | Infra #3 |
+| WhatsApp transactional messaging (order conf., OTP, invoice, payment/udhar reminder) | Missing | **P0** | Infra #4, external WhatsApp account |
+| Communication-preference UI (agency-level rule config) | Missing | **P0** | Infra #3 |
+| WhatsApp message status tracking (queued/sent/delivered/read/failed) | Missing | **P0** | `WhatsAppMessageLog` model |
+| Scheduled email reports | Missing | P1 | Infra #1, existing `MailService` |
+| SMS channel | Missing | P3 | new provider, not currently prioritized |
+
+### Intelligence Pro
+
+| Feature | State | Priority | Depends on |
+|---|---|---|---|
+| Descriptive dashboards (sales/orders/deliveries/payments/stock) | **Existing** | — | none |
+| Period-over-period comparison | **Existing** | — | none |
+| Diagnostic drill-down (why did X change) | Missing | P1 | builds on existing aggregations |
+| Stock-out prediction (moving average + reorder threshold) | Missing | P1 | Infra #1, #6 |
+| Customer churn/inactivity detection (expected-frequency vs. last-order-date) | Missing | P1 | Infra #1, #6 |
+| Agent productivity trend/anomaly flag | Missing | P1 | Infra #1, #6, existing agent stats endpoints |
+| Action Center (persisted, dismissible recommendations) | Partial (frontend scaffold exists, no backend model) | **P0** (as thin shell), P1 (as generator of real predictions) | Infra #6 |
+| Platform-wide (utility portal) cross-agency analytics | Missing | P2 | separate scope, not agency-tenant data |
+| Natural-language query / AI layer | Missing | P3 | future LLM integration, explicitly not now |
+
+### Managing Pro
+
+| Feature | State | Priority | Depends on |
+|---|---|---|---|
+| Attendance (clock-in/out, history, late/absent/leave) | Missing | **P0** | new `AttendanceRecord` model |
+| Working hours / shift support | Missing | P1 | new `Shift` model |
+| Performance metrics (generic, per role) | Partial (raw delivery stats exist) | **P0** | new `PerformanceTarget` model, reuse existing stats endpoints |
+| Targets (configurable metric, not delivery-count-only) | Missing | **P0** | `PerformanceTarget` model |
+| Incentive engine | Missing | P2 | Infra #1, `IncentiveRule` model — configurable only, no payroll integration |
+| Warehouse-manager role + granular permissions | Missing | P1 (already a captured decision in `todo.md`) | `Role` enum extension + warehouse-scoped `assertSameAgency`-equivalent |
+| Admin action audit log | Missing | P1 | separate from performance, general accountability |
+
+### Engagement Pro _(deprioritized — P2/P3 across the board per user instruction)_
+
+| Feature | State | Priority | Depends on |
+|---|---|---|---|
+| Customer 360 (consolidate existing pieces onto one screen) | Partial (data exists, scattered across tabs) | P2 | none — mostly a frontend aggregation task |
+| Dynamic customer segments (high-value/at-risk/inactive/etc.) | Missing | P2 | Intelligence Pro's churn/frequency logic (reuse, don't duplicate) |
+| Reactivation/refill-reminder campaigns | Missing | P2 | Communication Pro's WhatsApp channel, Intelligence Pro's expected-refill-date |
+| Campaign builder (audience/preview/template/schedule/send/analytics) | Missing | P3 | Infra #1, #4 |
+| Loyalty/wallet/referral program | Missing | P3 | not scoped further — revisit after P0–P1 of other modules ship |
+
+---
+
+## 4. Data Model Plan
+
+New/modified Mongoose schemas (all follow the repository pattern — see backend.md §17 — and need entity codes added to `common/identifiers/id-format.util.ts`):
+
+- **`Order`** (modify): add `priority: 'normal'|'high'|'urgent'`, `promisedDeliveryBy: Date|null`, `delayFlaggedAt: Date|null` (set once by the SLA cron so it doesn't re-notify every run).
+- **`AgencyConfig`** (modify, embedded on `Agency`): add `defaultSlaMinutes: Record<priority, number>`.
+- **`AddOn`** (modify): `feature: string` → `features: string[]` (migration wraps existing value).
+- **`CommunicationRule`** (new): `{agencyId, eventType, channels: ('push'|'whatsapp'|'inapp'|'email')[]}` — agency-configurable, seeded with sensible defaults per event.
+- **`WhatsAppMessageLog`** (new): `{agencyId, recipientId, relatedOrderId?, templateName, phone, providerMessageId, status: 'queued'|'sent'|'delivered'|'read'|'failed', error?, queuedAt, sentAt?, statusUpdatedAt?}`.
+- **`User`** (modify): `whatsappOptIn: boolean` (default true).
+- **`InsightAction`** (new): `{agencyId, type, severity: 'info'|'warning'|'critical', message, recommendedAction, relatedEntityType?, relatedEntityId?, status: 'open'|'dismissed'|'actioned', generatedAt, actionedAt?, actionedBy?}` — backs the Action Center across Delivery/Intelligence/Managing modules.
+- **`AttendanceRecord`** (new): `{agencyId, userId, clockInAt, clockInLocation?, clockOutAt?, clockOutLocation?, status: 'present'|'late'|'absent'|'leave', workingMinutes?}`.
+- **`Shift`** (new, P1): `{agencyId, name, startTime, endTime}`.
+- **`PerformanceTarget`** (new): `{agencyId, userId, metricKey: string, period: 'daily'|'weekly'|'monthly', targetValue, periodStart, periodEnd}` — `metricKey` is a free string (`'deliveriesCompleted'`, `'collectionAmount'`, `'attendanceRate'`, …), not an enum, so future metrics don't need a migration.
+- **`IncentiveRule`** (new, P2): `{agencyId, name, metricKey, thresholdValue, amountPerUnit?, flatBonus?, isActive}`.
+- **`Role`** enum (modify, P1): add `warehouse_manager`; needs a new permission-check convention scoped to warehouse id, not just agency id (no precedent yet — design before building, per `todo.md`'s existing note).
+- **`CustomerSegment` / `Campaign`** (new, Engagement Pro — P2/P3, defer schema detail until that phase starts).
+
+---
+
+## 5. Backend Architecture
+
+- **New modules** (each: schema → repository interface + Mongoose impl + DI token → service → controller, per existing convention):
+  - `modules/delivery-sla/` — SLA cron + delay detection + `InsightAction` writer.
+  - `modules/communication-rules/` — `CommunicationRule` CRUD + the resolver `NotificationsService.create()` calls to decide channels.
+  - `modules/whatsapp/` — `WhatsAppService` → `WhatsAppProvider` interface → `MetaCloudApiProvider`/`BspProvider` implementations (mirrors `common/mail/`, `common/push/` exactly). `WhatsAppMessageLog` writes on every send + a webhook endpoint for delivery/read receipt callbacks.
+  - `modules/attendance/` — clock-in/out endpoints, `AttendanceRecord` CRUD, daily auto-absent-marking cron.
+  - `modules/performance/` — `PerformanceTarget` CRUD + achievement calculation (reads existing agent-stats endpoints, doesn't duplicate their data).
+  - `modules/insights/` — `InsightAction` CRUD + the generator jobs (delay detection feeds it from `delivery-sla`; stock-prediction and churn-detection jobs live here directly since they're Intelligence Pro's domain).
+- **Modified**: `NotificationsService.create()` gains a channel-resolution step (calls `CommunicationRulesService.resolveChannels(agencyId, eventType)` before deciding whether to also enqueue a WhatsApp send) — this is the one place that changes for every existing notification type, same low-risk pattern as the push rollout.
+- **Domain events**: per the brief's explicit instruction (§25), prefer light NestJS `EventEmitter2` (`@nestjs/event-emitter` — not currently installed) over direct service-to-service calls for the new cross-module triggers: `OrderDelayed`, `StockPredictedCritical`, `CustomerInactive`, `AgentClockedIn/Out`. Existing choke points (`NotificationsService.create()`) stay as-is; new cross-module automation (§20 of the brief) should emit/listen via this event bus rather than services calling each other directly. This is a genuinely new piece of infrastructure — introduce it once, in Delivery Pro Phase 1, not per-module.
+- **Background jobs** (`@nestjs/schedule`, new dependency): SLA/delay check (~10 min), daily attendance auto-absent marking, daily stock-prediction + churn-detection (Intelligence Pro), WhatsApp send-queue drain (DB-backed, poll `WhatsAppMessageLog` status `queued`, no Bull/Redis).
+- **APIs**: additive only — new controllers per module above, all behind `assertSameAgency` + `hasFeature()` gates. No breaking changes to existing endpoints.
+
+## 6. Frontend Architecture
+
+- **Admin portal**: new `src/module/deliveryOps/` (dashboard + assignment recommendation panel, extends `AssignAgentDialog.tsx`), new `src/module/attendance/` + `src/module/performance/` (Managing Pro), new `src/module/communicationSettings/` (channel-rule config UI in Settings), extend existing `src/module/actionCenter/` to read from the new `InsightAction` backend model instead of/alongside its current ad-hoc sources.
+- **Delivery portal**: clock-in/out widget in the shell header (next to existing `AvailabilityToggle`/`LocationSharingToggle`), personal performance/target view.
+- **Customer portal**: communication-preference toggle (WhatsApp opt-in) in account settings.
+- **Utility portal**: `AddOnFormDialog`/`AddOnsAssignmentCard` need a multi-select for `features: string[]` once Infra #2 lands; add the new module feature keys to `addOnFeatureKeys.ts`.
+- **Hooks**: every new hook file follows the existing per-portal `useApiQuery`/`useApiMutation` convention — new files under `hooks/api/<domain>/` importing from the correct portal subfolder.
+- **Charting**: reuse `recharts` (already installed) — no new charting dependency needed for any of the five modules' Phase 1–2 scope.
+- **i18n**: admin/delivery-facing premium UI needs a dedicated i18n pass (unlike `/user`, it doesn't inherit free coverage) — budget this explicitly per module, don't assume it's free.
+
+## 7. Mobile Architecture
+
+- **Push**: already built end-to-end in code; real-device verification is the only remaining step (see `manualSetup.md`).
+- **Delivery Pro**: no native change needed for Phase 1 (dashboard/SLA/smart-assignment are all backend+admin-web). If background GPS tracking becomes a real requirement later (P3), that's a new native module + Android foreground-service handling — don't build speculatively.
+- **Managing Pro attendance**: clock-in/out is a web-UI action inside the WebView (delivery portal) — no native change needed unless GPS-validated clock-in is required, which can reuse the existing foreground browser-geolocation pattern already used for `liveTracking`.
+- **WhatsApp**: entirely backend-to-Meta/BSP, zero mobile-app involvement.
+
+## 8. External Services
+
+**Required** (Communication Pro P0):
+- **WhatsApp Business Platform** (Meta Cloud API directly, or a BSP like AiSensy/Interakt/WATI/Gupshup/Twilio/360dialog on top of it) — see `manualSetup.md` for the full account-creation walkthrough. Design the provider abstraction so switching between "direct Meta" and "via BSP" is a config change, not a rewrite (per CLAUDE.md's explicit instruction not to hardcode a provider).
+
+**Already integrated, needs live verification**:
+- **Firebase Cloud Messaging** — code done, real-device send never verified.
+
+**Optional, defer until justified**:
+- **Maps/routing API** (Google Maps Platform Directions/Distance Matrix, or self-hosted OSRM) — only needed for Delivery Pro P3 route optimization. Current smart-assignment (P0) needs only the haversine distance already computed in-process — no external dependency. Don't introduce a paid routing API before route optimization is actually being built and its cost is weighed against the value (per CLAUDE.md's explicit instruction).
+- **Payment gateway** (Razorpay/PayU) — relevant to automated add-on billing, not to any of the five modules' core functionality. Add-on assignment stays manual via the utility portal for now (already works, already generic). Revisit only if/when the user wants self-serve subscription billing.
+- **AI/LLM** — explicitly deferred per the brief §32/§33; Intelligence Pro should stay deterministic (moving averages, thresholds, frequency analysis) through P0–P1.
+
+## 9. Monetization Architecture
+
+- Each module = one `AddOn` row (once `features: string[]` migration lands, one add-on can bundle several feature keys) assignable per-agency via the existing (already generic) utility-portal add-on UI. No plan/add-on schema redesign needed beyond the `features` array migration.
+- Existing `liveTracking` add-on: keep as-is for agencies already on it; Delivery Pro's new capabilities (SLA alerts, smart assignment, workload dashboard) ship as additional feature keys — bundle them into a new `deliveryPro` add-on that can be assigned alongside or in place of the standalone `liveTracking` one. Don't force a breaking migration on existing `liveTracking` subscribers.
+- Usage-based costs (WhatsApp messages, future SMS/AI): track via `WhatsAppMessageLog` counts per agency per period, surface in the existing `GET /analytics/usage` pattern (already keyed to match `Plan.limits`) — actual **charging/invoicing** for usage overage stays manual/outside-the-system for now (no payment gateway exists); this doc's job is to make usage visible, not to build billing automation prematurely.
+- `Plan`/`AddOn` `billingPeriod`/`price` fields already exist as metadata — sufficient for now; don't build proration/invoicing until a real commercial need appears.
+
+## 10. Recommended Roadmap
+
+The user's original hypothesis (`CLAUDE.md` §31) was Delivery → Communication → Managing → Engagement → Intelligence. Two adjustments, both consistent with "keep Engagement lower priority":
+
+1. **Intelligence Pro moves ahead of Engagement Pro.** The brief's own cross-module example (§20) has Intelligence Pro *detect* the refill/churn signal that Engagement Pro then *acts on* — Engagement's segments/campaigns are consumers of Intelligence's output, not a parallel track. Building Engagement first would mean building throwaway detection logic inside it. Intelligence Pro's P0 (Action Center backend + basic prediction) can ship as a thin, low-risk layer on top of dashboards that already exist.
+2. **Intelligence Pro's P0 slice is deliberately small** — not the full predictive/prescriptive vision (Levels 3–4), just Level 1–2 (descriptive/diagnostic, already 80% built) plus the `InsightAction` persistence model, so it's ready to receive events from Delivery Pro's SLA cron and Managing Pro's attendance job as those ship.
+
+| Phase | Module | Scope | Why here |
+|---|---|---|---|
+| **0** | Foundation | `@nestjs/schedule`, `InsightAction` model, `AddOn.features[]` migration, `EventEmitter2` for cross-module events | Every later phase depends on at least one of these; build once |
+| **1** | Delivery Pro | Ops dashboard, delayed-delivery detection, smart-assignment recommendation panel | Zero new external accounts, reuses the most existing infra, highest immediate ops value, matches user's own hypothesis |
+| **2** | Communication Pro | Channel rules, WhatsApp transactional messaging, message status tracking, real FCM verification | Needs external account setup (longest lead time — start the WhatsApp account/verification process early, in parallel with Phase 1 dev) |
+| **3** | Managing Pro | Attendance, performance metrics, targets; warehouse-manager role as a P1 follow-up | Builds on Delivery Pro's agent-stats reuse; attendance data also feeds Delivery Pro's "agent unavailable → rebalance" automation (brief §20) |
+| **4** | Intelligence Pro (P0–P1 slice) | Action Center backend, stock-out prediction, churn/inactivity detection, agent-productivity trend flags | Consumes events from Phases 1–3; deliberately thin scope, not full BI platform |
+| **5** | Engagement Pro _(lowest priority)_ | Customer segments (reuse Intelligence's churn logic), refill reminders, basic campaign send | Explicitly deprioritized per user instruction; revisit scope once Phases 1–4 are live and the user has real usage data to decide what's worth building |
+
+**Start the WhatsApp account/business-verification process (see `manualSetup.md`) as soon as Phase 1 begins** — Meta business verification can take days, and Phase 2 shouldn't be blocked waiting on it.
+
+## 11. First Build Recommendation
+
+**Delivery Operations Dashboard + Delayed-Delivery Detection + Smart-Assignment Recommendation** (Delivery Pro Phase 1, P0 slice of the feature matrix above).
+
+**Why**: zero new external service dependencies (no account to wait on), reuses more existing code than any other module (order/agent/location data, `haversineKm()`, `listAgentsWithLocation`), and is the most directly measurable ("fewer missed deliveries, faster response to delays") per the brief's own value-proposition framing (§3). It's also the natural place to stand up the two pieces of foundation everything else needs — `@nestjs/schedule` and `InsightAction`.
+
+**Smallest commercially useful version**:
+1. Agency-configurable default SLA (e.g. "deliver within 4 hours of assignment") — one field in `AgencyConfig`.
+2. A 10-minute cron flags any `assigned`/`pickedup`/`in-transit` order past `promisedDeliveryBy`, writes an `InsightAction`, fires the (currently dead) `delivery_delayed` notification type to admins.
+3. Admin dashboard card: "3 deliveries are delayed" (brief §29's exact framing) + agent workload list (active-order count per agent, from existing data).
+4. `AssignAgentDialog.tsx` gets a recommendation panel: available agents sorted by distance (haversine) + current active-order count, admin still clicks to assign — matches the brief's explicit "recommendation-based, not fully automatic" instruction (§Smart Assignment).
+5. Gate the whole slice behind a new `deliveryPro` add-on (bundles `deliveryPro.dashboard`, `deliveryPro.slaAlerts`, `deliveryPro.smartAssignment` feature keys once `AddOn.features[]` lands).
+
+No new schema beyond `Order.priority`/`promisedDeliveryBy`/`delayFlaggedAt`, `AgencyConfig.defaultSlaMinutes`, and `InsightAction`. No new external account required to ship this slice — WhatsApp account setup can proceed in parallel for Phase 2.
+
+---
+
+## Manual setup
+
+External account/credential steps needed anywhere in this roadmap are tracked separately in **`manualSetup.md`** so they can be followed and checked off outside of a coding session.

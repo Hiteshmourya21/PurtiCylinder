@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { formatRelativeTime } from "@/utils/format";
+import { resolveNotificationLink } from "@/utils/notificationLink";
 import type { AppNotification, PaginatedResult } from "@/types";
 
 // Presentational notifications bell shared by every portal — each portal
@@ -30,11 +31,7 @@ export function NotificationsBellView({
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
 
-  function linkFor(notification: AppNotification): string | null {
-    if (notification.relatedOrder) return `${basePath}/orders/${notification.relatedOrder}`;
-    if (notification.relatedCustomer) return `${basePath}/customers/${notification.relatedCustomer}`;
-    return null;
-  }
+  const linkFor = (notification: AppNotification) => resolveNotificationLink(basePath, notification);
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
