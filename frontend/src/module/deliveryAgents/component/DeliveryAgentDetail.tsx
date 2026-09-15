@@ -17,6 +17,7 @@ import { useUserDetailApi } from "@/hooks/api/users/useUsersApi";
 import { useOrdersListApi, useAgentActivityApi, useAgentCashInHandApi } from "@/hooks/api/orders/useOrdersApi";
 import { formatCylinderMap, formatDateTime, formatMoney } from "@/utils/format";
 import { OrderStatusBadge } from "@/module/orders/component/StatusBadge";
+import { ProfileEditForm } from "@/module/users/component/ProfileEditForm";
 import { AgentPerformance } from "./AgentPerformance";
 
 const EVENT_LABELS: Record<string, string> = {
@@ -85,6 +86,8 @@ export function DeliveryAgentDetail({ agentId }: { agentId: string }) {
         </TabsList>
 
         <TabsContent value="overview" className="space-y-6 pt-4">
+          <ProfileEditForm user={agent} role="delivery_agent" />
+
           <Card>
             <CardHeader>
               <CardTitle>{t("Truck Inventory")}</CardTitle>

@@ -58,8 +58,30 @@ All gating reads the resolved `features`/`limits` from `GET /agency/configuratio
 - **Enforced, backend** (this one has a real server-side check, not just a hidden button): `DeliveryController.updateLocation` (`PATCH /delivery/location`) calls `AgenciesService.hasFeature(agencyId, 'liveTracking')` first and throws `LIVE_TRACKING_NOT_ON_PLAN` if it's off — mirrors the existing `WHITE_LABEL_NOT_ON_PLAN` pattern on `updateTheme`. Since this blocks the only place `User.currentLocation` ever gets written, every *read* path (the admin map's `GET /delivery/active-agents`, an order's `GET /orders/:id/tracking` used by both the admin order detail and the customer's own order page) naturally shows "no location available" without needing its own separate check — deliberately left alone rather than duplicating the gate on every consumer.
 - **`AgenciesService.hasFeature(agencyId, featureKey)`** is the new general-purpose helper for this kind of real backend gate — reuse it (not a fresh ad hoc check) for the next feature/add-on that needs one.
 
+### `deliveryPro` (feature key unlocked: `deliveryPro`)
+- **What it should do**: unlock Delivery Pro's assisted assignment (ranked agent suggestions in `AssignAgentDialog`) and nearest-drop (`NearestDropCard` in the delivery portal), and make agent location sharing mandatory instead of opt-in while active. See `superpower/2026-09-15-0500-delivery-pro-mvp.md` for the full feature writeup — this row is gating only.
+- **Bundled with `liveTracking`**: add-ons can now unlock more than one feature key at once (`AddOn.features: string[]`, see §"Add-ons can now bundle multiple features" below) — the agency's actual "Delivery Pro" add-on row has `features: ["deliveryPro", "liveTracking"]`, so buying it also turns on the live-tracking map/location-sharing UI without a separate purchase. Don't assume `deliveryPro` and `liveTracking` are independent for a real agency just because they're independent *feature keys* — check what a given add-on's `features` array actually contains.
+- **Enforced, backend** (real server-side checks, not just hidden UI):
+  - `OrdersService.getAssignmentSuggestions` and `getActiveOrdersByProximity` (`GET /orders/:id/assignment-suggestions`, `GET /delivery/active-by-proximity`) both call a private `assertDeliveryProEnabled()` helper (same `AgenciesService.hasFeature()` pattern as `liveTracking`), throwing `DELIVERY_PRO_NOT_ON_PLAN` if the add-on is off.
+  - `DeliveryController.updateLocation` (`PATCH /delivery/location`) now accepts **either** `liveTracking` **or** `deliveryPro` — an agency that only bought Delivery Pro (never the standalone live-map add-on) still needs agents to be able to write their location, since Delivery Pro's own features depend on that same write path.
+- **Enforced, frontend**:
+  - `AssignAgentDialog.tsx` fetches suggestions whenever the dialog is open; if the query errors (add-on off) it silently falls back to the original plain agent picker — no separate "not enabled" message needed since the picker was always there.
+  - `DeliveryOrdersList.tsx` only renders `NearestDropCard` when `features.deliveryPro` is on (avoids firing a request that would just 409 otherwise).
+  - `LocationSharingToggle.tsx` + `useDeliveryLocationSharing`: when `deliveryPro` is on, sharing auto-enables on login and the UI shows a status badge instead of a switch — the agent can't turn it off from here (see the hook's own comment for why a failed geolocation attempt still doesn't flip it back off). Plain `liveTracking` (without `deliveryPro`) keeps the original opt-in switch.
+- **Customer/admin coordinate entry** (not the add-on gate itself, but load-bearing for it to be useful): `User.location` is set via the existing `PATCH /users/me` (customer self-service, `DeliveryLocationNotice.tsx` on the order page) or `PATCH /users/:id` / `POST /users` (admin, `CreateTenantUserDialog.tsx`'s consumer-role location picker) — both now use the shared `LocationPickerMap` (Leaflet/OpenStreetMap, no paid geocoding API). Admin editing an *existing* customer's location has no dedicated UI yet (only set-at-creation or customer self-service) — a known gap, not built since there's no general "edit customer profile" admin form at all yet, for any field.
+
 ### WhatsApp transactional messaging (planned, not built)
 - Not yet modeled as an `AddOn` row or a feature key. When built: add a `whatsappNotifications` (or similarly named) feature key to `KNOWN_ADDON_FEATURE_KEYS`, create the actual send integration, and gate every place a transactional message would fire behind it.
+
+## Add-ons can now bundle multiple features
+
+As of 2026-09-15, an `AddOn` document is `features: string[]`, not a single `feature: string` — a "Delivery Pro" add-on can include `liveTracking` too, so a customer never has to buy the live-map add-on separately just to get what Delivery Pro already depends on. The utility portal's create/edit form (`AddOnFormDialog.tsx`) is a checkbox list now instead of a single dropdown.
+
+**Backward compatibility**: add-ons created before this change only have the old singular `feature` field stored in Mongo — schema defaults don't retroactively backfill `features` on existing rows. Two independent fallback points handle this so no migration script was needed:
+- `AddOnRepository`'s Mongoose impl normalizes every record it returns (`findAll`/`findById`/`create`/`update`/`setActive`) to a proper `features` array, falling back to `[feature]` — this covers the utility portal's own CRUD views.
+- `AgenciesService.addOnFeatureKeys()` does the same fallback independently, because the agency-configuration resolution path populates `AddOn` via `.populate('activeAddOns.addOn')`, which bypasses the repository entirely.
+
+Once every add-on has been re-saved through the utility portal at least once (which always writes `features`, never the legacy field), both fallbacks become dead code — safe to remove then, not urgent now.
 
 ## Adding a new gated feature/add-on
 

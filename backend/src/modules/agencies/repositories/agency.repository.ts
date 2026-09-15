@@ -29,7 +29,10 @@ export interface ResolvedAddOnRef {
     _id: string;
     name: string;
     slug: string;
-    feature: string;
+    features?: string[];
+    // Deprecated — see AddOn schema's own comment. Only populated on
+    // add-ons created before bundling existed.
+    feature?: string | null;
     price: number;
     billingPeriod: string;
     isActive: boolean;

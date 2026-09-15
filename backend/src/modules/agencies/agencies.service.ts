@@ -55,13 +55,31 @@ export class AgenciesService {
   private resolveFeaturesWithAddOns(
     plan: { limits: Record<string, number>; features: Record<string, boolean> } | null,
     planOverrides: { limits?: Record<string, number>; features?: Record<string, boolean> } | undefined,
-    activeAddOns: { addOn: { feature: string; isActive: boolean } | null }[] | undefined,
+    activeAddOns:
+      | { addOn: { features?: string[]; feature?: string | null; isActive: boolean } | null }[]
+      | undefined,
   ) {
     const resolved = this.plansService.resolveEffectiveConfig(plan, planOverrides);
     for (const entry of activeAddOns ?? []) {
-      if (entry.addOn?.isActive) resolved.features[entry.addOn.feature] = true;
+      if (!entry.addOn?.isActive) continue;
+      for (const featureKey of AgenciesService.addOnFeatureKeys(entry.addOn)) {
+        resolved.features[featureKey] = true;
+      }
     }
     return resolved;
+  }
+
+  /**
+   * `features` (bundle) is the current shape; `feature` (singular) is kept
+   * only so add-ons created before bundling existed still resolve — see the
+   * schema's own comment. Every add-on created/edited from now on always
+   * has `features` populated, so this fallback is dead weight the moment
+   * every legacy row has been re-saved through the utility portal, but
+   * costs nothing to keep until then.
+   */
+  private static addOnFeatureKeys(addOn: { features?: string[]; feature?: string | null }): string[] {
+    if (addOn.features?.length) return addOn.features;
+    return addOn.feature ? [addOn.feature] : [];
   }
 
   /** Effective plan limits/features + business config, for the "/agency/configuration" endpoint. */
@@ -82,7 +100,7 @@ export class AgenciesService {
           id: entry.addOn!._id,
           name: entry.addOn!.name,
           slug: entry.addOn!.slug,
-          feature: entry.addOn!.feature,
+          features: AgenciesService.addOnFeatureKeys(entry.addOn!),
           price: entry.addOn!.price,
           billingPeriod: entry.addOn!.billingPeriod,
           isActive: entry.addOn!.isActive,

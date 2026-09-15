@@ -74,6 +74,7 @@ export class MongooseUserRepository implements UserRepository {
       phone: data.phone,
       address: data.address,
       agency: data.agencyId,
+      location: data.location ?? null,
     });
     return created.toObject();
   }

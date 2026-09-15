@@ -67,6 +67,14 @@ export interface OrderRepository {
   getAgentCashInHand(agencyId: string, agentId: string): Promise<number>;
   /** Not-yet-delivered orders unassigned or assigned to this agent, oldest-first, `consumer` populated — for the "what's nearby" suggestion list. */
   findAvailableForAgent(agencyId: string, agentId: string, limit: number): Promise<OrderWithRelations[]>;
+  /**
+   * Every order still "on the plate" (assigned/pickedup/in-transit/partial-
+   * delivery) for any of the given agents, `consumer` populated — one query
+   * for either the admin assignment-suggestions panel (all candidate
+   * agents at once, grouped by agent in the service layer) or a single
+   * agent's own nearest-drop view (`agentIds: [me]`). See Delivery Pro.
+   */
+  listActiveForAgents(agencyId: string, agentIds: string[]): Promise<OrderWithRelations[]>;
 }
 
 export const ORDER_REPOSITORY = Symbol('ORDER_REPOSITORY');

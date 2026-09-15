@@ -18,10 +18,12 @@ import {
   useAgentCashInHandApi,
 } from "@/hooks/api/orders/useOrdersApi";
 import { useLedgerStatementApi } from "@/hooks/api/ledger/useLedgerApi";
-import { formatCylinderMap, formatDateTime, formatMoney, formatRelativeTime, refId, refName } from "@/utils/format";
+import { NavigateButton } from "@/components/NavigateButton";
+import { formatCylinderMap, formatDateTime, formatMoney, formatRelativeTime, refField, refId, refName } from "@/utils/format";
 import { OrderStatusBadge, PaymentStatusBadge } from "./StatusBadge";
 import { AssignAgentDialog } from "./AssignAgentDialog";
 import { OrderInvoice } from "./OrderInvoice";
+import type { GeoPoint } from "@/types";
 
 const EVENT_LABELS: Record<string, string> = {
   created: "Order created",
@@ -98,8 +100,9 @@ export function OrderDetail({ orderId }: { orderId: string }) {
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           <Card>
-            <CardHeader>
+            <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>{t("Order details")}</CardTitle>
+              <NavigateButton destination={refField<GeoPoint>(order.consumer, "location")} />
             </CardHeader>
             <CardContent className="grid gap-4 sm:grid-cols-2">
               <div>

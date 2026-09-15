@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { isInNativeShell, onNativeMessage } from "@/utils/nativeBridge";
+import { isInNativeShell, onNativeMessage, takePendingFcmToken } from "@/utils/nativeBridge";
 
 type RegisterFn = (payload: { token: string }) => void;
 
@@ -10,6 +10,14 @@ type RegisterFn = (payload: { token: string }) => void;
 export function useDeviceTokenRegistration(registerToken: RegisterFn, enabled: boolean) {
   useEffect(() => {
     if (!enabled || !isInNativeShell()) return;
+
+    // A token that arrived before this portal was even authenticated (e.g.
+    // while still on the login page, before this hook existed to catch it)
+    // was captured globally — see captureNativeMessagesGlobally in
+    // providers.tsx. Claim it now that we're actually able to register it.
+    const pending = takePendingFcmToken();
+    if (pending) registerToken({ token: pending });
+
     return onNativeMessage(message => {
       if (message.type !== "FCM_TOKEN") return;
       registerToken({ token: message.token });

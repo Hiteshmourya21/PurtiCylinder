@@ -41,6 +41,9 @@ interface CreateUserPayload {
   role: "consumer" | "delivery_agent";
   phone?: string;
   address?: string;
+  // Consumer's delivery destination — only meaningful for role: "consumer",
+  // ignored server-side for a delivery agent (they use currentLocation).
+  location?: { lat: number; lng: number };
 }
 
 export function useCreateUserApi(role: "consumer" | "delivery_agent") {

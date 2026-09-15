@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
 import {
   Dialog,
   DialogContent,
@@ -26,7 +27,7 @@ const EMPTY_VALUES: AddOnFieldsPayload = {
   name: "",
   slug: "",
   description: "",
-  feature: KNOWN_ADDON_FEATURE_KEYS[0],
+  features: [],
   price: 0,
   billingPeriod: "monthly",
   isActive: true,
@@ -37,7 +38,7 @@ function fromAddOn(addOn: AddOn): AddOnFieldsPayload {
     name: addOn.name,
     slug: addOn.slug,
     description: addOn.description,
-    feature: addOn.feature,
+    features: addOn.features,
     price: addOn.price,
     billingPeriod: addOn.billingPeriod,
     isActive: addOn.isActive,
@@ -60,6 +61,10 @@ export function AddOnFormDialog({ addOn }: { addOn?: AddOn }) {
   function handleSave() {
     if (!values.name.trim() || !values.slug.trim()) {
       toast.error(t("Name and slug are required."));
+      return;
+    }
+    if (values.features.length === 0) {
+      toast.error(t("Select at least one feature to unlock."));
       return;
     }
     if (addOn) {
@@ -118,22 +123,41 @@ export function AddOnFormDialog({ addOn }: { addOn?: AddOn }) {
               onChange={(e) => setValues({ ...values, description: e.target.value })}
             />
           </div>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <div className="space-y-1.5">
-              <Label>{t("Feature Unlocked")}</Label>
-              <Select value={values.feature} onValueChange={(v) => setValues({ ...values, feature: v })}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {KNOWN_ADDON_FEATURE_KEYS.map((key) => (
-                    <SelectItem key={key} value={key}>
-                      {t(ADDON_FEATURE_KEY_LABELS[key])}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+          <div className="space-y-1.5">
+            <Label>{t("Features Unlocked")}</Label>
+            <p className="text-xs text-muted-foreground">
+              {t("A customer who buys this add-on gets every feature checked here, together — e.g. Delivery Pro can include Live Tracking so it isn't a separate purchase.")}
+            </p>
+            <div className="grid gap-2 rounded-md border p-3 sm:grid-cols-2">
+              {KNOWN_ADDON_FEATURE_KEYS.map((key) => {
+                const checked = values.features.includes(key);
+                return (
+                  <label
+                    key={key}
+                    className={cn(
+                      "flex items-center gap-2 rounded-md px-2 py-1.5 text-sm",
+                      checked && "bg-accent/50",
+                    )}
+                  >
+                    <Checkbox
+                      checked={checked}
+                      onCheckedChange={(next) =>
+                        setValues({
+                          ...values,
+                          features:
+                            next === true
+                              ? [...values.features, key]
+                              : values.features.filter((k) => k !== key),
+                        })
+                      }
+                    />
+                    {t(ADDON_FEATURE_KEY_LABELS[key])}
+                  </label>
+                );
+              })}
             </div>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label>{t("Billing Period")}</Label>
               <Select

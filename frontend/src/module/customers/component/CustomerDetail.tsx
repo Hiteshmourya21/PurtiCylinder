@@ -15,6 +15,7 @@ import { useOrdersListApi } from "@/hooks/api/orders/useOrdersApi";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { formatCylinderMap, formatDate, formatMoney, sumCylinderMaps } from "@/utils/format";
 import { OrderStatusBadge } from "@/module/orders/component/StatusBadge";
+import { ProfileEditForm } from "@/module/users/component/ProfileEditForm";
 import { LedgerStatementCard } from "./LedgerStatementCard";
 import { PriceOverridesForm } from "./PriceOverridesForm";
 import { UdharLimitForm } from "./UdharLimitForm";
@@ -90,6 +91,8 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
         </TabsList>
 
         <TabsContent value="overview" className="space-y-6 pt-4">
+          <ProfileEditForm user={customer} role="consumer" showLocation />
+
           <Card>
             <CardHeader>
               <CardTitle>{t("Cylinders at Home")}</CardTitle>

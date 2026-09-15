@@ -1,0 +1,70 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { useState } from "react";
+import { toast } from "sonner";
+import { LocateFixed } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useTranslation } from "@/hooks/utilities/useTranslation";
+import type { GeoPoint } from "@/types";
+
+const LocationPickerMapInner = dynamic(
+  () => import("./LocationPickerMapInner").then((m) => m.LocationPickerMapInner),
+  { ssr: false, loading: () => <Skeleton className="h-full w-full" /> },
+);
+
+// Delivery Pro §1/§6 — "enter the address or pick from map", with zero
+// paid-API cost: OpenStreetMap tiles + a draggable/click-to-place pin
+// (react-leaflet, already a dependency) instead of Google Places/Geocoding.
+// The free-text address field stays a separate input elsewhere (User.address)
+// — this component only ever produces coordinates.
+export function LocationPickerMap({
+  value,
+  onChange,
+  heightClassName = "h-56",
+}: {
+  value: GeoPoint | null;
+  onChange: (point: GeoPoint) => void;
+  heightClassName?: string;
+}) {
+  const { t } = useTranslation();
+  const [isLocating, setIsLocating] = useState(false);
+
+  function handleUseCurrentLocation() {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      toast.error(t("Location isn't available on this device/browser."));
+      return;
+    }
+    setIsLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setIsLocating(false);
+        onChange({ lat: position.coords.latitude, lng: position.coords.longitude });
+      },
+      () => {
+        setIsLocating(false);
+        toast.error(t("Couldn't get your location. Check location permission and try again."));
+      },
+      { enableHighAccuracy: true, maximumAge: 0 },
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      <div className={`overflow-hidden rounded-md border ${heightClassName}`}>
+        <LocationPickerMapInner value={value} onChange={onChange} />
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">
+          {value
+            ? `${value.lat.toFixed(5)}, ${value.lng.toFixed(5)}`
+            : t("Tap the map to set the location, or use your current position.")}
+        </p>
+        <Button type="button" variant="outline" size="sm" disabled={isLocating} onClick={handleUseCurrentLocation}>
+          <LocateFixed className="mr-1 h-4 w-4" /> {t("Use my location")}
+        </Button>
+      </div>
+    </div>
+  );
+}

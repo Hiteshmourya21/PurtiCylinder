@@ -74,3 +74,33 @@ export function onNativeMessage(handler: (message: NativeToWebMessage) => void):
   window.addEventListener("message", listener);
   return () => window.removeEventListener("message", listener);
 }
+
+// An FCM token can arrive from native (see WebViewShell.tsx's registerPush)
+// before any portal's AuthWrapper exists to catch it — e.g. the app cold-
+// starts straight to a login page, which mounts no useDeviceTokenRegistration
+// at all. window.addEventListener('message', ...) only fires for events
+// AFTER a listener is attached, so a token that arrives during that gap was
+// previously lost outright. This is a *global* capture — mount it once, at
+// the app root (see providers.tsx), regardless of auth state — that persists
+// any arriving token to localStorage (survives the route change from
+// /admin/login to /admin/dashboard, unlike React state scoped to a layout
+// that gets torn down). Whichever portal's AuthWrapper mounts later, once
+// the user is actually authenticated, calls takePendingFcmToken() to pick it
+// up — see useDeviceTokenRegistration.ts.
+const PENDING_FCM_TOKEN_KEY = "pc_pending_fcm_token";
+
+export function captureNativeMessagesGlobally(): () => void {
+  return onNativeMessage((message) => {
+    if (message.type === "FCM_TOKEN" && typeof window !== "undefined") {
+      window.localStorage.setItem(PENDING_FCM_TOKEN_KEY, message.token);
+    }
+  });
+}
+
+/** Reads and clears any FCM token captured before a listener existed to register it. */
+export function takePendingFcmToken(): string | null {
+  if (typeof window === "undefined") return null;
+  const token = window.localStorage.getItem(PENDING_FCM_TOKEN_KEY);
+  if (token) window.localStorage.removeItem(PENDING_FCM_TOKEN_KEY);
+  return token;
+}

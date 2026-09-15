@@ -213,4 +213,18 @@ export class MongooseOrderRepository implements OrderRepository {
       .limit(limit)
       .lean() as unknown as Promise<OrderWithRelations[]>;
   }
+
+  listActiveForAgents(agencyId: string, agentIds: string[]): Promise<OrderWithRelations[]> {
+    return this.orderModel
+      .find({
+        agency: agencyId,
+        deliveryAgent: { $in: agentIds },
+        status: {
+          $in: [OrderStatus.ASSIGNED, OrderStatus.PICKED_UP, OrderStatus.IN_TRANSIT, OrderStatus.PARTIAL_DELIVERY],
+        },
+      })
+      .populate('consumer', 'name phone address location')
+      .sort({ createdAt: 1 })
+      .lean() as unknown as Promise<OrderWithRelations[]>;
+  }
 }

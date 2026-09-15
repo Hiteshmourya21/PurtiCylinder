@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsBoolean, IsEnum, IsNumber, IsOptional, IsString, Matches, MaxLength, Min } from 'class-validator';
+import { ArrayMinSize, IsArray, IsBoolean, IsEnum, IsNumber, IsOptional, IsString, Matches, MaxLength, Min } from 'class-validator';
 
 export class UpsertAddOnDto {
   @ApiProperty({ example: 'Live Tracking' })
@@ -17,9 +17,14 @@ export class UpsertAddOnDto {
   @IsString()
   description?: string;
 
-  @ApiProperty({ example: 'liveTracking' })
-  @IsString()
-  feature: string;
+  // Bundle multiple feature keys under one purchase — e.g. a "Delivery Pro"
+  // add-on can unlock ["deliveryPro", "liveTracking"] together so a customer
+  // never has to separately buy the live-map add-on too.
+  @ApiProperty({ example: ['deliveryPro', 'liveTracking'], type: [String] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @IsString({ each: true })
+  features: string[];
 
   @ApiProperty({ example: 499 })
   @IsNumber()

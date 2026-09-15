@@ -30,6 +30,16 @@ export function useDeliveryNearbyOrdersApi() {
   });
 }
 
+// Delivery Pro's "nearest drop" — the agent's OWN active deliveries sorted
+// by distance from their current location (distinct from nearby-orders
+// above, which is unassigned/pull-based). Same response shape (NearbyOrder)
+// as nearby-orders since both are "order + distanceKm".
+export function useDeliveryActiveByProximityApi() {
+  return useApiQuery<NearbyOrder[]>(["delivery", "active-by-proximity"], API_URLS.delivery.activeByProximity(), {
+    refetchInterval: 30_000,
+  });
+}
+
 export function useDeliveryPickupOrderApi() {
   return useApiMutation<Order, { orderId: string }>({
     method: "PATCH",

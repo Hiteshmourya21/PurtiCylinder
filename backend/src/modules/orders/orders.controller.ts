@@ -190,6 +190,14 @@ export class OrdersController {
     return this.ordersService.getTracking(id, user.agencyId as string, user);
   }
 
+  // Delivery Pro's "assisted assignment" panel — ranked agent suggestions
+  // for a pending order (distance + workload), advisory only.
+  @Get(':id/assignment-suggestions')
+  @Roles(Role.ADMIN)
+  assignmentSuggestions(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.ordersService.getAssignmentSuggestions(user.agencyId as string, id);
+  }
+
   @Post()
   @Roles(Role.CONSUMER, Role.ADMIN)
   place(@CurrentUser() user: AuthenticatedUser, @Body() dto: PlaceOrderDto) {

@@ -9,7 +9,14 @@ const STORAGE_KEY = "pc_delivery_sharing_location";
 // browser for permission in response to a user gesture, so it silently did
 // nothing. This is a single on/off switch (persisted so it survives page
 // navigation/reload) that any delivery page can read/drive from the shell.
-export function useDeliveryLocationSharing(allowed: boolean = true) {
+//
+// `mandatory` (Delivery Pro): the agent's own smart-assignment and
+// nearest-drop features are useless without a current location, so sharing
+// auto-enables on login and can't be switched off from the UI — the app
+// still can't override a denied OS/browser permission, but it never gives
+// the agent an "off" option to begin with. Plain Live Tracking (not
+// Delivery Pro) keeps the original opt-in behavior.
+export function useDeliveryLocationSharing(allowed: boolean = true, mandatory: boolean = false) {
   const [enabled, setEnabledState] = useState(false);
 
   useEffect(() => {
@@ -17,11 +24,17 @@ export function useDeliveryLocationSharing(allowed: boolean = true) {
     // Ignore a stale "was on" from localStorage if the agency's Live
     // Tracking add-on has since been removed — the backend rejects the
     // location PATCH now anyway (see DeliveryController.updateLocation),
-    // this just avoids silently retrying into a 409 every minute.
-    setEnabledState(allowed && window.localStorage.getItem(STORAGE_KEY) === "true");
-  }, [allowed]);
+    // this just avoids silently retrying into a 409 every minute. Mandatory
+    // mode ignores the stored flag entirely and always starts on.
+    const storedOn = window.localStorage.getItem(STORAGE_KEY) === "true";
+    setEnabledState(allowed && (mandatory || storedOn));
+  }, [allowed, mandatory]);
 
   function setEnabled(next: boolean) {
+    if (!next && mandatory) {
+      toast.error("Location sharing is required while Delivery Pro is enabled for your agency.");
+      return;
+    }
     if (next && !allowed) {
       toast.error("Live tracking isn't enabled for your agency. Ask your admin to add the Live Tracking add-on.");
       return;
@@ -48,7 +61,11 @@ export function useDeliveryLocationSharing(allowed: boolean = true) {
     } else {
       toast.error("Could not get your location.");
     }
-    setEnabled(false);
+    // Mandatory mode never turns itself off on a failed attempt — intent
+    // stays "on" (that's the whole point), only the toast tells the agent
+    // why it isn't actually working yet. Non-mandatory keeps the original
+    // behavior: a failure flips the switch back off.
+    if (!mandatory) setEnabled(false);
   });
 
   return { enabled, setEnabled };

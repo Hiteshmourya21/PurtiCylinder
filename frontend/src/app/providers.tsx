@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Provider as ReduxProvider } from "react-redux";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
@@ -9,6 +9,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { store } from "@/redux/store";
 import { LocaleProvider } from "@/providers/LocaleProvider";
 import { ThemeProvider } from "@/providers/ThemeProvider";
+import { captureNativeMessagesGlobally } from "@/utils/nativeBridge";
 
 // Single composition root, matching the reference project's pattern: one
 // Redux store, one QueryClient for the whole app. Per-portal auth gating
@@ -24,6 +25,11 @@ export function Providers({ children }: { children: ReactNode }) {
         defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
       }),
   );
+
+  // Mounted unconditionally, before any portal's auth state resolves — see
+  // captureNativeMessagesGlobally's own comment for why this can't live
+  // inside a per-portal AuthWrapper instead.
+  useEffect(() => captureNativeMessagesGlobally(), []);
 
   return (
     <ReduxProvider store={store}>
