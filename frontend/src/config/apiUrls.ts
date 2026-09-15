@@ -92,6 +92,18 @@ export const API_URLS = {
     create: () => "/pickup-requests",
     respond: (id: string) => `/pickup-requests/${id}/respond`,
   },
+  attendance: {
+    clockIn: () => "/attendance/clock-in",
+    clockOut: () => "/attendance/clock-out",
+    status: () => "/attendance/status",
+    me: () => "/attendance/me",
+    list: () => "/attendance",
+  },
+  performanceTargets: {
+    list: () => "/performance-targets",
+    create: () => "/performance-targets",
+    delete: (id: string) => `/performance-targets/${id}`,
+  },
   platformAgencies: {
     list: () => "/platform/agencies",
     create: () => "/platform/agencies",

@@ -20,6 +20,8 @@ import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { DeliveryModule } from './modules/delivery/delivery.module';
 import { PickupRequestsModule } from './modules/pickup-requests/pickup-requests.module';
+import { AttendanceModule } from './modules/attendance/attendance.module';
+import { PerformanceTargetsModule } from './modules/performance-targets/performance-targets.module';
 
 @Module({
   imports: [
@@ -41,6 +43,8 @@ import { PickupRequestsModule } from './modules/pickup-requests/pickup-requests.
     NotificationsModule,
     DeliveryModule,
     PickupRequestsModule,
+    AttendanceModule,
+    PerformanceTargetsModule,
   ],
   controllers: [HealthController],
   providers: [

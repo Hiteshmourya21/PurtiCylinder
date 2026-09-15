@@ -75,6 +75,15 @@ export interface OrderRepository {
    * agent's own nearest-drop view (`agentIds: [me]`). See Delivery Pro.
    */
   listActiveForAgents(agencyId: string, agentIds: string[]): Promise<OrderWithRelations[]>;
+  /**
+   * Count of orders this agent fully delivered (delivered/completed) whose
+   * last status change falls in [from, to) — Managing Pro's target
+   * achievement tracking. `updatedAt` is an approximation of "when
+   * delivered" (no separate delivered-at timestamp on Order itself); the
+   * OrderEvent log has exact per-transition times but joining it here would
+   * be needless complexity for a target-tracking feature.
+   */
+  countDeliveredForAgent(agencyId: string, agentId: string, from: Date, to: Date): Promise<number>;
 }
 
 export const ORDER_REPOSITORY = Symbol('ORDER_REPOSITORY');

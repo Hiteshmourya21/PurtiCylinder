@@ -42,6 +42,12 @@ export class PickupRequestsController {
   @Patch(':id/respond')
   @Roles(Role.CONSUMER)
   respond(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: RespondPickupRequestDto) {
-    return this.pickupRequestsService.respond(user.agencyId as string, id, user.userId as string, dto.approve);
+    return this.pickupRequestsService.respond(
+      user.agencyId as string,
+      id,
+      user.userId as string,
+      dto.approve,
+      dto.collectedQuantities,
+    );
   }
 }

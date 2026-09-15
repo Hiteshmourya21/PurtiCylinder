@@ -28,6 +28,8 @@ import { CompleteDeliveryDialog } from "./CompleteDeliveryDialog";
 import { RequestPickupDialog } from "./RequestPickupDialog";
 import { ReturnEmptiesDialog } from "./ReturnEmptiesDialog";
 import { NearestDropCard } from "./NearestDropCard";
+import { ClockInOutCard } from "./ClockInOutCard";
+import { MyTargetsCard } from "./MyTargetsCard";
 import type { GeoPoint } from "@/types";
 
 const ACTIVE_DELIVERY_STATUSES = ["in-transit", "partial-delivery"];
@@ -46,6 +48,7 @@ export function DeliveryOrdersList() {
   const { data: pickupRequests } = useDeliveryPickupRequestsListApi({ limit: 5 });
   const { data: agencyConfig } = useDeliveryAgencyConfigurationApi();
   const hasDeliveryPro = agencyConfig?.features.deliveryPro ?? false;
+  const hasManagingPro = agencyConfig?.features.managingPro ?? false;
   const pickup = useDeliveryPickupOrderApi();
   const inTransit = useDeliveryInTransitOrderApi();
 
@@ -58,6 +61,13 @@ export function DeliveryOrdersList() {
   return (
     <div className="space-y-4">
       <PageHeader title={t("My Deliveries")} description={t("Orders assigned to you.")} />
+
+      {hasManagingPro && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <ClockInOutCard />
+          <MyTargetsCard />
+        </div>
+      )}
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">

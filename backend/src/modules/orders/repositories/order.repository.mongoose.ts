@@ -227,4 +227,13 @@ export class MongooseOrderRepository implements OrderRepository {
       .sort({ createdAt: 1 })
       .lean() as unknown as Promise<OrderWithRelations[]>;
   }
+
+  countDeliveredForAgent(agencyId: string, agentId: string, from: Date, to: Date): Promise<number> {
+    return this.orderModel.countDocuments({
+      agency: agencyId,
+      deliveryAgent: agentId,
+      status: { $in: [OrderStatus.DELIVERED, OrderStatus.COMPLETED] },
+      updatedAt: { $gte: from, $lt: to },
+    });
+  }
 }

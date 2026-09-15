@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { toast } from "sonner";
 import { PackageCheck } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,6 +11,8 @@ import {
   useRespondPickupRequestApi,
 } from "@/hooks/api/pickupRequests/useUserPickupRequestsApi";
 import { refName } from "@/utils/format";
+import { ConfirmPickupDialog } from "./ConfirmPickupDialog";
+import type { PickupRequest } from "@/types";
 
 // Surfaced prominently on the dashboard — a pending request means a
 // delivery agent is waiting on the customer's word before anything moves,
@@ -18,6 +21,7 @@ export function PickupRequestsCard() {
   const { t } = useTranslation();
   const { data } = useUserPickupRequestsListApi({ status: "pending", limit: 10 });
   const respond = useRespondPickupRequestApi();
+  const [confirmingRequest, setConfirmingRequest] = useState<PickupRequest | null>(null);
 
   const pending = data?.data ?? [];
   if (pending.length === 0) return null;
@@ -54,22 +58,17 @@ export function PickupRequestsCard() {
               >
                 {t("Decline")}
               </Button>
-              <Button
-                size="sm"
-                disabled={respond.isPending}
-                onClick={() =>
-                  respond.mutate(
-                    { requestId: request._id, approve: true },
-                    { onSuccess: () => toast.success(t("Pickup approved.")) },
-                  )
-                }
-              >
+              <Button size="sm" disabled={respond.isPending} onClick={() => setConfirmingRequest(request)}>
                 {t("Approve")}
               </Button>
             </div>
           </div>
         ))}
       </CardContent>
+
+      {confirmingRequest && (
+        <ConfirmPickupDialog request={confirmingRequest} onClose={() => setConfirmingRequest(null)} />
+      )}
     </Card>
   );
 }
