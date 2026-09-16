@@ -76,6 +76,12 @@ All gating reads the resolved `features`/`limits` from `GET /agency/configuratio
 - **Enforced, frontend**: the delivery portal's Attendance/My Targets cards and the admin's "Attendance & Targets" tab on `DeliveryAgentDetail.tsx` only render when `features.managingPro` is on.
 - **Not bundled with anything by default** — unlike `deliveryPro` (which bundles `liveTracking`), `managingPro` is independent; an agency can have any combination of the three delivery/agent-related add-ons.
 
+### `intelligencePro` (feature key unlocked: `intelligencePro`)
+- **What it should do**: unlock the Intelligence Pro dashboard/report-generator admin section and the Action Center's persisted-insights card. See `superpower/` (latest Intelligence Pro entry) for the full feature writeup — this row is gating only.
+- **Enforced, backend** (real server-side checks): `IntelligenceReportService.assertIntelligenceProEnabled()` and `IntelligenceActionsService.assertIntelligenceProEnabled()` (same `hasFeature()` pattern as `deliveryPro`/`managingPro`) gate every method — `GET/PATCH /intelligence/*` all throw `INTELLIGENCE_PRO_NOT_ON_PLAN` if the add-on is off.
+- **Enforced, frontend**: the admin nav's "Intelligence" item and `/admin/intelligence` page are gated on `features.intelligencePro`; the Action Center's "Insights" card only renders (and only fetches `/intelligence/actions`) when the feature is on.
+- **Not bundled with anything by default** — independent of `deliveryPro`/`managingPro`/`liveTracking`, though its business/agent reports read Managing Pro's attendance/target data (and gracefully omit that section) when the agency also has `managingPro`.
+
 ### WhatsApp transactional messaging (planned, not built)
 - Not yet modeled as an `AddOn` row or a feature key. When built: add a `whatsappNotifications` (or similarly named) feature key to `KNOWN_ADDON_FEATURE_KEYS`, create the actual send integration, and gate every place a transactional message would fire behind it.
 

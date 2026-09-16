@@ -22,6 +22,7 @@ import { DeliveryModule } from './modules/delivery/delivery.module';
 import { PickupRequestsModule } from './modules/pickup-requests/pickup-requests.module';
 import { AttendanceModule } from './modules/attendance/attendance.module';
 import { PerformanceTargetsModule } from './modules/performance-targets/performance-targets.module';
+import { IntelligenceModule } from './modules/intelligence/intelligence.module';
 
 @Module({
   imports: [
@@ -45,6 +46,7 @@ import { PerformanceTargetsModule } from './modules/performance-targets/performa
     PickupRequestsModule,
     AttendanceModule,
     PerformanceTargetsModule,
+    IntelligenceModule,
   ],
   controllers: [HealthController],
   providers: [

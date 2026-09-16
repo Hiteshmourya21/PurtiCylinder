@@ -104,6 +104,17 @@ export const API_URLS = {
     create: () => "/performance-targets",
     delete: (id: string) => `/performance-targets/${id}`,
   },
+  intelligence: {
+    dashboard: () => "/intelligence/dashboard",
+    businessReport: () => "/intelligence/reports/business",
+    customerReport: () => "/intelligence/reports/customer",
+    agentReport: () => "/intelligence/reports/agent",
+    businessReportExport: () => "/intelligence/reports/business/export",
+    customerReportExport: () => "/intelligence/reports/customer/export",
+    agentReportExport: () => "/intelligence/reports/agent/export",
+    actions: () => "/intelligence/actions",
+    updateAction: (id: string) => `/intelligence/actions/${id}`,
+  },
   platformAgencies: {
     list: () => "/platform/agencies",
     create: () => "/platform/agencies",

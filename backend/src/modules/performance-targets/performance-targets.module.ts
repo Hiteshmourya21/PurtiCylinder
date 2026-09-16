@@ -21,5 +21,6 @@ import { MongoosePerformanceTargetRepository } from './repositories/performance-
     PerformanceTargetsService,
     { provide: PERFORMANCE_TARGET_REPOSITORY, useClass: MongoosePerformanceTargetRepository },
   ],
+  exports: [PerformanceTargetsService],
 })
 export class PerformanceTargetsModule {}

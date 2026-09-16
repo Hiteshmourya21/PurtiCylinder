@@ -25,6 +25,8 @@ export const ENTITY_CODES = {
   // Managing Pro.
   ATTENDANCE_RECORD: 'ar',
   PERFORMANCE_TARGET: 'pt',
+  // Intelligence Pro.
+  INSIGHT_ACTION: 'ia',
 } as const;
 
 export type EntityCode = (typeof ENTITY_CODES)[keyof typeof ENTITY_CODES];

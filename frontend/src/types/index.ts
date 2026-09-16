@@ -448,3 +448,128 @@ export interface PeriodComparison {
   // null = no baseline in the previous period to compare against ("new").
   changePct: Record<keyof PeriodSummary, number | null>;
 }
+
+// --- Intelligence Pro ---------------------------------------------------
+
+export type ComparisonDirection = "increase" | "decrease" | "unchanged" | "insufficient_data";
+
+export interface MetricComparison {
+  current: number;
+  previous: number | null;
+  changePct: number | null;
+  direction: ComparisonDirection;
+}
+
+export type InsightSeverity = "info" | "warning" | "critical";
+export type InsightStatus = "open" | "dismissed" | "actioned";
+
+export interface GeneratedInsight {
+  type: string;
+  severity: InsightSeverity;
+  message: string;
+  recommendedAction?: string | null;
+}
+
+export interface InsightAction extends GeneratedInsight {
+  _id: string;
+  relatedEntityType: string | null;
+  relatedEntityId: string | null;
+  status: InsightStatus;
+  generatedAt: string;
+  actionedAt: string | null;
+  actionedBy: string | null;
+}
+
+export interface ReportPeriod {
+  from: string;
+  to: string;
+}
+
+export interface BusinessReport {
+  type: "business";
+  period: ReportPeriod;
+  previousPeriod: ReportPeriod | null;
+  sales: {
+    orders: MetricComparison;
+    revenue: MetricComparison;
+    cylindersOrdered: MetricComparison;
+  };
+  customers: {
+    newCustomers: MetricComparison;
+    activeCustomers: number;
+    inactiveCustomers: { customerId: string; name: string; daysSinceLastOrder: number }[];
+    topCustomers: { customerId: string; name: string; phone?: string; orderCount: number; totalSpent: number }[];
+  };
+  payments: {
+    collections: number;
+    outstandingUdharNow: number;
+    netUdharChange: MetricComparison;
+    paymentVsUdhar: Record<string, number>;
+  };
+  delivery: {
+    statusBreakdown: Record<string, number>;
+    agentPerformance: { agentId: string; name: string; deliveredCount: number; totalCollected: number }[];
+  };
+  inventory: {
+    cylindersInStock: number;
+    lowStock: { cylinderType: string; filledStock: number; threshold: number }[];
+    cylinderDemand: { cylinderType: string; quantity: number }[];
+  };
+  management: {
+    agents: {
+      agentId: string;
+      name: string;
+      daysPresent: number;
+      attendanceRate: number;
+      totalWorkingMinutes: number;
+      targets: { metricKey: string; targetValue: number; actualValue: number; achievementPercent: number }[];
+    }[];
+  } | null;
+  insights: GeneratedInsight[];
+}
+
+export interface CustomerReport {
+  type: "customer";
+  entity: { customerId: string; name: string; phone?: string; status: string };
+  period: ReportPeriod;
+  previousPeriod: ReportPeriod | null;
+  orders: {
+    total: MetricComparison;
+    cylinders: MetricComparison;
+    avgCylindersPerOrder: MetricComparison;
+    statusBreakdown: Record<string, number>;
+    previousStatusBreakdown: Record<string, number>;
+  };
+  financial: {
+    totalBilled: number;
+    totalCollected: number;
+    outstandingUdhar: number;
+    udharLimit: number | null;
+    netUdharChange: MetricComparison;
+  };
+  delivery: { completed: number; partial: number; cancelled: number };
+  trend: { date: string; orders: number; amount: number }[];
+  cylinderDemand: { cylinderType: string; quantity: number }[];
+  insights: GeneratedInsight[];
+}
+
+export interface AgentReport {
+  type: "agent";
+  entity: { agentId: string; name: string; phone?: string };
+  period: ReportPeriod;
+  previousPeriod: ReportPeriod | null;
+  delivery: {
+    ordersAssigned: MetricComparison;
+    cylindersDelivered: MetricComparison;
+    completed: number;
+    partial: number;
+    cancelled: number;
+    completionRate: MetricComparison;
+    statusBreakdown: Record<string, number>;
+    totalCollected: number;
+  };
+  attendance: { daysPresent: number; periodDays: number; attendanceRate: number; totalWorkingMinutes: number } | null;
+  targets: { metricKey: string; period: string; targetValue: number; actualValue: number; achievementPercent: number }[];
+  trend: { date: string; orders: number; amount: number }[];
+  insights: GeneratedInsight[];
+}

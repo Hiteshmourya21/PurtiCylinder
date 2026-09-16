@@ -29,7 +29,8 @@ Core ERP (items 1–5 in `todo.md`) is done. This doc is the Step 1–6 output (
 - **Frontend**: `recharts` already installed, `DashboardCharts.tsx`, and an undocumented `AdvancedAnalytics.tsx` + `GrowthCard.tsx` already building period-over-period growth cards — this is already partially "Intelligence Pro Level 1" territory.
 - **CSV export pattern** established and must be followed: `backend/src/common/utils/csv.util.ts` `toCsv()`, in-memory only, no `fs` writes (Atlas free-tier storage constraint — same rule as invoices/receipts).
 - **Undocumented `actionCenter` frontend module** (`src/module/actionCenter/`, `ActionCenter.tsx`, `RestockDialog.tsx`) — appears to be a low-stock/order-queue operational surface already. Natural home to extend into the cross-module "Action Center" described in the product brief §8/§29 — **no backend model backs it yet**, worth checking what it currently reads before assuming it needs a new endpoint.
-- **Gaps**: no cohort/segmentation analysis, no forecasting/prediction (stock-out, churn, demand), no cross-agency/platform-wide analytics for the utility portal, no persisted "insight" — everything today is computed live per request, nothing is generated-and-stored for an Action Center to consume/dismiss.
+- **Gaps** (as of the 2026-09-15 assessment; MVP shipped 2026-09-16, see below): no cohort/segmentation analysis, no forecasting/prediction (stock-out, churn, demand), no cross-agency/platform-wide analytics for the utility portal, no persisted "insight" — everything today is computed live per request, nothing is generated-and-stored for an Action Center to consume/dismiss.
+- **Update 2026-09-16**: the persisted-insight gap is now closed — `InsightAction` model + a deterministic insight-rules engine + a report generator (business/customer/agent, CSV/PDF export) shipped as the Intelligence Pro MVP, gated behind a new `intelligencePro` add-on. See `superpower/2026-09-16-1000-intelligence-pro-mvp.md` and the updated feature matrix below. Forecasting/prediction and cross-agency analytics remain out of scope (P1/P2, not built).
 
 ### Managing Pro
 - **Confirmed fully greenfield.** Zero hits for attendance/clock-in/incentive/target/employee across backend and frontend. `Role` enum is still just `platform_admin | admin | delivery_agent | consumer` — no warehouse-manager role (already flagged as an open gap in `todo.md` item 6).
@@ -104,15 +105,18 @@ Legend — **Existing** / **Partial** / **Missing**. Priority: P0 = first paid v
 
 ### Intelligence Pro
 
+**MVP shipped 2026-09-16** (built to the user's own detailed product spec — see `superpower/2026-09-16-1000-intelligence-pro-mvp.md`): a generic report generator (business/customer/agent reports, period comparison, CSV+PDF export), a deterministic comparison + insight-rules engine, and the `InsightAction` model finally backing the Action Center. Gated behind a new `intelligencePro` add-on. Composes existing `AnalyticsService`/`LedgerService`/`WarehousesService`/`AttendanceService`/`PerformanceTargetsService` rather than duplicating them.
+
 | Feature | State | Priority | Depends on |
 |---|---|---|---|
 | Descriptive dashboards (sales/orders/deliveries/payments/stock) | **Existing** | — | none |
 | Period-over-period comparison | **Existing** | — | none |
+| Customer/agent/business report generator (preview + CSV/PDF export) | **Existing** | — | `IntelligenceReportService`, `report-csv.util.ts`, `printReport.ts` (zero-dep print-popup PDF, no PDF library in the project) |
+| Deterministic insight engine (growth/decline, inactivity, target achievement, Udhar change) | **Existing** | — | `intelligence/lib/insight-rules.ts` — 10% noise floor, no AI/LLM |
+| Action Center (persisted, dismissible recommendations) | **Existing** (thin — no scheduler, generated on-demand at report/dashboard view time) | P1 (as generator of proactive/scheduled predictions) | Infra #1 (`@nestjs/schedule`, still not installed) |
 | Diagnostic drill-down (why did X change) | Missing | P1 | builds on existing aggregations |
-| Stock-out prediction (moving average + reorder threshold) | Missing | P1 | Infra #1, #6 |
-| Customer churn/inactivity detection (expected-frequency vs. last-order-date) | Missing | P1 | Infra #1, #6 |
-| Agent productivity trend/anomaly flag | Missing | P1 | Infra #1, #6, existing agent stats endpoints |
-| Action Center (persisted, dismissible recommendations) | Partial (frontend scaffold exists, no backend model) | **P0** (as thin shell), P1 (as generator of real predictions) | Infra #6 |
+| Stock-out prediction (moving average + reorder threshold) | Missing | P1 | Infra #1 |
+| Agent productivity trend/anomaly flag | Partial (agent report shows trend, no anomaly flagging) | P1 | existing agent stats endpoints |
 | Platform-wide (utility portal) cross-agency analytics | Missing | P2 | separate scope, not agency-tenant data |
 | Natural-language query / AI layer | Missing | P3 | future LLM integration, explicitly not now |
 

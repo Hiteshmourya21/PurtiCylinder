@@ -20,5 +20,6 @@ import { MongooseAnalyticsRepository } from './repositories/analytics.repository
   ],
   controllers: [AnalyticsController],
   providers: [AnalyticsService, { provide: ANALYTICS_REPOSITORY, useClass: MongooseAnalyticsRepository }],
+  exports: [AnalyticsService],
 })
 export class AnalyticsModule {}
