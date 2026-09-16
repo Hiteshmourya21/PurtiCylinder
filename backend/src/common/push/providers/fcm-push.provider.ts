@@ -51,7 +51,19 @@ export class FcmPushProvider implements PushProvider {
 
     const invalidTokens: string[] = [];
     response.responses.forEach((result, index) => {
-      if (!result.success && result.error && DEAD_TOKEN_CODES.has(result.error.code)) {
+      if (result.success) {
+        console.log(`[FCM] Token ${index} sent successfully`);
+        return;
+      }
+
+      console.error('[FCM] Send failed', {
+        tokenIndex: index,
+        errorCode: result.error?.code,
+        errorMessage: result.error?.message,
+        error: result.error,
+      });
+
+      if (result.error && DEAD_TOKEN_CODES.has(result.error.code)) {
         invalidTokens.push(tokens[index]);
       }
     });

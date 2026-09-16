@@ -17,6 +17,10 @@ export class PushService {
   async sendToUser(userId: string, message: PushMessage): Promise<void> {
     try {
       const tokens = await this.usersService.getDeviceTokens(userId);
+      this.logger.log(
+        `[Push] user=${userId}, tokens=${tokens.length}, provider=${this.provider.constructor.name}`,
+      );
+
       if (tokens.length === 0) {
         this.logger.debug(`No device tokens registered for user ${userId} — nothing to push`);
         return;
