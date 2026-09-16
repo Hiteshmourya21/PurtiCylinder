@@ -22,7 +22,7 @@ export function DeliveryAuthWrapper({ children }: { children: ReactNode }) {
   const { user, isAuthChecked } = useAppSelector((state) => state.deliveryPortalUser);
   const hasToken = typeof window !== "undefined" && !!deliveryTokenStorage.getAccessToken();
 
-  const { data, isError, isSuccess } = useDeliveryMeApi(hasToken);
+  const { data, error, isError, isSuccess } = useDeliveryMeApi(hasToken);
   const { data: theme } = useDeliveryThemeApi(!!user);
   useRealtimeInvalidation(deliveryTokenStorage, !!user);
   const registerDeviceToken = useDeliveryRegisterDeviceTokenApi();
@@ -38,12 +38,15 @@ export function DeliveryAuthWrapper({ children }: { children: ReactNode }) {
     if (isSuccess && data) {
       dispatch(setDeliveryPortalUser(data));
     }
-    if (isError) {
+    // Only a definitive 401/403 means the session is actually dead — see
+    // AdminAuthWrapper.tsx for the full rationale (a network blip/timeout/5xx
+    // must not force a logout of a still-valid refresh token).
+    if (isError && (error?.statusCode === 401 || error?.statusCode === 403)) {
       deliveryTokenStorage.clear();
       dispatch(clearDeliveryPortalUser());
       router.replace("/delivery/login");
     }
-  }, [hasToken, isSuccess, isError, data, dispatch, router]);
+  }, [hasToken, isSuccess, isError, data, error, dispatch, router]);
 
   if (!isAuthChecked || !user) {
     return <div className="flex h-screen items-center justify-center text-muted-foreground">Loading...</div>;

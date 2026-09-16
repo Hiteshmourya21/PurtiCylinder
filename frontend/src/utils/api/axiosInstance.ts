@@ -60,16 +60,30 @@ export function createApiClient(tokenStorage: TokenStorage, loginPath: string) {
           const newAccessToken = await refreshPromise;
           originalRequest.headers.set("Authorization", `Bearer ${newAccessToken}`);
           return instance(originalRequest);
-        } catch {
-          tokenStorage.clear();
-          if (typeof window !== "undefined") {
-            // A hard navigation is deliberate here, not an oversight: this runs
-            // inside an axios interceptor (no React tree, so no useRouter), and
-            // a full reload is exactly what we want on a hard auth failure — it
-            // guarantees the Redux store and React Query cache both reset
-            // rather than leaving stale authenticated data in memory.
-            // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-            window.location.href = loginPath;
+        } catch (refreshError) {
+          // Only a definitive rejection from the backend (refresh token is
+          // actually invalid/expired/revoked) means "log this user out."
+          // Anything else — no network, a timeout, a 5xx, a 429 — is a
+          // transient failure that says nothing about whether the refresh
+          // token itself is still good, so the session must survive it:
+          // wiping tokens here on e.g. a Railway cold-start timeout or a
+          // brief mobile-network drop was forcing a full logout mid-session
+          // for reasons that had nothing to do with the refresh token's
+          // actual validity — exactly the "logged out again after some
+          // time" symptom this was meant to prevent in the first place.
+          const status = axios.isAxiosError(refreshError) ? refreshError.response?.status : undefined;
+          const isDefinitiveAuthFailure = status === 401 || status === 403;
+          if (isDefinitiveAuthFailure) {
+            tokenStorage.clear();
+            if (typeof window !== "undefined") {
+              // A hard navigation is deliberate here, not an oversight: this runs
+              // inside an axios interceptor (no React tree, so no useRouter), and
+              // a full reload is exactly what we want on a hard auth failure — it
+              // guarantees the Redux store and React Query cache both reset
+              // rather than leaving stale authenticated data in memory.
+              // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+              window.location.href = loginPath;
+            }
           }
         }
       }

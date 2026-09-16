@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { isInNativeShell, onNativeMessage, takePendingFcmToken } from "@/utils/nativeBridge";
 
-type RegisterFn = (payload: { token: string }) => void;
+type RegisterFn = (payload: { token: string; previousToken?: string }) => void;
 
 // Listens for the FCM_TOKEN message the native shell sends over the bridge
 // (App/src/push/registerPush.ts) and forwards it to whichever portal's own
@@ -16,11 +16,11 @@ export function useDeviceTokenRegistration(registerToken: RegisterFn, enabled: b
     // was captured globally — see captureNativeMessagesGlobally in
     // providers.tsx. Claim it now that we're actually able to register it.
     const pending = takePendingFcmToken();
-    if (pending) registerToken({ token: pending });
+    if (pending) registerToken(pending);
 
     return onNativeMessage(message => {
       if (message.type !== "FCM_TOKEN") return;
-      registerToken({ token: message.token });
+      registerToken({ token: message.token, previousToken: message.previousToken });
     });
   }, [enabled, registerToken]);
 }

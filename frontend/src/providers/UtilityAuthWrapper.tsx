@@ -18,7 +18,7 @@ export function UtilityAuthWrapper({ children }: { children: ReactNode }) {
   const { user, isAuthChecked } = useAppSelector((state) => state.utilityUser);
   const hasToken = typeof window !== "undefined" && !!utilityTokenStorage.getAccessToken();
 
-  const { data, isError, isSuccess } = useUtilityMeApi(hasToken);
+  const { data, error, isError, isSuccess } = useUtilityMeApi(hasToken);
 
   useEffect(() => {
     if (!hasToken) {
@@ -29,12 +29,15 @@ export function UtilityAuthWrapper({ children }: { children: ReactNode }) {
     if (isSuccess && data) {
       dispatch(setUtilityUser(data));
     }
-    if (isError) {
+    // Only a definitive 401/403 means the session is actually dead — see
+    // AdminAuthWrapper.tsx for the full rationale (a network blip/timeout/5xx
+    // must not force a logout of a still-valid refresh token).
+    if (isError && (error?.statusCode === 401 || error?.statusCode === 403)) {
       utilityTokenStorage.clear();
       dispatch(clearUtilityUser());
       router.replace("/utility/login");
     }
-  }, [hasToken, isSuccess, isError, data, dispatch, router]);
+  }, [hasToken, isSuccess, isError, data, error, dispatch, router]);
 
   if (!isAuthChecked || !user) {
     return (

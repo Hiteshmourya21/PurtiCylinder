@@ -94,7 +94,15 @@ export class UsersService {
     await this.users.setPasswordHash(userId, passwordHash);
   }
 
-  async registerDeviceToken(userId: string, token: string) {
+  async registerDeviceToken(userId: string, token: string, previousToken?: string) {
+    // A device's FCM token rotates (reinstall, data clear, Firebase
+    // Installation reset) — without swapping out the previous value, stale
+    // tokens accumulate in deviceTokens forever instead of being replaced,
+    // some of them silently undeliverable. See App/src/push/registerPush.ts.
+    if (previousToken && previousToken !== token) {
+      this.logger.log(`Replacing stale device token (suffix …${previousToken.slice(-8)}) for user ${userId}`);
+      await this.users.removeDeviceTokens(userId, [previousToken]);
+    }
     this.logger.log(`Registering device token for user ${userId} (token suffix …${token.slice(-8)})`);
     await this.users.addDeviceToken(userId, token);
   }

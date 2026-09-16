@@ -89,7 +89,7 @@ export class UsersController {
   // shell over the bridge — the shell never calls this API itself. Idempotent.
   @Post('me/device-token')
   async registerDeviceToken(@CurrentUser() user: AuthenticatedUser, @Body() dto: RegisterDeviceTokenDto) {
-    await this.usersService.registerDeviceToken(user.userId as string, dto.token);
+    await this.usersService.registerDeviceToken(user.userId as string, dto.token, dto.previousToken);
     return { success: true };
   }
 

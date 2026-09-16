@@ -3,6 +3,7 @@ import { API_URLS } from "@/config/apiUrls";
 
 interface RegisterDeviceTokenPayload {
   token: string;
+  previousToken?: string;
 }
 
 export function useRegisterDeviceTokenApi() {

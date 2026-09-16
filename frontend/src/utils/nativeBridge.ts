@@ -49,7 +49,13 @@ export function notifyNative(message: NativeBridgeMessage): void {
 // that's what Android actually uses, window in case a future iOS build or a
 // react-native-webview version change ever dispatches there instead.
 type NativeToWebMessage =
-  | { type: "FCM_TOKEN"; token: string }
+  // previousToken is set when the native side's own last-sent token (see
+  // App/src/push/lastTokenStore.ts) differs from this one — FCM rotates
+  // tokens (reinstall, data clear, Firebase Installation reset), and without
+  // this the backend just accumulates every old token in User.deviceTokens
+  // forever instead of replacing the stale one — see
+  // superpower/2026-09-16-0000-push-notification-root-cause-fix.md.
+  | { type: "FCM_TOKEN"; token: string; previousToken?: string }
   | {
       type: "NOTIFICATION_TAPPED";
       data: { notificationId?: string; relatedOrder?: string; relatedCustomer?: string };
@@ -58,7 +64,10 @@ type NativeToWebMessage =
 function isNativeToWebMessage(value: unknown): value is NativeToWebMessage {
   if (typeof value !== "object" || value === null) return false;
   const type = (value as { type?: unknown }).type;
-  if (type === "FCM_TOKEN") return typeof (value as { token?: unknown }).token === "string";
+  if (type === "FCM_TOKEN") {
+    const v = value as { token?: unknown; previousToken?: unknown };
+    return typeof v.token === "string" && (v.previousToken === undefined || typeof v.previousToken === "string");
+  }
   if (type === "NOTIFICATION_TAPPED") return typeof (value as { data?: unknown }).data === "object";
   return false;
 }
@@ -103,15 +112,25 @@ const PENDING_FCM_TOKEN_KEY = "pc_pending_fcm_token";
 export function captureNativeMessagesGlobally(): () => void {
   return onNativeMessage((message) => {
     if (message.type === "FCM_TOKEN" && typeof window !== "undefined") {
-      window.localStorage.setItem(PENDING_FCM_TOKEN_KEY, message.token);
+      window.localStorage.setItem(
+        PENDING_FCM_TOKEN_KEY,
+        JSON.stringify({ token: message.token, previousToken: message.previousToken }),
+      );
     }
   });
 }
 
 /** Reads and clears any FCM token captured before a listener existed to register it. */
-export function takePendingFcmToken(): string | null {
+export function takePendingFcmToken(): { token: string; previousToken?: string } | null {
   if (typeof window === "undefined") return null;
-  const token = window.localStorage.getItem(PENDING_FCM_TOKEN_KEY);
-  if (token) window.localStorage.removeItem(PENDING_FCM_TOKEN_KEY);
-  return token;
+  const raw = window.localStorage.getItem(PENDING_FCM_TOKEN_KEY);
+  if (!raw) return null;
+  window.localStorage.removeItem(PENDING_FCM_TOKEN_KEY);
+  try {
+    const parsed = JSON.parse(raw) as { token?: unknown; previousToken?: unknown };
+    if (typeof parsed.token !== "string") return null;
+    return { token: parsed.token, previousToken: typeof parsed.previousToken === "string" ? parsed.previousToken : undefined };
+  } catch {
+    return null;
+  }
 }

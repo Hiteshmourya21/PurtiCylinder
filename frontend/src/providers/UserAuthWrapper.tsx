@@ -22,7 +22,7 @@ export function UserAuthWrapper({ children }: { children: ReactNode }) {
   const { user, isAuthChecked } = useAppSelector((state) => state.userPortalUser);
   const hasToken = typeof window !== "undefined" && !!userTokenStorage.getAccessToken();
 
-  const { data, isError, isSuccess } = useUserMeApi(hasToken);
+  const { data, error, isError, isSuccess } = useUserMeApi(hasToken);
   const { data: theme } = useUserThemeApi(!!user);
   useRealtimeInvalidation(userTokenStorage, !!user);
   const registerDeviceToken = useUserRegisterDeviceTokenApi();
@@ -38,12 +38,15 @@ export function UserAuthWrapper({ children }: { children: ReactNode }) {
     if (isSuccess && data) {
       dispatch(setUserPortalUser(data));
     }
-    if (isError) {
+    // Only a definitive 401/403 means the session is actually dead — see
+    // AdminAuthWrapper.tsx for the full rationale (a network blip/timeout/5xx
+    // must not force a logout of a still-valid refresh token).
+    if (isError && (error?.statusCode === 401 || error?.statusCode === 403)) {
       userTokenStorage.clear();
       dispatch(clearUserPortalUser());
       router.replace("/user/login");
     }
-  }, [hasToken, isSuccess, isError, data, dispatch, router]);
+  }, [hasToken, isSuccess, isError, data, error, dispatch, router]);
 
   if (!isAuthChecked || !user) {
     return <div className="flex h-screen items-center justify-center text-muted-foreground">Loading...</div>;
