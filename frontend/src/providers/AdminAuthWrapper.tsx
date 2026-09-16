@@ -25,7 +25,7 @@ export function AdminAuthWrapper({ children }: { children: ReactNode }) {
   const { user, isAuthChecked } = useAppSelector((state) => state.adminUser);
   const hasToken = typeof window !== "undefined" && !!adminTokenStorage.getAccessToken();
 
-  const { data, isError, isSuccess } = useMeApi(hasToken);
+  const { data, error, isError, isSuccess } = useMeApi(hasToken);
   const { data: theme } = useThemeApi(!!user);
   useRealtimeInvalidation(adminTokenStorage, !!user);
   const registerDeviceToken = useRegisterDeviceTokenApi();
@@ -41,12 +41,20 @@ export function AdminAuthWrapper({ children }: { children: ReactNode }) {
     if (isSuccess && data) {
       dispatch(setAdminUser(data));
     }
-    if (isError) {
+    // Only a definitive 401/403 from /auth/me means the session is actually
+    // dead — a network error, timeout, or 5xx (statusCode undefined/other on
+    // RequestError, see utils/api/request.ts) says nothing about whether the
+    // refresh token is still good, so it must not force a logout. Otherwise
+    // this fires on e.g. a brief connectivity drop or a backend cold start,
+    // wiping a perfectly valid session. React Query's default
+    // refetchOnReconnect keeps retrying once connectivity returns, so this
+    // just shows the loading state a bit longer rather than logging out.
+    if (isError && (error?.statusCode === 401 || error?.statusCode === 403)) {
       adminTokenStorage.clear();
       dispatch(clearAdminUser());
       router.replace("/admin/login");
     }
-  }, [hasToken, isSuccess, isError, data, dispatch, router]);
+  }, [hasToken, isSuccess, isError, data, error, dispatch, router]);
 
   if (!isAuthChecked || !user) {
     return (

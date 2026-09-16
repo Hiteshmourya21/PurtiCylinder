@@ -1,5 +1,6 @@
 import { PermissionsAndroid, Platform } from 'react-native';
 import messaging, { type FirebaseMessagingTypes } from '@react-native-firebase/messaging';
+import { readLastFcmToken, saveLastFcmToken } from './lastTokenStore';
 
 // The shell never calls the backend itself — it only hands the token to the
 // WebView over the bridge, and the web app (already authenticated) makes the
@@ -25,8 +26,24 @@ async function ensureNotificationPermission(): Promise<void> {
   }
 }
 
-function sendToken(sendToWeb: SendToWeb, token: string): void {
-  sendToWeb(JSON.stringify({ type: 'FCM_TOKEN', token }));
+// FCM rotates the token on reinstall, app data clear, or a Firebase
+// Installation reset — onTokenRefresh only hands us the NEW value, so
+// without tracking the last one ourselves the backend just accumulates
+// dead tokens in User.deviceTokens forever (one real device ends up with
+// several, some silently undeliverable — see
+// superpower/2026-09-16-0000-push-notification-root-cause-fix.md). Compare
+// against the last token this device actually sent and include it as
+// `previousToken` so the backend can swap it out instead of appending.
+async function sendToken(sendToWeb: SendToWeb, token: string): Promise<void> {
+  const previousToken = await readLastFcmToken();
+  sendToWeb(
+    JSON.stringify({
+      type: 'FCM_TOKEN',
+      token,
+      ...(previousToken && previousToken !== token ? { previousToken } : {}),
+    }),
+  );
+  await saveLastFcmToken(token);
 }
 
 // Relays a tapped notification's data payload to the web app so it can
@@ -55,7 +72,7 @@ export function registerPush(sendToWeb: SendToWeb): () => void {
     try {
       await ensureNotificationPermission();
       const token = await messaging().getToken();
-      if (!cancelled) sendToken(sendToWeb, token);
+      if (!cancelled) await sendToken(sendToWeb, token);
 
       // Cold start (app was fully killed): the tap that launched the app is
       // only available here, not via onNotificationOpenedApp below.
@@ -74,7 +91,7 @@ export function registerPush(sendToWeb: SendToWeb): () => void {
   let unsubscribeNotificationOpened = () => {};
   try {
     unsubscribeTokenRefresh = messaging().onTokenRefresh(token => {
-      sendToken(sendToWeb, token);
+      sendToken(sendToWeb, token).catch(err => console.warn('[registerPush] failed to send refreshed token', err));
     });
 
     // App was backgrounded (not killed) and got reopened via a notification tap.
