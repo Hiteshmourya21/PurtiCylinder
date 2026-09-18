@@ -11,6 +11,7 @@ import {
   AttendanceRecordWithUser,
   CloseAttendanceRecordData,
   CreateAttendanceRecordData,
+  CreateStatusOnlyRecordData,
 } from './attendance-record.repository';
 
 @Injectable()
@@ -28,6 +29,31 @@ export class MongooseAttendanceRecordRepository implements AttendanceRecordRepos
       user: data.userId,
       clockInAt: data.clockInAt,
       clockInLocation: data.clockInLocation,
+      status: data.status,
+    });
+    return created.toObject();
+  }
+
+  findForDay(
+    agencyId: string,
+    userId: string,
+    dayStart: Date,
+    dayEnd: Date,
+  ): Promise<AttendanceRecordRecord | null> {
+    return this.model
+      .findOne({ agency: agencyId, user: userId, clockInAt: { $gte: dayStart, $lt: dayEnd } })
+      .lean();
+  }
+
+  async createStatusOnlyRecord(data: CreateStatusOnlyRecordData): Promise<AttendanceRecordRecord> {
+    const _id = await this.idGenerator.generateId(ENTITY_CODES.ATTENDANCE_RECORD, data.agencyId);
+    const created = await this.model.create({
+      _id,
+      agency: data.agencyId,
+      user: data.userId,
+      clockInAt: data.date,
+      clockInLocation: null,
+      status: data.status,
     });
     return created.toObject();
   }

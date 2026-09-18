@@ -111,6 +111,12 @@ export class User {
   // everything else in the shell architecture.
   @Prop({ type: [String], default: () => [] })
   deviceTokens: string[];
+
+  // Managing Pro — only meaningful for a delivery agent; null means "no
+  // shift assigned", in which case AttendanceService never classifies a
+  // clock-in as late (there's nothing to compare against).
+  @Prop({ type: SchemaTypes.String, ref: 'Shift', default: null })
+  shift: string | null;
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);

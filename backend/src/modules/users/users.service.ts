@@ -172,6 +172,11 @@ export class UsersService {
     return this.users.setAvailability(userId, isAvailable);
   }
 
+  /** Managing Pro — assigns/clears a delivery agent's Shift (null = unassigned, never classified late/absent). */
+  setShift(userId: string, shiftId: string | null) {
+    return this.users.update(userId, { shift: shiftId });
+  }
+
   /** Delivery agents currently sharing a location — for the admin live-tracking view. */
   listAgentsWithLocation(agencyId: string) {
     return this.users.listAgentsWithLocation(agencyId);

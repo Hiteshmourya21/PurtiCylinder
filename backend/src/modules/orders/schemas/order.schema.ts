@@ -101,6 +101,22 @@ export class Order {
   // can see — never rely on the schema alone to hide it.
   @Prop({ type: String, default: null })
   deliveryOtp: string | null;
+
+  // Delivery Pro SLA (see delivery-sla module). `normal` unless an admin
+  // explicitly raises it at assignment time.
+  @Prop({ enum: ['normal', 'high', 'urgent'], default: 'normal' })
+  priority: 'normal' | 'high' | 'urgent';
+
+  // Computed once at assignment from the agency's configurable per-priority
+  // SLA minutes (Agency.config.defaultSlaMinutes) — null until assigned, and
+  // for orders placed before this field existed.
+  @Prop({ type: Date, default: null })
+  promisedDeliveryBy: Date | null;
+
+  // Set once by the delay-detection cron so a breached order doesn't
+  // re-notify/re-flag on every run — see DeliverySlaService.
+  @Prop({ type: Date, default: null })
+  delayFlaggedAt: Date | null;
 }
 
 export const OrderSchema = SchemaFactory.createForClass(Order);

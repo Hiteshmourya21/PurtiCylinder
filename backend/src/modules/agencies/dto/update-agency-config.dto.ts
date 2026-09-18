@@ -39,4 +39,9 @@ export class UpdateAgencyConfigDto {
   @IsNumber()
   @Min(0)
   lowStockThreshold?: number;
+
+  @ApiProperty({ required: false, example: { normal: 240, high: 120, urgent: 60 } })
+  @IsOptional()
+  @IsObject()
+  defaultSlaMinutes?: Record<'normal' | 'high' | 'urgent', number>;
 }

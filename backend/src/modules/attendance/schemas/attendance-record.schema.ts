@@ -3,12 +3,17 @@ import { HydratedDocument, SchemaTypes } from 'mongoose';
 
 export type AttendanceRecordDocument = HydratedDocument<AttendanceRecord>;
 
+export type AttendanceStatus = 'present' | 'late' | 'absent' | 'leave';
+
 // One clock-in/clock-out cycle for a delivery agent — Managing Pro's
 // attendance tracking. `clockOutAt` is null while the shift is still open;
 // at most one open record per user at a time (enforced in the service, not
-// the schema — see AttendanceService.clockIn). Deliberately no late/
-// absent/leave classification yet (see backend.md-style module docs, or
-// premiumModules.md's Managing Pro section) — P0 is raw punches only.
+// the schema — see AttendanceService.clockIn). `status` is computed once at
+// clock-in (late vs. present, comparing against the agent's assigned Shift
+// if any) or synthesized by the daily auto-absent cron / an admin's
+// mark-leave action — those two write a record with no clockInAt/clockOutAt
+// of their own (a fixed midnight timestamp instead), since there was no
+// real punch to record.
 @Schema({ timestamps: true, minimize: false })
 export class AttendanceRecord {
   @Prop({ type: String })
@@ -39,6 +44,9 @@ export class AttendanceRecord {
   // Computed once at clock-out, not derived on every read.
   @Prop({ type: Number, default: null })
   workingMinutes: number | null;
+
+  @Prop({ enum: ['present', 'late', 'absent', 'leave'], default: 'present' })
+  status: AttendanceStatus;
 }
 
 export const AttendanceRecordSchema = SchemaFactory.createForClass(AttendanceRecord);

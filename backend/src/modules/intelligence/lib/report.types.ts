@@ -1,5 +1,6 @@
 import { MetricComparison } from './comparison.util';
 import { GeneratedInsight } from './insight-rules';
+import { StockOutRisk } from './stock-prediction';
 
 export interface ReportPeriod {
   from: Date;
@@ -47,6 +48,7 @@ export interface BusinessReport {
     cylindersInStock: number;
     lowStock: { cylinderType: string; filledStock: number; threshold: number }[];
     cylinderDemand: { cylinderType: string; quantity: number }[];
+    stockOutRisk: StockOutRisk[];
   };
   management: {
     agents: {

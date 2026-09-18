@@ -12,6 +12,13 @@ export interface GeneratedInsight {
   severity: InsightSeverity;
   message: string;
   recommendedAction?: string | null;
+  // Set by the calling service (the pure rule functions below don't know
+  // ids) — lets the frontend link an insight straight to the customer/
+  // agent/order it's about, in both the report preview and the Action
+  // Center. Omitted for agency-wide insights (business growth/decline,
+  // stock-out risk).
+  relatedEntityType?: string | null;
+  relatedEntityId?: string | null;
 }
 
 // Below this magnitude a % move reads as noise, not a real signal —

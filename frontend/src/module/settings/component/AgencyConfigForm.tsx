@@ -26,6 +26,7 @@ export function AgencyConfigForm() {
   const [cylinderTypesInput, setCylinderTypesInput] = useState("");
   const [defaultPrices, setDefaultPrices] = useState<Record<string, number>>({});
   const [defaultUdharLimit, setDefaultUdharLimit] = useState(0);
+  const [slaMinutes, setSlaMinutes] = useState({ normal: 240, high: 120, urgent: 60 });
 
   useEffect(() => {
     // Deliberate: seeding editable local form state once server data arrives
@@ -36,6 +37,7 @@ export function AgencyConfigForm() {
       setCylinderTypesInput(data.businessConfig.cylinderTypes.join(", "));
       setDefaultPrices(data.businessConfig.defaultCylinderPrices);
       setDefaultUdharLimit(data.businessConfig.defaultUdharLimit);
+      setSlaMinutes(data.businessConfig.defaultSlaMinutes ?? { normal: 240, high: 120, urgent: 60 });
     }
   }, [data]);
 
@@ -43,6 +45,7 @@ export function AgencyConfigForm() {
   if (!data) return null;
 
   const hasUdhar = data.features.udharManagement ?? true;
+  const hasDeliveryPro = data.features.deliveryPro ?? false;
 
   const cylinderTypes = cylinderTypesInput
     .split(",")
@@ -51,7 +54,12 @@ export function AgencyConfigForm() {
 
   function handleSave() {
     updateConfig.mutate(
-      { cylinderTypes, defaultCylinderPrices: defaultPrices, defaultUdharLimit },
+      {
+        cylinderTypes,
+        defaultCylinderPrices: defaultPrices,
+        defaultUdharLimit,
+        ...(hasDeliveryPro ? { defaultSlaMinutes: slaMinutes } : {}),
+      },
       { onSuccess: () => toast.success(t("Settings saved.")) },
     );
   }
@@ -95,6 +103,28 @@ export function AgencyConfigForm() {
               value={defaultUdharLimit}
               onChange={(e) => setDefaultUdharLimit(Number(e.target.value) || 0)}
             />
+          </div>
+        )}
+
+        {hasDeliveryPro && (
+          <div className="space-y-1.5">
+            <Label>{t("SLA — minutes from assignment to promised delivery")}</Label>
+            <div className="grid max-w-md grid-cols-3 gap-3">
+              {(["normal", "high", "urgent"] as const).map((priority) => (
+                <div key={priority} className="space-y-1">
+                  <Label htmlFor={`sla-${priority}`} className="text-xs font-normal text-muted-foreground">
+                    {t(priority)}
+                  </Label>
+                  <Input
+                    id={`sla-${priority}`}
+                    type="number"
+                    min={1}
+                    value={slaMinutes[priority]}
+                    onChange={(e) => setSlaMinutes({ ...slaMinutes, [priority]: Number(e.target.value) || 1 })}
+                  />
+                </div>
+              ))}
+            </div>
           </div>
         )}
 

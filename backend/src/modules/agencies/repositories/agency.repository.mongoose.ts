@@ -87,6 +87,14 @@ export class MongooseAgencyRepository implements AgencyRepository {
     return { data, total };
   }
 
+  async listActiveIds(): Promise<string[]> {
+    const rows = await this.agencyModel
+      .find({ isArchived: { $ne: true }, subscriptionStatus: 'active' })
+      .select('_id')
+      .lean();
+    return rows.map((r) => r._id);
+  }
+
   suspend(id: string): Promise<AgencyRecord | null> {
     return this.agencyModel.findByIdAndUpdate(id, { subscriptionStatus: 'suspended' }, { new: true }).lean();
   }
@@ -117,7 +125,9 @@ export class MongooseAgencyRepository implements AgencyRepository {
       .lean();
   }
 
-  async getTheme(id: string): Promise<{ light?: Record<string, string>; dark?: Record<string, string> } | null> {
+  async getTheme(
+    id: string,
+  ): Promise<{ light?: Record<string, string>; dark?: Record<string, string> } | null> {
     const agency = await this.agencyModel.findById(id).select('theme').lean();
     return agency?.theme ?? null;
   }

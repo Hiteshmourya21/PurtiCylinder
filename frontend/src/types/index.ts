@@ -35,6 +35,8 @@ export interface User {
   location?: GeoPoint | null;
   currentLocation?: AgentLocation | null;
   isAvailable?: boolean;
+  // Managing Pro — only meaningful for a delivery_agent.
+  shift?: string | null;
 }
 
 // The shape every backend error response takes (see backend's AllExceptionsFilter).
@@ -62,6 +64,8 @@ export interface AgencyConfiguration {
     currency: string;
     defaultLocale: Locale;
     lowStockThreshold: number;
+    // Delivery Pro SLA — minutes from assignment to promised delivery, per priority.
+    defaultSlaMinutes: { normal: number; high: number; urgent: number };
   };
   plan: { name: string; slug: string; billingPeriod: BillingPeriod; price: number } | null;
   activeAddOns: {
@@ -248,6 +252,12 @@ export interface Order {
   // agent-facing response.
   deliveryOtp: string | null;
   createdAt: string;
+  // Delivery Pro SLA — see backend Order schema. `promisedDeliveryBy` is
+  // null until assigned; `delayFlaggedAt` is set once by the delay-detection
+  // cron so an order past its deadline isn't repeatedly re-flagged.
+  priority: "normal" | "high" | "urgent";
+  promisedDeliveryBy: string | null;
+  delayFlaggedAt: string | null;
 }
 
 export type PickupRequestStatus = "pending" | "approved" | "rejected";
@@ -300,6 +310,8 @@ export interface AssignmentSuggestions {
 }
 
 // Managing Pro
+export type AttendanceRecordStatus = "present" | "late" | "absent" | "leave";
+
 export interface AttendanceRecord {
   _id: string;
   agency: string;
@@ -309,12 +321,23 @@ export interface AttendanceRecord {
   clockOutAt: string | null;
   clockOutLocation: GeoPoint | null;
   workingMinutes: number | null;
+  status: AttendanceRecordStatus;
   createdAt: string;
 }
 
 export interface AttendanceStatus {
   clockedIn: boolean;
   since: string | null;
+}
+
+export interface Shift {
+  _id: string;
+  agency: string;
+  name: string;
+  startTime: string;
+  endTime: string;
+  graceMinutes: number;
+  createdAt: string;
 }
 
 export type PerformanceTargetPeriod = "daily" | "weekly" | "monthly";
@@ -468,6 +491,8 @@ export interface GeneratedInsight {
   severity: InsightSeverity;
   message: string;
   recommendedAction?: string | null;
+  relatedEntityType?: string | null;
+  relatedEntityId?: string | null;
 }
 
 export interface InsightAction extends GeneratedInsight {

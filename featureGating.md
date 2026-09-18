@@ -82,6 +82,20 @@ All gating reads the resolved `features`/`limits` from `GET /agency/configuratio
 - **Enforced, frontend**: the admin nav's "Intelligence" item and `/admin/intelligence` page are gated on `features.intelligencePro`; the Action Center's "Insights" card only renders (and only fetches `/intelligence/actions`) when the feature is on.
 - **Not bundled with anything by default** — independent of `deliveryPro`/`managingPro`/`liveTracking`, though its business/agent reports read Managing Pro's attendance/target data (and gracefully omit that section) when the agency also has `managingPro`.
 
+### `deliveryPro` SLA / priority (extension, 2026-09-16)
+- **What it should do**: unlock the Delivery Ops dashboard, priority selection at assignment, and SLA delay detection. Bundled into the existing `deliveryPro` gate — no new feature key.
+- **Enforced, backend**: `DeliverySlaService`'s own `assertDeliveryProEnabled()` gates `GET /delivery/ops-summary`; the 10-minute delay-detection cron (`DeliverySlaService.sweepAllAgencies`) skips any agency without the add-on.
+- **Enforced, frontend**: the "Delivery Ops" nav item and `AssignAgentDialog`'s priority selector are both gated on `features.deliveryPro`.
+
+### `managingPro` shifts / leave / absent (extension, 2026-09-16)
+- **What it should do**: unlock shift definitions, shift assignment, late/absent/leave classification, and the daily auto-absent cron. Bundled into the existing `managingPro` gate — no new feature key.
+- **Enforced, backend**: every new `AttendanceService` method (`createShift`/`listShifts`/`deleteShift`/`assignShift`/`markLeave`/`markAbsentees`) goes through the same `assertManagingProEnabled()` every existing method already used.
+- **Enforced, frontend**: the Settings "Shifts" tab and the shift-assignment/mark-leave controls on `AttendanceHistoryCard` are gated on `features.managingPro`.
+
+### `intelligencePro` stock-out prediction / proactive insights (extension, 2026-09-16)
+- Folded into the existing business report's insights/inventory section — no new gate needed, already behind `IntelligenceReportService.assertIntelligenceProEnabled()`.
+- The new daily proactive-insight cron (`IntelligenceScheduler`) and stock-out prediction both skip any agency without `intelligencePro`.
+
 ### WhatsApp transactional messaging (planned, not built)
 - Not yet modeled as an `AddOn` row or a feature key. When built: add a `whatsappNotifications` (or similarly named) feature key to `KNOWN_ADDON_FEATURE_KEYS`, create the actual send integration, and gate every place a transactional message would fire behind it.
 

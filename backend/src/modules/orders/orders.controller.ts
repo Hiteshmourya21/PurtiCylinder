@@ -219,8 +219,9 @@ export class OrdersController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
     @Body('deliveryAgentId') agentId: string,
+    @Body('priority') priority?: 'normal' | 'high' | 'urgent',
   ) {
-    return this.ordersService.assignDeliveryAgent(user.agencyId as string, id, agentId);
+    return this.ordersService.assignDeliveryAgent(user.agencyId as string, id, agentId, priority);
   }
 
   @Patch(':id/pickup')

@@ -17,6 +17,7 @@ import { INSIGHT_ACTION_REPOSITORY } from './repositories/insight-action.reposit
 import { MongooseInsightActionRepository } from './repositories/insight-action.repository.mongoose';
 import { IntelligenceActionsService } from './intelligence-actions.service';
 import { IntelligenceReportService } from './intelligence-report.service';
+import { IntelligenceScheduler } from './intelligence.scheduler';
 import { IntelligenceController } from './intelligence.controller';
 
 @Module({
@@ -39,6 +40,7 @@ import { IntelligenceController } from './intelligence.controller';
   providers: [
     IntelligenceReportService,
     IntelligenceActionsService,
+    IntelligenceScheduler,
     { provide: INTELLIGENCE_REPOSITORY, useClass: MongooseIntelligenceRepository },
     { provide: INSIGHT_ACTION_REPOSITORY, useClass: MongooseInsightActionRepository },
   ],

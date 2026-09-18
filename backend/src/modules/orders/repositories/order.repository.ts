@@ -26,7 +26,10 @@ export interface ListOptions {
 // Loosely typed populated-relation view — mirrors the current code's own
 // inline `as any` casts after `.populate()`, since Mongoose's static types
 // don't reflect populate() results anyway.
-export interface OrderWithRelations extends Omit<OrderRecord, 'consumer' | 'deliveryAgent' | 'sourceWarehouse'> {
+export interface OrderWithRelations extends Omit<
+  OrderRecord,
+  'consumer' | 'deliveryAgent' | 'sourceWarehouse'
+> {
   consumer: { _id: string; name: string; phone?: string; address?: string; location?: unknown } | string;
   deliveryAgent: { _id: string; name: string; phone?: string; currentLocation?: unknown } | string | null;
   sourceWarehouse: { _id: string; name: string; address?: string } | string;
@@ -46,7 +49,10 @@ export interface OrderRepository {
   /** Generates its own _id internally — callers never see or supply one. */
   create(data: CreateOrderData): Promise<OrderRecord>;
   /** `consumer`/`deliveryAgent` populated (name/phone[/address/location]) — for the plain (non-search) list path. */
-  list(filter: Record<string, unknown>, opts: ListOptions): Promise<{ data: OrderWithRelations[]; total: number }>;
+  list(
+    filter: Record<string, unknown>,
+    opts: ListOptions,
+  ): Promise<{ data: OrderWithRelations[]; total: number }>;
   /** The free-text-search list path — needs $lookup since it matches against the populated consumer's name/phone. */
   searchWithLookup(
     filter: Record<string, unknown>,
@@ -84,6 +90,10 @@ export interface OrderRepository {
    * be needless complexity for a target-tracking feature.
    */
   countDeliveredForAgent(agencyId: string, agentId: string, from: Date, to: Date): Promise<number>;
+  /** Sum of amountCollected across this agent's delivered/completed orders whose last status change falls in [from, to) — same "updatedAt approximates delivered-at" caveat as countDeliveredForAgent. Managing Pro's `collectionAmount` target metric. */
+  sumCollectedForAgent(agencyId: string, agentId: string, from: Date, to: Date): Promise<number>;
+  /** Sum of originQuantity across this agent's delivered/completed orders in [from, to) — Managing Pro's `cylindersDelivered` target metric. */
+  sumCylindersDeliveredForAgent(agencyId: string, agentId: string, from: Date, to: Date): Promise<number>;
 }
 
 export const ORDER_REPOSITORY = Symbol('ORDER_REPOSITORY');

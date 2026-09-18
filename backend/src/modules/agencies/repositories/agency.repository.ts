@@ -48,7 +48,10 @@ export interface AgencyWithRelations extends Omit<AgencyRecord, 'plan' | 'active
 export interface AgencyRepository {
   /** Generates no id itself — `_id` (the agency's own ID prefix) is allocated
    * by the caller (AuthService) before this runs. */
-  create(data: { _id: string; name: string; ownerId: string; planId: string }, ctx?: TransactionContext): Promise<AgencyRecord>;
+  create(
+    data: { _id: string; name: string; ownerId: string; planId: string },
+    ctx?: TransactionContext,
+  ): Promise<AgencyRecord>;
   findById(id: string): Promise<AgencyRecord | null>;
   /** `plan` + `activeAddOns.addOn` populated — for /agency/configuration. */
   findByIdWithPlanAndAddOns(id: string): Promise<AgencyWithRelations | null>;
@@ -59,6 +62,8 @@ export interface AgencyRepository {
   mergeConfig(id: string, patch: UpdateAgencyConfigDto): Promise<AgencyRecord | null>;
   assignPlan(id: string, planId: string): Promise<AgencyRecord | null>;
   search(filters: AgencySearchFilters): Promise<{ data: AgencyWithRelations[]; total: number }>;
+  /** Every non-archived, non-suspended agency id — for cron jobs that need to sweep all tenants (SLA delay checks, absent-marking, proactive insight generation), not the paginated utility-portal listing. */
+  listActiveIds(): Promise<string[]>;
   suspend(id: string): Promise<AgencyRecord | null>;
   reactivate(id: string): Promise<AgencyRecord | null>;
   archive(id: string): Promise<AgencyRecord | null>;
@@ -66,7 +71,10 @@ export interface AgencyRepository {
   removeActiveAddOn(id: string, addOnId: string): Promise<AgencyRecord | null>;
   getTheme(id: string): Promise<{ light?: Record<string, string>; dark?: Record<string, string> } | null>;
   /** Merges the partial into the existing theme (not a full replace). */
-  mergeTheme(id: string, patch: { light?: Record<string, string>; dark?: Record<string, string> }): Promise<AgencyRecord | null>;
+  mergeTheme(
+    id: string,
+    patch: { light?: Record<string, string>; dark?: Record<string, string> },
+  ): Promise<AgencyRecord | null>;
 }
 
 export const AGENCY_REPOSITORY = Symbol('AGENCY_REPOSITORY');

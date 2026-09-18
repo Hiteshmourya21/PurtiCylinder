@@ -37,7 +37,9 @@ export class AgentSuggestionService {
       .filter((agent) => agent.isActive)
       .map((agent) => {
         const distanceKm =
-          customerLocation && agent.currentLocation ? haversineKm(agent.currentLocation, customerLocation) : null;
+          customerLocation && agent.currentLocation
+            ? haversineKm(agent.currentLocation, customerLocation)
+            : null;
         return { agent, distanceKm, score: this.score(agent, distanceKm) };
       })
       .sort((a, b) => a.score - b.score);

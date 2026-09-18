@@ -18,7 +18,10 @@ import { cn } from "@/lib/utils";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useUsersListApi } from "@/hooks/api/users/useUsersApi";
 import { useAssignDeliveryAgentApi, useAssignmentSuggestionsApi } from "@/hooks/api/orders/useOrdersApi";
+import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import type { AgentSuggestion } from "@/types";
+
+type Priority = "normal" | "high" | "urgent";
 
 // Delivery Pro's "assisted assignment" — a ranked suggestion panel (distance
 // + current workload, see backend AgentSuggestionService) shown above the
@@ -30,18 +33,21 @@ export function AssignAgentDialog({ orderId }: { orderId: string }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [agentId, setAgentId] = useState("");
+  const [priority, setPriority] = useState<Priority>("normal");
   const { data: agents } = useUsersListApi("delivery_agent", { limit: 200 });
   const { data: suggestions, isLoading: suggestionsLoading, isError: suggestionsError } = useAssignmentSuggestionsApi(
     orderId,
     open,
   );
+  const { data: agencyConfig } = useAgencyConfigurationApi();
+  const hasDeliveryPro = agencyConfig?.features.deliveryPro ?? false;
   const assign = useAssignDeliveryAgentApi();
 
   const hasSuggestions = !suggestionsError && (suggestions?.suggestions.length ?? 0) > 0;
 
   function handleAssign(id: string) {
     assign.mutate(
-      { orderId, deliveryAgentId: id },
+      { orderId, deliveryAgentId: id, ...(hasDeliveryPro ? { priority } : {}) },
       { onSuccess: () => { toast.success(t("Agent assigned.")); setOpen(false); } },
     );
   }
@@ -97,6 +103,22 @@ export function AssignAgentDialog({ orderId }: { orderId: string }) {
                 </Button>
               </div>
             ))}
+          </div>
+        )}
+
+        {hasDeliveryPro && (
+          <div className="space-y-1.5">
+            <p className="text-xs font-medium text-muted-foreground">{t("Priority")}</p>
+            <Select value={priority} onValueChange={(v) => setPriority(v as Priority)}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="normal">{t("Normal")}</SelectItem>
+                <SelectItem value="high">{t("High")}</SelectItem>
+                <SelectItem value="urgent">{t("Urgent")}</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
         )}
 

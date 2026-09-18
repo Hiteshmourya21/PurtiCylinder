@@ -1,4 +1,4 @@
-import { AttendanceRecord } from '../schemas/attendance-record.schema';
+import { AttendanceRecord, AttendanceStatus } from '../schemas/attendance-record.schema';
 
 export type AttendanceRecordRecord = AttendanceRecord & { _id: string; createdAt?: Date; updatedAt?: Date };
 
@@ -11,12 +11,21 @@ export interface CreateAttendanceRecordData {
   userId: string;
   clockInAt: Date;
   clockInLocation: { lat: number; lng: number } | null;
+  status: AttendanceStatus;
 }
 
 export interface CloseAttendanceRecordData {
   clockOutAt: Date;
   clockOutLocation: { lat: number; lng: number } | null;
   workingMinutes: number;
+}
+
+/** A record with no real punch — the daily auto-absent cron, or an admin marking a day as leave. */
+export interface CreateStatusOnlyRecordData {
+  agencyId: string;
+  userId: string;
+  date: Date; // midnight of the day this record represents
+  status: Extract<AttendanceStatus, 'absent' | 'leave'>;
 }
 
 export interface AttendanceRecordFilters {
@@ -33,6 +42,14 @@ export interface AttendanceRecordRepository {
   clockOut(id: string, data: CloseAttendanceRecordData): Promise<AttendanceRecordRecord | null>;
   /** The one open (clockOutAt: null) record for this user, if any — a clock-in refuses to create a second one while this exists. */
   findOpenForUser(agencyId: string, userId: string): Promise<AttendanceRecordRecord | null>;
+  /** Any record (real or synthetic) already covering this calendar day — the auto-absent cron and mark-leave both check this first so a day is never double-recorded. */
+  findForDay(
+    agencyId: string,
+    userId: string,
+    dayStart: Date,
+    dayEnd: Date,
+  ): Promise<AttendanceRecordRecord | null>;
+  createStatusOnlyRecord(data: CreateStatusOnlyRecordData): Promise<AttendanceRecordRecord>;
   /** Own history — no `user` populate needed, the caller already knows who they are. */
   listForUser(
     agencyId: string,

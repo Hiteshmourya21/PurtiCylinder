@@ -86,6 +86,7 @@ export const API_URLS = {
     activeByProximity: () => "/delivery/active-by-proximity",
     activeAgents: () => "/delivery/active-agents",
     returnEmpties: () => "/delivery/return-empties",
+    opsSummary: () => "/delivery/ops-summary",
   },
   pickupRequests: {
     list: () => "/pickup-requests",
@@ -98,6 +99,10 @@ export const API_URLS = {
     status: () => "/attendance/status",
     me: () => "/attendance/me",
     list: () => "/attendance",
+    markLeave: () => "/attendance/leave",
+    shifts: () => "/attendance/shifts",
+    deleteShift: (id: string) => `/attendance/shifts/${id}`,
+    assignShift: (userId: string) => `/attendance/agents/${userId}/shift`,
   },
   performanceTargets: {
     list: () => "/performance-targets",

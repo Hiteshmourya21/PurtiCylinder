@@ -40,6 +40,13 @@ export class AgencyConfig {
   // agency actually asks for per-type control.
   @Prop({ default: 10 })
   lowStockThreshold: number;
+
+  // Delivery Pro SLA — minutes from assignment to promised delivery, per
+  // Order.priority. Computed once at assignment time (OrdersService.
+  // assignDeliveryAgent) into Order.promisedDeliveryBy; changing this later
+  // never retroactively touches already-assigned orders.
+  @Prop({ type: Object, default: () => ({ normal: 240, high: 120, urgent: 60 }) })
+  defaultSlaMinutes: Record<'normal' | 'high' | 'urgent', number>;
 }
 
 export const AgencyConfigSchema = SchemaFactory.createForClass(AgencyConfig);

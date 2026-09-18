@@ -78,6 +78,10 @@ export function OrderDetail({ orderId }: { orderId: string }) {
         <div className="flex items-center gap-2">
           <OrderStatusBadge status={order.status} />
           <PaymentStatusBadge status={order.paymentStatus} />
+          {order.priority !== "normal" && (
+            <Badge variant={order.priority === "urgent" ? "destructive" : "outline"}>{t(order.priority)}</Badge>
+          )}
+          {order.delayFlaggedAt && <Badge variant="destructive">{t("Delayed")}</Badge>}
           {!["delivered", "completed", "cancelled"].includes(order.status) && (
             <Button
               variant="outline"

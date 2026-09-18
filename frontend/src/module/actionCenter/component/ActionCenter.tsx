@@ -14,13 +14,9 @@ import { useLowStockApi } from "@/hooks/api/warehouses/useWarehousesApi";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { useInsightActionsApi, useUpdateInsightActionApi } from "@/hooks/api/intelligence/useIntelligenceApi";
 import { formatCylinderMap, formatMoney, refName } from "@/utils/format";
+import { insightDrillDownUrl } from "@/utils/insightLinks";
 import { AssignAgentDialog } from "@/module/orders/component/AssignAgentDialog";
 import { RestockDialog } from "./RestockDialog";
-
-const INSIGHT_ENTITY_LINKS: Record<string, (id: string) => string> = {
-  customer: (id) => `/admin/customers/${id}`,
-  delivery_agent: (id) => `/admin/delivery-agents/${id}`,
-};
 
 // "Every actionable item in one place" — an ops queue rather than a
 // dashboard: three lists (assign, verify, restock), each with the action
@@ -183,10 +179,7 @@ export function ActionCenter() {
                 <p className="text-sm text-muted-foreground">{t("No open insights right now.")}</p>
               ) : (
                 insights.map((insight) => {
-                  const link =
-                    insight.relatedEntityType && insight.relatedEntityId
-                      ? INSIGHT_ENTITY_LINKS[insight.relatedEntityType]?.(insight.relatedEntityId)
-                      : null;
+                  const link = insightDrillDownUrl(insight.relatedEntityType, insight.relatedEntityId);
                   return (
                     <div key={insight._id} className="space-y-2 rounded-md border p-3 text-sm">
                       <div className="flex items-start justify-between gap-2">

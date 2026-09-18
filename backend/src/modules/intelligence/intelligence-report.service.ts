@@ -12,6 +12,7 @@ import { PerformanceTargetsService } from '../performance-targets/performance-ta
 import { INTELLIGENCE_REPOSITORY, IntelligenceRepository } from './repositories/intelligence.repository';
 import { compareMetric, previousEquivalentRange, MetricComparison } from './lib/comparison.util';
 import { customerInsightRules, agentInsightRules, businessInsightRules } from './lib/insight-rules';
+import { computeStockOutRisk, stockOutInsights } from './lib/stock-prediction';
 import { IntelligenceActionsService } from './intelligence-actions.service';
 import { AgentReport, BusinessReport, CustomerReport, ReportPeriod, TrendPointDto } from './lib/report.types';
 
@@ -100,6 +101,7 @@ export class IntelligenceReportService {
       statusBreakdown,
       netUdharChange,
       lowStock,
+      warehouses,
       agents,
       lastOrderDates,
       hasManagingPro,
@@ -111,6 +113,7 @@ export class IntelligenceReportService {
       this.intelligence.getOrderStatusBreakdownInRange(agencyId, from, to),
       this.intelligence.getLedgerNetChange(agencyId, from, to),
       this.warehousesService.getLowStockSummary(agencyId),
+      this.warehousesService.listByAgency(agencyId),
       this.usersService.listByAgency(agencyId, Role.DELIVERY_AGENT),
       this.intelligence.getCustomerLastOrderDates(agencyId),
       this.agenciesService.hasFeature(agencyId, 'managingPro'),
@@ -148,13 +151,34 @@ export class IntelligenceReportService {
     );
     const udharComparison = compareMetric(netUdharChange, prev ? previousNetUdharChange : null);
 
-    const insights = businessInsightRules({
-      ordersComparison,
-      revenueComparison,
-      udharOutstandingComparison: udharComparison,
-      inactiveCustomerCount: inactiveCustomers.length,
-      lowStockTypeCount: lowStock.length,
-    });
+    // Stock-out prediction (moving average, no ML — see stock-prediction.ts):
+    // demand over the report's own period ÷ its length in days, projected
+    // against current stock across every warehouse.
+    const currentStockByType: Record<string, number> = {};
+    for (const warehouse of warehouses) {
+      for (const [type, qty] of Object.entries(
+        (warehouse as { filledStock?: Record<string, number> }).filledStock ?? {},
+      )) {
+        currentStockByType[type] = (currentStockByType[type] ?? 0) + qty;
+      }
+    }
+    const demandByType = Object.fromEntries(
+      dashboard.cylinderDemand.map((d) => [d.cylinderType, d.quantity]),
+    );
+    const periodDays = periodDaysBetween(from, to);
+    const stockOutRisk = computeStockOutRisk(currentStockByType, demandByType, periodDays);
+    const stockOutInsightsList = stockOutInsights(stockOutRisk);
+
+    const insights = [
+      ...businessInsightRules({
+        ordersComparison,
+        revenueComparison,
+        udharOutstandingComparison: udharComparison,
+        inactiveCustomerCount: inactiveCustomers.length,
+        lowStockTypeCount: lowStock.length,
+      }),
+      ...stockOutInsightsList,
+    ];
 
     const report: BusinessReport = {
       type: 'business',
@@ -178,6 +202,7 @@ export class IntelligenceReportService {
         cylindersInStock: dashboard.kpis.cylindersInStock,
         lowStock,
         cylinderDemand: dashboard.cylinderDemand,
+        stockOutRisk: stockOutRisk.filter((r) => r.daysUntilStockout != null && r.daysUntilStockout <= 30),
       },
       management,
       insights,
@@ -349,13 +374,9 @@ export class IntelligenceReportService {
       udharComparison,
       daysSinceLastOrder,
       typicalGapDays,
-    });
+    }).map((i) => ({ ...i, relatedEntityType: 'customer', relatedEntityId: customerId }));
 
-    await this.insightActions.persist(
-      agencyId,
-      from.toISOString(),
-      insights.map((i) => ({ ...i, relatedEntityType: 'customer', relatedEntityId: customerId })),
-    );
+    await this.insightActions.persist(agencyId, from.toISOString(), insights);
 
     return {
       type: 'customer',
@@ -487,13 +508,9 @@ export class IntelligenceReportService {
       targets: targetSummaries,
       completionRateComparison,
       attendanceRateComparison,
-    });
+    }).map((i) => ({ ...i, relatedEntityType: 'delivery_agent', relatedEntityId: agentId }));
 
-    await this.insightActions.persist(
-      agencyId,
-      from.toISOString(),
-      insights.map((i) => ({ ...i, relatedEntityType: 'delivery_agent', relatedEntityId: agentId })),
-    );
+    await this.insightActions.persist(agencyId, from.toISOString(), insights);
 
     return {
       type: 'agent',
