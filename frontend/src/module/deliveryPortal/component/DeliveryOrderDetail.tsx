@@ -16,6 +16,7 @@ import {
   useDeliveryInTransitOrderApi,
 } from "@/hooks/api/orders/useDeliveryOrdersApi";
 import { formatCylinderMap, formatDateTime, formatMoney, refField, refName } from "@/utils/format";
+import { logNavigationStarted } from "@/utils/activityEventBatcher";
 import { OrderStatusBadge, PaymentStatusBadge } from "@/module/orders/component/StatusBadge";
 import { CompleteDeliveryDialog } from "./CompleteDeliveryDialog";
 import type { GeoPoint } from "@/types";
@@ -71,7 +72,10 @@ export function DeliveryOrderDetail({ orderId }: { orderId: string }) {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle className="text-base">{t("Customer")}</CardTitle>
-          <NavigateButton destination={refField<GeoPoint>(order.consumer, "location")} />
+          <NavigateButton
+            destination={refField<GeoPoint>(order.consumer, "location")}
+            onNavigate={() => logNavigationStarted(order._id)}
+          />
         </CardHeader>
         <CardContent className="space-y-2 text-sm">
           {consumerPhone && (

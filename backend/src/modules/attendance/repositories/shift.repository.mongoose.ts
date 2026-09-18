@@ -34,6 +34,11 @@ export class MongooseShiftRepository implements ShiftRepository {
     return this.model.find({ agency: agencyId }).sort({ startTime: 1 }).lean();
   }
 
+  async setActive(id: string, isActive: boolean): Promise<ShiftRecord> {
+    const updated = await this.model.findByIdAndUpdate(id, { isActive }, { new: true }).lean();
+    return updated!;
+  }
+
   async delete(id: string): Promise<void> {
     await this.model.findByIdAndDelete(id);
   }

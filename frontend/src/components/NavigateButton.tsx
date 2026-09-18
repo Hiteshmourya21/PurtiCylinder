@@ -17,12 +17,18 @@ export function NavigateButton({
   variant = "outline",
   iconOnly = false,
   className,
+  onNavigate,
 }: {
   destination: GeoPoint | null | undefined;
   size?: "sm" | "default" | "icon" | "icon-sm";
   variant?: "outline" | "default" | "ghost";
   iconOnly?: boolean;
   className?: string;
+  // Fires right before the external Maps link opens — deliberately generic
+  // (this component has no attendance/Managing-Pro knowledge of its own);
+  // delivery-portal call sites pass a handler that logs a navigation
+  // activity event, see DeliveryOrderDetail.tsx.
+  onNavigate?: () => void;
 }) {
   const { t } = useTranslation();
   if (!destination) return null;
@@ -30,7 +36,14 @@ export function NavigateButton({
   const href = `https://www.google.com/maps/dir/?api=1&destination=${destination.lat},${destination.lng}`;
 
   return (
-    <Button asChild size={iconOnly ? "icon-sm" : size} variant={variant} className={className} title={t("Navigate")}>
+    <Button
+      asChild
+      size={iconOnly ? "icon-sm" : size}
+      variant={variant}
+      className={className}
+      title={t("Navigate")}
+      onClick={onNavigate}
+    >
       <a href={href} target="_blank" rel="noopener noreferrer">
         <Navigation className={iconOnly ? "h-4 w-4" : "mr-1 h-4 w-4"} />
         {iconOnly ? <span className="sr-only">{t("Navigate")}</span> : t("Navigate")}

@@ -59,7 +59,13 @@ type NativeToWebMessage =
   | {
       type: "NOTIFICATION_TAPPED";
       data: { notificationId?: string; relatedOrder?: string; relatedCustomer?: string };
-    };
+    }
+  // RN AppState transitions, relayed from WebViewShell.tsx — evidence for
+  // Managing Pro's app-active-time tracking, not attendance itself (see
+  // the 2026-09-18 attendance-redesign brief §7/§8). Only ever fires
+  // inside the native shell; a plain browser tab never receives these.
+  | { type: "APP_FOREGROUND"; at: string }
+  | { type: "APP_BACKGROUND"; at: string };
 
 function isNativeToWebMessage(value: unknown): value is NativeToWebMessage {
   if (typeof value !== "object" || value === null) return false;
@@ -69,6 +75,9 @@ function isNativeToWebMessage(value: unknown): value is NativeToWebMessage {
     return typeof v.token === "string" && (v.previousToken === undefined || typeof v.previousToken === "string");
   }
   if (type === "NOTIFICATION_TAPPED") return typeof (value as { data?: unknown }).data === "object";
+  if (type === "APP_FOREGROUND" || type === "APP_BACKGROUND") {
+    return typeof (value as { at?: unknown }).at === "string";
+  }
   return false;
 }
 

@@ -264,8 +264,8 @@ export class IntelligenceReportService {
     for (const rec of attendance.data) {
       const uid = refId(rec.user);
       const stat = byAgent.get(uid) ?? { present: 0, minutes: 0 };
-      stat.present += 1;
-      stat.minutes += rec.workingMinutes ?? 0;
+      if (rec.status === 'present' || rec.status === 'late') stat.present += 1;
+      stat.minutes += rec.totalWorkingMinutes ?? 0;
       byAgent.set(uid, stat);
     }
     const days = periodDaysBetween(from, to);
@@ -479,15 +479,17 @@ export class IntelligenceReportService {
             })
           : null,
       ]);
+      const isPresentDay = (r: { status: string }) => r.status === 'present' || r.status === 'late';
       const days = periodDaysBetween(from, to);
-      const daysPresent = attCurrent.data.length;
+      const daysPresent = attCurrent.data.filter(isPresentDay).length;
       const attendanceRate = Math.round((daysPresent / days) * 100);
-      const totalWorkingMinutes = attCurrent.data.reduce((sum, r) => sum + (r.workingMinutes ?? 0), 0);
+      const totalWorkingMinutes = attCurrent.data.reduce((sum, r) => sum + (r.totalWorkingMinutes ?? 0), 0);
       attendance = { daysPresent, periodDays: days, attendanceRate, totalWorkingMinutes };
 
       if (attPrevious && prev) {
         const prevDays = periodDaysBetween(prev.from, prev.to);
-        const prevRate = Math.round((attPrevious.data.length / prevDays) * 100);
+        const prevPresent = attPrevious.data.filter(isPresentDay).length;
+        const prevRate = Math.round((prevPresent / prevDays) * 100);
         attendanceRateComparison = compareMetric(attendanceRate, prevRate);
       }
     }

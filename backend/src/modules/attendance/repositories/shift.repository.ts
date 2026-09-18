@@ -14,6 +14,7 @@ export interface ShiftRepository {
   create(data: CreateShiftData): Promise<ShiftRecord>;
   findById(id: string): Promise<ShiftRecord | null>;
   listByAgency(agencyId: string): Promise<ShiftRecord[]>;
+  setActive(id: string, isActive: boolean): Promise<ShiftRecord>;
   delete(id: string): Promise<void>;
 }
 

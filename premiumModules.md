@@ -122,14 +122,15 @@ Legend — **Existing** / **Partial** / **Missing**. Priority: P0 = first paid v
 
 ### Managing Pro
 
-**MVP shipped 2026-09-15**, **P1 expansion shipped 2026-09-16** (see `superpower/2026-09-15-0700-managing-pro-mvp.md` and `superpower/2026-09-16-1100-p1-expansion.md`): attendance clock-in/out, late/absent/leave classification, shift definitions, and a generic performance-target model now computing four metric keys. Gated behind the existing `managingPro` add-on, independent of `deliveryPro`/`liveTracking`.
+**MVP shipped 2026-09-15**, **P1 expansion shipped 2026-09-16**, **attendance redesigned 2026-09-18** (see `superpower/2026-09-15-0700-managing-pro-mvp.md`, `superpower/2026-09-16-1100-p1-expansion.md`, `superpower/2026-09-18-1000-attendance-sessions-phase-a.md`): multi-session attendance (auto-clock-in on app open, manual clock-out/in, app-active-time + evidence-only inactivity reasons, admin timeline/calendar/correction), shift definitions (now enable/disable-able), and a generic performance-target model computing four metric keys. Gated behind the existing `managingPro` add-on, independent of `deliveryPro`/`liveTracking`.
 
 | Feature | State | Priority | Depends on |
 |---|---|---|---|
-| Attendance (clock-in/out, history) | **Existing** | — | `AttendanceRecord` |
+| Attendance — multiple sessions/day, auto-clock-in, admin timeline/calendar/correction | **Existing** | — | `AttendanceRecord.sessions[]`, `AgentActivityEvent`, `activity-calculations.ts` |
 | Targets (configurable metric, admin sets/views achievement) | **Existing** | — | `PerformanceTarget` — `deliveriesCompleted`, `collectionAmount`, `cylindersDelivered`, `attendanceRate` all computed |
-| Late/absent/leave classification | **Existing** | — | `AttendanceRecord.status`; late computed at clock-in vs. assigned `Shift`, absent via daily cron (`AttendanceScheduler`), leave via admin `markLeave` |
-| Working hours / shift support | **Existing** | — | `Shift` model (name/startTime/endTime/graceMinutes), `Settings → Shifts` tab, per-agent assignment on `AttendanceHistoryCard` |
+| Late/absent/leave classification | **Existing** | — | `AttendanceRecord.status`; late computed at first clock-in vs. assigned `Shift`, absent via daily cron (`AttendanceScheduler`), leave via admin `markLeave` |
+| Working hours / shift support | **Existing** | — | `Shift` model (name/startTime/endTime/graceMinutes/isActive), `Settings → Shifts` tab, per-agent assignment on `AttendanceHistoryCard` |
+| App-active time / navigation activity evidence | **Existing** | — | RN `AppState` bridge (`WebViewShell.tsx`), `activityEventBatcher.ts`, deliberately shown separate from attendance duration — not verified on a real device yet |
 | Performance metrics (generic, per role) | **Existing** (4 metric keys) | — | `OrderRepository.sumCollectedForAgent`/`sumCylindersDeliveredForAgent`, `AttendanceService.listForAgency` |
 | Incentive engine | Missing | P2 | Infra #1, `IncentiveRule` model — configurable only, no payroll integration |
 | Warehouse-manager role + granular permissions | Missing | P1 (already a captured decision in `todo.md`) | `Role` enum extension + warehouse-scoped `assertSameAgency`-equivalent |

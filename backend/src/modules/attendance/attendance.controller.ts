@@ -8,26 +8,43 @@ import { AttendanceService } from './attendance.service';
 import { ClockPunchDto } from './dto/clock-punch.dto';
 import { CreateShiftDto } from './dto/create-shift.dto';
 import { MarkLeaveDto } from './dto/mark-leave.dto';
+import { LogActivityEventsDto } from './dto/log-activity-events.dto';
+import { CorrectAttendanceDto } from './dto/correct-attendance.dto';
 
-// Managing Pro — delivery-agent clock-in/out and its admin-facing history.
+// Managing Pro — delivery-agent attendance (multi-session, see
+// attendance-record.schema.ts), shifts, and app/navigation activity
+// evidence, plus the admin-facing history/timeline/calendar/correction
+// views. See superpower/2026-09-18-*-attendance-sessions.md.
 @ApiTags('attendance')
 @ApiBearerAuth()
 @Controller('attendance')
 export class AttendanceController {
   constructor(private readonly attendanceService: AttendanceService) {}
 
+  // Called once per app open (DeliveryShell's mount effect) — idempotent,
+  // only ever starts the day's first session. Never shown as a "Clock In"
+  // button; see §3/§4 of the attendance redesign.
+  @Post('auto-clock-in')
+  @Roles(Role.DELIVERY_AGENT)
+  autoClockIn(@CurrentUser() user: AuthenticatedUser, @Body() dto: ClockPunchDto) {
+    const location = dto.lat != null && dto.lng != null ? { lat: dto.lat, lng: dto.lng } : null;
+    return this.attendanceService.autoClockIn(user.agencyId as string, user.userId as string, location);
+  }
+
+  // Explicit — only reachable after a manual clock-out (the UI hides this
+  // otherwise, and the day's first session never needs it).
   @Post('clock-in')
   @Roles(Role.DELIVERY_AGENT)
   clockIn(@CurrentUser() user: AuthenticatedUser, @Body() dto: ClockPunchDto) {
     const location = dto.lat != null && dto.lng != null ? { lat: dto.lat, lng: dto.lng } : null;
-    return this.attendanceService.clockIn(user.agencyId as string, user.userId as string, location);
+    return this.attendanceService.manualClockIn(user.agencyId as string, user.userId as string, location);
   }
 
   @Post('clock-out')
   @Roles(Role.DELIVERY_AGENT)
   clockOut(@CurrentUser() user: AuthenticatedUser, @Body() dto: ClockPunchDto) {
     const location = dto.lat != null && dto.lng != null ? { lat: dto.lat, lng: dto.lng } : null;
-    return this.attendanceService.clockOut(user.agencyId as string, user.userId as string, location);
+    return this.attendanceService.manualClockOut(user.agencyId as string, user.userId as string, location);
   }
 
   @Get('status')
@@ -43,6 +60,19 @@ export class AttendanceController {
       page: page ? Number(page) : undefined,
       limit: limit ? Number(limit) : undefined,
     });
+  }
+
+  // Best-effort telemetry from the delivery agent's own device — app
+  // foreground/background (relayed from the RN shell's AppState bridge)
+  // and Navigate-button taps. Never blocks/errors on a disabled add-on.
+  @Post('activity-events')
+  @Roles(Role.DELIVERY_AGENT)
+  logActivityEvents(@CurrentUser() user: AuthenticatedUser, @Body() dto: LogActivityEventsDto) {
+    return this.attendanceService.logActivityEvents(
+      user.agencyId as string,
+      user.userId as string,
+      dto.events,
+    );
   }
 
   @Get()
@@ -64,6 +94,55 @@ export class AttendanceController {
     });
   }
 
+  @Get('agents/:userId/timeline')
+  @Roles(Role.ADMIN)
+  activityTimeline(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('userId') userId: string,
+    @Query('date') date?: string,
+  ) {
+    return this.attendanceService.getActivityTimeline(
+      user.agencyId as string,
+      userId,
+      date ? new Date(date) : new Date(),
+    );
+  }
+
+  @Get('agents/:userId/calendar')
+  @Roles(Role.ADMIN)
+  calendar(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('userId') userId: string,
+    @Query('from') from: string,
+    @Query('to') to: string,
+  ) {
+    return this.attendanceService.getCalendar(user.agencyId as string, userId, new Date(from), new Date(to));
+  }
+
+  @Patch(':id/correct')
+  @Roles(Role.ADMIN)
+  correctRecord(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() dto: CorrectAttendanceDto,
+  ) {
+    const sessions = dto.sessions?.map((s) => ({
+      clockInAt: new Date(s.clockInAt),
+      clockInLocation: null,
+      clockOutAt: s.clockOutAt ? new Date(s.clockOutAt) : null,
+      clockOutLocation: null,
+      source: 'manual' as const,
+      clockOutReason: s.clockOutAt ? ('manual' as const) : null,
+    }));
+    return this.attendanceService.correctRecord(
+      user.agencyId as string,
+      id,
+      user.userId as string,
+      { sessions, status: dto.status },
+      dto.reason,
+    );
+  }
+
   @Post('leave')
   @Roles(Role.ADMIN)
   markLeave(@CurrentUser() user: AuthenticatedUser, @Body() dto: MarkLeaveDto) {
@@ -80,6 +159,16 @@ export class AttendanceController {
   @Roles(Role.ADMIN)
   listShifts(@CurrentUser() user: AuthenticatedUser) {
     return this.attendanceService.listShifts(user.agencyId as string);
+  }
+
+  @Patch('shifts/:id')
+  @Roles(Role.ADMIN)
+  setShiftActive(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body('isActive') isActive: boolean,
+  ) {
+    return this.attendanceService.setShiftActive(user.agencyId as string, id, isActive);
   }
 
   @Delete('shifts/:id')

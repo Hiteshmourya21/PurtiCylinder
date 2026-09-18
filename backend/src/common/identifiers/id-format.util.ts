@@ -26,6 +26,7 @@ export const ENTITY_CODES = {
   ATTENDANCE_RECORD: 'ar',
   PERFORMANCE_TARGET: 'pt',
   SHIFT: 'sh',
+  AGENT_ACTIVITY_EVENT: 'ae',
   // Intelligence Pro.
   INSIGHT_ACTION: 'ia',
 } as const;

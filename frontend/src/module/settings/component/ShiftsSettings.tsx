@@ -8,8 +8,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
-import { useShiftsListApi, useCreateShiftApi, useDeleteShiftApi } from "@/hooks/api/attendance/useAttendanceApi";
+import {
+  useShiftsListApi,
+  useCreateShiftApi,
+  useDeleteShiftApi,
+  useSetShiftActiveApi,
+} from "@/hooks/api/attendance/useAttendanceApi";
 
 // Managing Pro — shift definitions an admin assigns delivery agents to (see
 // AttendanceHistoryCard's shift selector). Late/absent classification only
@@ -20,6 +26,7 @@ export function ShiftsSettings() {
   const { data: shifts, isLoading } = useShiftsListApi();
   const createShift = useCreateShiftApi();
   const deleteShift = useDeleteShiftApi();
+  const setShiftActive = useSetShiftActiveApi();
 
   const [name, setName] = useState("");
   const [startTime, setStartTime] = useState("09:00");
@@ -50,21 +57,39 @@ export function ShiftsSettings() {
             {shifts.map((shift) => (
               <div key={shift._id} className="flex items-center justify-between rounded-md border p-3 text-sm">
                 <div>
-                  <p className="font-medium">{shift.name}</p>
+                  <p className="font-medium">
+                    {shift.name}
+                    {!shift.isActive && <span className="ml-2 text-xs text-muted-foreground">({t("disabled")})</span>}
+                  </p>
                   <p className="text-xs text-muted-foreground">
                     {shift.startTime}–{shift.endTime} · {t("{{minutes}} min grace", { minutes: shift.graceMinutes })}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    deleteShift.mutate({ id: shift._id }, { onSuccess: () => toast.success(t("Shift removed.")) })
-                  }
-                  className="text-muted-foreground hover:text-destructive"
-                  aria-label={t("Remove shift")}
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
+                <div className="flex items-center gap-3">
+                  <Switch
+                    checked={shift.isActive}
+                    onCheckedChange={(checked) =>
+                      setShiftActive.mutate(
+                        { id: shift._id, isActive: checked },
+                        {
+                          onSuccess: () =>
+                            toast.success(checked ? t("Shift enabled.") : t("Shift disabled — historical attendance is unaffected.")),
+                        },
+                      )
+                    }
+                    aria-label={t("Enable shift")}
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      deleteShift.mutate({ id: shift._id }, { onSuccess: () => toast.success(t("Shift removed.")) })
+                    }
+                    className="text-muted-foreground hover:text-destructive"
+                    aria-label={t("Remove shift")}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
             ))}
           </div>

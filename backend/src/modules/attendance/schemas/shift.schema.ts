@@ -33,6 +33,12 @@ export class Shift {
   // normal commute variance without every agency needing to hand-tune it.
   @Prop({ default: 15 })
   graceMinutes: number;
+
+  // Disabling a shift blocks new assignments (AttendanceService.assignShift)
+  // without touching historical attendance classification — agents already
+  // assigned keep their shift until an admin explicitly changes it.
+  @Prop({ default: true })
+  isActive: boolean;
 }
 
 export const ShiftSchema = SchemaFactory.createForClass(Shift);

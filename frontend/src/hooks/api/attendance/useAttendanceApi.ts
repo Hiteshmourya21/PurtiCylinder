@@ -1,7 +1,14 @@
 import { useApiQuery } from "@/hooks/utilities/useApiQuery";
 import { useApiMutation } from "@/hooks/utilities/useApiMutation";
 import { API_URLS, buildQuery } from "@/config/apiUrls";
-import type { AttendanceRecord, PaginatedResult, Shift } from "@/types";
+import type {
+  AttendanceActivityTimeline,
+  AttendanceCalendarDay,
+  AttendanceRecord,
+  AttendanceRecordStatus,
+  PaginatedResult,
+  Shift,
+} from "@/types";
 
 // Admin view — attendance across the whole agency (or one agent at a time).
 export function useAttendanceListApi(filters: { userId?: string; from?: string; to?: string } = {}) {
@@ -10,6 +17,38 @@ export function useAttendanceListApi(filters: { userId?: string; from?: string; 
     ["admin", "attendance", "list", JSON.stringify(filters)],
     `${API_URLS.attendance.list()}${query}`,
   );
+}
+
+export function useAgentActivityTimelineApi(userId: string, date?: string) {
+  const query = buildQuery({ date });
+  return useApiQuery<AttendanceActivityTimeline>(
+    ["admin", "attendance", "timeline", userId, date],
+    `${API_URLS.attendance.agentTimeline(userId)}${query}`,
+  );
+}
+
+export function useAgentAttendanceCalendarApi(userId: string, from: string, to: string) {
+  const query = buildQuery({ from, to });
+  return useApiQuery<AttendanceCalendarDay[]>(
+    ["admin", "attendance", "calendar", userId, from, to],
+    `${API_URLS.attendance.agentCalendar(userId)}${query}`,
+  );
+}
+
+export interface CorrectAttendancePayload {
+  id: string;
+  sessions?: { clockInAt: string; clockOutAt?: string }[];
+  status?: AttendanceRecordStatus;
+  reason: string;
+}
+
+export function useCorrectAttendanceApi() {
+  return useApiMutation<AttendanceRecord, CorrectAttendancePayload>({
+    method: "PATCH",
+    url: (variables) => API_URLS.attendance.correctRecord(variables.id),
+    body: ({ id: _id, ...rest }) => rest,
+    invalidateKeys: [["admin", "attendance"]],
+  });
 }
 
 export function useMarkLeaveApi() {
@@ -28,6 +67,15 @@ export function useCreateShiftApi() {
   return useApiMutation<Shift, { name: string; startTime: string; endTime: string; graceMinutes?: number }>({
     method: "POST",
     url: API_URLS.attendance.shifts(),
+    invalidateKeys: [["admin", "shifts"]],
+  });
+}
+
+export function useSetShiftActiveApi() {
+  return useApiMutation<Shift, { id: string; isActive: boolean }>({
+    method: "PATCH",
+    url: (variables) => API_URLS.attendance.setShiftActive(variables.id),
+    body: ({ isActive }) => ({ isActive }),
     invalidateKeys: [["admin", "shifts"]],
   });
 }

@@ -12,26 +12,15 @@ import {
   useDeliveryClockInApi,
   useDeliveryClockOutApi,
 } from "@/hooks/api/attendance/useDeliveryAttendanceApi";
+import { captureLocation } from "@/utils/captureLocation";
 import { formatRelativeTime } from "@/utils/format";
 
-// Managing Pro — attendance. Location is best-effort (same one-shot
-// getCurrentPosition pattern as DeliveryLocationNotice) and never blocks the
-// punch if unavailable/denied; this isn't the continuous live-tracking
-// watch, just a single point captured at the moment of the punch.
-function captureLocation(): Promise<{ lat: number; lng: number } | null> {
-  return new Promise((resolve) => {
-    if (typeof navigator === "undefined" || !navigator.geolocation) {
-      resolve(null);
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      (position) => resolve({ lat: position.coords.latitude, lng: position.coords.longitude }),
-      () => resolve(null),
-      { maximumAge: 30_000, timeout: 5_000 },
-    );
-  });
-}
-
+// Managing Pro — attendance. The day's FIRST session starts automatically
+// when the app opens (see DeliveryShell's mount effect / autoClockIn) —
+// this card never shows a "Clock In" button for that. A manual "Clock In"
+// only appears after the agent has manually clocked out at least once
+// today (status.canManuallyClockIn), matching the explicit "reopening
+// after manual clock-out requires an explicit Clock In" rule.
 export function ClockInOutCard() {
   const { t } = useTranslation();
   const { data: status, isLoading } = useDeliveryAttendanceStatusApi();
@@ -63,25 +52,38 @@ export function ClockInOutCard() {
         </CardTitle>
         {!isLoading && (
           <Badge variant={status?.clockedIn ? "default" : "secondary"}>
-            {status?.clockedIn ? t("Clocked in") : t("Clocked out")}
+            {status?.clockedIn ? t("Working") : t("Not clocked in")}
           </Badge>
         )}
       </CardHeader>
       <CardContent className="flex items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">
-          {status?.clockedIn && status.since
-            ? t("Since {{time}}", { time: formatRelativeTime(status.since) })
-            : t("You're not clocked in yet today.")}
-        </p>
+        <div className="text-sm text-muted-foreground">
+          {status?.clockedIn && status.since ? (
+            <p>{t("Since {{time}}", { time: formatRelativeTime(status.since) })}</p>
+          ) : status?.canManuallyClockIn ? (
+            <p>{t("You clocked out earlier today.")}</p>
+          ) : (
+            <p>{t("Attendance starts automatically when you open the app.")}</p>
+          )}
+          {status && status.sessionCount > 1 && (
+            <p className="text-xs">
+              {t("{{count}} sessions today · {{hours}}h {{minutes}}m total", {
+                count: status.sessionCount,
+                hours: Math.floor(status.totalWorkingMinutes / 60),
+                minutes: status.totalWorkingMinutes % 60,
+              })}
+            </p>
+          )}
+        </div>
         {status?.clockedIn ? (
           <Button size="sm" variant="outline" disabled={isPending} onClick={handleClockOut}>
             <LogOut className="mr-1 h-4 w-4" /> {t("Clock Out")}
           </Button>
-        ) : (
+        ) : status?.canManuallyClockIn ? (
           <Button size="sm" disabled={isPending} onClick={handleClockIn}>
             <LogIn className="mr-1 h-4 w-4" /> {t("Clock In")}
           </Button>
-        )}
+        ) : null}
       </CardContent>
     </Card>
   );

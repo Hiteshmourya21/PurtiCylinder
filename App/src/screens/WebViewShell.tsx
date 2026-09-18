@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, AppState, BackHandler, StyleSheet, View } from 'react-native';
 import {
   WebView,
   type WebViewNavigation,
@@ -111,6 +111,22 @@ export function WebViewShell() {
   // App/app.md's push section.
   useEffect(() => {
     return registerPush(sendToWeb);
+  }, [sendToWeb]);
+
+  // Lightweight lifecycle evidence for Managing Pro's app-active-time
+  // tracking (NOT attendance itself, and NOT background GPS — just "was
+  // the app in the foreground") — relayed over the same bridge, web app
+  // owns all interpretation. See App/app.md and the 2026-09-18 attendance
+  // redesign brief §8: "only provide lifecycle information."
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        sendToWeb(JSON.stringify({ type: 'APP_FOREGROUND', at: new Date().toISOString() }));
+      } else if (nextState === 'background' || nextState === 'inactive') {
+        sendToWeb(JSON.stringify({ type: 'APP_BACKGROUND', at: new Date().toISOString() }));
+      }
+    });
+    return () => subscription.remove();
   }, [sendToWeb]);
 
   if (!resolvedStartup) {

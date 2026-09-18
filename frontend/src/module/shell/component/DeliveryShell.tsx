@@ -10,10 +10,14 @@ import { cn } from "@/lib/utils";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAppSelector, useAppDispatch } from "@/redux/hooks";
 import { clearDeliveryPortalUser } from "@/redux/slices/deliveryPortalUser/deliveryPortalUserSlice";
+import { useQueryClient } from "@tanstack/react-query";
 import { useDeliveryAgencyConfigurationApi } from "@/hooks/api/agency/useDeliveryAgencyConfigurationApi";
 import { useDeliveryLogoutApi } from "@/hooks/api/auth/useDeliveryLogoutApi";
+import { autoClockIn } from "@/hooks/api/attendance/useDeliveryAttendanceApi";
 import { deliveryTokenStorage } from "@/utils/api/tokenStorage";
 import { currentPlatform, notifyNative } from "@/utils/nativeBridge";
+import { startActivityEventBatcher } from "@/utils/activityEventBatcher";
+import { captureLocation } from "@/utils/captureLocation";
 import { LanguageToggle } from "./LanguageToggle";
 import { ThemeToggle } from "./ThemeToggle";
 import { DeliveryNotificationsBell } from "./DeliveryNotificationsBell";
@@ -60,11 +64,36 @@ export function DeliveryShell({ children }: { children: ReactNode }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const { data: agencyConfig } = useDeliveryAgencyConfigurationApi();
   const agencyName = agencyConfig?.agency.name;
+  const hasManagingPro = agencyConfig?.features.managingPro ?? false;
   const logoutMutation = useDeliveryLogoutApi();
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     if (agencyName) document.title = agencyName;
   }, [agencyName]);
+
+  // App-active/navigation activity evidence — starts once per shell mount
+  // (this component stays mounted for the whole delivery-portal session).
+  useEffect(() => startActivityEventBatcher(), []);
+
+  // Auto clock-in, once per app open (see AttendanceService.autoClockIn —
+  // idempotent, only ever starts the day's first session). Silent by
+  // design (no toast, no loading UI), matching "no manual Clock In button
+  // for the first session of the day" — see autoClockIn's own comment for
+  // why it bypasses the toast-on-error mutation wrapper.
+  useEffect(() => {
+    if (!hasManagingPro) return;
+    let cancelled = false;
+    (async () => {
+      const location = await captureLocation();
+      if (cancelled) return;
+      const result = await autoClockIn(location ?? {});
+      if (result) queryClient.invalidateQueries({ queryKey: ["delivery", "attendance"] });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [hasManagingPro, queryClient]);
 
   function handleLogout() {
     logoutMutation.mutate({ platform: currentPlatform() });

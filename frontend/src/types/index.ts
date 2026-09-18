@@ -311,23 +311,83 @@ export interface AssignmentSuggestions {
 
 // Managing Pro
 export type AttendanceRecordStatus = "present" | "late" | "absent" | "leave";
+export type AttendanceSessionSource = "auto_first_open" | "manual";
+export type ClockOutReason = "manual" | "end_of_day" | "unknown";
 
-export interface AttendanceRecord {
-  _id: string;
-  agency: string;
-  user: PopulatedRef<{ name: string; phone?: string }>;
+export interface AttendanceSession {
   clockInAt: string;
   clockInLocation: GeoPoint | null;
   clockOutAt: string | null;
   clockOutLocation: GeoPoint | null;
-  workingMinutes: number | null;
+  source: AttendanceSessionSource;
+  clockOutReason: ClockOutReason | null;
+}
+
+export interface AttendanceCorrection {
+  field: string;
+  oldValue: string | null;
+  newValue: string | null;
+  reason: string;
+  changedBy: string;
+  changedAt: string;
+}
+
+// One document per (agency, user, calendar day) — multiple sessions, not a
+// single clock-in/out pair (see backend's 2026-09-18 attendance redesign).
+export interface AttendanceRecord {
+  _id: string;
+  agency: string;
+  user: PopulatedRef<{ name: string; phone?: string }>;
+  date: string;
+  sessions: AttendanceSession[];
   status: AttendanceRecordStatus;
+  totalWorkingMinutes: number;
+  corrections: AttendanceCorrection[];
   createdAt: string;
 }
 
 export interface AttendanceStatus {
   clockedIn: boolean;
   since: string | null;
+  // True once the agent has manually clocked out at least once today — the
+  // only case a manual "Clock In" button should show (the day's first
+  // session is always automatic).
+  canManuallyClockIn: boolean;
+  sessionCount: number;
+  totalWorkingMinutes: number;
+}
+
+export type AgentActivityEventType = "app_foreground" | "app_background" | "navigation_started" | "navigation_returned";
+
+export interface AgentActivityEvent {
+  _id: string;
+  type: AgentActivityEventType;
+  at: string;
+  relatedOrder: string | null;
+}
+
+export interface InactivityGap {
+  from: string;
+  to: string;
+  reason: "navigation" | null;
+  relatedOrderId: string | null;
+}
+
+export interface AttendanceActivityTimeline {
+  date: string;
+  status: AttendanceRecordStatus | null;
+  sessions: AttendanceSession[];
+  totalWorkingMinutes: number;
+  appActiveMinutes: number;
+  events: AgentActivityEvent[];
+  inactivityGaps: InactivityGap[];
+}
+
+export interface AttendanceCalendarDay {
+  date: string;
+  status: AttendanceRecordStatus;
+  totalWorkingMinutes: number;
+  sessionCount: number;
 }
 
 export interface Shift {
@@ -337,6 +397,7 @@ export interface Shift {
   startTime: string;
   endTime: string;
   graceMinutes: number;
+  isActive: boolean;
   createdAt: string;
 }
 
