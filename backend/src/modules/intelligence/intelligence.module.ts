@@ -1,7 +1,12 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { Order, OrderSchema } from '../orders/schemas/order.schema';
+import { OrderEvent, OrderEventSchema } from '../orders/schemas/order-event.schema';
 import { LedgerEntry, LedgerEntrySchema } from '../ledger/schemas/ledger-entry.schema';
+import {
+  InventoryAdjustment,
+  InventoryAdjustmentSchema,
+} from '../inventory-adjustments/schemas/inventory-adjustment.schema';
 import { InsightAction, InsightActionSchema } from './schemas/insight-action.schema';
 import { AgenciesModule } from '../agencies/agencies.module';
 import { AnalyticsModule } from '../analytics/analytics.module';
@@ -24,7 +29,9 @@ import { IntelligenceController } from './intelligence.controller';
   imports: [
     MongooseModule.forFeature([
       { name: Order.name, schema: OrderSchema },
+      { name: OrderEvent.name, schema: OrderEventSchema },
       { name: LedgerEntry.name, schema: LedgerEntrySchema },
+      { name: InventoryAdjustment.name, schema: InventoryAdjustmentSchema },
       { name: InsightAction.name, schema: InsightActionSchema },
     ]),
     AgenciesModule,

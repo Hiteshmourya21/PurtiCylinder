@@ -23,6 +23,7 @@ export class MongooseInsightActionRepository implements InsightActionRepository 
     if (existing) {
       existing.type = data.type;
       existing.severity = data.severity;
+      existing.category = data.category;
       existing.message = data.message;
       existing.recommendedAction = data.recommendedAction ?? null;
       existing.relatedEntityType = data.relatedEntityType ?? null;
@@ -38,6 +39,7 @@ export class MongooseInsightActionRepository implements InsightActionRepository 
       agency: data.agencyId,
       type: data.type,
       severity: data.severity,
+      category: data.category,
       message: data.message,
       recommendedAction: data.recommendedAction ?? null,
       relatedEntityType: data.relatedEntityType ?? null,
@@ -61,6 +63,7 @@ export class MongooseInsightActionRepository implements InsightActionRepository 
     const limit = Math.min(filters.limit ?? 50, 200);
     const match: Record<string, unknown> = { agency: agencyId };
     if (filters.status) match.status = filters.status;
+    if (filters.category) match.category = filters.category;
 
     const [data, total] = await Promise.all([
       this.model

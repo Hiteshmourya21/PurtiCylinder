@@ -27,13 +27,24 @@ import { OrderStatusBadge, PaymentStatusBadge } from "./StatusBadge";
 import { AssignAgentDialog } from "./AssignAgentDialog";
 import { PlaceOrderDialog } from "./PlaceOrderDialog";
 
-export function OrdersTable({ initialStatus }: { initialStatus?: string } = {}) {
+export function OrdersTable({
+  initialStatus,
+  initialFrom,
+  initialTo,
+}: { initialStatus?: string; initialFrom?: string; initialTo?: string } = {}) {
   const { t } = useTranslation();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<OrderStatus | "all">((initialStatus as OrderStatus) ?? "all");
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus | "all">("all");
   const [deliveryAgent, setDeliveryAgent] = useState<string>("all");
-  const [dateRange, setDateRange] = useState<DateRange | null>(null);
+  // Seeded from an insight drill-down link (?from=&to=) when present — the
+  // DateRangeFilter widget itself still defaults to showing "Last 30 days"
+  // (it has no matching initial-value prop), so on a custom-period
+  // drill-down the applied filter and the widget's own label can briefly
+  // disagree until the admin touches it. Known, accepted cosmetic gap.
+  const [dateRange, setDateRange] = useState<DateRange | null>(
+    initialFrom && initialTo ? { from: initialFrom, to: initialTo } : null,
+  );
   const [page, setPage] = useState(1);
   const limit = 20;
   const debouncedSearch = useDebounce(search, 300);

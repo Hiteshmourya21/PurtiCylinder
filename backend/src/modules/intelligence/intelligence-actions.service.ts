@@ -7,8 +7,9 @@ import {
   InsightActionRepository,
   ListInsightActionFilters,
 } from './repositories/insight-action.repository';
-import { InsightStatus } from './schemas/insight-action.schema';
+import { InsightCategory, InsightStatus } from './schemas/insight-action.schema';
 import { GeneratedInsight } from './lib/insight-rules';
+import { categorizeInsightType } from './lib/insight-categories';
 
 export interface InsightToPersist extends GeneratedInsight {
   relatedEntityType?: string | null;
@@ -39,27 +40,38 @@ export class IntelligenceActionsService {
   /**
    * Only warning/critical insights get persisted to the Action Center —
    * routine "up 12%" good-news (info) insights stay report-only so the
-   * queue doesn't fill with things that don't need action. `periodKey`
-   * (e.g. the report's `from` date) plus the insight type/entity forms the
-   * dedupe key, so regenerating the same report doesn't spam duplicate rows.
+   * queue doesn't fill with things that don't need action.
+   *
+   * Deliberately NOT period-scoped (revised 2026-09-19) — dedupe purely by
+   * `type` + entity, so re-detecting the same ongoing condition on a later
+   * run (a different report window, or the next day's proactive scheduler
+   * pass) refreshes the existing row's message/timestamp instead of adding
+   * a new one. See the schema's own comment on `dedupeKey` for the bug this
+   * replaced (the old key included the report's `from` date, which meant
+   * the daily scheduler's rolling window spawned a fresh row every day for
+   * the same issue). If the admin already dismissed/actioned a row, this
+   * upsert leaves its status alone — the condition reappearing doesn't
+   * silently reopen something they already reviewed.
    */
-  async persist(agencyId: string, periodKey: string, insights: InsightToPersist[]): Promise<void> {
+  async persist(agencyId: string, insights: InsightToPersist[]): Promise<void> {
     const actionable = insights.filter((i) => i.severity === 'warning' || i.severity === 'critical');
     const generatedAt = new Date();
     await Promise.all(
-      actionable.map((insight) =>
-        this.insightActions.upsert({
+      actionable.map((insight) => {
+        const category: InsightCategory = categorizeInsightType(insight.type);
+        return this.insightActions.upsert({
           agencyId,
           type: insight.type,
           severity: insight.severity,
+          category,
           message: insight.message,
           recommendedAction: insight.recommendedAction ?? null,
           relatedEntityType: insight.relatedEntityType ?? null,
           relatedEntityId: insight.relatedEntityId ?? null,
-          dedupeKey: `${insight.type}:${insight.relatedEntityId ?? 'agency'}:${periodKey}`,
+          dedupeKey: `${agencyId}:${insight.type}:${insight.relatedEntityId ?? 'agency'}`,
           generatedAt,
-        }),
-      ),
+        });
+      }),
     );
   }
 

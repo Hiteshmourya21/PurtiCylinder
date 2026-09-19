@@ -141,8 +141,78 @@ export function agentInsightRules(input: {
       positiveIsGood: true,
     });
     if (attendance) insights.push(attendance);
+
+    // Cross-analysis (deliberately correlational, not causal language —
+    // "both declined" never "attendance caused the drop") between two
+    // signals already computed above, for the same agent/period, no extra
+    // query. Only fires when both independently clear their own
+    // meaningful-change threshold (the `growthInsight` calls above) AND
+    // both specifically moved down, not just "changed."
+    if (
+      attendance &&
+      completion &&
+      input.attendanceRateComparison.direction === 'decrease' &&
+      input.completionRateComparison.direction === 'decrease'
+    ) {
+      insights.push({
+        type: 'agent_attendance_completion_both_declined',
+        severity: 'warning',
+        message:
+          'Both attendance rate and delivery completion rate declined this period — may be worth a check-in.',
+        recommendedAction: 'Review workload and attendance together before drawing conclusions.',
+      });
+    }
   }
 
+  return insights;
+}
+
+export function agentAnomalyRules(input: {
+  agents: {
+    agentId: string;
+    name: string;
+    ordersAssigned: number;
+    cancellationRate: number;
+    delayedRate: number;
+    reassignedCount: number;
+  }[];
+}): GeneratedInsight[] {
+  // Bounded to agents with enough volume that a rate is meaningful, and
+  // only compared against the agency's own average — never an absolute
+  // threshold, since a "normal" rate varies agency to agency. Needs at
+  // least 3 qualifying agents; an "average" of 1-2 agents isn't a baseline.
+  const MIN_ORDERS = 5;
+  const OUTLIER_MULTIPLIER = 1.5;
+  const qualifying = input.agents.filter((a) => a.ordersAssigned >= MIN_ORDERS);
+  if (qualifying.length < 3) return [];
+
+  const avg = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length;
+  const avgCancellationRate = avg(qualifying.map((a) => a.cancellationRate));
+  const avgDelayedRate = avg(qualifying.map((a) => a.delayedRate));
+
+  const insights: GeneratedInsight[] = [];
+  for (const agent of qualifying) {
+    if (avgCancellationRate > 0 && agent.cancellationRate > avgCancellationRate * OUTLIER_MULTIPLIER) {
+      insights.push({
+        type: 'agent_anomaly_cancellation',
+        severity: 'warning',
+        message: `${agent.name}'s cancellation rate (${agent.cancellationRate.toFixed(0)}%) is notably higher than the agency average (${avgCancellationRate.toFixed(0)}%) this period.`,
+        recommendedAction: 'Worth a look — could be assignment quality, area, or something else entirely.',
+        relatedEntityType: 'delivery_agent',
+        relatedEntityId: agent.agentId,
+      });
+    }
+    if (avgDelayedRate > 0 && agent.delayedRate > avgDelayedRate * OUTLIER_MULTIPLIER) {
+      insights.push({
+        type: 'agent_anomaly_delay',
+        severity: 'warning',
+        message: `${agent.name}'s delayed-delivery rate (${agent.delayedRate.toFixed(0)}%) is notably higher than the agency average (${avgDelayedRate.toFixed(0)}%) this period.`,
+        recommendedAction: "Review this agent's workload/route before assuming a performance issue.",
+        relatedEntityType: 'delivery_agent',
+        relatedEntityId: agent.agentId,
+      });
+    }
+  }
   return insights;
 }
 
@@ -199,4 +269,59 @@ export function businessInsightRules(input: {
   }
 
   return insights;
+}
+
+// Agency-wide delivery signals — Delivery Pro only (see IntelligenceReportService).
+export function deliveryInsightRules(input: {
+  ordersAssigned: number;
+  delayedCount: number;
+  reassignedCount: number;
+}): GeneratedInsight[] {
+  const insights: GeneratedInsight[] = [];
+  if (input.ordersAssigned === 0) return insights;
+
+  const delayedRate = (input.delayedCount / input.ordersAssigned) * 100;
+  if (delayedRate >= 15) {
+    insights.push({
+      type: 'business_delivery_delays',
+      severity: delayedRate >= 30 ? 'critical' : 'warning',
+      message: `${delayedRate.toFixed(0)}% of assigned deliveries were delayed past their promised time this period.`,
+      recommendedAction: 'Check the Delivery Exception Center for the specific orders/agents involved.',
+    });
+  }
+
+  const reassignmentRate = (input.reassignedCount / input.ordersAssigned) * 100;
+  if (reassignmentRate >= 15) {
+    insights.push({
+      type: 'business_reassignment_rate',
+      severity: 'warning',
+      message: `${reassignmentRate.toFixed(0)}% of assigned deliveries were reassigned to a different agent this period.`,
+      recommendedAction:
+        'Frequent reassignment can mean an assignment-quality or agent-availability issue worth reviewing.',
+    });
+  }
+
+  return insights;
+}
+
+// Delivery Pro's manual inventory-adjustment audit trail (Phase B, see
+// inventory-adjustments module) — flags targets adjusted often enough that
+// it's worth a look, not necessarily a problem.
+export function inventoryAdjustmentInsightRules(input: {
+  frequentTargets: {
+    targetId: string;
+    targetType: 'agent' | 'customer';
+    adjustmentCount: number;
+    name: string;
+  }[];
+}): GeneratedInsight[] {
+  return input.frequentTargets.map((target) => ({
+    type: 'inventory_frequent_adjustment',
+    severity: 'warning' as const,
+    message: `${target.name}'s inventory was manually adjusted ${target.adjustmentCount} times this period.`,
+    recommendedAction:
+      'Worth a look — could be legitimate ongoing corrections, or worth investigating the discrepancy.',
+    relatedEntityType: target.targetType === 'agent' ? 'delivery_agent' : 'customer',
+    relatedEntityId: target.targetId,
+  }));
 }

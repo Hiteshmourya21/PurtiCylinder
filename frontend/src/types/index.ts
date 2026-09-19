@@ -556,6 +556,7 @@ export interface MetricComparison {
 
 export type InsightSeverity = "info" | "warning" | "critical";
 export type InsightStatus = "open" | "dismissed" | "actioned";
+export type InsightCategory = "sales" | "customer" | "delivery" | "attendance" | "inventory" | "agent" | "other";
 
 export interface GeneratedInsight {
   type: string;
@@ -568,6 +569,7 @@ export interface GeneratedInsight {
 
 export interface InsightAction extends GeneratedInsight {
   _id: string;
+  category: InsightCategory;
   relatedEntityType: string | null;
   relatedEntityId: string | null;
   status: InsightStatus;
@@ -605,11 +607,23 @@ export interface BusinessReport {
   delivery: {
     statusBreakdown: Record<string, number>;
     agentPerformance: { agentId: string; name: string; deliveredCount: number; totalCollected: number }[];
+    performance: {
+      ordersAssigned: number;
+      delayedCount: number;
+      reassignedCount: number;
+      delayedRate: number;
+      reassignmentRate: number;
+    } | null;
   };
   inventory: {
     cylindersInStock: number;
     lowStock: { cylinderType: string; filledStock: number; threshold: number }[];
     cylinderDemand: { cylinderType: string; quantity: number }[];
+    adjustments: {
+      totalAdjustments: number;
+      netDeltaByType: Record<string, number>;
+      frequentTargets: { targetId: string; targetType: "agent" | "customer"; name: string; adjustmentCount: number }[];
+    } | null;
   };
   management: {
     agents: {
@@ -646,6 +660,11 @@ export interface CustomerReport {
   delivery: { completed: number; partial: number; cancelled: number };
   trend: { date: string; orders: number; amount: number }[];
   cylinderDemand: { cylinderType: string; quantity: number }[];
+  orderingPattern: {
+    preferredCylinderType: string | null;
+    avgIntervalDays: number | null;
+    mostCommonWeekday: string | null;
+  };
   insights: GeneratedInsight[];
 }
 

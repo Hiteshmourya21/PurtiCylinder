@@ -138,7 +138,7 @@ export class DeliverySlaService {
           );
         }
 
-        await this.intelligenceActions.persist(agencyId, now.toISOString().slice(0, 10), [
+        await this.intelligenceActions.persist(agencyId, [
           {
             type: 'delivery_delayed',
             severity: order.priority === 'urgent' ? 'critical' : 'warning',

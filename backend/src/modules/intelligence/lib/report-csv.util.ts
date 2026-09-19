@@ -50,6 +50,32 @@ export function businessReportToCsvRows(report: BusinessReport): Record<string, 
       Previous: '',
       'Change %': '',
     },
+    ...(report.delivery.performance
+      ? [
+          {
+            Metric: 'Delivery Delayed Rate %',
+            Current: report.delivery.performance.delayedRate,
+            Previous: '',
+            'Change %': '',
+          },
+          {
+            Metric: 'Delivery Reassignment Rate %',
+            Current: report.delivery.performance.reassignmentRate,
+            Previous: '',
+            'Change %': '',
+          },
+        ]
+      : []),
+    ...(report.inventory.adjustments
+      ? [
+          {
+            Metric: 'Inventory Adjustments',
+            Current: report.inventory.adjustments.totalAdjustments,
+            Previous: '',
+            'Change %': '',
+          },
+        ]
+      : []),
     ...insightRows(report.insights),
   ];
 }
@@ -71,6 +97,18 @@ export function customerReportToCsvRows(report: CustomerReport): Record<string, 
     { Metric: 'Delivered', Current: report.delivery.completed, Previous: '', 'Change %': '' },
     { Metric: 'Partial', Current: report.delivery.partial, Previous: '', 'Change %': '' },
     { Metric: 'Cancelled', Current: report.delivery.cancelled, Previous: '', 'Change %': '' },
+    {
+      Metric: 'Preferred Cylinder Type',
+      Current: report.orderingPattern.preferredCylinderType ?? '',
+      Previous: '',
+      'Change %': '',
+    },
+    {
+      Metric: 'Avg Ordering Interval (days)',
+      Current: report.orderingPattern.avgIntervalDays ?? '',
+      Previous: '',
+      'Change %': '',
+    },
     ...insightRows(report.insights),
   ];
 }

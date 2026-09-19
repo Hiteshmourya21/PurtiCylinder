@@ -43,12 +43,31 @@ export interface BusinessReport {
   delivery: {
     statusBreakdown: Record<string, number>;
     agentPerformance: { agentId: string; name: string; deliveredCount: number; totalCollected: number }[];
+    // Delivery Pro only — null when the add-on isn't on the agency's plan.
+    performance: {
+      ordersAssigned: number;
+      delayedCount: number;
+      reassignedCount: number;
+      delayedRate: number;
+      reassignmentRate: number;
+    } | null;
   };
   inventory: {
     cylindersInStock: number;
     lowStock: { cylinderType: string; filledStock: number; threshold: number }[];
     cylinderDemand: { cylinderType: string; quantity: number }[];
     stockOutRisk: StockOutRisk[];
+    // Delivery Pro only (manual inventory adjustments are gated there) — null otherwise.
+    adjustments: {
+      totalAdjustments: number;
+      netDeltaByType: Record<string, number>;
+      frequentTargets: {
+        targetId: string;
+        targetType: 'agent' | 'customer';
+        name: string;
+        adjustmentCount: number;
+      }[];
+    } | null;
   };
   management: {
     agents: {
@@ -85,6 +104,13 @@ export interface CustomerReport {
   delivery: { completed: number; partial: number; cancelled: number };
   trend: TrendPointDto[];
   cylinderDemand: { cylinderType: string; quantity: number }[];
+  // Purely descriptive (no ML/clustering) — see IntelligenceReportService.
+  // buildOrderingPattern. Null fields mean not enough order history yet.
+  orderingPattern: {
+    preferredCylinderType: string | null;
+    avgIntervalDays: number | null;
+    mostCommonWeekday: string | null;
+  };
   insights: GeneratedInsight[];
 }
 

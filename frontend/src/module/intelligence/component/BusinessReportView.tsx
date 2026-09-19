@@ -76,7 +76,50 @@ export function BusinessReportView({ report }: { report: BusinessReport }) {
             <StatCard key={status} label={t(status)} value={count} />
           ))}
         </CardContent>
+        {report.delivery.performance && (
+          <CardContent className="grid grid-cols-2 gap-3 border-t pt-4 sm:grid-cols-4">
+            <StatCard label={t("Orders Assigned")} value={report.delivery.performance.ordersAssigned} />
+            <StatCard label={t("Delayed Rate")} value={`${report.delivery.performance.delayedRate}%`} />
+            <StatCard label={t("Reassignment Rate")} value={`${report.delivery.performance.reassignmentRate}%`} />
+            <StatCard label={t("Reassigned")} value={report.delivery.performance.reassignedCount} />
+          </CardContent>
+        )}
       </Card>
+
+      {report.inventory.adjustments && report.inventory.adjustments.totalAdjustments > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{t("Manual Inventory Adjustments")}</CardTitle>
+          </CardHeader>
+          <CardContent className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <StatCard label={t("Total Adjustments")} value={report.inventory.adjustments.totalAdjustments} />
+            {Object.entries(report.inventory.adjustments.netDeltaByType).map(([type, net]) => (
+              <StatCard key={type} label={t("{{type}}kg net change", { type })} value={net > 0 ? `+${net}` : net} />
+            ))}
+          </CardContent>
+          {report.inventory.adjustments.frequentTargets.length > 0 && (
+            <CardContent>
+              <p className="mb-2 text-sm font-medium">{t("Frequently adjusted")}</p>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t("Target")}</TableHead>
+                    <TableHead className="text-right">{t("Adjustment Count")}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {report.inventory.adjustments.frequentTargets.map((target) => (
+                    <TableRow key={target.targetId}>
+                      <TableCell>{target.name}</TableCell>
+                      <TableCell className="text-right">{target.adjustmentCount}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          )}
+        </Card>
+      )}
 
       {report.inventory.lowStock.length > 0 && (
         <Card>

@@ -42,6 +42,25 @@ export interface CustomerActivitySummary {
   orderCount: number;
 }
 
+export interface AgentDeliveryPerformanceRow {
+  agentId: string;
+  name: string;
+  ordersAssigned: number;
+  delivered: number;
+  cancelled: number;
+  delayedCount: number;
+  reassignedCount: number;
+}
+
+export interface InventoryAdjustmentAnalytics {
+  totalAdjustments: number;
+  netDeltaByType: Record<string, number>;
+  // Targets (agent or customer) adjusted 3+ times in the period — worth a
+  // look, not necessarily a problem (could be legitimate frequent
+  // corrections at one location, or could be shrinkage/miscounting).
+  frequentTargets: { targetId: string; targetType: 'agent' | 'customer'; adjustmentCount: number }[];
+}
+
 export interface IntelligenceRepository {
   getCustomerOrderStats(
     agencyId: string,
@@ -77,6 +96,28 @@ export interface IntelligenceRepository {
    * comparison. Pass `customerId` to scope to one customer.
    */
   getLedgerNetChange(agencyId: string, from: Date, to: Date, customerId?: string): Promise<number>;
+
+  /**
+   * Per-agent delivery performance in [from, to) — the agency-wide sibling
+   * of DeliverySlaRepository.getAgentPerformance (that one is single-agent,
+   * on-demand; this is all-agents-at-once, for business-report-level
+   * aggregate insights and anomaly detection). Deliberately its own query
+   * here rather than a cross-module call to DeliverySlaRepository — same
+   * "pure reporting repository, independent Mongoose access" pattern this
+   * repository already follows for Order/LedgerEntry.
+   */
+  getAgencyDeliveryPerformanceByAgent(
+    agencyId: string,
+    from: Date,
+    to: Date,
+  ): Promise<AgentDeliveryPerformanceRow[]>;
+
+  /** Manual inventory adjustments (Delivery Pro, see inventory-adjustments module) in [from, to). */
+  getInventoryAdjustmentAnalytics(
+    agencyId: string,
+    from: Date,
+    to: Date,
+  ): Promise<InventoryAdjustmentAnalytics>;
 }
 
 export const INTELLIGENCE_REPOSITORY = Symbol('INTELLIGENCE_REPOSITORY');

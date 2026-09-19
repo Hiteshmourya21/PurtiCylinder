@@ -11,7 +11,15 @@ import { AttendanceService } from '../attendance/attendance.service';
 import { PerformanceTargetsService } from '../performance-targets/performance-targets.service';
 import { INTELLIGENCE_REPOSITORY, IntelligenceRepository } from './repositories/intelligence.repository';
 import { compareMetric, previousEquivalentRange, MetricComparison } from './lib/comparison.util';
-import { customerInsightRules, agentInsightRules, businessInsightRules } from './lib/insight-rules';
+import {
+  customerInsightRules,
+  agentInsightRules,
+  agentAnomalyRules,
+  businessInsightRules,
+  deliveryInsightRules,
+  inventoryAdjustmentInsightRules,
+  GeneratedInsight,
+} from './lib/insight-rules';
 import { computeStockOutRisk, stockOutInsights } from './lib/stock-prediction';
 import { IntelligenceActionsService } from './intelligence-actions.service';
 import { AgentReport, BusinessReport, CustomerReport, ReportPeriod, TrendPointDto } from './lib/report.types';
@@ -105,6 +113,7 @@ export class IntelligenceReportService {
       agents,
       lastOrderDates,
       hasManagingPro,
+      hasDeliveryPro,
     ] = await Promise.all([
       this.analyticsService.getDashboard(agencyId, { from: fromIso, to: toIso }),
       // Always fetched (cheap, same query either way) — `compare` only
@@ -117,6 +126,7 @@ export class IntelligenceReportService {
       this.usersService.listByAgency(agencyId, Role.DELIVERY_AGENT),
       this.intelligence.getCustomerLastOrderDates(agencyId),
       this.agenciesService.hasFeature(agencyId, 'managingPro'),
+      this.agenciesService.hasFeature(agencyId, 'deliveryPro'),
     ]);
 
     const previousNetUdharChange = prev
@@ -132,6 +142,10 @@ export class IntelligenceReportService {
     const inactiveCustomers = await this.computeInactiveCustomers(agencyId, lastOrderDates);
 
     const management = hasManagingPro ? await this.buildManagementSummary(agencyId, agents, from, to) : null;
+    const deliveryAnalytics = hasDeliveryPro ? await this.buildDeliveryAnalytics(agencyId, from, to) : null;
+    const inventoryAdjustmentAnalytics = hasDeliveryPro
+      ? await this.buildInventoryAdjustmentAnalytics(agencyId, from, to)
+      : null;
 
     const ordersComparison = compareMetric(
       comparison.current.orders,
@@ -169,7 +183,7 @@ export class IntelligenceReportService {
     const stockOutRisk = computeStockOutRisk(currentStockByType, demandByType, periodDays);
     const stockOutInsightsList = stockOutInsights(stockOutRisk);
 
-    const insights = [
+    const insights: GeneratedInsight[] = [
       ...businessInsightRules({
         ordersComparison,
         revenueComparison,
@@ -178,7 +192,47 @@ export class IntelligenceReportService {
         lowStockTypeCount: lowStock.length,
       }),
       ...stockOutInsightsList,
+      ...(deliveryAnalytics
+        ? [
+            ...deliveryInsightRules({
+              ordersAssigned: deliveryAnalytics.ordersAssigned,
+              delayedCount: deliveryAnalytics.delayedCount,
+              reassignedCount: deliveryAnalytics.reassignedCount,
+            }),
+            ...agentAnomalyRules({ agents: deliveryAnalytics.perAgent }),
+          ]
+        : []),
+      ...(inventoryAdjustmentAnalytics
+        ? inventoryAdjustmentInsightRules({
+            frequentTargets: inventoryAdjustmentAnalytics.frequentTargetsNamed,
+          })
+        : []),
     ];
+
+    // Agency-wide insights have no natural entity to link to — point them
+    // at the closest existing filtered list page instead (see
+    // frontend's insightLinks.ts for the type→route map; `orders_filtered`/
+    // `transactions_filtered` also carry this period's from/to so the
+    // linked page opens pre-filtered, not just "go look at all orders").
+    // yyyy-mm-dd, matching the frontend date-range filter's own format —
+    // still a fully valid `new Date(...)` input on the receiving end.
+    const periodQuery = `from=${fromIso.slice(0, 10)}&to=${toIso.slice(0, 10)}`;
+    const AGENCY_WIDE_LINKS: Record<string, { type: string; id: string }> = {
+      business_orders: { type: 'orders_filtered', id: periodQuery },
+      business_revenue: { type: 'transactions_filtered', id: periodQuery },
+      business_udhar: { type: 'customer_list', id: '' },
+      business_low_stock: { type: 'low_stock', id: '' },
+      business_inactive_customers: { type: 'customer_list', id: '' },
+      business_delivery_delays: { type: 'orders_filtered', id: periodQuery },
+      business_reassignment_rate: { type: 'orders_filtered', id: periodQuery },
+    };
+    for (const insight of insights) {
+      if (insight.relatedEntityType || insight.relatedEntityId) continue;
+      const link = AGENCY_WIDE_LINKS[insight.type];
+      if (!link) continue;
+      insight.relatedEntityType = link.type;
+      insight.relatedEntityId = link.id;
+    }
 
     const report: BusinessReport = {
       type: 'business',
@@ -197,18 +251,43 @@ export class IntelligenceReportService {
         netUdharChange: udharComparison,
         paymentVsUdhar: dashboard.paymentVsUdhar,
       },
-      delivery: { statusBreakdown: statusMap, agentPerformance: dashboard.agentPerformance },
+      delivery: {
+        statusBreakdown: statusMap,
+        agentPerformance: dashboard.agentPerformance,
+        performance: deliveryAnalytics
+          ? {
+              ordersAssigned: deliveryAnalytics.ordersAssigned,
+              delayedCount: deliveryAnalytics.delayedCount,
+              reassignedCount: deliveryAnalytics.reassignedCount,
+              delayedRate:
+                deliveryAnalytics.ordersAssigned > 0
+                  ? Math.round((deliveryAnalytics.delayedCount / deliveryAnalytics.ordersAssigned) * 100)
+                  : 0,
+              reassignmentRate:
+                deliveryAnalytics.ordersAssigned > 0
+                  ? Math.round((deliveryAnalytics.reassignedCount / deliveryAnalytics.ordersAssigned) * 100)
+                  : 0,
+            }
+          : null,
+      },
       inventory: {
         cylindersInStock: dashboard.kpis.cylindersInStock,
         lowStock,
         cylinderDemand: dashboard.cylinderDemand,
         stockOutRisk: stockOutRisk.filter((r) => r.daysUntilStockout != null && r.daysUntilStockout <= 30),
+        adjustments: inventoryAdjustmentAnalytics
+          ? {
+              totalAdjustments: inventoryAdjustmentAnalytics.totalAdjustments,
+              netDeltaByType: inventoryAdjustmentAnalytics.netDeltaByType,
+              frequentTargets: inventoryAdjustmentAnalytics.frequentTargetsNamed,
+            }
+          : null,
       },
       management,
       insights,
     };
 
-    await this.insightActions.persist(agencyId, from.toISOString(), [
+    await this.insightActions.persist(agencyId, [
       ...insights,
       ...inactiveCustomers.slice(0, 10).map((c) => ({
         type: 'customer_inactive',
@@ -221,6 +300,40 @@ export class IntelligenceReportService {
     ]);
 
     return report;
+  }
+
+  /**
+   * Agency-wide delivery signals for the business report (Delivery Pro
+   * only) — both the aggregate rates (deliveryInsightRules) and the
+   * per-agent breakdown anomaly detection needs (agentAnomalyRules) come
+   * from the same single query, see IntelligenceRepository.
+   * getAgencyDeliveryPerformanceByAgent.
+   */
+  private async buildDeliveryAnalytics(agencyId: string, from: Date, to: Date) {
+    const perAgentRaw = await this.intelligence.getAgencyDeliveryPerformanceByAgent(agencyId, from, to);
+    const ordersAssigned = perAgentRaw.reduce((sum, a) => sum + a.ordersAssigned, 0);
+    const delayedCount = perAgentRaw.reduce((sum, a) => sum + a.delayedCount, 0);
+    const reassignedCount = perAgentRaw.reduce((sum, a) => sum + a.reassignedCount, 0);
+    const perAgent = perAgentRaw.map((a) => ({
+      agentId: a.agentId,
+      name: a.name,
+      ordersAssigned: a.ordersAssigned,
+      cancellationRate: a.ordersAssigned > 0 ? (a.cancelled / a.ordersAssigned) * 100 : 0,
+      delayedRate: a.ordersAssigned > 0 ? (a.delayedCount / a.ordersAssigned) * 100 : 0,
+      reassignedCount: a.reassignedCount,
+    }));
+    return { ordersAssigned, delayedCount, reassignedCount, perAgent };
+  }
+
+  private async buildInventoryAdjustmentAnalytics(agencyId: string, from: Date, to: Date) {
+    const analytics = await this.intelligence.getInventoryAdjustmentAnalytics(agencyId, from, to);
+    const frequentTargetsNamed = await Promise.all(
+      analytics.frequentTargets.map(async (t) => {
+        const user = await this.usersService.findByIdScopedOrNull(t.targetId, agencyId);
+        return { ...t, name: user?.name ?? t.targetId };
+      }),
+    );
+    return { ...analytics, frequentTargetsNamed };
   }
 
   private async computeInactiveCustomers(
@@ -376,7 +489,9 @@ export class IntelligenceReportService {
       typicalGapDays,
     }).map((i) => ({ ...i, relatedEntityType: 'customer', relatedEntityId: customerId }));
 
-    await this.insightActions.persist(agencyId, from.toISOString(), insights);
+    await this.insightActions.persist(agencyId, insights);
+
+    const orderingPattern = this.buildOrderingPattern(cylinderDemand, allTimeDates, typicalGapDays);
 
     return {
       type: 'customer',
@@ -410,7 +525,38 @@ export class IntelligenceReportService {
       },
       trend: toTrendDto(trend),
       cylinderDemand: cylinderDemand.map((c) => ({ cylinderType: c._id, quantity: c.quantity })),
+      orderingPattern,
       insights,
+    };
+  }
+
+  /**
+   * Purely descriptive (no clustering/ML) — dominant cylinder type this
+   * period, the same typical-gap figure already computed for the
+   * inactivity check, and the most common weekday across the customer's
+   * all-time order history. Any field is null when there isn't enough
+   * history yet rather than a misleading guess.
+   */
+  private buildOrderingPattern(
+    cylinderDemand: { _id: string; quantity: number }[],
+    allTimeDates: Date[],
+    typicalGapDays: number | null,
+  ): CustomerReport['orderingPattern'] {
+    const preferredCylinderType = cylinderDemand.length > 0 ? cylinderDemand[0]._id : null;
+
+    let mostCommonWeekday: string | null = null;
+    if (allTimeDates.length >= 3) {
+      const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+      const counts = new Array(7).fill(0);
+      for (const d of allTimeDates) counts[d.getDay()]++;
+      const maxIndex = counts.indexOf(Math.max(...counts));
+      mostCommonWeekday = WEEKDAYS[maxIndex];
+    }
+
+    return {
+      preferredCylinderType,
+      avgIntervalDays: typicalGapDays != null ? Math.round(typicalGapDays) : null,
+      mostCommonWeekday,
     };
   }
 
@@ -512,7 +658,7 @@ export class IntelligenceReportService {
       attendanceRateComparison,
     }).map((i) => ({ ...i, relatedEntityType: 'delivery_agent', relatedEntityId: agentId }));
 
-    await this.insightActions.persist(agencyId, from.toISOString(), insights);
+    await this.insightActions.persist(agencyId, insights);
 
     return {
       type: 'agent',

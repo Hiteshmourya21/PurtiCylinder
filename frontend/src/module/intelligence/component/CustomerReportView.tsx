@@ -45,6 +45,27 @@ export function CustomerReportView({ report }: { report: CustomerReport }) {
         </CardContent>
       </Card>
 
+      {(report.orderingPattern.preferredCylinderType ||
+        report.orderingPattern.avgIntervalDays != null ||
+        report.orderingPattern.mostCommonWeekday) && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{t("Ordering Pattern")}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 text-sm">
+            {report.orderingPattern.preferredCylinderType && (
+              <Row label={t("Preferred Cylinder Type")} value={`${report.orderingPattern.preferredCylinderType}kg`} />
+            )}
+            {report.orderingPattern.avgIntervalDays != null && (
+              <Row label={t("Typical Ordering Interval")} value={t("~{{days}} days", { days: report.orderingPattern.avgIntervalDays })} />
+            )}
+            {report.orderingPattern.mostCommonWeekday && (
+              <Row label={t("Most Common Order Day")} value={t(report.orderingPattern.mostCommonWeekday)} />
+            )}
+          </CardContent>
+        </Card>
+      )}
+
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Card>
           <CardHeader>

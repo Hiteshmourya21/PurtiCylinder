@@ -15,7 +15,7 @@ import {
   customerReportToCsvRows,
   agentReportToCsvRows,
 } from './lib/report-csv.util';
-import { InsightStatus } from './schemas/insight-action.schema';
+import { InsightCategory, InsightStatus } from './schemas/insight-action.schema';
 
 function parseRange(from?: string, to?: string, compare?: string): ReportRange {
   return { from, to, compare: compare !== 'false' };
@@ -147,11 +147,13 @@ export class IntelligenceController {
   listActions(
     @CurrentUser() user: AuthenticatedUser,
     @Query('status') status?: InsightStatus,
+    @Query('category') category?: InsightCategory,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
   ) {
     return this.actions.listForAgency(user.agencyId as string, {
       status,
+      category,
       page: page ? Number(page) : undefined,
       limit: limit ? Number(limit) : undefined,
     });

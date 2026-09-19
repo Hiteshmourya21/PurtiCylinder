@@ -1,4 +1,9 @@
-import { InsightAction, InsightSeverity, InsightStatus } from '../schemas/insight-action.schema';
+import {
+  InsightAction,
+  InsightCategory,
+  InsightSeverity,
+  InsightStatus,
+} from '../schemas/insight-action.schema';
 
 export type InsightActionRecord = InsightAction & { _id: string; createdAt?: Date; updatedAt?: Date };
 
@@ -6,6 +11,7 @@ export interface UpsertInsightActionData {
   agencyId: string;
   type: string;
   severity: InsightSeverity;
+  category: InsightCategory;
   message: string;
   recommendedAction?: string | null;
   relatedEntityType?: string | null;
@@ -16,6 +22,7 @@ export interface UpsertInsightActionData {
 
 export interface ListInsightActionFilters {
   status?: InsightStatus;
+  category?: InsightCategory;
   page?: number;
   limit?: number;
 }

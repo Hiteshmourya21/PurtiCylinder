@@ -184,9 +184,14 @@ export function ActionCenter() {
                     <div key={insight._id} className="space-y-2 rounded-md border p-3 text-sm">
                       <div className="flex items-start justify-between gap-2">
                         <p className="min-w-0">{t(insight.message)}</p>
-                        <Badge variant={insight.severity === "critical" ? "destructive" : "outline"} className="shrink-0">
-                          {t(insight.severity)}
-                        </Badge>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <Badge variant="secondary" className="text-[10px] uppercase">
+                            {t(insight.category)}
+                          </Badge>
+                          <Badge variant={insight.severity === "critical" ? "destructive" : "outline"}>
+                            {t(insight.severity)}
+                          </Badge>
+                        </div>
                       </div>
                       <div className="flex items-center justify-between gap-2">
                         {link ? (
