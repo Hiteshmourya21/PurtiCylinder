@@ -213,15 +213,27 @@ export class OrdersController {
     return this.ordersService.placeOrder(user.agencyId as string, consumerId, dto);
   }
 
+  // Also the reassignment endpoint — see OrdersService.assignDeliveryAgent's
+  // own comment. `reason` is only required (checked in the service) when
+  // the order is already assigned to someone.
   @Patch(':id/assign')
   @Roles(Role.ADMIN)
   assign(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
     @Body('deliveryAgentId') agentId: string,
-    @Body('priority') priority?: 'normal' | 'high' | 'urgent',
+    @Body('priority') priority?: 'normal' | 'high' | 'urgent' | null,
+    @Body('expectedDeliveryBy') expectedDeliveryBy?: string,
+    @Body('reason') reason?: string,
   ) {
-    return this.ordersService.assignDeliveryAgent(user.agencyId as string, id, agentId, priority);
+    return this.ordersService.assignDeliveryAgent(
+      user.agencyId as string,
+      id,
+      agentId,
+      priority,
+      expectedDeliveryBy ? new Date(expectedDeliveryBy) : undefined,
+      reason,
+    );
   }
 
   @Patch(':id/pickup')

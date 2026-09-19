@@ -28,6 +28,7 @@ import type { GeoPoint } from "@/types";
 const EVENT_LABELS: Record<string, string> = {
   created: "Order created",
   assigned: "Assigned to delivery agent",
+  reassigned: "Reassigned to a different agent",
   picked_up: "Picked up from warehouse",
   in_transit: "Out for delivery",
   delivered: "Delivered",
@@ -78,7 +79,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
         <div className="flex items-center gap-2">
           <OrderStatusBadge status={order.status} />
           <PaymentStatusBadge status={order.paymentStatus} />
-          {order.priority !== "normal" && (
+          {order.priority && order.priority !== "normal" && (
             <Badge variant={order.priority === "urgent" ? "destructive" : "outline"}>{t(order.priority)}</Badge>
           )}
           {order.delayFlaggedAt && <Badge variant="destructive">{t("Delayed")}</Badge>}
@@ -124,6 +125,11 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                     <p className="text-sm text-muted-foreground">
                       {typeof order.deliveryAgent !== "string" ? order.deliveryAgent.phone : ""}
                     </p>
+                    {order.status === "assigned" && (
+                      <div className="mt-1.5">
+                        <AssignAgentDialog orderId={order._id} currentAgentId={agentId} />
+                      </div>
+                    )}
                   </>
                 ) : order.status === "pending" ? (
                   <AssignAgentDialog orderId={order._id} />
@@ -131,6 +137,14 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                   <p className="text-sm text-muted-foreground">{t("Not assigned")}</p>
                 )}
               </div>
+              {(order.expectedDeliveryBy || order.promisedDeliveryBy) && (
+                <div>
+                  <p className="text-xs text-muted-foreground">{t("Expected delivery by")}</p>
+                  <p className="font-medium">
+                    {formatDateTime((order.expectedDeliveryBy ?? order.promisedDeliveryBy) as string)}
+                  </p>
+                </div>
+              )}
               <div>
                 <p className="text-xs text-muted-foreground">{t("Cylinders ordered")}</p>
                 <p className="font-medium">{formatCylinderMap(order.originQuantity)}</p>

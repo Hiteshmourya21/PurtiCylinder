@@ -60,7 +60,7 @@ Core ERP (items 1–5 in `todo.md`) is done. This doc is the Step 1–6 output (
 | 5 | No SLA/priority/delay concept on `Order` | Delivery Pro (P0) | Add `priority`, `promisedDeliveryBy` (computed at assignment from agency-configurable default SLA minutes), a cron that flags breaches. |
 | 6 | No persisted "insight/action" model | Intelligence Pro, cross-module automation (brief §20) | New `InsightAction` collection — the single place Delivery Pro delay alerts, Intelligence Pro churn/stock predictions, and Managing Pro underperformance flags all surface as dismissible/actionable cards, backing the existing (currently ad-hoc) `actionCenter` frontend module. |
 | 7 | No communication-preference data on `User` | Communication Pro | `User.whatsappOptIn: boolean` (default true — Meta's utility-template messages sent in response to a user-initiated action like placing an order don't require separate opt-in the way marketing does; note the compliance nuance in `manualSetup.md`). Push already exists via `deviceTokens`. |
-| 8 | Delivery-agent can view any order in their agency, not just assigned ones | Delivery Pro (agent-facing performance/analytics) | Close before building agent-facing dashboards that assume ownership scoping. |
+| 8 | Delivery-agent can view any order in their agency, not just assigned ones | Delivery Pro (agent-facing performance/analytics) | Close before building agent-facing dashboards that assume ownership scoping. Note: the admin-facing agent performance view shipped 2026-09-19 without needing this fixed first (it's an admin query, not agent self-service) — still open for any future agent-facing surface. |
 | 9 | No native/background GPS in the RN shell | Delivery Pro, if true background tracking becomes a requirement | Not needed for Phase 1 (current foreground-only web-geolocation tracking is enough for a recommendation-based assignment UI); flag as a later native module addition (`react-native-background-geolocation` or similar) only if the business case justifies it — don't build speculatively. |
 
 ---
@@ -71,7 +71,7 @@ Legend — **Existing** / **Partial** / **Missing**. Priority: P0 = first paid v
 
 ### Delivery Pro
 
-**MVP shipped 2026-09-15**, **P1 ops slice shipped 2026-09-16** (see `superpower/2026-09-16-1100-p1-expansion.md`): customer coordinates (map picker, no paid geocoding), assisted agent assignment (ranked suggestions, admin decides), nearest-drop (agent's own active orders sorted by proximity), a Google Maps Navigate button everywhere a destination is shown, plus now an ops dashboard, SLA/delay detection (10-minute cron), and per-order priority. Gated behind the existing `deliveryPro` add-on — no new feature key needed for the extension.
+**MVP shipped 2026-09-15**, **P1 ops slice shipped 2026-09-16** (see `superpower/2026-09-16-1100-p1-expansion.md`), **delivery operations expanded 2026-09-19** (see `superpower/2026-09-19-1200-delivery-operations-phase-c.md`): customer coordinates (map picker, no paid geocoding), assisted agent assignment (ranked suggestions — now also attendance/stock-aware — admin decides), nearest-drop (agent's own active orders sorted by proximity), a Google Maps Navigate button everywhere a destination is shown, an ops dashboard, SLA/delay detection (10-minute cron, now disable-able agency-wide), per-order priority (`null`/"no priority" now distinct from "normal"), order reassignment with a required reason + history, and a Delivery Exception Center. Gated behind the existing `deliveryPro` add-on — no new feature key needed for the extension.
 
 | Feature | State | Priority | Depends on |
 |---|---|---|---|
@@ -82,11 +82,13 @@ Legend — **Existing** / **Partial** / **Missing**. Priority: P0 = first paid v
 | Mandatory location sharing while Delivery Pro is active | **Existing** | — | `useDeliveryLocationSharing(mandatory)` |
 | Delivery ops dashboard (pending/assigned/active/delayed counts, agent workload) | **Existing** | — | `DeliverySlaService.getOpsSummary`, `DeliveryOpsDashboard.tsx` |
 | Delayed-delivery detection + alert | **Existing** | — | `DeliverySlaService.sweepAllAgencies` (10-min cron), writes `InsightAction` + `DELIVERY_DELAYED` notification |
-| Delivery status timeline (per-order) | **Existing** | — | already built pre-2026-09-16 on `OrderDetail.tsx` (`GET /orders/:id/activity`) — the matrix was stale |
-| Priority deliveries | **Existing** | — | `Order.priority`/`promisedDeliveryBy`, agency-configurable `defaultSlaMinutes` in Settings, selector in `AssignAgentDialog` |
-| Agent-facing performance view (deliveries/day, avg time, failed/partial rate) | Partial (raw stats endpoints exist) | P1 | Infra #8 |
+| Delivery status timeline (per-order) | **Existing** | — | already built pre-2026-09-16 on `OrderDetail.tsx` (`GET /orders/:id/activity`), now also shows `reassigned` events |
+| Priority deliveries | **Existing** | — | `Order.priority` (`null`/"no priority" distinct from "normal"), `Order.expectedDeliveryBy` (admin override), agency-configurable `defaultSlaMinutes` (with an `enabled` toggle) in Settings, selector in `AssignAgentDialog` |
+| Order reassignment (reason required, full history) | **Existing** (2026-09-19) | — | `OrdersService.assignDeliveryAgent` (reassignment branch), `OrderEventType.REASSIGNED`, `AssignAgentDialog` doubles as the reassign UI |
+| Delivery Exception Center (unassigned/delayed/approaching-SLA/recent-failures, unavailable/overloaded agents) | **Existing** (2026-09-19) | — | `DeliverySlaService.getExceptions`, `DeliveryExceptionCenter.tsx` |
+| Agent-facing performance view (deliveries/day, avg time, failed/partial rate) | **Existing** (2026-09-19) | — | `DeliverySlaService.getAgentPerformance`, KPI row in `AgentPerformance.tsx` |
 | Manual inventory adjustment (agent truck / customer, optional warehouse offset, audited) | **Existing** (2026-09-18) | — | new `InventoryAdjustment` collection, `InventoryAdjustmentsService.adjust`, `InventoryAdjustmentDialog.tsx` — see `superpower/2026-09-18-1100-inventory-adjustments-phase-b.md` |
-| Area-wise delivery performance | Missing | P1 | needs area/zone tagging on customer/order |
+| Area-wise delivery performance | Missing | P1 | needs area/zone tagging on customer/order — explicitly cut from Phase C to keep scope sane |
 | Delivery slots (customer-picked time window) | Missing | P2 | none |
 | Route optimization / batching | Missing — **explicitly out of scope for now** | P3 | external routing service — evaluate cost/value first, see §7 |
 | Background/native GPS tracking | Missing | P3 | new native module, only if business case justifies |
@@ -153,8 +155,8 @@ Legend — **Existing** / **Partial** / **Missing**. Priority: P0 = first paid v
 
 New/modified Mongoose schemas (all follow the repository pattern — see backend.md §17 — and need entity codes added to `common/identifiers/id-format.util.ts`):
 
-- **`Order`** (modify) — **DONE 2026-09-16**: `priority: 'normal'|'high'|'urgent'`, `promisedDeliveryBy: Date|null`, `delayFlaggedAt: Date|null` (set once by the SLA cron so it doesn't re-notify every run).
-- **`AgencyConfig`** (modify, embedded on `Agency`) — **DONE 2026-09-16**: `defaultSlaMinutes: Record<priority, number>`.
+- **`Order`** (modify) — **DONE 2026-09-16**, **revised 2026-09-19**: `priority: 'normal'|'high'|'urgent'|null` (null = no priority set, distinct from normal), `expectedDeliveryBy: Date|null` (admin explicit override, new 2026-09-19), `promisedDeliveryBy: Date|null` (only ever computed when an explicit date was given or SLA is enabled + a priority was set), `delayFlaggedAt: Date|null` (set once by the SLA cron so it doesn't re-notify every run).
+- **`AgencyConfig`** (modify, embedded on `Agency`) — **DONE 2026-09-16**, **revised 2026-09-19**: `defaultSlaMinutes: { enabled: boolean } & Record<priority, number>` — `enabled` added 2026-09-19 so SLA deadlines can be turned off agency-wide.
 - **`AddOn`** (modify): `feature: string` → `features: string[]` (migration wraps existing value).
 - **`CommunicationRule`** (new): `{agencyId, eventType, channels: ('push'|'whatsapp'|'inapp'|'email')[]}` — agency-configurable, seeded with sensible defaults per event.
 - **`WhatsAppMessageLog`** (new): `{agencyId, recipientId, relatedOrderId?, templateName, phone, providerMessageId, status: 'queued'|'sent'|'delivered'|'read'|'failed', error?, queuedAt, sentAt?, statusUpdatedAt?}`.

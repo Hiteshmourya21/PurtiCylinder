@@ -2,11 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Order, OrderDocument } from '../../orders/schemas/order.schema';
+import { OrderEvent, OrderEventDocument, OrderEventType } from '../../orders/schemas/order-event.schema';
 import { OrderStatus } from '../../../common/enums/order-status.enum';
 import {
+  AgentPerformanceMetrics,
   AgentWorkloadRow,
   DelayedOrderRow,
   DeliverySlaRepository,
+  ExceptionOrderRow,
   OpsSummary,
 } from './delivery-sla.repository';
 
@@ -15,7 +18,10 @@ const IN_FLIGHT_STATUSES = [OrderStatus.ASSIGNED, ...ACTIVE_STATUSES];
 
 @Injectable()
 export class MongooseDeliverySlaRepository implements DeliverySlaRepository {
-  constructor(@InjectModel(Order.name) private readonly orderModel: Model<OrderDocument>) {}
+  constructor(
+    @InjectModel(Order.name) private readonly orderModel: Model<OrderDocument>,
+    @InjectModel(OrderEvent.name) private readonly orderEventModel: Model<OrderEventDocument>,
+  ) {}
 
   async getOpsSummary(agencyId: string): Promise<OpsSummary> {
     const now = new Date();
@@ -61,5 +67,145 @@ export class MongooseDeliverySlaRepository implements DeliverySlaRepository {
 
   async markDelayFlagged(orderId: string, flaggedAt: Date): Promise<void> {
     await this.orderModel.findByIdAndUpdate(orderId, { delayFlaggedAt: flaggedAt });
+  }
+
+  private toExceptionRows(match: Record<string, unknown>, limit: number) {
+    return this.orderModel.aggregate([
+      { $match: match },
+      { $sort: { createdAt: -1 } },
+      { $limit: limit },
+      { $lookup: { from: 'users', localField: 'consumer', foreignField: '_id', as: 'consumer' } },
+      { $unwind: '$consumer' },
+      { $lookup: { from: 'users', localField: 'deliveryAgent', foreignField: '_id', as: 'agent' } },
+      { $unwind: { path: '$agent', preserveNullAndEmptyArrays: true } },
+      {
+        $project: {
+          _id: 1,
+          consumerName: '$consumer.name',
+          deliveryAgentName: '$agent.name',
+          status: 1,
+          priority: 1,
+          promisedDeliveryBy: 1,
+          createdAt: 1,
+          updatedAt: 1,
+        },
+      },
+    ]) as unknown as Promise<ExceptionOrderRow[]>;
+  }
+
+  findUnassignedOrders(agencyId: string, limit: number): Promise<ExceptionOrderRow[]> {
+    return this.toExceptionRows({ agency: agencyId, status: OrderStatus.PENDING }, limit);
+  }
+
+  findDelayedOrders(agencyId: string, limit: number): Promise<ExceptionOrderRow[]> {
+    return this.toExceptionRows(
+      { agency: agencyId, status: { $in: IN_FLIGHT_STATUSES }, delayFlaggedAt: { $ne: null } },
+      limit,
+    );
+  }
+
+  findApproachingSlaOrders(
+    agencyId: string,
+    withinMinutes: number,
+    limit: number,
+  ): Promise<ExceptionOrderRow[]> {
+    const now = new Date();
+    const horizon = new Date(now.getTime() + withinMinutes * 60_000);
+    return this.toExceptionRows(
+      {
+        agency: agencyId,
+        status: { $in: IN_FLIGHT_STATUSES },
+        priority: { $in: ['high', 'urgent'] },
+        promisedDeliveryBy: { $gte: now, $lte: horizon },
+      },
+      limit,
+    );
+  }
+
+  findRecentFailedOrPartial(agencyId: string, since: Date, limit: number): Promise<ExceptionOrderRow[]> {
+    return this.toExceptionRows(
+      {
+        agency: agencyId,
+        status: { $in: [OrderStatus.CANCELLED, OrderStatus.PARTIAL_DELIVERY] },
+        updatedAt: { $gte: since },
+      },
+      limit,
+    );
+  }
+
+  async getAgentPerformance(
+    agencyId: string,
+    agentId: string,
+    from: Date,
+    to: Date,
+  ): Promise<AgentPerformanceMetrics> {
+    const match = { agency: agencyId, deliveryAgent: agentId, createdAt: { $gte: from, $lt: to } };
+
+    const [[facetResult], reassignedCount] = await Promise.all([
+      this.orderModel.aggregate([
+        { $match: match },
+        {
+          $facet: {
+            total: [{ $count: 'count' }],
+            statusCounts: [{ $group: { _id: '$status', count: { $sum: 1 } } }],
+            delayed: [{ $match: { delayFlaggedAt: { $ne: null } } }, { $count: 'count' }],
+            completion: [
+              { $match: { status: { $in: [OrderStatus.DELIVERED, OrderStatus.COMPLETED] } } },
+              {
+                $project: {
+                  minutes: { $divide: [{ $subtract: ['$updatedAt', '$createdAt'] }, 60_000] },
+                  onTime: {
+                    $cond: [
+                      { $eq: ['$promisedDeliveryBy', null] },
+                      null,
+                      { $lte: ['$updatedAt', '$promisedDeliveryBy'] },
+                    ],
+                  },
+                },
+              },
+              {
+                $group: {
+                  _id: null,
+                  avgMinutes: { $avg: '$minutes' },
+                  onTimeEligible: { $sum: { $cond: [{ $eq: ['$onTime', null] }, 0, 1] } },
+                  onTimeCount: { $sum: { $cond: [{ $eq: ['$onTime', true] }, 1, 0] } },
+                },
+              },
+            ],
+          },
+        },
+      ]),
+      this.orderEventModel.countDocuments({
+        agency: agencyId,
+        type: OrderEventType.REASSIGNED,
+        createdAt: { $gte: from, $lt: to },
+        $or: [{ 'metadata.previousAgentId': agentId }, { 'metadata.newAgentId': agentId }],
+      }),
+    ]);
+
+    const statusMap = Object.fromEntries((facetResult?.statusCounts ?? []).map((r: any) => [r._id, r.count]));
+    const ordersAssigned = facetResult?.total?.[0]?.count ?? 0;
+    const delivered = (statusMap[OrderStatus.DELIVERED] ?? 0) + (statusMap[OrderStatus.COMPLETED] ?? 0);
+    const partial = statusMap[OrderStatus.PARTIAL_DELIVERY] ?? 0;
+    const cancelled = statusMap[OrderStatus.CANCELLED] ?? 0;
+    const completion = facetResult?.completion?.[0];
+    const onTimeEligible = completion?.onTimeEligible ?? 0;
+
+    const pct = (n: number) => (ordersAssigned > 0 ? Math.round((n / ordersAssigned) * 100) : 0);
+
+    return {
+      ordersAssigned,
+      delivered,
+      partial,
+      cancelled,
+      successfulDeliveryRate: pct(delivered),
+      partialDeliveryRate: pct(partial),
+      failedDeliveryRate: pct(cancelled),
+      avgCompletionMinutes: completion?.avgMinutes != null ? Math.round(completion.avgMinutes) : null,
+      onTimeDeliveryRate:
+        onTimeEligible > 0 ? Math.round((completion.onTimeCount / onTimeEligible) * 100) : null,
+      delayedCount: facetResult?.delayed?.[0]?.count ?? 0,
+      reassignedCount,
+    };
   }
 }

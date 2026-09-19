@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
 import { CylinderQuantityFields } from "@/components/CylinderQuantityFields";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
@@ -26,7 +27,7 @@ export function AgencyConfigForm() {
   const [cylinderTypesInput, setCylinderTypesInput] = useState("");
   const [defaultPrices, setDefaultPrices] = useState<Record<string, number>>({});
   const [defaultUdharLimit, setDefaultUdharLimit] = useState(0);
-  const [slaMinutes, setSlaMinutes] = useState({ normal: 240, high: 120, urgent: 60 });
+  const [slaMinutes, setSlaMinutes] = useState({ enabled: true, normal: 240, high: 120, urgent: 60 });
 
   useEffect(() => {
     // Deliberate: seeding editable local form state once server data arrives
@@ -37,7 +38,7 @@ export function AgencyConfigForm() {
       setCylinderTypesInput(data.businessConfig.cylinderTypes.join(", "));
       setDefaultPrices(data.businessConfig.defaultCylinderPrices);
       setDefaultUdharLimit(data.businessConfig.defaultUdharLimit);
-      setSlaMinutes(data.businessConfig.defaultSlaMinutes ?? { normal: 240, high: 120, urgent: 60 });
+      setSlaMinutes(data.businessConfig.defaultSlaMinutes ?? { enabled: true, normal: 240, high: 120, urgent: 60 });
     }
   }, [data]);
 
@@ -107,24 +108,42 @@ export function AgencyConfigForm() {
         )}
 
         {hasDeliveryPro && (
-          <div className="space-y-1.5">
-            <Label>{t("SLA — minutes from assignment to promised delivery")}</Label>
-            <div className="grid max-w-md grid-cols-3 gap-3">
-              {(["normal", "high", "urgent"] as const).map((priority) => (
-                <div key={priority} className="space-y-1">
-                  <Label htmlFor={`sla-${priority}`} className="text-xs font-normal text-muted-foreground">
-                    {t(priority)}
-                  </Label>
-                  <Input
-                    id={`sla-${priority}`}
-                    type="number"
-                    min={1}
-                    value={slaMinutes[priority]}
-                    onChange={(e) => setSlaMinutes({ ...slaMinutes, [priority]: Number(e.target.value) || 1 })}
-                  />
-                </div>
-              ))}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-3 max-w-md">
+              <div>
+                <Label htmlFor="sla-enabled">{t("Enable delivery SLA deadlines")}</Label>
+                <p className="text-xs text-muted-foreground">
+                  {t("When off, no promised-delivery deadline or delay is ever computed for new assignments.")}
+                </p>
+              </div>
+              <Switch
+                id="sla-enabled"
+                checked={slaMinutes.enabled}
+                onCheckedChange={(checked) => setSlaMinutes({ ...slaMinutes, enabled: checked })}
+              />
             </div>
+
+            {slaMinutes.enabled && (
+              <div className="space-y-1.5">
+                <Label>{t("SLA — minutes from assignment to promised delivery")}</Label>
+                <div className="grid max-w-md grid-cols-3 gap-3">
+                  {(["normal", "high", "urgent"] as const).map((priority) => (
+                    <div key={priority} className="space-y-1">
+                      <Label htmlFor={`sla-${priority}`} className="text-xs font-normal text-muted-foreground">
+                        {t(priority)}
+                      </Label>
+                      <Input
+                        id={`sla-${priority}`}
+                        type="number"
+                        min={1}
+                        value={slaMinutes[priority]}
+                        onChange={(e) => setSlaMinutes({ ...slaMinutes, [priority]: Number(e.target.value) || 1 })}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
 

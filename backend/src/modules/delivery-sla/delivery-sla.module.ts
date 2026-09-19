@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { Order, OrderSchema } from '../orders/schemas/order.schema';
+import { OrderEvent, OrderEventSchema } from '../orders/schemas/order-event.schema';
 import { AgenciesModule } from '../agencies/agencies.module';
 import { UsersModule } from '../users/users.module';
 import { NotificationsModule } from '../notifications/notifications.module';
@@ -12,7 +13,10 @@ import { DeliverySlaController } from './delivery-sla.controller';
 
 @Module({
   imports: [
-    MongooseModule.forFeature([{ name: Order.name, schema: OrderSchema }]),
+    MongooseModule.forFeature([
+      { name: Order.name, schema: OrderSchema },
+      { name: OrderEvent.name, schema: OrderEventSchema },
+    ]),
     AgenciesModule,
     UsersModule,
     NotificationsModule,

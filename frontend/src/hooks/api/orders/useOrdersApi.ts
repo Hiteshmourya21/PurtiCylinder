@@ -60,10 +60,19 @@ export function useAssignmentSuggestionsApi(orderId: string | undefined, enabled
 }
 
 export function useAssignDeliveryAgentApi() {
-  return useApiMutation<Order, { orderId: string; deliveryAgentId: string; priority?: "normal" | "high" | "urgent" }>({
+  return useApiMutation<
+    Order,
+    {
+      orderId: string;
+      deliveryAgentId: string;
+      priority?: "normal" | "high" | "urgent" | null;
+      expectedDeliveryBy?: string;
+      reason?: string;
+    }
+  >({
     method: "PATCH",
     url: (variables) => API_URLS.orders.assign(variables.orderId),
-    invalidateKeys: [["orders"]],
+    invalidateKeys: [["orders"], ["admin", "delivery-exceptions"]],
   });
 }
 

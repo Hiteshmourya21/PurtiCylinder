@@ -65,7 +65,7 @@ export interface AgencyConfiguration {
     defaultLocale: Locale;
     lowStockThreshold: number;
     // Delivery Pro SLA — minutes from assignment to promised delivery, per priority.
-    defaultSlaMinutes: { normal: number; high: number; urgent: number };
+    defaultSlaMinutes: { enabled: boolean; normal: number; high: number; urgent: number };
   };
   plan: { name: string; slug: string; billingPeriod: BillingPeriod; price: number } | null;
   activeAddOns: {
@@ -252,10 +252,16 @@ export interface Order {
   // agent-facing response.
   deliveryOtp: string | null;
   createdAt: string;
-  // Delivery Pro SLA — see backend Order schema. `promisedDeliveryBy` is
-  // null until assigned; `delayFlaggedAt` is set once by the delay-detection
-  // cron so an order past its deadline isn't repeatedly re-flagged.
-  priority: "normal" | "high" | "urgent";
+  // Delivery Pro SLA — see backend Order schema. `priority: null` is
+  // distinct from "normal" — no priority was ever set. `expectedDeliveryBy`
+  // is an admin-entered explicit deadline (takes precedence over the
+  // SLA-derived `promisedDeliveryBy`, which is null unless (a) an explicit
+  // date was set or (b) SLA is enabled and a priority is set — see
+  // OrdersService.computePromisedDeliveryBy). `delayFlaggedAt` is set once
+  // by the delay-detection cron so an order past its deadline isn't
+  // repeatedly re-flagged.
+  priority: "normal" | "high" | "urgent" | null;
+  expectedDeliveryBy: string | null;
   promisedDeliveryBy: string | null;
   delayFlaggedAt: string | null;
 }
@@ -300,6 +306,10 @@ export interface AgentSuggestion {
   activeOrderCount: number;
   cylindersAssigned: number;
   activeDelivery: { orderId: string; customerName: string } | null;
+  // null = Managing Pro isn't on for this agency (attendance was never
+  // tracked, so it's not a signal at all — distinct from "not working").
+  isWorkingToday: boolean | null;
+  hasRequiredStock: boolean | null;
   distanceKm: number | null;
   recommended: boolean;
 }
@@ -684,4 +694,42 @@ export interface InventoryAdjustment {
   adjustWarehouse: boolean;
   performedBy: PopulatedRef<{ name: string }>;
   createdAt: string;
+}
+
+// --- Delivery Pro: exception center & performance metrics ---------------
+
+export type OrderPriority = "normal" | "high" | "urgent" | null;
+
+export interface ExceptionOrderRow {
+  _id: string;
+  consumerName: string;
+  deliveryAgentName: string | null;
+  status: string;
+  priority: OrderPriority;
+  promisedDeliveryBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DeliveryExceptions {
+  unassignedOrders: ExceptionOrderRow[];
+  delayedOrders: ExceptionOrderRow[];
+  approachingSlaOrders: ExceptionOrderRow[];
+  recentFailedOrPartial: ExceptionOrderRow[];
+  unavailableAgentsWithActiveOrders: { agentId: string; name: string; activeOrderCount: number }[];
+  overloadedAgents: { agentId: string; name: string; activeOrderCount: number }[];
+}
+
+export interface AgentPerformanceMetrics {
+  ordersAssigned: number;
+  delivered: number;
+  partial: number;
+  cancelled: number;
+  successfulDeliveryRate: number;
+  partialDeliveryRate: number;
+  failedDeliveryRate: number;
+  avgCompletionMinutes: number | null;
+  onTimeDeliveryRate: number | null;
+  delayedCount: number;
+  reassignedCount: number;
 }

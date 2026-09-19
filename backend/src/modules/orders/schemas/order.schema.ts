@@ -102,14 +102,31 @@ export class Order {
   @Prop({ type: String, default: null })
   deliveryOtp: string | null;
 
-  // Delivery Pro SLA (see delivery-sla module). `normal` unless an admin
-  // explicitly raises it at assignment time.
-  @Prop({ enum: ['normal', 'high', 'urgent'], default: 'normal' })
-  priority: 'normal' | 'high' | 'urgent';
+  // Delivery Pro SLA (see delivery-sla module). `null` = no priority set —
+  // deliberately distinct from "normal" (2026-09-19 revision: "no priority"
+  // and "normal priority" are different things, see the Delivery Pro
+  // expansion brief §25). Admin picks one at assignment time; never forced.
+  // Explicit `type: String` required — reflect-metadata can't infer a
+  // design-type for a union that includes `null` (see backend.md §12 item
+  // 6, found the same way there: passes tsc/nest build, only breaks at
+  // actual app boot).
+  @Prop({ type: String, enum: ['normal', 'high', 'urgent'], default: null })
+  priority: 'normal' | 'high' | 'urgent' | null;
 
-  // Computed once at assignment from the agency's configurable per-priority
-  // SLA minutes (Agency.config.defaultSlaMinutes) — null until assigned, and
-  // for orders placed before this field existed.
+  // Admin-entered explicit delivery deadline — takes precedence over the
+  // SLA-derived one below when set (see OrdersService.computePromisedDeliveryBy).
+  @Prop({ type: Date, default: null })
+  expectedDeliveryBy: Date | null;
+
+  // Computed once at assignment — either copied from `expectedDeliveryBy`
+  // (if the admin set one) or derived from the agency's configurable
+  // per-priority SLA minutes (Agency.config.defaultSlaMinutes), ONLY when
+  // SLA is enabled AND `priority` is set. Stays null otherwise — a delay is
+  // only ever calculated when one of those two conditions actually applied
+  // at assignment time (see §27 of the expansion brief: never an arbitrary
+  // delay just because an order is old). Never retroactively recomputed if
+  // the agency's SLA settings change later — this is the deadline that was
+  // actually applicable when the order was assigned.
   @Prop({ type: Date, default: null })
   promisedDeliveryBy: Date | null;
 

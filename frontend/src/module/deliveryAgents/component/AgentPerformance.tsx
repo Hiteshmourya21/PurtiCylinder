@@ -15,8 +15,10 @@ import {
 } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { KpiCard } from "@/components/KpiCard";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAgentActivityApi, useAgentCylinderStatsApi } from "@/hooks/api/orders/useOrdersApi";
+import { useAgentDeliveryPerformanceApi } from "@/hooks/api/delivery/useDeliveryOpsApi";
 import { formatDate } from "@/utils/format";
 
 const DELIVERY_EVENT_TYPES = ["delivered", "partial_delivery"];
@@ -30,13 +32,16 @@ const DELIVERY_EVENT_TYPES = ["delivered", "partial_delivery"];
 export function AgentPerformance({
   agentId,
   filters,
+  hasDeliveryPro = false,
 }: {
   agentId: string;
   filters: { from?: string; to?: string };
+  hasDeliveryPro?: boolean;
 }) {
   const { t } = useTranslation();
   const { data: cylinderStats, isLoading } = useAgentCylinderStatsApi(agentId, filters);
   const { data: activityPage } = useAgentActivityApi(agentId, { ...filters, limit: 500 });
+  const { data: deliveryPerf } = useAgentDeliveryPerformanceApi(hasDeliveryPro ? agentId : "", filters);
   const activity = activityPage?.data ?? [];
 
   const deliveriesOverTime = useMemo(() => {
@@ -69,7 +74,35 @@ export function AgentPerformance({
   if (isLoading) return <Skeleton className="h-64 w-full" />;
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="space-y-4">
+      {hasDeliveryPro && deliveryPerf && (
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <KpiCard
+            label={t("Successful delivery rate")}
+            value={`${deliveryPerf.successfulDeliveryRate.toFixed(0)}%`}
+            tone={deliveryPerf.successfulDeliveryRate >= 80 ? "success" : "default"}
+          />
+          <KpiCard
+            label={t("On-time delivery rate")}
+            value={deliveryPerf.onTimeDeliveryRate != null ? `${deliveryPerf.onTimeDeliveryRate.toFixed(0)}%` : t("N/A")}
+          />
+          <KpiCard
+            label={t("Avg. completion time")}
+            value={
+              deliveryPerf.avgCompletionMinutes != null
+                ? t("{{minutes}} min", { minutes: Math.round(deliveryPerf.avgCompletionMinutes) })
+                : t("N/A")
+            }
+          />
+          <KpiCard
+            label={t("Delayed / Reassigned")}
+            value={`${deliveryPerf.delayedCount} / ${deliveryPerf.reassignedCount}`}
+            tone={deliveryPerf.delayedCount > 0 ? "warning" : "default"}
+          />
+        </div>
+      )}
+
+      <div className="grid gap-4 lg:grid-cols-2">
       <Card>
         <CardHeader>
           <CardTitle className="text-base">{t("Deliveries Over Time")}</CardTitle>
@@ -169,6 +202,7 @@ export function AgentPerformance({
           )}
         </CardContent>
       </Card>
+      </div>
     </div>
   );
 }

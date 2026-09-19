@@ -28,6 +28,7 @@ import {
 } from './repositories/cylinder-transaction.repository';
 import { ORDER_EVENT_REPOSITORY, OrderEventRepository } from './repositories/order-event.repository';
 import { AgentSuggestionService, AgentSuggestionInput } from './services/agent-suggestion.service';
+import { AttendanceService } from '../attendance/attendance.service';
 
 export interface OrderListFilters {
   status?: string;
@@ -54,6 +55,7 @@ export class OrdersService {
     private readonly ledgerService: LedgerService,
     private readonly notificationsService: NotificationsService,
     private readonly agentSuggestionService: AgentSuggestionService,
+    private readonly attendanceService: AttendanceService,
     @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
   ) {}
 
@@ -259,59 +261,141 @@ export class OrdersService {
     };
   }
 
+  /**
+   * Either a first assignment (order still `pending`, no reason needed) or
+   * a reassignment (order already `assigned`, before physical pickup —
+   * reason required, previous assignment stays visible in the OrderEvent
+   * timeline). Once an order is picked up, its ownership is never silently
+   * changed here — see markPickedUp for why (truck inventory has already
+   * moved). See §19-21 of the 2026-09-19 Delivery Pro expansion brief.
+   */
   async assignDeliveryAgent(
     agencyId: string,
     orderId: string,
     deliveryAgentId: string,
-    priority: 'normal' | 'high' | 'urgent' = 'normal',
+    priority?: 'normal' | 'high' | 'urgent' | null,
+    expectedDeliveryBy?: Date,
+    reason?: string,
   ) {
     const agent = await this.usersService.findByIdScopedOrThrow(deliveryAgentId, agencyId);
     const order = await this.findByIdScopedOrThrow(orderId, agencyId);
-    if (order.status !== OrderStatus.PENDING) {
-      throw new ConflictAppException('ORDER_NOT_PENDING', 'Only pending orders can be assigned.');
+
+    const isReassignment = order.status === OrderStatus.ASSIGNED;
+    if (order.status !== OrderStatus.PENDING && !isReassignment) {
+      throw new ConflictAppException(
+        'ORDER_CANNOT_BE_ASSIGNED',
+        'Only pending or not-yet-picked-up orders can be assigned.',
+      );
+    }
+    if (isReassignment && !reason?.trim()) {
+      throw new ConflictAppException(
+        'REASSIGNMENT_REASON_REQUIRED',
+        'A reason is required to reassign an order.',
+      );
     }
 
-    // SLA is computed once, here — not re-derived on every read — so a
-    // later change to the agency's defaultSlaMinutes never retroactively
-    // moves an already-assigned order's deadline (see delivery-sla module).
-    const agency = await this.agenciesService.findByIdOrThrow(agencyId);
-    const slaMinutes = agency.config?.defaultSlaMinutes?.[priority] ?? 240;
-    const promisedDeliveryBy = new Date(Date.now() + slaMinutes * 60_000);
+    const previousAgentId = order.deliveryAgent;
+    const resolvedPriority = priority !== undefined ? priority : order.priority;
+    const resolvedExpectedDeliveryBy = expectedDeliveryBy ?? order.expectedDeliveryBy ?? null;
+    const promisedDeliveryBy = await this.computePromisedDeliveryBy(
+      agencyId,
+      resolvedPriority,
+      resolvedExpectedDeliveryBy,
+    );
 
     const updated = (await this.orders.update(orderId, {
       deliveryAgent: deliveryAgentId,
       status: OrderStatus.ASSIGNED,
-      priority,
+      priority: resolvedPriority,
+      expectedDeliveryBy: resolvedExpectedDeliveryBy,
       promisedDeliveryBy,
+      // A reassignment or a changed deadline gets a fresh delay window —
+      // never carries over a flag raised against the previous agent/deadline.
+      delayFlaggedAt: null,
     }))!;
 
-    await this.logEvent({
-      agencyId,
-      orderId: order._id,
-      type: OrderEventType.ASSIGNED,
-      note: `Assigned to ${agent.name}`,
-    });
+    if (isReassignment) {
+      const previousAgent = previousAgentId ? await this.usersService.findByIdOrThrow(previousAgentId) : null;
+      await this.logEvent({
+        agencyId,
+        orderId: order._id,
+        type: OrderEventType.REASSIGNED,
+        note: `Reassigned from ${previousAgent?.name ?? 'unassigned'} to ${agent.name}: ${reason}`,
+        metadata: { previousAgentId, newAgentId: deliveryAgentId, reason },
+      });
 
-    await this.notificationsService.createMany([
-      {
+      const notifications = [
+        {
+          agencyId,
+          recipientId: deliveryAgentId,
+          type: NotificationType.ORDER_ASSIGNED,
+          title: 'Delivery assigned to you',
+          message: `An order has been reassigned to you.`,
+          relatedOrderId: order._id,
+        },
+      ];
+      if (previousAgentId && previousAgentId !== deliveryAgentId) {
+        notifications.push({
+          agencyId,
+          recipientId: previousAgentId,
+          type: NotificationType.GENERAL,
+          title: 'Order reassigned',
+          message: `An order previously assigned to you has been reassigned to another agent.`,
+          relatedOrderId: order._id,
+        });
+      }
+      await this.notificationsService.createMany(notifications);
+    } else {
+      await this.logEvent({
         agencyId,
-        recipientId: deliveryAgentId,
-        type: NotificationType.ORDER_ASSIGNED,
-        title: 'New delivery assigned',
-        message: `You've been assigned a new order to deliver.`,
-        relatedOrderId: order._id,
-      },
-      {
-        agencyId,
-        recipientId: order.consumer.toString(),
-        type: NotificationType.ORDER_ASSIGNED,
-        title: 'Order confirmed',
-        message: `Your order has been assigned to a delivery agent.`,
-        relatedOrderId: order._id,
-      },
-    ]);
+        orderId: order._id,
+        type: OrderEventType.ASSIGNED,
+        note: `Assigned to ${agent.name}`,
+      });
+
+      await this.notificationsService.createMany([
+        {
+          agencyId,
+          recipientId: deliveryAgentId,
+          type: NotificationType.ORDER_ASSIGNED,
+          title: 'New delivery assigned',
+          message: `You've been assigned a new order to deliver.`,
+          relatedOrderId: order._id,
+        },
+        {
+          agencyId,
+          recipientId: order.consumer.toString(),
+          type: NotificationType.ORDER_ASSIGNED,
+          title: 'Order confirmed',
+          message: `Your order has been assigned to a delivery agent.`,
+          relatedOrderId: order._id,
+        },
+      ]);
+    }
 
     return updated;
+  }
+
+  /**
+   * A delay is calculated ONLY when one of two conditions held at
+   * assignment time: (A) the admin explicitly set an expected delivery
+   * date/time, or (B) the agency has SLA enabled AND the order has a
+   * priority set. Otherwise there is no deadline, no delay calculation, no
+   * "delayed" badge — never an arbitrary delay just because an order is
+   * old (see §27 of the expansion brief).
+   */
+  private async computePromisedDeliveryBy(
+    agencyId: string,
+    priority: 'normal' | 'high' | 'urgent' | null,
+    expectedDeliveryBy: Date | null,
+  ): Promise<Date | null> {
+    if (expectedDeliveryBy) return expectedDeliveryBy;
+    if (!priority) return null;
+    const agency = await this.agenciesService.findByIdOrThrow(agencyId);
+    const sla = agency.config?.defaultSlaMinutes;
+    if (!sla?.enabled) return null;
+    const minutes = sla[priority] ?? 240;
+    return new Date(Date.now() + minutes * 60_000);
   }
 
   async markPickedUp(agencyId: string, orderId: string, deliveryAgentUserId: string) {
@@ -945,6 +1029,22 @@ export class OrdersService {
       activeByAgent.get(key)!.push(activeOrder);
     }
 
+    // Attendance-aware scoring only when Managing Pro is actually on for
+    // this agency — otherwise `isWorkingToday` stays null (never tracked,
+    // never penalized) rather than defaulting to "not working".
+    const hasManagingPro = await this.agenciesService.hasFeature(agencyId, 'managingPro');
+    const attendanceByAgent = new Map<string, boolean>();
+    if (hasManagingPro) {
+      await Promise.all(
+        agents.map(async (agent) => {
+          const status = await this.attendanceService.getStatus(agencyId, agent._id);
+          attendanceByAgent.set(agent._id, status.clockedIn);
+        }),
+      );
+    }
+
+    const requiredQuantity: Record<string, number> = order.quantity ?? {};
+
     const inputs: AgentSuggestionInput[] = agents.map((agent) => {
       const active = activeByAgent.get(agent._id) ?? [];
       const cylindersAssigned = active.reduce(
@@ -955,6 +1055,9 @@ export class OrdersService {
         active.length > 0
           ? { orderId: active[0]._id, customerName: (active[0].consumer as any)?.name ?? 'Customer' }
           : null;
+      const hasRequiredStock = Object.entries(requiredQuantity).every(
+        ([type, qty]) => (agent.filledInventory?.[type] ?? 0) >= qty,
+      );
       return {
         agentId: agent._id,
         agentName: agent.name,
@@ -967,6 +1070,8 @@ export class OrdersService {
         activeOrderCount: active.length,
         cylindersAssigned,
         activeDelivery,
+        isWorkingToday: hasManagingPro ? (attendanceByAgent.get(agent._id) ?? false) : null,
+        hasRequiredStock,
       };
     });
 

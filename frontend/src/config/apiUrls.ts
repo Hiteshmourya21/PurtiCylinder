@@ -87,6 +87,8 @@ export const API_URLS = {
     activeAgents: () => "/delivery/active-agents",
     returnEmpties: () => "/delivery/return-empties",
     opsSummary: () => "/delivery/ops-summary",
+    exceptions: () => "/delivery/exceptions",
+    agentPerformance: (agentId: string) => `/delivery/agents/${agentId}/performance`,
   },
   pickupRequests: {
     list: () => "/pickup-requests",

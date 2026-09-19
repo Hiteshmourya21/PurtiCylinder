@@ -20,7 +20,7 @@ import { useOrdersListApi, useCancelOrderApi } from "@/hooks/api/orders/useOrder
 import { useUsersListApi } from "@/hooks/api/users/useUsersApi";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { API_URLS, buildQuery } from "@/config/apiUrls";
-import { formatCylinderMap, formatDate, formatMoney, refName } from "@/utils/format";
+import { formatCylinderMap, formatDate, formatMoney, refId, refName } from "@/utils/format";
 import type { OrderStatus, PaymentStatus } from "@/types";
 import { ORDER_STATUS_STYLES, PAYMENT_STATUS_STYLES } from "../util/statusStyles";
 import { OrderStatusBadge, PaymentStatusBadge } from "./StatusBadge";
@@ -200,7 +200,12 @@ export function OrdersTable({ initialStatus }: { initialStatus?: string } = {}) 
                   </TableCell>
                   <TableCell>
                     {order.deliveryAgent ? (
-                      refName(order.deliveryAgent)
+                      <div className="flex items-center gap-2">
+                        <span className="truncate">{refName(order.deliveryAgent)}</span>
+                        {order.status === "assigned" && (
+                          <AssignAgentDialog orderId={order._id} currentAgentId={refId(order.deliveryAgent)} />
+                        )}
+                      </div>
                     ) : order.status === "pending" ? (
                       <AssignAgentDialog orderId={order._id} />
                     ) : (

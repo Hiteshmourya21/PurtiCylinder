@@ -207,7 +207,11 @@ export function DeliveryAgentDetail({ agentId }: { agentId: string }) {
         </TabsContent>
 
         <TabsContent value="performance" className="pt-4">
-          <AgentPerformance agentId={agentId} filters={{ from: dateRange?.from, to: dateRange?.to }} />
+          <AgentPerformance
+            agentId={agentId}
+            filters={{ from: dateRange?.from, to: dateRange?.to }}
+            hasDeliveryPro={hasDeliveryPro}
+          />
         </TabsContent>
 
         {hasManagingPro && (

@@ -9,6 +9,7 @@ import { KpiCard } from "@/components/KpiCard";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { useDeliveryOpsSummaryApi } from "@/hooks/api/delivery/useDeliveryOpsApi";
+import { DeliveryExceptionCenter } from "./DeliveryExceptionCenter";
 
 // Delivery Pro's ops dashboard — the "first build" from premiumModules.md
 // that got deferred for the user's own reduced-scope MVP; built now.
@@ -77,6 +78,8 @@ export function DeliveryOpsDashboard() {
               )}
             </CardContent>
           </Card>
+
+          <DeliveryExceptionCenter />
         </>
       )}
     </div>
