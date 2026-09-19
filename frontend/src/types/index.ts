@@ -659,3 +659,29 @@ export interface AgentReport {
   trend: { date: string; orders: number; amount: number }[];
   insights: GeneratedInsight[];
 }
+
+// --- Delivery Pro: manual inventory adjustment --------------------------
+
+export type InventoryAdjustmentTargetType = "agent" | "customer";
+export type InventoryStockType = "filled" | "empty";
+
+export interface InventoryAdjustmentLine {
+  cylinderType: string;
+  stockType: InventoryStockType;
+  quantityBefore: number;
+  delta: number;
+  quantityAfter: number;
+}
+
+export interface InventoryAdjustment {
+  _id: string;
+  agency: string;
+  targetType: InventoryAdjustmentTargetType;
+  target: PopulatedRef<{ name: string }>;
+  warehouse: PopulatedRef<{ name: string }> | null;
+  changes: InventoryAdjustmentLine[];
+  reason: string;
+  adjustWarehouse: boolean;
+  performedBy: PopulatedRef<{ name: string }>;
+  createdAt: string;
+}

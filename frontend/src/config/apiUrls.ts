@@ -149,6 +149,10 @@ export const API_URLS = {
     detail: (id: string) => `/platform/add-ons/${id}`,
     delete: (id: string) => `/platform/add-ons/${id}`,
   },
+  inventoryAdjustments: {
+    create: () => "/inventory-adjustments",
+    list: () => "/inventory-adjustments",
+  },
 };
 
 export function buildQuery(params: Record<string, string | number | boolean | undefined | null>): string {

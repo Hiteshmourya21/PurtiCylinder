@@ -25,6 +25,7 @@ import { AttendanceModule } from './modules/attendance/attendance.module';
 import { PerformanceTargetsModule } from './modules/performance-targets/performance-targets.module';
 import { IntelligenceModule } from './modules/intelligence/intelligence.module';
 import { DeliverySlaModule } from './modules/delivery-sla/delivery-sla.module';
+import { InventoryAdjustmentsModule } from './modules/inventory-adjustments/inventory-adjustments.module';
 
 @Module({
   imports: [
@@ -55,6 +56,7 @@ import { DeliverySlaModule } from './modules/delivery-sla/delivery-sla.module';
     PerformanceTargetsModule,
     IntelligenceModule,
     DeliverySlaModule,
+    InventoryAdjustmentsModule,
   ],
   controllers: [HealthController],
   providers: [

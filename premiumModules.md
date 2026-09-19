@@ -85,6 +85,7 @@ Legend — **Existing** / **Partial** / **Missing**. Priority: P0 = first paid v
 | Delivery status timeline (per-order) | **Existing** | — | already built pre-2026-09-16 on `OrderDetail.tsx` (`GET /orders/:id/activity`) — the matrix was stale |
 | Priority deliveries | **Existing** | — | `Order.priority`/`promisedDeliveryBy`, agency-configurable `defaultSlaMinutes` in Settings, selector in `AssignAgentDialog` |
 | Agent-facing performance view (deliveries/day, avg time, failed/partial rate) | Partial (raw stats endpoints exist) | P1 | Infra #8 |
+| Manual inventory adjustment (agent truck / customer, optional warehouse offset, audited) | **Existing** (2026-09-18) | — | new `InventoryAdjustment` collection, `InventoryAdjustmentsService.adjust`, `InventoryAdjustmentDialog.tsx` — see `superpower/2026-09-18-1100-inventory-adjustments-phase-b.md` |
 | Area-wise delivery performance | Missing | P1 | needs area/zone tagging on customer/order |
 | Delivery slots (customer-picked time window) | Missing | P2 | none |
 | Route optimization / batching | Missing — **explicitly out of scope for now** | P3 | external routing service — evaluate cost/value first, see §7 |
