@@ -21,7 +21,10 @@ export class MongooseCylinderTransactionRepository implements CylinderTransactio
     private readonly idGenerator: IdGeneratorService,
   ) {}
 
-  async create(data: CreateCylinderTransactionData, ctx?: TransactionContext): Promise<CylinderTransactionRecord> {
+  async create(
+    data: CreateCylinderTransactionData,
+    ctx?: TransactionContext,
+  ): Promise<CylinderTransactionRecord> {
     const session = unwrapSession(ctx);
     const _id = await this.idGenerator.generateId(ENTITY_CODES.CYLINDER_TRANSACTION, data.agencyId, session);
     const [txn] = await this.model.create(

@@ -24,6 +24,8 @@ export interface User {
   agency: string | null;
   phone?: string;
   address?: string;
+  // Free-text area/zone (consumer only) — Delivery Pro's area-wise performance breakdown.
+  area?: string | null;
   cylinderPrices?: Record<string, number>;
   udharLimit?: number | null;
   udharBalanceCache?: number;
@@ -35,6 +37,8 @@ export interface User {
   location?: GeoPoint | null;
   currentLocation?: AgentLocation | null;
   isAvailable?: boolean;
+  // Managing Pro — only meaningful for a delivery_agent.
+  shift?: string | null;
 }
 
 // The shape every backend error response takes (see backend's AllExceptionsFilter).
@@ -62,6 +66,8 @@ export interface AgencyConfiguration {
     currency: string;
     defaultLocale: Locale;
     lowStockThreshold: number;
+    // Delivery Pro SLA — minutes from assignment to promised delivery, per priority.
+    defaultSlaMinutes: { enabled: boolean; normal: number; high: number; urgent: number };
   };
   plan: { name: string; slug: string; billingPeriod: BillingPeriod; price: number } | null;
   activeAddOns: {
@@ -223,6 +229,9 @@ export interface Order {
   consumer: PopulatedRef<{ name: string; phone?: string; address?: string; location?: GeoPoint | null }>;
   deliveryAgent: PopulatedRef<{ name: string; phone?: string; currentLocation?: AgentLocation | null }> | null;
   sourceWarehouse: PopulatedRef<{ name: string; address?: string }>;
+  // Snapshot of the consumer's area at placement time (Delivery Pro's
+  // area-wise performance breakdown) — null if the customer had no area set.
+  area: string | null;
   quantity: Record<string, number>;
   originQuantity: Record<string, number>;
   // Per-cylinder-type price at order-placement time. Empty on orders placed
@@ -248,6 +257,18 @@ export interface Order {
   // agent-facing response.
   deliveryOtp: string | null;
   createdAt: string;
+  // Delivery Pro SLA — see backend Order schema. `priority: null` is
+  // distinct from "normal" — no priority was ever set. `expectedDeliveryBy`
+  // is an admin-entered explicit deadline (takes precedence over the
+  // SLA-derived `promisedDeliveryBy`, which is null unless (a) an explicit
+  // date was set or (b) SLA is enabled and a priority is set — see
+  // OrdersService.computePromisedDeliveryBy). `delayFlaggedAt` is set once
+  // by the delay-detection cron so an order past its deadline isn't
+  // repeatedly re-flagged.
+  priority: "normal" | "high" | "urgent" | null;
+  expectedDeliveryBy: string | null;
+  promisedDeliveryBy: string | null;
+  delayFlaggedAt: string | null;
 }
 
 export type PickupRequestStatus = "pending" | "approved" | "rejected";
@@ -290,6 +311,10 @@ export interface AgentSuggestion {
   activeOrderCount: number;
   cylindersAssigned: number;
   activeDelivery: { orderId: string; customerName: string } | null;
+  // null = Managing Pro isn't on for this agency (attendance was never
+  // tracked, so it's not a signal at all — distinct from "not working").
+  isWorkingToday: boolean | null;
+  hasRequiredStock: boolean | null;
   distanceKm: number | null;
   recommended: boolean;
 }
@@ -300,21 +325,95 @@ export interface AssignmentSuggestions {
 }
 
 // Managing Pro
-export interface AttendanceRecord {
-  _id: string;
-  agency: string;
-  user: PopulatedRef<{ name: string; phone?: string }>;
+export type AttendanceRecordStatus = "present" | "late" | "absent" | "leave";
+export type AttendanceSessionSource = "auto_first_open" | "manual";
+export type ClockOutReason = "manual" | "end_of_day" | "unknown";
+
+export interface AttendanceSession {
   clockInAt: string;
   clockInLocation: GeoPoint | null;
   clockOutAt: string | null;
   clockOutLocation: GeoPoint | null;
-  workingMinutes: number | null;
+  source: AttendanceSessionSource;
+  clockOutReason: ClockOutReason | null;
+}
+
+export interface AttendanceCorrection {
+  field: string;
+  oldValue: string | null;
+  newValue: string | null;
+  reason: string;
+  changedBy: string;
+  changedAt: string;
+}
+
+// One document per (agency, user, calendar day) — multiple sessions, not a
+// single clock-in/out pair (see backend's 2026-09-18 attendance redesign).
+export interface AttendanceRecord {
+  _id: string;
+  agency: string;
+  user: PopulatedRef<{ name: string; phone?: string }>;
+  date: string;
+  sessions: AttendanceSession[];
+  status: AttendanceRecordStatus;
+  totalWorkingMinutes: number;
+  corrections: AttendanceCorrection[];
   createdAt: string;
 }
 
 export interface AttendanceStatus {
   clockedIn: boolean;
   since: string | null;
+  // True once the agent has manually clocked out at least once today — the
+  // only case a manual "Clock In" button should show (the day's first
+  // session is always automatic).
+  canManuallyClockIn: boolean;
+  sessionCount: number;
+  totalWorkingMinutes: number;
+}
+
+export type AgentActivityEventType = "app_foreground" | "app_background" | "navigation_started" | "navigation_returned";
+
+export interface AgentActivityEvent {
+  _id: string;
+  type: AgentActivityEventType;
+  at: string;
+  relatedOrder: string | null;
+}
+
+export interface InactivityGap {
+  from: string;
+  to: string;
+  reason: "navigation" | null;
+  relatedOrderId: string | null;
+}
+
+export interface AttendanceActivityTimeline {
+  date: string;
+  status: AttendanceRecordStatus | null;
+  sessions: AttendanceSession[];
+  totalWorkingMinutes: number;
+  appActiveMinutes: number;
+  events: AgentActivityEvent[];
+  inactivityGaps: InactivityGap[];
+}
+
+export interface AttendanceCalendarDay {
+  date: string;
+  status: AttendanceRecordStatus;
+  totalWorkingMinutes: number;
+  sessionCount: number;
+}
+
+export interface Shift {
+  _id: string;
+  agency: string;
+  name: string;
+  startTime: string;
+  endTime: string;
+  graceMinutes: number;
+  isActive: boolean;
+  createdAt: string;
 }
 
 export type PerformanceTargetPeriod = "daily" | "weekly" | "monthly";
@@ -447,4 +546,227 @@ export interface PeriodComparison {
   previous: PeriodSummary;
   // null = no baseline in the previous period to compare against ("new").
   changePct: Record<keyof PeriodSummary, number | null>;
+}
+
+// --- Intelligence Pro ---------------------------------------------------
+
+export type ComparisonDirection = "increase" | "decrease" | "unchanged" | "insufficient_data";
+
+export interface MetricComparison {
+  current: number;
+  previous: number | null;
+  changePct: number | null;
+  direction: ComparisonDirection;
+}
+
+export type InsightSeverity = "info" | "warning" | "critical";
+export type InsightStatus = "open" | "dismissed" | "actioned";
+export type InsightCategory = "sales" | "customer" | "delivery" | "attendance" | "inventory" | "agent" | "other";
+
+export interface GeneratedInsight {
+  type: string;
+  severity: InsightSeverity;
+  message: string;
+  recommendedAction?: string | null;
+  relatedEntityType?: string | null;
+  relatedEntityId?: string | null;
+}
+
+export interface InsightAction extends GeneratedInsight {
+  _id: string;
+  category: InsightCategory;
+  relatedEntityType: string | null;
+  relatedEntityId: string | null;
+  status: InsightStatus;
+  generatedAt: string;
+  actionedAt: string | null;
+  actionedBy: string | null;
+}
+
+export interface ReportPeriod {
+  from: string;
+  to: string;
+}
+
+export interface BusinessReport {
+  type: "business";
+  period: ReportPeriod;
+  previousPeriod: ReportPeriod | null;
+  sales: {
+    orders: MetricComparison;
+    revenue: MetricComparison;
+    cylindersOrdered: MetricComparison;
+  };
+  customers: {
+    newCustomers: MetricComparison;
+    activeCustomers: number;
+    inactiveCustomers: { customerId: string; name: string; daysSinceLastOrder: number }[];
+    topCustomers: { customerId: string; name: string; phone?: string; orderCount: number; totalSpent: number }[];
+  };
+  payments: {
+    collections: number;
+    outstandingUdharNow: number;
+    netUdharChange: MetricComparison;
+    paymentVsUdhar: Record<string, number>;
+  };
+  delivery: {
+    statusBreakdown: Record<string, number>;
+    agentPerformance: { agentId: string; name: string; deliveredCount: number; totalCollected: number }[];
+    performance: {
+      ordersAssigned: number;
+      delayedCount: number;
+      reassignedCount: number;
+      delayedRate: number;
+      reassignmentRate: number;
+    } | null;
+  };
+  inventory: {
+    cylindersInStock: number;
+    lowStock: { cylinderType: string; filledStock: number; threshold: number }[];
+    cylinderDemand: { cylinderType: string; quantity: number }[];
+    adjustments: {
+      totalAdjustments: number;
+      netDeltaByType: Record<string, number>;
+      frequentTargets: { targetId: string; targetType: "agent" | "customer"; name: string; adjustmentCount: number }[];
+    } | null;
+  };
+  management: {
+    agents: {
+      agentId: string;
+      name: string;
+      daysPresent: number;
+      attendanceRate: number;
+      totalWorkingMinutes: number;
+      targets: { metricKey: string; targetValue: number; actualValue: number; achievementPercent: number }[];
+    }[];
+  } | null;
+  insights: GeneratedInsight[];
+}
+
+export interface CustomerReport {
+  type: "customer";
+  entity: { customerId: string; name: string; phone?: string; status: string };
+  period: ReportPeriod;
+  previousPeriod: ReportPeriod | null;
+  orders: {
+    total: MetricComparison;
+    cylinders: MetricComparison;
+    avgCylindersPerOrder: MetricComparison;
+    statusBreakdown: Record<string, number>;
+    previousStatusBreakdown: Record<string, number>;
+  };
+  financial: {
+    totalBilled: number;
+    totalCollected: number;
+    outstandingUdhar: number;
+    udharLimit: number | null;
+    netUdharChange: MetricComparison;
+  };
+  delivery: { completed: number; partial: number; cancelled: number };
+  trend: { date: string; orders: number; amount: number }[];
+  cylinderDemand: { cylinderType: string; quantity: number }[];
+  orderingPattern: {
+    preferredCylinderType: string | null;
+    avgIntervalDays: number | null;
+    mostCommonWeekday: string | null;
+  };
+  insights: GeneratedInsight[];
+}
+
+export interface AgentReport {
+  type: "agent";
+  entity: { agentId: string; name: string; phone?: string };
+  period: ReportPeriod;
+  previousPeriod: ReportPeriod | null;
+  delivery: {
+    ordersAssigned: MetricComparison;
+    cylindersDelivered: MetricComparison;
+    completed: number;
+    partial: number;
+    cancelled: number;
+    completionRate: MetricComparison;
+    statusBreakdown: Record<string, number>;
+    totalCollected: number;
+  };
+  attendance: { daysPresent: number; periodDays: number; attendanceRate: number; totalWorkingMinutes: number } | null;
+  targets: { metricKey: string; period: string; targetValue: number; actualValue: number; achievementPercent: number }[];
+  trend: { date: string; orders: number; amount: number }[];
+  insights: GeneratedInsight[];
+}
+
+// --- Delivery Pro: manual inventory adjustment --------------------------
+
+export type InventoryAdjustmentTargetType = "agent" | "customer";
+export type InventoryStockType = "filled" | "empty";
+
+export interface InventoryAdjustmentLine {
+  cylinderType: string;
+  stockType: InventoryStockType;
+  quantityBefore: number;
+  delta: number;
+  quantityAfter: number;
+}
+
+export interface InventoryAdjustment {
+  _id: string;
+  agency: string;
+  targetType: InventoryAdjustmentTargetType;
+  target: PopulatedRef<{ name: string }>;
+  warehouse: PopulatedRef<{ name: string }> | null;
+  changes: InventoryAdjustmentLine[];
+  reason: string;
+  adjustWarehouse: boolean;
+  performedBy: PopulatedRef<{ name: string }>;
+  createdAt: string;
+}
+
+// --- Delivery Pro: exception center & performance metrics ---------------
+
+export type OrderPriority = "normal" | "high" | "urgent" | null;
+
+export interface ExceptionOrderRow {
+  _id: string;
+  consumerName: string;
+  deliveryAgentName: string | null;
+  status: string;
+  priority: OrderPriority;
+  promisedDeliveryBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DeliveryExceptions {
+  unassignedOrders: ExceptionOrderRow[];
+  delayedOrders: ExceptionOrderRow[];
+  approachingSlaOrders: ExceptionOrderRow[];
+  recentFailedOrPartial: ExceptionOrderRow[];
+  unavailableAgentsWithActiveOrders: { agentId: string; name: string; activeOrderCount: number }[];
+  overloadedAgents: { agentId: string; name: string; activeOrderCount: number }[];
+}
+
+export interface AgentPerformanceMetrics {
+  ordersAssigned: number;
+  delivered: number;
+  partial: number;
+  cancelled: number;
+  successfulDeliveryRate: number;
+  partialDeliveryRate: number;
+  failedDeliveryRate: number;
+  avgCompletionMinutes: number | null;
+  onTimeDeliveryRate: number | null;
+  delayedCount: number;
+  reassignedCount: number;
+}
+
+export interface AreaPerformanceRow {
+  // null = orders whose customer had no area set at placement time.
+  area: string | null;
+  ordersAssigned: number;
+  delivered: number;
+  cancelled: number;
+  delayedCount: number;
+  successfulDeliveryRate: number;
+  delayedRate: number;
+  onTimeDeliveryRate: number | null;
+  avgCompletionMinutes: number | null;
 }

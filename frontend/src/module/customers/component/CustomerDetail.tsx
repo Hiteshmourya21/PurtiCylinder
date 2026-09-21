@@ -16,6 +16,8 @@ import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigura
 import { formatCylinderMap, formatDate, formatMoney, sumCylinderMaps } from "@/utils/format";
 import { OrderStatusBadge } from "@/module/orders/component/StatusBadge";
 import { ProfileEditForm } from "@/module/users/component/ProfileEditForm";
+import { InventoryAdjustmentDialog } from "@/module/inventoryAdjustments/component/InventoryAdjustmentDialog";
+import { InventoryAdjustmentHistory } from "@/module/inventoryAdjustments/component/InventoryAdjustmentHistory";
 import { LedgerStatementCard } from "./LedgerStatementCard";
 import { PriceOverridesForm } from "./PriceOverridesForm";
 import { UdharLimitForm } from "./UdharLimitForm";
@@ -27,6 +29,7 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
   const { data: orders } = useOrdersListApi({ consumer: customerId, limit: 100 });
   const { data: agencyConfig } = useAgencyConfigurationApi();
   const hasUdhar = agencyConfig?.features.udharManagement ?? true;
+  const hasDeliveryPro = agencyConfig?.features.deliveryPro ?? false;
 
   if (isLoading) return <Skeleton className="h-96 w-full" />;
   if (!customer) return <p className="text-muted-foreground">{t("Customer not found.")}</p>;
@@ -94,18 +97,30 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
           <ProfileEditForm user={customer} role="consumer" showLocation />
 
           <Card>
-            <CardHeader>
+            <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>{t("Cylinders at Home")}</CardTitle>
+              {hasDeliveryPro && (
+                <InventoryAdjustmentDialog
+                  targetUserId={customerId}
+                  targetType="customer"
+                  currentFilled={customer.filledInventory ?? {}}
+                  currentEmpty={customer.emptyInventory ?? {}}
+                />
+              )}
             </CardHeader>
             <CardContent className="text-sm">
               {/* A customer's own cylinders are never split filled/empty in any
                   UI — that distinction only matters for warehouse/truck stock
-                  the agency actually manages. */}
+                  the agency actually manages. The adjustment dialog above is a
+                  more granular admin correction tool and does operate on the
+                  underlying filled/empty split. */}
               <p className="font-medium">
                 {formatCylinderMap(sumCylinderMaps(customer.filledInventory, customer.emptyInventory))}
               </p>
             </CardContent>
           </Card>
+
+          {hasDeliveryPro && <InventoryAdjustmentHistory targetUserId={customerId} />}
 
           {hasUdhar && <LedgerStatementCard customerId={customerId} />}
 

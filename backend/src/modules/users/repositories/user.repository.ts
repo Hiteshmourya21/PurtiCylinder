@@ -25,6 +25,7 @@ export interface CreateTenantUserData {
   role: Role;
   phone?: string;
   address?: string;
+  area?: string;
   agencyId: string;
   // Consumer's delivery destination, settable at creation time (admin
   // picking it on a map for the customer) rather than only after the fact

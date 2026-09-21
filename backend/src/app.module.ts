@@ -3,6 +3,7 @@ import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ScheduleModule } from '@nestjs/schedule';
 import configuration from './config/configuration';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
@@ -22,6 +23,9 @@ import { DeliveryModule } from './modules/delivery/delivery.module';
 import { PickupRequestsModule } from './modules/pickup-requests/pickup-requests.module';
 import { AttendanceModule } from './modules/attendance/attendance.module';
 import { PerformanceTargetsModule } from './modules/performance-targets/performance-targets.module';
+import { IntelligenceModule } from './modules/intelligence/intelligence.module';
+import { DeliverySlaModule } from './modules/delivery-sla/delivery-sla.module';
+import { InventoryAdjustmentsModule } from './modules/inventory-adjustments/inventory-adjustments.module';
 
 @Module({
   imports: [
@@ -31,6 +35,11 @@ import { PerformanceTargetsModule } from './modules/performance-targets/performa
       useFactory: (config: ConfigService) => ({ uri: config.get<string>('mongoUrl') }),
     }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100 }]),
+    // No Redis/Bull — a single backend instance, matching the rest of the
+    // architecture (see the realtime sockets architecture doc). Cron jobs
+    // live in the module that owns the domain (delivery-sla, attendance,
+    // intelligence), never here.
+    ScheduleModule.forRoot(),
     AuthModule,
     AgenciesModule,
     PlansModule,
@@ -45,6 +54,9 @@ import { PerformanceTargetsModule } from './modules/performance-targets/performa
     PickupRequestsModule,
     AttendanceModule,
     PerformanceTargetsModule,
+    IntelligenceModule,
+    DeliverySlaModule,
+    InventoryAdjustmentsModule,
   ],
   controllers: [HealthController],
   providers: [

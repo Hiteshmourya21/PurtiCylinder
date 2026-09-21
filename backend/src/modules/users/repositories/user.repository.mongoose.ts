@@ -73,6 +73,7 @@ export class MongooseUserRepository implements UserRepository {
       role: data.role,
       phone: data.phone,
       address: data.address,
+      area: data.area ?? null,
       agency: data.agencyId,
       location: data.location ?? null,
     });

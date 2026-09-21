@@ -1,5 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { ConflictAppException, NotFoundAppException, ForbiddenAppException } from '../../common/exceptions/app.exception';
+import {
+  ConflictAppException,
+  NotFoundAppException,
+  ForbiddenAppException,
+} from '../../common/exceptions/app.exception';
 import { assertSameAgency } from '../../common/utils/tenant.util';
 import { normalizeDateRange } from '../../common/utils/date-range.util';
 import { haversineKm, sortByDistanceKm } from '../../common/utils/geo.util';
@@ -24,6 +28,7 @@ import {
 } from './repositories/cylinder-transaction.repository';
 import { ORDER_EVENT_REPOSITORY, OrderEventRepository } from './repositories/order-event.repository';
 import { AgentSuggestionService, AgentSuggestionInput } from './services/agent-suggestion.service';
+import { AttendanceService } from '../attendance/attendance.service';
 
 export interface OrderListFilters {
   status?: string;
@@ -41,7 +46,8 @@ export interface OrderListFilters {
 export class OrdersService {
   constructor(
     @Inject(ORDER_REPOSITORY) private readonly orders: OrderRepository,
-    @Inject(CYLINDER_TRANSACTION_REPOSITORY) private readonly cylinderTransactions: CylinderTransactionRepository,
+    @Inject(CYLINDER_TRANSACTION_REPOSITORY)
+    private readonly cylinderTransactions: CylinderTransactionRepository,
     @Inject(ORDER_EVENT_REPOSITORY) private readonly orderEvents: OrderEventRepository,
     private readonly agenciesService: AgenciesService,
     private readonly usersService: UsersService,
@@ -49,6 +55,7 @@ export class OrdersService {
     private readonly ledgerService: LedgerService,
     private readonly notificationsService: NotificationsService,
     private readonly agentSuggestionService: AgentSuggestionService,
+    private readonly attendanceService: AttendanceService,
     @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
   ) {}
 
@@ -114,7 +121,10 @@ export class OrdersService {
     );
   }
 
-  private async notifyAdmins(agencyId: string, input: Omit<Parameters<NotificationsService['create']>[0], 'agencyId' | 'recipientId'>) {
+  private async notifyAdmins(
+    agencyId: string,
+    input: Omit<Parameters<NotificationsService['create']>[0], 'agencyId' | 'recipientId'>,
+  ) {
     const admins = await this.usersService.listByAgency(agencyId, Role.ADMIN);
     await this.notificationsService.createMany(
       admins.map((admin) => ({ ...input, agencyId, recipientId: admin._id.toString() })),
@@ -145,6 +155,7 @@ export class OrdersService {
       agencyId,
       consumerId,
       sourceWarehouseId: warehouse._id,
+      area: consumer.area ?? null,
       quantity: dto.quantity,
       originQuantity: dto.quantity,
       unitPrices,
@@ -177,7 +188,14 @@ export class OrdersService {
   async listForUser(agencyId: string, user: AuthenticatedUser, filters: OrderListFilters = {}) {
     const filter: Record<string, unknown> = { agency: agencyId };
     if (user.role === Role.CONSUMER) filter.consumer = user.userId as string;
-    if (user.role === Role.DELIVERY_AGENT && filters.deliveryAgent !== 'unassigned') {
+    // Always forced for a delivery agent, regardless of what `filters.deliveryAgent`
+    // asks for — an earlier version skipped this when the filter value was
+    // literally 'unassigned', which meant filter.deliveryAgent never got set
+    // at all for that combination (the two 'unassigned'/explicit-id branches
+    // below are both admin-only) and returned every order in the agency to
+    // any delivery agent who asked for it. 'unassigned' stays meaningful
+    // only for Role.ADMIN.
+    if (user.role === Role.DELIVERY_AGENT) {
       filter.deliveryAgent = user.userId as string;
     }
 
@@ -219,12 +237,18 @@ export class OrdersService {
     return order;
   }
 
-  /** Consumers may only ever see their own orders; admin/agent see any order in the agency. */
+  /** Consumers may only ever see their own orders; a delivery agent only orders assigned to them; admin sees any order in the agency. */
   async getDetailForUser(id: string, agencyId: string, user: AuthenticatedUser) {
     const order = await this.orders.findByIdWithFullRelations(id);
     if (!order) throw new NotFoundAppException('ORDER_NOT_FOUND', 'Order not found.');
     assertSameAgency(order.agency, agencyId, 'ORDER_NOT_IN_AGENCY');
     if (user.role === Role.CONSUMER && (order.consumer as any)._id.toString() !== user.userId) {
+      throw new ForbiddenAppException('NOT_YOUR_ORDER', 'This is not your order.');
+    }
+    if (
+      user.role === Role.DELIVERY_AGENT &&
+      (!order.deliveryAgent || (order.deliveryAgent as any)._id.toString() !== user.userId)
+    ) {
       throw new ForbiddenAppException('NOT_YOUR_ORDER', 'This is not your order.');
     }
     return user.role === Role.DELIVERY_AGENT ? this.stripOtpForAgent(order) : order;
@@ -243,50 +267,149 @@ export class OrdersService {
     const agent = order.deliveryAgent as any;
     return {
       status: order.status,
-      isActive: [OrderStatus.PICKED_UP, OrderStatus.IN_TRANSIT, OrderStatus.PARTIAL_DELIVERY].includes(order.status),
+      isActive: [OrderStatus.PICKED_UP, OrderStatus.IN_TRANSIT, OrderStatus.PARTIAL_DELIVERY].includes(
+        order.status,
+      ),
       agent: agent ? { name: agent.name, phone: agent.phone, location: agent.currentLocation ?? null } : null,
       destination: (order.consumer as any)?.location ?? null,
     };
   }
 
-  async assignDeliveryAgent(agencyId: string, orderId: string, deliveryAgentId: string) {
+  /**
+   * Either a first assignment (order still `pending`, no reason needed) or
+   * a reassignment (order already `assigned`, before physical pickup —
+   * reason required, previous assignment stays visible in the OrderEvent
+   * timeline). Once an order is picked up, its ownership is never silently
+   * changed here — see markPickedUp for why (truck inventory has already
+   * moved). See §19-21 of the 2026-09-19 Delivery Pro expansion brief.
+   */
+  async assignDeliveryAgent(
+    agencyId: string,
+    orderId: string,
+    deliveryAgentId: string,
+    priority?: 'normal' | 'high' | 'urgent' | null,
+    expectedDeliveryBy?: Date,
+    reason?: string,
+  ) {
     const agent = await this.usersService.findByIdScopedOrThrow(deliveryAgentId, agencyId);
     const order = await this.findByIdScopedOrThrow(orderId, agencyId);
-    if (order.status !== OrderStatus.PENDING) {
-      throw new ConflictAppException('ORDER_NOT_PENDING', 'Only pending orders can be assigned.');
+
+    const isReassignment = order.status === OrderStatus.ASSIGNED;
+    if (order.status !== OrderStatus.PENDING && !isReassignment) {
+      throw new ConflictAppException(
+        'ORDER_CANNOT_BE_ASSIGNED',
+        'Only pending or not-yet-picked-up orders can be assigned.',
+      );
     }
+    if (isReassignment && !reason?.trim()) {
+      throw new ConflictAppException(
+        'REASSIGNMENT_REASON_REQUIRED',
+        'A reason is required to reassign an order.',
+      );
+    }
+
+    const previousAgentId = order.deliveryAgent;
+    const resolvedPriority = priority !== undefined ? priority : order.priority;
+    const resolvedExpectedDeliveryBy = expectedDeliveryBy ?? order.expectedDeliveryBy ?? null;
+    const promisedDeliveryBy = await this.computePromisedDeliveryBy(
+      agencyId,
+      resolvedPriority,
+      resolvedExpectedDeliveryBy,
+    );
+
     const updated = (await this.orders.update(orderId, {
       deliveryAgent: deliveryAgentId,
       status: OrderStatus.ASSIGNED,
+      priority: resolvedPriority,
+      expectedDeliveryBy: resolvedExpectedDeliveryBy,
+      promisedDeliveryBy,
+      // A reassignment or a changed deadline gets a fresh delay window —
+      // never carries over a flag raised against the previous agent/deadline.
+      delayFlaggedAt: null,
     }))!;
 
-    await this.logEvent({
-      agencyId,
-      orderId: order._id,
-      type: OrderEventType.ASSIGNED,
-      note: `Assigned to ${agent.name}`,
-    });
+    if (isReassignment) {
+      const previousAgent = previousAgentId ? await this.usersService.findByIdOrThrow(previousAgentId) : null;
+      await this.logEvent({
+        agencyId,
+        orderId: order._id,
+        type: OrderEventType.REASSIGNED,
+        note: `Reassigned from ${previousAgent?.name ?? 'unassigned'} to ${agent.name}: ${reason}`,
+        metadata: { previousAgentId, newAgentId: deliveryAgentId, reason },
+      });
 
-    await this.notificationsService.createMany([
-      {
+      const notifications = [
+        {
+          agencyId,
+          recipientId: deliveryAgentId,
+          type: NotificationType.ORDER_ASSIGNED,
+          title: 'Delivery assigned to you',
+          message: `An order has been reassigned to you.`,
+          relatedOrderId: order._id,
+        },
+      ];
+      if (previousAgentId && previousAgentId !== deliveryAgentId) {
+        notifications.push({
+          agencyId,
+          recipientId: previousAgentId,
+          type: NotificationType.GENERAL,
+          title: 'Order reassigned',
+          message: `An order previously assigned to you has been reassigned to another agent.`,
+          relatedOrderId: order._id,
+        });
+      }
+      await this.notificationsService.createMany(notifications);
+    } else {
+      await this.logEvent({
         agencyId,
-        recipientId: deliveryAgentId,
-        type: NotificationType.ORDER_ASSIGNED,
-        title: 'New delivery assigned',
-        message: `You've been assigned a new order to deliver.`,
-        relatedOrderId: order._id,
-      },
-      {
-        agencyId,
-        recipientId: order.consumer.toString(),
-        type: NotificationType.ORDER_ASSIGNED,
-        title: 'Order confirmed',
-        message: `Your order has been assigned to a delivery agent.`,
-        relatedOrderId: order._id,
-      },
-    ]);
+        orderId: order._id,
+        type: OrderEventType.ASSIGNED,
+        note: `Assigned to ${agent.name}`,
+      });
+
+      await this.notificationsService.createMany([
+        {
+          agencyId,
+          recipientId: deliveryAgentId,
+          type: NotificationType.ORDER_ASSIGNED,
+          title: 'New delivery assigned',
+          message: `You've been assigned a new order to deliver.`,
+          relatedOrderId: order._id,
+        },
+        {
+          agencyId,
+          recipientId: order.consumer.toString(),
+          type: NotificationType.ORDER_ASSIGNED,
+          title: 'Order confirmed',
+          message: `Your order has been assigned to a delivery agent.`,
+          relatedOrderId: order._id,
+        },
+      ]);
+    }
 
     return updated;
+  }
+
+  /**
+   * A delay is calculated ONLY when one of two conditions held at
+   * assignment time: (A) the admin explicitly set an expected delivery
+   * date/time, or (B) the agency has SLA enabled AND the order has a
+   * priority set. Otherwise there is no deadline, no delay calculation, no
+   * "delayed" badge — never an arbitrary delay just because an order is
+   * old (see §27 of the expansion brief).
+   */
+  private async computePromisedDeliveryBy(
+    agencyId: string,
+    priority: 'normal' | 'high' | 'urgent' | null,
+    expectedDeliveryBy: Date | null,
+  ): Promise<Date | null> {
+    if (expectedDeliveryBy) return expectedDeliveryBy;
+    if (!priority) return null;
+    const agency = await this.agenciesService.findByIdOrThrow(agencyId);
+    const sla = agency.config?.defaultSlaMinutes;
+    if (!sla?.enabled) return null;
+    const minutes = sla[priority] ?? 240;
+    return new Date(Date.now() + minutes * 60_000);
   }
 
   async markPickedUp(agencyId: string, orderId: string, deliveryAgentUserId: string) {
@@ -299,9 +422,7 @@ export class OrdersService {
     }
 
     const updated = await this.unitOfWork.runInTransaction(async (ctx) => {
-      const negatedOrigin = Object.fromEntries(
-        Object.entries(order.originQuantity).map(([k, v]) => [k, -v]),
-      );
+      const negatedOrigin = Object.fromEntries(Object.entries(order.originQuantity).map(([k, v]) => [k, -v]));
       await this.warehousesService.recordMovement({
         agencyId,
         warehouseId: order.sourceWarehouse.toString(),
@@ -554,7 +675,10 @@ export class OrdersService {
           orderId: order._id,
           type: fullyDelivered ? OrderEventType.DELIVERED : OrderEventType.PARTIAL_DELIVERY,
           actorId: deliveryAgentUserId,
-          metadata: { deliveredQuantity: dto.deliveredQuantity, collectedEmpties: dto.collectedEmpties ?? {} },
+          metadata: {
+            deliveredQuantity: dto.deliveredQuantity,
+            collectedEmpties: dto.collectedEmpties ?? {},
+          },
         },
         ctx,
       );
@@ -599,7 +723,8 @@ export class OrdersService {
       const alert = {
         type: NotificationType.CREDIT_LIMIT_EXCEEDED,
         title: 'Udhar limit exceeded',
-        message: 'This order pushed the customer past their udhar limit — it cannot be completed until resolved.',
+        message:
+          'This order pushed the customer past their udhar limit — it cannot be completed until resolved.',
         relatedOrderId: order._id,
         relatedCustomerId: order.consumer.toString(),
       };
@@ -626,7 +751,10 @@ export class OrdersService {
       throw new ForbiddenAppException('NOT_YOUR_ORDER', 'This is not your order.');
     }
     if (order.status !== OrderStatus.DELIVERED) {
-      throw new ConflictAppException('ORDER_NOT_YET_DELIVERED', 'This order has not been fully delivered yet.');
+      throw new ConflictAppException(
+        'ORDER_NOT_YET_DELIVERED',
+        'This order has not been fully delivered yet.',
+      );
     }
     if (!order.customerVerifiedAt) {
       const updated = (await this.orders.update(orderId, { customerVerifiedAt: new Date() }))!;
@@ -658,7 +786,10 @@ export class OrdersService {
   async verifyAdmin(agencyId: string, orderId: string, adminUserId: string) {
     const order = await this.findByIdScopedOrThrow(orderId, agencyId);
     if (order.status !== OrderStatus.DELIVERED) {
-      throw new ConflictAppException('ORDER_NOT_YET_DELIVERED', 'This order has not been fully delivered yet.');
+      throw new ConflictAppException(
+        'ORDER_NOT_YET_DELIVERED',
+        'This order has not been fully delivered yet.',
+      );
     }
     if (order.adminVerifiedAt) return order;
 
@@ -750,8 +881,16 @@ export class OrdersService {
    * standalone empty-pickups (see collectEmptiesFromCustomer) never touch an
    * order at all and wouldn't show up there.
    */
-  async getAgentCylinderStats(agencyId: string, agentId: string, filters: { from?: string; to?: string } = {}) {
-    const { delivered, collected } = await this.cylinderTransactions.getAgentStats(agencyId, agentId, filters);
+  async getAgentCylinderStats(
+    agencyId: string,
+    agentId: string,
+    filters: { from?: string; to?: string } = {},
+  ) {
+    const { delivered, collected } = await this.cylinderTransactions.getAgentStats(
+      agencyId,
+      agentId,
+      filters,
+    );
 
     const deliveredByType: Record<string, number> = {};
     const collectedByType: Record<string, number> = {};
@@ -904,6 +1043,22 @@ export class OrdersService {
       activeByAgent.get(key)!.push(activeOrder);
     }
 
+    // Attendance-aware scoring only when Managing Pro is actually on for
+    // this agency — otherwise `isWorkingToday` stays null (never tracked,
+    // never penalized) rather than defaulting to "not working".
+    const hasManagingPro = await this.agenciesService.hasFeature(agencyId, 'managingPro');
+    const attendanceByAgent = new Map<string, boolean>();
+    if (hasManagingPro) {
+      await Promise.all(
+        agents.map(async (agent) => {
+          const status = await this.attendanceService.getStatus(agencyId, agent._id);
+          attendanceByAgent.set(agent._id, status.clockedIn);
+        }),
+      );
+    }
+
+    const requiredQuantity: Record<string, number> = order.quantity ?? {};
+
     const inputs: AgentSuggestionInput[] = agents.map((agent) => {
       const active = activeByAgent.get(agent._id) ?? [];
       const cylindersAssigned = active.reduce(
@@ -914,16 +1069,23 @@ export class OrdersService {
         active.length > 0
           ? { orderId: active[0]._id, customerName: (active[0].consumer as any)?.name ?? 'Customer' }
           : null;
+      const hasRequiredStock = Object.entries(requiredQuantity).every(
+        ([type, qty]) => (agent.filledInventory?.[type] ?? 0) >= qty,
+      );
       return {
         agentId: agent._id,
         agentName: agent.name,
         agentPhone: agent.phone,
         isActive: agent.isActive,
         isAvailable: agent.isAvailable !== false,
-        currentLocation: agent.currentLocation ? { lat: agent.currentLocation.lat, lng: agent.currentLocation.lng } : null,
+        currentLocation: agent.currentLocation
+          ? { lat: agent.currentLocation.lat, lng: agent.currentLocation.lng }
+          : null,
         activeOrderCount: active.length,
         cylindersAssigned,
         activeDelivery,
+        isWorkingToday: hasManagingPro ? (attendanceByAgent.get(agent._id) ?? false) : null,
+        hasRequiredStock,
       };
     });
 
@@ -1060,5 +1222,13 @@ export class OrdersService {
   /** Managing Pro's target-achievement tracking — see OrderRepository.countDeliveredForAgent. */
   countDeliveredForAgent(agencyId: string, agentId: string, from: Date, to: Date): Promise<number> {
     return this.orders.countDeliveredForAgent(agencyId, agentId, from, to);
+  }
+
+  sumCollectedForAgent(agencyId: string, agentId: string, from: Date, to: Date): Promise<number> {
+    return this.orders.sumCollectedForAgent(agencyId, agentId, from, to);
+  }
+
+  sumCylindersDeliveredForAgent(agencyId: string, agentId: string, from: Date, to: Date): Promise<number> {
+    return this.orders.sumCylindersDeliveredForAgent(agencyId, agentId, from, to);
   }
 }

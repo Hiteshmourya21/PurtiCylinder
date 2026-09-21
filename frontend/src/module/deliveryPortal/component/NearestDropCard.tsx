@@ -6,6 +6,7 @@ import { NavigateButton } from "@/components/NavigateButton";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useDeliveryActiveByProximityApi } from "@/hooks/api/orders/useDeliveryOrdersApi";
 import { refName, refField } from "@/utils/format";
+import { logNavigationStarted } from "@/utils/activityEventBatcher";
 import type { GeoPoint } from "@/types";
 
 // Delivery Pro §3 — "nearest drop": ranks the agent's OWN already-assigned
@@ -39,7 +40,12 @@ export function NearestDropCard() {
                 : t("Distance unknown")}
             </p>
           </div>
-          <NavigateButton destination={nearestDestination} variant="default" size="sm" />
+          <NavigateButton
+            destination={nearestDestination}
+            variant="default"
+            size="sm"
+            onNavigate={() => logNavigationStarted(nearest.order._id)}
+          />
         </div>
 
         {rest.length > 0 && (
@@ -51,7 +57,12 @@ export function NearestDropCard() {
                   <span className="text-xs text-muted-foreground">
                     {distanceKm != null ? `${distanceKm.toFixed(1)} km` : t("Distance unknown")}
                   </span>
-                  <NavigateButton destination={refField<GeoPoint>(order.consumer, "location")} variant="ghost" iconOnly />
+                  <NavigateButton
+                    destination={refField<GeoPoint>(order.consumer, "location")}
+                    variant="ghost"
+                    iconOnly
+                    onNavigate={() => logNavigationStarted(order._id)}
+                  />
                 </div>
               </div>
             ))}

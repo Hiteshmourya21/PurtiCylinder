@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { LayoutDashboard, Users, Truck, Warehouse, Package, Receipt, MapPinned, Settings, Zap, CreditCard } from "lucide-react";
+import { LayoutDashboard, Users, Truck, Warehouse, Package, Receipt, MapPinned, Settings, Zap, CreditCard, BrainCircuit, ListChecks } from "lucide-react";
 
 export interface NavItem {
   label: string; // English literal — passed through t()
@@ -32,6 +32,20 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
     href: "/admin/tracking",
     icon: MapPinned,
     requiresFeature: "liveTracking",
+    featureDefault: false,
+  },
+  {
+    label: "Delivery Ops",
+    href: "/admin/delivery-ops",
+    icon: ListChecks,
+    requiresFeature: "deliveryPro",
+    featureDefault: false,
+  },
+  {
+    label: "Intelligence",
+    href: "/admin/intelligence",
+    icon: BrainCircuit,
+    requiresFeature: "intelligencePro",
     featureDefault: false,
   },
   { label: "Settings", href: "/admin/settings", icon: Settings },

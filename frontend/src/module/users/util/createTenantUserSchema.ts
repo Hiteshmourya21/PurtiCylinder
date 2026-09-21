@@ -8,6 +8,8 @@ export const createTenantUserSchema = z.object({
   password: z.string().min(6, "Password must be at least 6 characters"),
   phone: z.string().optional(),
   address: z.string().optional(),
+  // Consumer only — ignored server-side for a delivery agent, same as address.
+  area: z.string().optional(),
 });
 
 export type CreateTenantUserFormValues = z.infer<typeof createTenantUserSchema>;

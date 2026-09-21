@@ -37,6 +37,14 @@ export class Order {
   @Prop({ type: SchemaTypes.String, ref: 'Warehouse', required: true })
   sourceWarehouse: string;
 
+  // Snapshot of the consumer's User.area at placement time (Delivery Pro's
+  // area-wise performance breakdown) — not a live reference, so a later
+  // edit to the customer's area never retroactively changes historical
+  // area-performance numbers, same idiom as unitPrices below. Explicit
+  // `type: String` — see backend.md §12 item 6.
+  @Prop({ type: String, default: null })
+  area: string | null;
+
   // Remaining quantity to be delivered per cylinder type. Plain Object, not
   // Mongoose Map — see the note on User.cylinderPrices.
   @Prop({ type: Object, required: true })
@@ -101,6 +109,39 @@ export class Order {
   // can see — never rely on the schema alone to hide it.
   @Prop({ type: String, default: null })
   deliveryOtp: string | null;
+
+  // Delivery Pro SLA (see delivery-sla module). `null` = no priority set —
+  // deliberately distinct from "normal" (2026-09-19 revision: "no priority"
+  // and "normal priority" are different things, see the Delivery Pro
+  // expansion brief §25). Admin picks one at assignment time; never forced.
+  // Explicit `type: String` required — reflect-metadata can't infer a
+  // design-type for a union that includes `null` (see backend.md §12 item
+  // 6, found the same way there: passes tsc/nest build, only breaks at
+  // actual app boot).
+  @Prop({ type: String, enum: ['normal', 'high', 'urgent'], default: null })
+  priority: 'normal' | 'high' | 'urgent' | null;
+
+  // Admin-entered explicit delivery deadline — takes precedence over the
+  // SLA-derived one below when set (see OrdersService.computePromisedDeliveryBy).
+  @Prop({ type: Date, default: null })
+  expectedDeliveryBy: Date | null;
+
+  // Computed once at assignment — either copied from `expectedDeliveryBy`
+  // (if the admin set one) or derived from the agency's configurable
+  // per-priority SLA minutes (Agency.config.defaultSlaMinutes), ONLY when
+  // SLA is enabled AND `priority` is set. Stays null otherwise — a delay is
+  // only ever calculated when one of those two conditions actually applied
+  // at assignment time (see §27 of the expansion brief: never an arbitrary
+  // delay just because an order is old). Never retroactively recomputed if
+  // the agency's SLA settings change later — this is the deadline that was
+  // actually applicable when the order was assigned.
+  @Prop({ type: Date, default: null })
+  promisedDeliveryBy: Date | null;
+
+  // Set once by the delay-detection cron so a breached order doesn't
+  // re-notify/re-flag on every run — see DeliverySlaService.
+  @Prop({ type: Date, default: null })
+  delayFlaggedAt: Date | null;
 }
 
 export const OrderSchema = SchemaFactory.createForClass(Order);

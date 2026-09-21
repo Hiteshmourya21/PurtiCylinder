@@ -21,9 +21,15 @@ export class AgenciesService {
   /** `_id` (the agency's own ID prefix) is allocated by the caller before this
    * runs — see AuthService.provisionAgency, which needs it up front to
    * compute the admin user's ID too. */
-  async createWithDefaultPlan(params: { _id: string; name: string; ownerId: string }, ctx?: TransactionContext) {
+  async createWithDefaultPlan(
+    params: { _id: string; name: string; ownerId: string },
+    ctx?: TransactionContext,
+  ) {
     const defaultPlan = await this.plansService.findDefault();
-    return this.agencies.create({ _id: params._id, name: params.name, ownerId: params.ownerId, planId: defaultPlan._id }, ctx);
+    return this.agencies.create(
+      { _id: params._id, name: params.name, ownerId: params.ownerId, planId: defaultPlan._id },
+      ctx,
+    );
   }
 
   async findByIdOrThrow(id: string) {
@@ -56,8 +62,7 @@ export class AgenciesService {
     plan: { limits: Record<string, number>; features: Record<string, boolean> } | null,
     planOverrides: { limits?: Record<string, number>; features?: Record<string, boolean> } | undefined,
     activeAddOns:
-      | { addOn: { features?: string[]; feature?: string | null; isActive: boolean } | null }[]
-      | undefined,
+      { addOn: { features?: string[]; feature?: string | null; isActive: boolean } | null }[] | undefined,
   ) {
     const resolved = this.plansService.resolveEffectiveConfig(plan, planOverrides);
     for (const entry of activeAddOns ?? []) {
@@ -128,6 +133,11 @@ export class AgenciesService {
     return features[featureKey] === true;
   }
 
+  /** Every active agency id — for cron jobs sweeping all tenants (SLA/attendance/insight generation), not a paginated listing. */
+  listActiveAgencyIds(): Promise<string[]> {
+    return this.agencies.listActiveIds();
+  }
+
   async search(filters: AgencySearchFilters = {}) {
     const page = filters.page ?? 1;
     const limit = Math.min(filters.limit ?? 20, 100);
@@ -182,7 +192,10 @@ export class AgenciesService {
     const agency = await this.findByIdOrThrow(agencyId);
     const alreadyAssigned = agency.activeAddOns.some((entry) => entry.addOn.toString() === addOnId);
     if (alreadyAssigned) {
-      throw new ConflictAppException('ADDON_ALREADY_ASSIGNED', 'This add-on is already assigned to this agency.');
+      throw new ConflictAppException(
+        'ADDON_ALREADY_ASSIGNED',
+        'This add-on is already assigned to this agency.',
+      );
     }
     return this.agencies.addActiveAddOn(agencyId, addOnId);
   }

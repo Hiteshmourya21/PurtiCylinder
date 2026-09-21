@@ -11,6 +11,7 @@ export type OrderEventDocument = HydratedDocument<OrderEvent>;
 export enum OrderEventType {
   CREATED = 'created',
   ASSIGNED = 'assigned',
+  REASSIGNED = 'reassigned',
   PICKED_UP = 'picked_up',
   IN_TRANSIT = 'in_transit',
   DELIVERED = 'delivered',

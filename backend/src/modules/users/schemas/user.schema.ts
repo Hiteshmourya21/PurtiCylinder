@@ -32,6 +32,16 @@ export class User {
   @Prop()
   address?: string;
 
+  // Free-text area/zone label (e.g. "Sector 12"), admin-entered, consumer
+  // role only — powers Delivery Pro's area-wise performance breakdown.
+  // Deliberately not a curated list/collection (Delivery Pro's own P1
+  // scope-cut note); a later structured-list layer could sit on top of this
+  // same string field without changing the aggregation that reads it.
+  // Explicit `type: String` — a union including `null` needs it (see
+  // backend.md §12 item 6).
+  @Prop({ type: String, default: null })
+  area: string | null;
+
   @Prop({ enum: Role, required: true })
   role: Role;
 
@@ -111,6 +121,12 @@ export class User {
   // everything else in the shell architecture.
   @Prop({ type: [String], default: () => [] })
   deviceTokens: string[];
+
+  // Managing Pro — only meaningful for a delivery agent; null means "no
+  // shift assigned", in which case AttendanceService never classifies a
+  // clock-in as late (there's nothing to compare against).
+  @Prop({ type: SchemaTypes.String, ref: 'Shift', default: null })
+  shift: string | null;
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);

@@ -29,7 +29,8 @@ Core ERP (items 1–5 in `todo.md`) is done. This doc is the Step 1–6 output (
 - **Frontend**: `recharts` already installed, `DashboardCharts.tsx`, and an undocumented `AdvancedAnalytics.tsx` + `GrowthCard.tsx` already building period-over-period growth cards — this is already partially "Intelligence Pro Level 1" territory.
 - **CSV export pattern** established and must be followed: `backend/src/common/utils/csv.util.ts` `toCsv()`, in-memory only, no `fs` writes (Atlas free-tier storage constraint — same rule as invoices/receipts).
 - **Undocumented `actionCenter` frontend module** (`src/module/actionCenter/`, `ActionCenter.tsx`, `RestockDialog.tsx`) — appears to be a low-stock/order-queue operational surface already. Natural home to extend into the cross-module "Action Center" described in the product brief §8/§29 — **no backend model backs it yet**, worth checking what it currently reads before assuming it needs a new endpoint.
-- **Gaps**: no cohort/segmentation analysis, no forecasting/prediction (stock-out, churn, demand), no cross-agency/platform-wide analytics for the utility portal, no persisted "insight" — everything today is computed live per request, nothing is generated-and-stored for an Action Center to consume/dismiss.
+- **Gaps** (as of the 2026-09-15 assessment; MVP shipped 2026-09-16, see below): no cohort/segmentation analysis, no forecasting/prediction (stock-out, churn, demand), no cross-agency/platform-wide analytics for the utility portal, no persisted "insight" — everything today is computed live per request, nothing is generated-and-stored for an Action Center to consume/dismiss.
+- **Update 2026-09-16**: the persisted-insight gap is now closed — `InsightAction` model + a deterministic insight-rules engine + a report generator (business/customer/agent, CSV/PDF export) shipped as the Intelligence Pro MVP, gated behind a new `intelligencePro` add-on. See `superpower/2026-09-16-1000-intelligence-pro-mvp.md` and the updated feature matrix below. Forecasting/prediction and cross-agency analytics remain out of scope (P1/P2, not built).
 
 ### Managing Pro
 - **Confirmed fully greenfield.** Zero hits for attendance/clock-in/incentive/target/employee across backend and frontend. `Role` enum is still just `platform_admin | admin | delivery_agent | consumer` — no warehouse-manager role (already flagged as an open gap in `todo.md` item 6).
@@ -52,14 +53,14 @@ Core ERP (items 1–5 in `todo.md`) is done. This doc is the Step 1–6 output (
 
 | # | Gap | Needed by | Fix |
 |---|---|---|---|
-| 1 | No background job scheduler | Delivery Pro (SLA), Communication Pro (scheduled reports), Intelligence Pro (nightly aggregation), Managing Pro (auto-absent marking), Engagement Pro (inactivity detection, campaign sends) | Add `@nestjs/schedule` — no Redis/Bull needed at this scale (matches existing "no Redis, single instance" stance from the realtime architecture doc). DB-backed simple queue pattern for anything that needs retry (e.g. WhatsApp send queue), not a message broker. |
+| 1 | ~~No background job scheduler~~ — **DONE 2026-09-16**, `@nestjs/schedule@4.1.2` (pinned for NestJS 10 compat) installed, `ScheduleModule.forRoot()` in `app.module.ts`. Three `@Cron` jobs live: `DeliverySlaService.sweepAllAgencies` (every 10 min, SLA delay detection), `AttendanceScheduler.markYesterdaysAbsentees` (daily 1am), `IntelligenceScheduler.generateDailyInsights` (daily 6am). No Redis/Bull — single-instance cron, each job sweeps every active agency itself and skips agencies without the relevant add-on. | Delivery Pro (SLA), Communication Pro (scheduled reports), Intelligence Pro (nightly aggregation), Managing Pro (auto-absent marking), Engagement Pro (inactivity detection, campaign sends) | Communication Pro's scheduled email reports and a DB-backed retry queue (e.g. WhatsApp sends) still need building when that module starts — the scheduler itself is no longer the blocker. |
 | 2 | `AddOn.feature` is a single key, not a bundle | Every module (each bundles 2–6 capabilities under one commercial purchase) | Migrate `AddOn.feature: string` → `AddOn.features: string[]` (backward-compatible: wrap existing values in an array on migration). Utility portal `AddOnFormDialog`/`AddOnsAssignmentCard` need a multi-select instead of single-select. |
 | 3 | No notification channel-selection layer | Communication Pro (core requirement — "Order Delivered → Push + WhatsApp") | New `CommunicationRule` collection (agency-configurable event→channels mapping, sensible seeded defaults) sitting *inside* the `NotificationsService.create()` choke point, not a parallel path. |
 | 4 | No WhatsApp abstraction | Communication Pro (P0), later Engagement Pro campaigns | `WhatsAppService → WhatsAppProvider` interface, mirroring `MailProvider`/`PushProvider`. First real implementation via Meta Cloud API or a BSP (see `manualSetup.md`). |
 | 5 | No SLA/priority/delay concept on `Order` | Delivery Pro (P0) | Add `priority`, `promisedDeliveryBy` (computed at assignment from agency-configurable default SLA minutes), a cron that flags breaches. |
 | 6 | No persisted "insight/action" model | Intelligence Pro, cross-module automation (brief §20) | New `InsightAction` collection — the single place Delivery Pro delay alerts, Intelligence Pro churn/stock predictions, and Managing Pro underperformance flags all surface as dismissible/actionable cards, backing the existing (currently ad-hoc) `actionCenter` frontend module. |
 | 7 | No communication-preference data on `User` | Communication Pro | `User.whatsappOptIn: boolean` (default true — Meta's utility-template messages sent in response to a user-initiated action like placing an order don't require separate opt-in the way marketing does; note the compliance nuance in `manualSetup.md`). Push already exists via `deviceTokens`. |
-| 8 | Delivery-agent can view any order in their agency, not just assigned ones | Delivery Pro (agent-facing performance/analytics) | Close before building agent-facing dashboards that assume ownership scoping. |
+| 8 | ~~Delivery-agent can view any order in their agency, not just assigned ones~~ — **FIXED 2026-09-21**. `OrdersService.getDetailForUser` now checks `Role.DELIVERY_AGENT` ownership the same way it already did for `Role.CONSUMER`; a related bug in `listForUser` (an agent passing `?deliveryAgent=unassigned` bypassed the own-orders restriction entirely, returning every order in the agency) was fixed the same session. See `superpower/2026-09-21-1500-security-hardening-and-area-performance.md`. | Delivery Pro (agent-facing performance/analytics) | Closed. |
 | 9 | No native/background GPS in the RN shell | Delivery Pro, if true background tracking becomes a requirement | Not needed for Phase 1 (current foreground-only web-geolocation tracking is enough for a recommendation-based assignment UI); flag as a later native module addition (`react-native-background-geolocation` or similar) only if the business case justifies it — don't build speculatively. |
 
 ---
@@ -70,7 +71,7 @@ Legend — **Existing** / **Partial** / **Missing**. Priority: P0 = first paid v
 
 ### Delivery Pro
 
-**MVP shipped 2026-09-15** (built to the user's own reduced-scope spec, not the fuller P0 list this section originally proposed — see `superpower/2026-09-15-0500-delivery-pro-mvp.md`): customer coordinates (map picker, no paid geocoding), assisted agent assignment (ranked suggestions, admin decides), nearest-drop (agent's own active orders sorted by proximity), and a Google Maps Navigate button everywhere a destination is shown — deliberately **no** route optimization, no SLA/delay detection, no delivery-ops dashboard yet. Gated behind a new `deliveryPro` add-on.
+**MVP shipped 2026-09-15**, **P1 ops slice shipped 2026-09-16** (see `superpower/2026-09-16-1100-p1-expansion.md`), **delivery operations expanded 2026-09-19** (see `superpower/2026-09-19-1200-delivery-operations-phase-c.md`): customer coordinates (map picker, no paid geocoding), assisted agent assignment (ranked suggestions — now also attendance/stock-aware — admin decides), nearest-drop (agent's own active orders sorted by proximity), a Google Maps Navigate button everywhere a destination is shown, an ops dashboard, SLA/delay detection (10-minute cron, now disable-able agency-wide), per-order priority (`null`/"no priority" now distinct from "normal"), order reassignment with a required reason + history, and a Delivery Exception Center. Gated behind the existing `deliveryPro` add-on — no new feature key needed for the extension.
 
 | Feature | State | Priority | Depends on |
 |---|---|---|---|
@@ -79,12 +80,15 @@ Legend — **Existing** / **Partial** / **Missing**. Priority: P0 = first paid v
 | Nearest-drop (agent's own active orders, proximity-sorted) | **Existing** | — | `GET /delivery/active-by-proximity` |
 | Google Maps Navigate button (free URL scheme, no Directions API) | **Existing** | — | `NavigateButton` |
 | Mandatory location sharing while Delivery Pro is active | **Existing** | — | `useDeliveryLocationSharing(mandatory)` |
-| Delivery ops dashboard (pending/assigned/delayed counts, agent workload) | Missing | P1 | Infra #5, #6 |
-| Delayed-delivery detection + alert | Missing | P1 | Infra #1, #5 |
-| Delivery status timeline (per-order) | Partial (OrderEvent log exists, no UI timeline) | P1 | none |
-| Priority deliveries | Missing | P1 | Infra #5 |
-| Agent-facing performance view (deliveries/day, avg time, failed/partial rate) | Partial (raw stats endpoints exist) | P1 | Infra #8 |
-| Area-wise delivery performance | Missing | P1 | needs area/zone tagging on customer/order |
+| Delivery ops dashboard (pending/assigned/active/delayed counts, agent workload) | **Existing** | — | `DeliverySlaService.getOpsSummary`, `DeliveryOpsDashboard.tsx` |
+| Delayed-delivery detection + alert | **Existing** | — | `DeliverySlaService.sweepAllAgencies` (10-min cron), writes `InsightAction` + `DELIVERY_DELAYED` notification |
+| Delivery status timeline (per-order) | **Existing** | — | already built pre-2026-09-16 on `OrderDetail.tsx` (`GET /orders/:id/activity`), now also shows `reassigned` events |
+| Priority deliveries | **Existing** | — | `Order.priority` (`null`/"no priority" distinct from "normal"), `Order.expectedDeliveryBy` (admin override), agency-configurable `defaultSlaMinutes` (with an `enabled` toggle) in Settings, selector in `AssignAgentDialog` |
+| Order reassignment (reason required, full history) | **Existing** (2026-09-19) | — | `OrdersService.assignDeliveryAgent` (reassignment branch), `OrderEventType.REASSIGNED`, `AssignAgentDialog` doubles as the reassign UI |
+| Delivery Exception Center (unassigned/delayed/approaching-SLA/recent-failures, unavailable/overloaded agents) | **Existing** (2026-09-19) | — | `DeliverySlaService.getExceptions`, `DeliveryExceptionCenter.tsx` |
+| Agent-facing performance view (deliveries/day, avg time, failed/partial rate) | **Existing** (2026-09-19) | — | `DeliverySlaService.getAgentPerformance`, KPI row in `AgentPerformance.tsx` |
+| Manual inventory adjustment (agent truck / customer, optional warehouse offset, audited) | **Existing** (2026-09-18) | — | new `InventoryAdjustment` collection, `InventoryAdjustmentsService.adjust`, `InventoryAdjustmentDialog.tsx` — see `superpower/2026-09-18-1100-inventory-adjustments-phase-b.md` |
+| Area-wise delivery performance | **Existing** (2026-09-21) | — | `User.area` (free-text, consumer-only, admin-entered at creation), snapshotted onto `Order.area` at placement time; `DeliverySlaRepository.getAreaPerformance`, `GET /delivery/area-performance`, `AreaPerformance.tsx` in the Delivery Ops dashboard. Deliberately free-text rather than a curated `Area`/`Zone` collection — see the write-up for the trade-off (inconsistent admin typing fragments a real area into separate report rows; reversible later without changing the aggregation). |
 | Delivery slots (customer-picked time window) | Missing | P2 | none |
 | Route optimization / batching | Missing — **explicitly out of scope for now** | P3 | external routing service — evaluate cost/value first, see §7 |
 | Background/native GPS tracking | Missing | P3 | new native module, only if business case justifies |
@@ -104,29 +108,37 @@ Legend — **Existing** / **Partial** / **Missing**. Priority: P0 = first paid v
 
 ### Intelligence Pro
 
+**MVP shipped 2026-09-16**, **P1 expansion shipped same day** (see `superpower/2026-09-16-1000-intelligence-pro-mvp.md` and `superpower/2026-09-16-1100-p1-expansion.md`), **expanded 2026-09-19** (see `superpower/2026-09-19-1800-intelligence-expansion-phase-d.md` — the final phase of the user's four-phase expansion spec): a generic report generator (business/customer/agent reports, period comparison, CSV+PDF export), a deterministic comparison + insight-rules engine, the `InsightAction` model backing the Action Center, stock-out prediction, daily proactive insight generation, and now full drill-down links, delivery analytics, agent anomaly detection, attendance/performance cross-analysis, customer ordering patterns, inventory-adjustment analytics, Action Center categories, and a real fix to insight deduplication (the dedupe key was period-scoped, so the daily scheduler spawned a duplicate row per day for the same ongoing condition — now agency+type+entity scoped, permanent). Gated behind the existing `intelligencePro` add-on. Composes existing `AnalyticsService`/`LedgerService`/`WarehousesService`/`AttendanceService`/`PerformanceTargetsService` rather than duplicating them.
+
 | Feature | State | Priority | Depends on |
 |---|---|---|---|
 | Descriptive dashboards (sales/orders/deliveries/payments/stock) | **Existing** | — | none |
 | Period-over-period comparison | **Existing** | — | none |
-| Diagnostic drill-down (why did X change) | Missing | P1 | builds on existing aggregations |
-| Stock-out prediction (moving average + reorder threshold) | Missing | P1 | Infra #1, #6 |
-| Customer churn/inactivity detection (expected-frequency vs. last-order-date) | Missing | P1 | Infra #1, #6 |
-| Agent productivity trend/anomaly flag | Missing | P1 | Infra #1, #6, existing agent stats endpoints |
-| Action Center (persisted, dismissible recommendations) | Partial (frontend scaffold exists, no backend model) | **P0** (as thin shell), P1 (as generator of real predictions) | Infra #6 |
+| Customer/agent/business report generator (preview + CSV/PDF export) | **Existing** | — | `IntelligenceReportService`, `report-csv.util.ts`, `printReport.ts` (zero-dep print-popup PDF, no PDF library in the project) |
+| Deterministic insight engine (growth/decline, inactivity, target achievement, Udhar change, stock-out risk, delivery delays/reassignment, agent anomalies, attendance/completion cross-analysis) | **Existing** | — | `intelligence/lib/insight-rules.ts` + `stock-prediction.ts` — 10% noise floor, no AI/LLM |
+| Action Center (persisted, dismissible recommendations, entity drill-down links, categorized) | **Existing** | — | `IntelligenceScheduler` (daily 6am cron); `category` field (2026-09-19) derived from `type` prefix, filterable via `?category=`; dedupe key fixed 2026-09-19 (was period-scoped, spawned daily duplicates — now `agencyId:type:entityId`, permanent) |
+| Stock-out prediction (moving average + reorder threshold) | **Existing** | — | `stock-prediction.ts` — demand-over-period ÷ period-days vs. current stock across warehouses, folded into the business report's own period (range-aware, not hardcoded to 30 days) |
+| Business (agency-wide) drill-down (orders/revenue/low-stock/inactive-customers/delivery insights → a filtered list page) | **Existing** (2026-09-19) | — | new `orders_filtered`/`transactions_filtered`/`low_stock`/`customer_list` link types in `insightLinks.ts`; `OrdersTable`/`TransactionsTable` gained `initialFrom`/`initialTo` props |
+| Delivery analytics (agency-wide delayed/reassignment rate insights) | **Existing** (2026-09-19), Delivery Pro only | — | `IntelligenceRepository.getAgencyDeliveryPerformanceByAgent`, `deliveryInsightRules()` |
+| Agent productivity anomaly flag (cancellation/delay rate vs. agency average) | **Existing** (2026-09-19) | — | `agentAnomalyRules()` — needs ≥3 qualifying agents (≥5 orders each) before computing a baseline |
+| Attendance/delivery-performance cross-analysis | **Existing** (2026-09-19) | — | extends `agentInsightRules()`, reuses already-computed comparisons, correlational language only |
+| Customer ordering pattern (preferred cylinder type, avg interval, common weekday) | **Existing** (2026-09-19) | — | descriptive only, no new query — `IntelligenceReportService.buildOrderingPattern` |
+| Inventory-adjustment analytics (net delta by type, frequently-adjusted targets) | **Existing** (2026-09-19), Delivery Pro only | — | builds on Phase B's `InventoryAdjustment` collection, `IntelligenceRepository.getInventoryAdjustmentAnalytics` |
 | Platform-wide (utility portal) cross-agency analytics | Missing | P2 | separate scope, not agency-tenant data |
 | Natural-language query / AI layer | Missing | P3 | future LLM integration, explicitly not now |
 
 ### Managing Pro
 
-**MVP shipped 2026-09-15** (see `superpower/2026-09-15-0700-managing-pro-mvp.md`): attendance clock-in/out and a generic, configurable performance-target model (only `deliveriesCompleted` actually computed today). Gated behind a new `managingPro` add-on, independent of `deliveryPro`/`liveTracking`.
+**MVP shipped 2026-09-15**, **P1 expansion shipped 2026-09-16**, **attendance redesigned 2026-09-18** (see `superpower/2026-09-15-0700-managing-pro-mvp.md`, `superpower/2026-09-16-1100-p1-expansion.md`, `superpower/2026-09-18-1000-attendance-sessions-phase-a.md`): multi-session attendance (auto-clock-in on app open, manual clock-out/in, app-active-time + evidence-only inactivity reasons, admin timeline/calendar/correction), shift definitions (now enable/disable-able), and a generic performance-target model computing four metric keys. Gated behind the existing `managingPro` add-on, independent of `deliveryPro`/`liveTracking`.
 
 | Feature | State | Priority | Depends on |
 |---|---|---|---|
-| Attendance (clock-in/out, history) | **Existing** | — | `AttendanceRecord` — no late/absent/leave classification yet |
-| Targets (configurable metric, admin sets/views achievement) | **Existing** | — | `PerformanceTarget` — only `deliveriesCompleted` has real achievement computation |
-| Late/absent/leave classification | Missing | P1 | extend `AttendanceRecord` or a derived view |
-| Working hours / shift support | Missing | P1 | new `Shift` model |
-| Performance metrics (generic, per role) | Partial (raw delivery stats + one target metric exist) | P1 | reuse existing stats endpoints, add more metric-key cases |
+| Attendance — multiple sessions/day, auto-clock-in, admin timeline/calendar/correction | **Existing** | — | `AttendanceRecord.sessions[]`, `AgentActivityEvent`, `activity-calculations.ts` |
+| Targets (configurable metric, admin sets/views achievement) | **Existing** | — | `PerformanceTarget` — `deliveriesCompleted`, `collectionAmount`, `cylindersDelivered`, `attendanceRate` all computed |
+| Late/absent/leave classification | **Existing** | — | `AttendanceRecord.status`; late computed at first clock-in vs. assigned `Shift`, absent via daily cron (`AttendanceScheduler`), leave via admin `markLeave` |
+| Working hours / shift support | **Existing** | — | `Shift` model (name/startTime/endTime/graceMinutes/isActive), `Settings → Shifts` tab, per-agent assignment on `AttendanceHistoryCard` |
+| App-active time / navigation activity evidence | **Existing** | — | RN `AppState` bridge (`WebViewShell.tsx`), `activityEventBatcher.ts`, deliberately shown separate from attendance duration — not verified on a real device yet |
+| Performance metrics (generic, per role) | **Existing** (4 metric keys) | — | `OrderRepository.sumCollectedForAgent`/`sumCylindersDeliveredForAgent`, `AttendanceService.listForAgency` |
 | Incentive engine | Missing | P2 | Infra #1, `IncentiveRule` model — configurable only, no payroll integration |
 | Warehouse-manager role + granular permissions | Missing | P1 (already a captured decision in `todo.md`) | `Role` enum extension + warehouse-scoped `assertSameAgency`-equivalent |
 | Admin action audit log | Missing | P1 | separate from performance, general accountability |
@@ -147,16 +159,16 @@ Legend — **Existing** / **Partial** / **Missing**. Priority: P0 = first paid v
 
 New/modified Mongoose schemas (all follow the repository pattern — see backend.md §17 — and need entity codes added to `common/identifiers/id-format.util.ts`):
 
-- **`Order`** (modify): add `priority: 'normal'|'high'|'urgent'`, `promisedDeliveryBy: Date|null`, `delayFlaggedAt: Date|null` (set once by the SLA cron so it doesn't re-notify every run).
-- **`AgencyConfig`** (modify, embedded on `Agency`): add `defaultSlaMinutes: Record<priority, number>`.
+- **`Order`** (modify) — **DONE 2026-09-16**, **revised 2026-09-19**: `priority: 'normal'|'high'|'urgent'|null` (null = no priority set, distinct from normal), `expectedDeliveryBy: Date|null` (admin explicit override, new 2026-09-19), `promisedDeliveryBy: Date|null` (only ever computed when an explicit date was given or SLA is enabled + a priority was set), `delayFlaggedAt: Date|null` (set once by the SLA cron so it doesn't re-notify every run).
+- **`AgencyConfig`** (modify, embedded on `Agency`) — **DONE 2026-09-16**, **revised 2026-09-19**: `defaultSlaMinutes: { enabled: boolean } & Record<priority, number>` — `enabled` added 2026-09-19 so SLA deadlines can be turned off agency-wide.
 - **`AddOn`** (modify): `feature: string` → `features: string[]` (migration wraps existing value).
 - **`CommunicationRule`** (new): `{agencyId, eventType, channels: ('push'|'whatsapp'|'inapp'|'email')[]}` — agency-configurable, seeded with sensible defaults per event.
 - **`WhatsAppMessageLog`** (new): `{agencyId, recipientId, relatedOrderId?, templateName, phone, providerMessageId, status: 'queued'|'sent'|'delivered'|'read'|'failed', error?, queuedAt, sentAt?, statusUpdatedAt?}`.
 - **`User`** (modify): `whatsappOptIn: boolean` (default true).
-- **`InsightAction`** (new): `{agencyId, type, severity: 'info'|'warning'|'critical', message, recommendedAction, relatedEntityType?, relatedEntityId?, status: 'open'|'dismissed'|'actioned', generatedAt, actionedAt?, actionedBy?}` — backs the Action Center across Delivery/Intelligence/Managing modules.
-- **`AttendanceRecord`** (new): `{agencyId, userId, clockInAt, clockInLocation?, clockOutAt?, clockOutLocation?, status: 'present'|'late'|'absent'|'leave', workingMinutes?}`.
-- **`Shift`** (new, P1): `{agencyId, name, startTime, endTime}`.
-- **`PerformanceTarget`** (new): `{agencyId, userId, metricKey: string, period: 'daily'|'weekly'|'monthly', targetValue, periodStart, periodEnd}` — `metricKey` is a free string (`'deliveriesCompleted'`, `'collectionAmount'`, `'attendanceRate'`, …), not an enum, so future metrics don't need a migration.
+- **`InsightAction`** — **DONE 2026-09-16**: `{agencyId, type, severity: 'info'|'warning'|'critical', message, recommendedAction, relatedEntityType?, relatedEntityId?, status: 'open'|'dismissed'|'actioned', dedupeKey, generatedAt, actionedAt?, actionedBy?}` — written by Intelligence Pro's report generator and Delivery Pro's SLA sweep so far; reusable by Managing Pro next.
+- **`AttendanceRecord`** (modify) — **DONE 2026-09-16**: `status: 'present'|'late'|'absent'|'leave'` added (was raw punches only).
+- **`Shift`** — **DONE 2026-09-16**: `{agencyId, name, startTime, endTime, graceMinutes}`; `User.shift: string|null` is the assignment.
+- **`PerformanceTarget`**: `{agencyId, userId, metricKey: string, period: 'daily'|'weekly'|'monthly', targetValue, periodStart, periodEnd}` — `metricKey` is a free string, not an enum. **DONE 2026-09-16**: 4 keys now computed (`deliveriesCompleted`, `collectionAmount`, `cylindersDelivered`, `attendanceRate`).
 - **`IncentiveRule`** (new, P2): `{agencyId, name, metricKey, thresholdValue, amountPerUnit?, flatBonus?, isActive}`.
 - **`Role`** enum (modify, P1): add `warehouse_manager`; needs a new permission-check convention scoped to warehouse id, not just agency id (no precedent yet — design before building, per `todo.md`'s existing note).
 - **`CustomerSegment` / `Campaign`** (new, Engagement Pro — P2/P3, defer schema detail until that phase starts).

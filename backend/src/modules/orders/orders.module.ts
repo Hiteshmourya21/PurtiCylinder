@@ -11,6 +11,7 @@ import { UsersModule } from '../users/users.module';
 import { WarehousesModule } from '../warehouses/warehouses.module';
 import { LedgerModule } from '../ledger/ledger.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { AttendanceModule } from '../attendance/attendance.module';
 import { IdentifiersModule } from '../../common/identifiers/identifiers.module';
 import { PersistenceModule } from '../../common/persistence/persistence.module';
 import { ORDER_REPOSITORY } from './repositories/order.repository';
@@ -32,6 +33,7 @@ import { MongooseOrderEventRepository } from './repositories/order-event.reposit
     WarehousesModule,
     LedgerModule,
     NotificationsModule,
+    AttendanceModule,
     IdentifiersModule,
     PersistenceModule,
   ],

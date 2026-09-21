@@ -40,6 +40,21 @@ export class AgencyConfig {
   // agency actually asks for per-type control.
   @Prop({ default: 10 })
   lowStockThreshold: number;
+
+  // Delivery Pro SLA — whether a promisedDeliveryBy deadline gets computed
+  // at all for a priority-only order (an explicit expectedDeliveryBy on the
+  // order always takes precedence regardless of this flag — see
+  // Order.promisedDeliveryBy's own comment). Minutes are per Order.priority.
+  // Computed once at assignment time (OrdersService.assignDeliveryAgent)
+  // into Order.promisedDeliveryBy; changing this later never retroactively
+  // touches already-assigned orders. Defaults enabled=true to preserve the
+  // behavior every deliveryPro agency already had before "SLA disabled"
+  // became a distinct choice (2026-09-19).
+  @Prop({
+    type: Object,
+    default: () => ({ enabled: true, normal: 240, high: 120, urgent: 60 }),
+  })
+  defaultSlaMinutes: { enabled: boolean } & Record<'normal' | 'high' | 'urgent', number>;
 }
 
 export const AgencyConfigSchema = SchemaFactory.createForClass(AgencyConfig);

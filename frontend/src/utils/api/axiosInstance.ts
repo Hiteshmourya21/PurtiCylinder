@@ -81,7 +81,7 @@ export function createApiClient(tokenStorage: TokenStorage, loginPath: string) {
               // a full reload is exactly what we want on a hard auth failure — it
               // guarantees the Redux store and React Query cache both reset
               // rather than leaving stale authenticated data in memory.
-              // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+               
               window.location.href = loginPath;
             }
           }

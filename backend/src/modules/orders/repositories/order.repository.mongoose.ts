@@ -31,6 +31,7 @@ export class MongooseOrderRepository implements OrderRepository {
       agency: data.agencyId,
       consumer: data.consumerId,
       sourceWarehouse: data.sourceWarehouseId,
+      area: data.area ?? null,
       quantity: data.quantity,
       originQuantity: data.originQuantity,
       unitPrices: data.unitPrices,
@@ -101,14 +102,21 @@ export class MongooseOrderRepository implements OrderRepository {
       { $sort: { createdAt: -1 } },
     ];
     const [data, countResult] = await Promise.all([
-      this.orderModel.aggregate([...pipeline, { $skip: (opts.page - 1) * opts.limit }, { $limit: opts.limit }]),
+      this.orderModel.aggregate([
+        ...pipeline,
+        { $skip: (opts.page - 1) * opts.limit },
+        { $limit: opts.limit },
+      ]),
       this.orderModel.aggregate([...pipeline, { $count: 'total' }]),
     ]);
     return { data, total: countResult[0]?.total ?? 0 };
   }
 
   findById(id: string, ctx?: TransactionContext): Promise<OrderRecord | null> {
-    return this.orderModel.findById(id).session(unwrapSession(ctx) ?? null).lean();
+    return this.orderModel
+      .findById(id)
+      .session(unwrapSession(ctx) ?? null)
+      .lean();
   }
 
   findByIdWithFullRelations(id: string): Promise<OrderWithRelations | null> {
@@ -166,7 +174,9 @@ export class MongooseOrderRepository implements OrderRepository {
           { $limit: limit },
           { $lookup: { from: 'users', localField: 'consumer', foreignField: '_id', as: 'consumer' } },
           { $unwind: '$consumer' },
-          { $lookup: { from: 'users', localField: 'deliveryAgent', foreignField: '_id', as: 'deliveryAgent' } },
+          {
+            $lookup: { from: 'users', localField: 'deliveryAgent', foreignField: '_id', as: 'deliveryAgent' },
+          },
           { $unwind: { path: '$deliveryAgent', preserveNullAndEmptyArrays: true } },
           {
             $project: {
@@ -220,7 +230,12 @@ export class MongooseOrderRepository implements OrderRepository {
         agency: agencyId,
         deliveryAgent: { $in: agentIds },
         status: {
-          $in: [OrderStatus.ASSIGNED, OrderStatus.PICKED_UP, OrderStatus.IN_TRANSIT, OrderStatus.PARTIAL_DELIVERY],
+          $in: [
+            OrderStatus.ASSIGNED,
+            OrderStatus.PICKED_UP,
+            OrderStatus.IN_TRANSIT,
+            OrderStatus.PARTIAL_DELIVERY,
+          ],
         },
       })
       .populate('consumer', 'name phone address location')
@@ -235,5 +250,42 @@ export class MongooseOrderRepository implements OrderRepository {
       status: { $in: [OrderStatus.DELIVERED, OrderStatus.COMPLETED] },
       updatedAt: { $gte: from, $lt: to },
     });
+  }
+
+  async sumCollectedForAgent(agencyId: string, agentId: string, from: Date, to: Date): Promise<number> {
+    const [result] = await this.orderModel.aggregate([
+      {
+        $match: {
+          agency: agencyId,
+          deliveryAgent: agentId,
+          status: { $in: [OrderStatus.DELIVERED, OrderStatus.COMPLETED] },
+          updatedAt: { $gte: from, $lt: to },
+        },
+      },
+      { $group: { _id: null, total: { $sum: '$amountCollected' } } },
+    ]);
+    return result?.total ?? 0;
+  }
+
+  async sumCylindersDeliveredForAgent(
+    agencyId: string,
+    agentId: string,
+    from: Date,
+    to: Date,
+  ): Promise<number> {
+    const [result] = await this.orderModel.aggregate([
+      {
+        $match: {
+          agency: agencyId,
+          deliveryAgent: agentId,
+          status: { $in: [OrderStatus.DELIVERED, OrderStatus.COMPLETED] },
+          updatedAt: { $gte: from, $lt: to },
+        },
+      },
+      { $project: { originQuantity: { $objectToArray: '$originQuantity' } } },
+      { $unwind: '$originQuantity' },
+      { $group: { _id: null, total: { $sum: '$originQuantity.v' } } },
+    ]);
+    return result?.total ?? 0;
   }
 }

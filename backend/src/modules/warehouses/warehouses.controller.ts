@@ -6,8 +6,10 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Role } from '../../common/enums/role.enum';
 import { AuthenticatedUser } from '../../common/interfaces/authenticated-user.interface';
 import { FactoryMovementType } from '../../common/enums/ledger.enum';
+import { ConflictAppException } from '../../common/exceptions/app.exception';
 import { toCsv } from '../../common/utils/csv.util';
 import { WarehousesService } from './warehouses.service';
+import { AgenciesService } from '../agencies/agencies.service';
 import { CreateWarehouseDto } from './dto/create-warehouse.dto';
 import { FactoryMovementDto, ManualAdjustmentDto, TransferStockDto } from './dto/stock-quantities.dto';
 
@@ -16,7 +18,10 @@ import { FactoryMovementDto, ManualAdjustmentDto, TransferStockDto } from './dto
 @Controller('warehouses')
 @Roles(Role.ADMIN)
 export class WarehousesController {
-  constructor(private readonly warehousesService: WarehousesService) {}
+  constructor(
+    private readonly warehousesService: WarehousesService,
+    private readonly agenciesService: AgenciesService,
+  ) {}
 
   // Overrides the controller's admin-only default — a delivery agent needs
   // to see warehouse names/ids to pick one when returning empties.
@@ -60,6 +65,7 @@ export class WarehousesController {
     @Query('from') from?: string,
     @Query('to') to?: string,
   ) {
+    await this.assertAnalyticsExportEnabled(user.agencyId as string);
     const { data } = await this.warehousesService.getMovementHistory(user.agencyId as string, {
       type,
       warehouseId,
@@ -152,5 +158,16 @@ export class WarehousesController {
       note: dto.note,
       recordedBy: user.userId as string,
     });
+  }
+
+  // Real (not just UI-hidden) gate — see UsersController's identical helper.
+  private async assertAnalyticsExportEnabled(agencyId: string): Promise<void> {
+    const enabled = await this.agenciesService.hasFeature(agencyId, 'analyticsExport');
+    if (!enabled) {
+      throw new ConflictAppException(
+        'ANALYTICS_EXPORT_NOT_ON_PLAN',
+        'CSV export is not enabled for your agency. Ask your admin to upgrade the plan.',
+      );
+    }
   }
 }

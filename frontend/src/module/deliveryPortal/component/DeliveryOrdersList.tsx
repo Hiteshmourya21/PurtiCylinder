@@ -23,6 +23,7 @@ import { useDeliveryPickupRequestsListApi } from "@/hooks/api/pickupRequests/use
 import { useDeliveryAgencyConfigurationApi } from "@/hooks/api/agency/useDeliveryAgencyConfigurationApi";
 import { NavigateButton } from "@/components/NavigateButton";
 import { formatCylinderMap, formatMoney, refField, refName } from "@/utils/format";
+import { logNavigationStarted } from "@/utils/activityEventBatcher";
 import { OrderStatusBadge } from "@/module/orders/component/StatusBadge";
 import { CompleteDeliveryDialog } from "./CompleteDeliveryDialog";
 import { RequestPickupDialog } from "./RequestPickupDialog";
@@ -201,6 +202,7 @@ export function DeliveryOrdersList() {
                         destination={refField<GeoPoint>(order.consumer, "location")}
                         variant="ghost"
                         iconOnly
+                        onNavigate={() => logNavigationStarted(order._id)}
                       />
                       <Button variant="ghost" size="sm" asChild>
                         <Link href={`/delivery/orders/${order._id}`}>{t("View")}</Link>

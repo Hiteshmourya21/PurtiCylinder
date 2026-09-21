@@ -26,11 +26,18 @@ const METHOD_LABELS: Record<PaymentMethod, string> = {
   credit: "Credit (Udhar)",
 };
 
-export function TransactionsTable() {
+export function TransactionsTable({
+  initialFrom,
+  initialTo,
+}: { initialFrom?: string; initialTo?: string } = {}) {
   const { t } = useTranslation();
   const [method, setMethod] = useState<string>("all");
   const [verified, setVerified] = useState<PaymentFilters["verified"]>("verified");
-  const [dateRange, setDateRange] = useState<DateRange | null>(null);
+  // See OrdersTable's identical prop for the DateRangeFilter-widget-label
+  // caveat when seeded this way.
+  const [dateRange, setDateRange] = useState<DateRange | null>(
+    initialFrom && initialTo ? { from: initialFrom, to: initialTo } : null,
+  );
   const [page, setPage] = useState(1);
   const limit = 25;
 

@@ -16,12 +16,12 @@ All gating reads the resolved `features`/`limits` from `GET /agency/configuratio
 ### `multiWarehouse`
 - **What it should do**: agency can only ever have the one warehouse it started with; no way to add more.
 - **Enforced**: `frontend/src/module/warehouses/component/WarehousesGrid.tsx` — the "Add Warehouse" button/dialog is hidden once the agency already has a warehouse and `multiWarehouse` is off; shows an upgrade message instead. (Pre-existing since Phase 4b — already correct, not touched in this pass.)
-- **Not enforced**: nothing stops the backend `POST /warehouses` route itself. Add a plan check there if this ever needs to be a hard limit rather than a UI nicety.
+- **Also backend-enforced**: `WarehousesService.create()` (`backend/src/modules/warehouses/warehouses.service.ts:37-58`) throws `MULTI_WAREHOUSE_NOT_ON_PLAN` once the agency already has one warehouse and the feature is off, and separately `WAREHOUSE_LIMIT_REACHED` against `limits.maxWarehouses` — a real server-side check, not just a hidden button. (This section previously said "not enforced" — that was stale; fixed in a later session without the doc being updated. Corrected 2026-09-21.)
 
 ### `analyticsExport`
 - **What it should do**: hide every CSV export button.
-- **Enforced** (frontend only): `CustomersTable.tsx`, `OrdersTable.tsx`, `module/warehouses/component/MovementsTable.tsx`, `module/transactions/component/TransactionsTable.tsx` — each `ExportCsvButton` is conditionally rendered behind `features.analyticsExport`.
-- **Not enforced**: the export endpoints themselves (`/users/export`, `/orders/export`, `/warehouses/movements/export`, `/ledger/transactions/export`) have no plan check — someone with the URL and a valid token can still fetch the CSV directly.
+- **Enforced** (frontend): `CustomersTable.tsx`, `OrdersTable.tsx`, `module/warehouses/component/MovementsTable.tsx`, `module/transactions/component/TransactionsTable.tsx` — each `ExportCsvButton` is conditionally rendered behind `features.analyticsExport`.
+- **Also backend-enforced** (2026-09-21, was frontend-only before): all five export routes now call `AgenciesService.hasFeature(agencyId, 'analyticsExport')` before building the CSV, throwing `ANALYTICS_EXPORT_NOT_ON_PLAN` if off — `GET /users/export`, `GET /orders/export`, `GET /orders/payments/export`, `GET /warehouses/movements/export`, `GET /ledger/transactions/export`. Each is a controller-level check via a directly-injected `AgenciesService` (small private `assertAnalyticsExportEnabled()` helper duplicated per controller, same shape each time) — mirrors `DeliveryController.updateLocation`'s existing pattern, used there rather than a service-level check because this is a cross-cutting plan concern spanning four unrelated modules' own domain services, not something any one of them owns.
 
 ### `whiteLabel`
 - **What it should do**: hide the branding/theme customization UI.
@@ -47,6 +47,10 @@ All gating reads the resolved `features`/`limits` from `GET /agency/configuratio
 - **Related, NOT plan features**:
   - Onboarding email — planned via Brevo, not a feature flag.
   - WhatsApp transactional messaging — planned as a future **add-on** (see below), not a plan feature.
+
+## Authorization fixes (not feature gates, but worth cross-referencing)
+
+- **Delivery-agent order visibility** (2026-09-21): `OrdersService.getDetailForUser`/`getActivity`/`getTracking` previously only checked ownership for `Role.CONSUMER` — a delivery agent could view any order's detail/activity/tracking in their own agency, not just orders assigned to them. Fixed with a matching `Role.DELIVERY_AGENT` ownership check. `listForUser` had a related bug: an agent passing `?deliveryAgent=unassigned` bypassed the own-orders restriction entirely (the fallback branches that would otherwise apply were both admin-only), returning every order in the agency. Both fixed in `orders.service.ts`; see `superpower/` for the write-up and `orders.service.visibility.spec.ts` for the regression tests. Not a plan/add-on gate — this was a straight authorization bug, present for every agency regardless of plan.
 
 ## Add-ons
 
@@ -75,6 +79,26 @@ All gating reads the resolved `features`/`limits` from `GET /agency/configuratio
 - **Enforced, backend** (real server-side checks): `AttendanceService` and `PerformanceTargetsService` each call their own private `assertManagingProEnabled()` (same `hasFeature()` pattern as `deliveryPro`/`liveTracking`) on every method, throwing `MANAGING_PRO_NOT_ON_PLAN` if the add-on is off.
 - **Enforced, frontend**: the delivery portal's Attendance/My Targets cards and the admin's "Attendance & Targets" tab on `DeliveryAgentDetail.tsx` only render when `features.managingPro` is on.
 - **Not bundled with anything by default** — unlike `deliveryPro` (which bundles `liveTracking`), `managingPro` is independent; an agency can have any combination of the three delivery/agent-related add-ons.
+
+### `intelligencePro` (feature key unlocked: `intelligencePro`)
+- **What it should do**: unlock the Intelligence Pro dashboard/report-generator admin section and the Action Center's persisted-insights card. See `superpower/` (latest Intelligence Pro entry) for the full feature writeup — this row is gating only.
+- **Enforced, backend** (real server-side checks): `IntelligenceReportService.assertIntelligenceProEnabled()` and `IntelligenceActionsService.assertIntelligenceProEnabled()` (same `hasFeature()` pattern as `deliveryPro`/`managingPro`) gate every method — `GET/PATCH /intelligence/*` all throw `INTELLIGENCE_PRO_NOT_ON_PLAN` if the add-on is off.
+- **Enforced, frontend**: the admin nav's "Intelligence" item and `/admin/intelligence` page are gated on `features.intelligencePro`; the Action Center's "Insights" card only renders (and only fetches `/intelligence/actions`) when the feature is on.
+- **Not bundled with anything by default** — independent of `deliveryPro`/`managingPro`/`liveTracking`, though its business/agent reports read Managing Pro's attendance/target data (and gracefully omit that section) when the agency also has `managingPro`.
+
+### `deliveryPro` SLA / priority (extension, 2026-09-16)
+- **What it should do**: unlock the Delivery Ops dashboard, priority selection at assignment, and SLA delay detection. Bundled into the existing `deliveryPro` gate — no new feature key.
+- **Enforced, backend**: `DeliverySlaService`'s own `assertDeliveryProEnabled()` gates `GET /delivery/ops-summary`; the 10-minute delay-detection cron (`DeliverySlaService.sweepAllAgencies`) skips any agency without the add-on.
+- **Enforced, frontend**: the "Delivery Ops" nav item and `AssignAgentDialog`'s priority selector are both gated on `features.deliveryPro`.
+
+### `managingPro` shifts / leave / absent (extension, 2026-09-16)
+- **What it should do**: unlock shift definitions, shift assignment, late/absent/leave classification, and the daily auto-absent cron. Bundled into the existing `managingPro` gate — no new feature key.
+- **Enforced, backend**: every new `AttendanceService` method (`createShift`/`listShifts`/`deleteShift`/`assignShift`/`markLeave`/`markAbsentees`) goes through the same `assertManagingProEnabled()` every existing method already used.
+- **Enforced, frontend**: the Settings "Shifts" tab and the shift-assignment/mark-leave controls on `AttendanceHistoryCard` are gated on `features.managingPro`.
+
+### `intelligencePro` stock-out prediction / proactive insights (extension, 2026-09-16)
+- Folded into the existing business report's insights/inventory section — no new gate needed, already behind `IntelligenceReportService.assertIntelligenceProEnabled()`.
+- The new daily proactive-insight cron (`IntelligenceScheduler`) and stock-out prediction both skip any agency without `intelligencePro`.
 
 ### WhatsApp transactional messaging (planned, not built)
 - Not yet modeled as an `AddOn` row or a feature key. When built: add a `whatsappNotifications` (or similarly named) feature key to `KNOWN_ADDON_FEATURE_KEYS`, create the actual send integration, and gate every place a transactional message would fire behind it.

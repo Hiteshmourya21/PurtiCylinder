@@ -19,6 +19,8 @@ import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigura
 import { formatCylinderMap, formatDateTime, formatMoney } from "@/utils/format";
 import { OrderStatusBadge } from "@/module/orders/component/StatusBadge";
 import { ProfileEditForm } from "@/module/users/component/ProfileEditForm";
+import { InventoryAdjustmentDialog } from "@/module/inventoryAdjustments/component/InventoryAdjustmentDialog";
+import { InventoryAdjustmentHistory } from "@/module/inventoryAdjustments/component/InventoryAdjustmentHistory";
 import { AgentPerformance } from "./AgentPerformance";
 import { AttendanceHistoryCard } from "./AttendanceHistoryCard";
 import { AgentTargetsCard } from "./AgentTargetsCard";
@@ -50,6 +52,7 @@ export function DeliveryAgentDetail({ agentId }: { agentId: string }) {
   const { data: activity } = useAgentActivityApi(agentId, { from: dateRange?.from, to: dateRange?.to, limit: 20 });
   const { data: agencyConfig } = useAgencyConfigurationApi();
   const hasManagingPro = agencyConfig?.features.managingPro ?? false;
+  const hasDeliveryPro = agencyConfig?.features.deliveryPro ?? false;
 
   if (isLoading) return <Skeleton className="h-96 w-full" />;
   if (!agent) return <p className="text-muted-foreground">{t("Delivery agent not found.")}</p>;
@@ -95,8 +98,16 @@ export function DeliveryAgentDetail({ agentId }: { agentId: string }) {
           <ProfileEditForm user={agent} role="delivery_agent" />
 
           <Card>
-            <CardHeader>
+            <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>{t("Truck Inventory")}</CardTitle>
+              {hasDeliveryPro && (
+                <InventoryAdjustmentDialog
+                  targetUserId={agentId}
+                  targetType="agent"
+                  currentFilled={agent.filledInventory ?? {}}
+                  currentEmpty={agent.emptyInventory ?? {}}
+                />
+              )}
             </CardHeader>
             <CardContent className="flex gap-8 text-sm">
               <div>
@@ -109,6 +120,8 @@ export function DeliveryAgentDetail({ agentId }: { agentId: string }) {
               </div>
             </CardContent>
           </Card>
+
+          {hasDeliveryPro && <InventoryAdjustmentHistory targetUserId={agentId} />}
 
           <Card>
             <CardHeader>
@@ -194,7 +207,11 @@ export function DeliveryAgentDetail({ agentId }: { agentId: string }) {
         </TabsContent>
 
         <TabsContent value="performance" className="pt-4">
-          <AgentPerformance agentId={agentId} filters={{ from: dateRange?.from, to: dateRange?.to }} />
+          <AgentPerformance
+            agentId={agentId}
+            filters={{ from: dateRange?.from, to: dateRange?.to }}
+            hasDeliveryPro={hasDeliveryPro}
+          />
         </TabsContent>
 
         {hasManagingPro && (

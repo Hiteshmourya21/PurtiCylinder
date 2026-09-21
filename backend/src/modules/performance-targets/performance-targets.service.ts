@@ -3,6 +3,7 @@ import { ConflictAppException, NotFoundAppException } from '../../common/excepti
 import { assertSameAgency } from '../../common/utils/tenant.util';
 import { AgenciesService } from '../agencies/agencies.service';
 import { OrdersService } from '../orders/orders.service';
+import { AttendanceService } from '../attendance/attendance.service';
 import { CreatePerformanceTargetDto } from './dto/create-performance-target.dto';
 import {
   PERFORMANCE_TARGET_REPOSITORY,
@@ -16,6 +17,7 @@ export class PerformanceTargetsService {
     @Inject(PERFORMANCE_TARGET_REPOSITORY) private readonly targets: PerformanceTargetRepository,
     private readonly agenciesService: AgenciesService,
     private readonly ordersService: OrdersService,
+    private readonly attendanceService: AttendanceService,
   ) {}
 
   private async assertManagingProEnabled(agencyId: string): Promise<void> {
@@ -68,7 +70,7 @@ export class PerformanceTargetsService {
 
   // The one place a new metric key needs a new case — everything else
   // (schema, DTO's IsIn list aside, CRUD, the frontend) is metric-agnostic.
-  private computeActualValue(agencyId: string, target: PerformanceTargetRecord): Promise<number> {
+  private async computeActualValue(agencyId: string, target: PerformanceTargetRecord): Promise<number> {
     switch (target.metricKey) {
       case 'deliveriesCompleted':
         return this.ordersService.countDeliveredForAgent(
@@ -77,6 +79,34 @@ export class PerformanceTargetsService {
           target.periodStart,
           target.periodEnd,
         );
+      case 'collectionAmount':
+        return this.ordersService.sumCollectedForAgent(
+          agencyId,
+          target.user,
+          target.periodStart,
+          target.periodEnd,
+        );
+      case 'cylindersDelivered':
+        return this.ordersService.sumCylindersDeliveredForAgent(
+          agencyId,
+          target.user,
+          target.periodStart,
+          target.periodEnd,
+        );
+      case 'attendanceRate': {
+        const { data } = await this.attendanceService.listForAgency(agencyId, {
+          userId: target.user,
+          from: target.periodStart,
+          to: target.periodEnd,
+          limit: 200,
+        });
+        const presentDays = data.filter((r) => r.status === 'present' || r.status === 'late').length;
+        const periodDays = Math.max(
+          1,
+          Math.round((target.periodEnd.getTime() - target.periodStart.getTime()) / (24 * 60 * 60 * 1000)),
+        );
+        return Math.round((presentDays / periodDays) * 100);
+      }
       default:
         return Promise.resolve(0);
     }

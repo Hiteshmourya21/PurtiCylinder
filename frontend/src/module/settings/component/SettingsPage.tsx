@@ -7,11 +7,13 @@ import { useChangePasswordApi } from "@/hooks/api/users/useChangePasswordApi";
 import { ChangePasswordForm } from "@/components/ChangePasswordForm";
 import { AgencyConfigForm } from "./AgencyConfigForm";
 import { BrandingSettings } from "./BrandingSettings";
+import { ShiftsSettings } from "./ShiftsSettings";
 
 export function SettingsPage() {
   const { t } = useTranslation();
   const { data: agencyConfig } = useAgencyConfigurationApi();
   const hasWhiteLabel = agencyConfig?.features.whiteLabel ?? false;
+  const hasManagingPro = agencyConfig?.features.managingPro ?? false;
   const changePassword = useChangePasswordApi();
 
   return (
@@ -21,6 +23,7 @@ export function SettingsPage() {
         <TabsList>
           <TabsTrigger value="general">{t("General")}</TabsTrigger>
           {hasWhiteLabel && <TabsTrigger value="branding">{t("Branding")}</TabsTrigger>}
+          {hasManagingPro && <TabsTrigger value="shifts">{t("Shifts")}</TabsTrigger>}
           <TabsTrigger value="account">{t("Account")}</TabsTrigger>
         </TabsList>
         <TabsContent value="general" className="pt-4">
@@ -29,6 +32,11 @@ export function SettingsPage() {
         {hasWhiteLabel && (
           <TabsContent value="branding" className="pt-4">
             <BrandingSettings />
+          </TabsContent>
+        )}
+        {hasManagingPro && (
+          <TabsContent value="shifts" className="pt-4">
+            <ShiftsSettings />
           </TabsContent>
         )}
         <TabsContent value="account" className="pt-4">

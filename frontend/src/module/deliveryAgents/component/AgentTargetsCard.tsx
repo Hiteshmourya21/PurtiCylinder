@@ -16,11 +16,14 @@ import {
 } from "@/hooks/api/performanceTargets/usePerformanceTargetsApi";
 import type { PerformanceTargetPeriod } from "@/types";
 
-// Only "deliveriesCompleted" has real achievement tracking on the backend
-// today — the metric select has just the one option for now; a future
-// metric is a new <SelectItem> here plus a new case in
+// A new metric is a new entry here plus a new case in
 // PerformanceTargetsService.computeActualValue, never a schema change.
-const METRIC_OPTIONS: { value: string; label: string }[] = [{ value: "deliveriesCompleted", label: "Deliveries completed" }];
+const METRIC_OPTIONS: { value: string; label: string }[] = [
+  { value: "deliveriesCompleted", label: "Deliveries completed" },
+  { value: "collectionAmount", label: "Collection amount" },
+  { value: "cylindersDelivered", label: "Cylinders delivered" },
+  { value: "attendanceRate", label: "Attendance rate (%)" },
+];
 
 export function AgentTargetsCard({ agentId }: { agentId: string }) {
   const { t } = useTranslation();
