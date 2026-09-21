@@ -9,8 +9,23 @@ import * as dns from 'node:dns';
 
 dns.setServers(['8.8.8.8', '1.1.1.1']);
 
+function logMemory(label: string) {
+  const { rss, heapTotal, heapUsed, external } = process.memoryUsage();
+
+  console.log(`[MEMORY] ${label}`, {
+    rss: `${Math.round(rss / 1024 / 1024)} MB`,
+    heapTotal: `${Math.round(heapTotal / 1024 / 1024)} MB`,
+    heapUsed: `${Math.round(heapUsed / 1024 / 1024)} MB`,
+    external: `${Math.round(external / 1024 / 1024)} MB`,
+  });
+}
+
 async function bootstrap() {
+  logMemory('before NestFactory');
   const app = await NestFactory.create(AppModule);
+
+  logMemory('after NestFactory');
+
   const config = app.get(ConfigService);
 
   app.use(helmet());
@@ -42,6 +57,7 @@ async function bootstrap() {
   app.setGlobalPrefix('api');
   const port = config.get<number>('port') ?? 5000;
   await app.listen(port, '0.0.0.0');
+  logMemory('after listen');
 
   console.log(`PurtiCylinder backend listening on port ${port}`);
 }
