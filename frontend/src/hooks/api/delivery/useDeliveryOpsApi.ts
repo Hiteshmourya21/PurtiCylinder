@@ -1,6 +1,6 @@
 import { useApiQuery } from "@/hooks/utilities/useApiQuery";
 import { API_URLS, buildQuery } from "@/config/apiUrls";
-import type { AgentPerformanceMetrics, DeliveryExceptions } from "@/types";
+import type { AgentPerformanceMetrics, AreaPerformanceRow, DeliveryExceptions } from "@/types";
 
 export interface DeliveryOpsSummary {
   pendingCount: number;
@@ -27,5 +27,14 @@ export function useAgentDeliveryPerformanceApi(agentId: string, range: { from?: 
     ["admin", "agent-delivery-performance", agentId, range.from, range.to],
     `${API_URLS.delivery.agentPerformance(agentId)}${query}`,
     { enabled: !!agentId },
+  );
+}
+
+// Delivery Pro's area-wise performance breakdown — see DeliverySlaService.getAreaPerformance.
+export function useAreaPerformanceApi(range: { from?: string; to?: string } = {}) {
+  const query = buildQuery({ from: range.from, to: range.to });
+  return useApiQuery<AreaPerformanceRow[]>(
+    ["admin", "area-performance", range.from, range.to],
+    `${API_URLS.delivery.areaPerformance()}${query}`,
   );
 }

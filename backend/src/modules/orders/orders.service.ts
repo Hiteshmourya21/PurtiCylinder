@@ -155,6 +155,7 @@ export class OrdersService {
       agencyId,
       consumerId,
       sourceWarehouseId: warehouse._id,
+      area: consumer.area ?? null,
       quantity: dto.quantity,
       originQuantity: dto.quantity,
       unitPrices,
@@ -187,7 +188,14 @@ export class OrdersService {
   async listForUser(agencyId: string, user: AuthenticatedUser, filters: OrderListFilters = {}) {
     const filter: Record<string, unknown> = { agency: agencyId };
     if (user.role === Role.CONSUMER) filter.consumer = user.userId as string;
-    if (user.role === Role.DELIVERY_AGENT && filters.deliveryAgent !== 'unassigned') {
+    // Always forced for a delivery agent, regardless of what `filters.deliveryAgent`
+    // asks for — an earlier version skipped this when the filter value was
+    // literally 'unassigned', which meant filter.deliveryAgent never got set
+    // at all for that combination (the two 'unassigned'/explicit-id branches
+    // below are both admin-only) and returned every order in the agency to
+    // any delivery agent who asked for it. 'unassigned' stays meaningful
+    // only for Role.ADMIN.
+    if (user.role === Role.DELIVERY_AGENT) {
       filter.deliveryAgent = user.userId as string;
     }
 
@@ -229,12 +237,18 @@ export class OrdersService {
     return order;
   }
 
-  /** Consumers may only ever see their own orders; admin/agent see any order in the agency. */
+  /** Consumers may only ever see their own orders; a delivery agent only orders assigned to them; admin sees any order in the agency. */
   async getDetailForUser(id: string, agencyId: string, user: AuthenticatedUser) {
     const order = await this.orders.findByIdWithFullRelations(id);
     if (!order) throw new NotFoundAppException('ORDER_NOT_FOUND', 'Order not found.');
     assertSameAgency(order.agency, agencyId, 'ORDER_NOT_IN_AGENCY');
     if (user.role === Role.CONSUMER && (order.consumer as any)._id.toString() !== user.userId) {
+      throw new ForbiddenAppException('NOT_YOUR_ORDER', 'This is not your order.');
+    }
+    if (
+      user.role === Role.DELIVERY_AGENT &&
+      (!order.deliveryAgent || (order.deliveryAgent as any)._id.toString() !== user.userId)
+    ) {
       throw new ForbiddenAppException('NOT_YOUR_ORDER', 'This is not your order.');
     }
     return user.role === Role.DELIVERY_AGENT ? this.stripOtpForAgent(order) : order;

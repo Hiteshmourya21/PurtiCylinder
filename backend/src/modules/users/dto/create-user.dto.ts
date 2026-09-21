@@ -30,6 +30,13 @@ export class CreateUserDto {
   @IsString()
   address?: string;
 
+  // Free-text area/zone (Delivery Pro's area-wise performance breakdown) —
+  // consumer only, ignored for a delivery agent, same idiom as `address`.
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  area?: string;
+
   // Consumer's delivery destination coordinates (Delivery Pro) — the admin
   // can set this at creation time via the map picker; ignored for a
   // delivery agent (they use currentLocation instead, written via PATCH

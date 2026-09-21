@@ -34,4 +34,15 @@ export class DeliverySlaController {
     const fromDate = from ? new Date(from) : new Date(toDate.getTime() - 29 * 24 * 60 * 60 * 1000);
     return this.deliverySla.getAgentPerformance(user.agencyId as string, agentId, fromDate, toDate);
   }
+
+  @Get('area-performance')
+  areaPerformance(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ) {
+    const toDate = to ? new Date(to) : new Date();
+    const fromDate = from ? new Date(from) : new Date(toDate.getTime() - 29 * 24 * 60 * 60 * 1000);
+    return this.deliverySla.getAreaPerformance(user.agencyId as string, fromDate, toDate);
+  }
 }

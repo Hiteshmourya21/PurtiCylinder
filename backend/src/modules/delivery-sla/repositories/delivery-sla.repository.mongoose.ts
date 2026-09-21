@@ -7,6 +7,7 @@ import { OrderStatus } from '../../../common/enums/order-status.enum';
 import {
   AgentPerformanceMetrics,
   AgentWorkloadRow,
+  AreaPerformanceRow,
   DelayedOrderRow,
   DeliverySlaRepository,
   ExceptionOrderRow,
@@ -207,5 +208,53 @@ export class MongooseDeliverySlaRepository implements DeliverySlaRepository {
       delayedCount: facetResult?.delayed?.[0]?.count ?? 0,
       reassignedCount,
     };
+  }
+
+  async getAreaPerformance(agencyId: string, from: Date, to: Date): Promise<AreaPerformanceRow[]> {
+    const rows = await this.orderModel.aggregate([
+      { $match: { agency: agencyId, createdAt: { $gte: from, $lt: to } } },
+      {
+        $project: {
+          area: 1,
+          delayFlaggedAt: 1,
+          isDelivered: { $in: ['$status', [OrderStatus.DELIVERED, OrderStatus.COMPLETED]] },
+          isCancelled: { $eq: ['$status', OrderStatus.CANCELLED] },
+          completionMinutes: { $divide: [{ $subtract: ['$updatedAt', '$createdAt'] }, 60_000] },
+          hasDeadline: { $ne: ['$promisedDeliveryBy', null] },
+          wasOnTime: { $lte: ['$updatedAt', '$promisedDeliveryBy'] },
+        },
+      },
+      {
+        $group: {
+          _id: '$area',
+          ordersAssigned: { $sum: 1 },
+          delivered: { $sum: { $cond: ['$isDelivered', 1, 0] } },
+          cancelled: { $sum: { $cond: ['$isCancelled', 1, 0] } },
+          delayedCount: { $sum: { $cond: [{ $ne: ['$delayFlaggedAt', null] }, 1, 0] } },
+          completionMinutesSum: { $sum: { $cond: ['$isDelivered', '$completionMinutes', 0] } },
+          onTimeEligible: { $sum: { $cond: [{ $and: ['$isDelivered', '$hasDeadline'] }, 1, 0] } },
+          onTimeCount: {
+            $sum: { $cond: [{ $and: ['$isDelivered', '$hasDeadline', '$wasOnTime'] }, 1, 0] },
+          },
+        },
+      },
+      { $sort: { ordersAssigned: -1 } },
+    ]);
+
+    return rows.map((r: any) => {
+      const pct = (n: number) => (r.ordersAssigned > 0 ? Math.round((n / r.ordersAssigned) * 100) : 0);
+      return {
+        area: r._id ?? null,
+        ordersAssigned: r.ordersAssigned,
+        delivered: r.delivered,
+        cancelled: r.cancelled,
+        delayedCount: r.delayedCount,
+        successfulDeliveryRate: pct(r.delivered),
+        delayedRate: pct(r.delayedCount),
+        avgCompletionMinutes: r.delivered > 0 ? Math.round(r.completionMinutesSum / r.delivered) : null,
+        onTimeDeliveryRate:
+          r.onTimeEligible > 0 ? Math.round((r.onTimeCount / r.onTimeEligible) * 100) : null,
+      };
+    });
   }
 }

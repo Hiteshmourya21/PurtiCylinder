@@ -31,6 +31,7 @@ export class MongooseOrderRepository implements OrderRepository {
       agency: data.agencyId,
       consumer: data.consumerId,
       sourceWarehouse: data.sourceWarehouseId,
+      area: data.area ?? null,
       quantity: data.quantity,
       originQuantity: data.originQuantity,
       unitPrices: data.unitPrices,

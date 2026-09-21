@@ -5,8 +5,10 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Role } from '../../common/enums/role.enum';
 import { AuthenticatedUser } from '../../common/interfaces/authenticated-user.interface';
+import { ConflictAppException } from '../../common/exceptions/app.exception';
 import { toCsv } from '../../common/utils/csv.util';
 import { UsersService } from './users.service';
+import { AgenciesService } from '../agencies/agencies.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UpdateSelfDto } from './dto/update-self.dto';
@@ -17,7 +19,10 @@ import { RegisterDeviceTokenDto } from './dto/register-device-token.dto';
 @ApiBearerAuth()
 @Controller('users')
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly agenciesService: AgenciesService,
+  ) {}
 
   @Get()
   @Roles(Role.ADMIN, Role.DELIVERY_AGENT)
@@ -50,6 +55,7 @@ export class UsersController {
   @Get('export')
   @Roles(Role.ADMIN)
   async export(@CurrentUser() user: AuthenticatedUser, @Res() res: Response, @Query('role') role?: Role) {
+    await this.assertAnalyticsExportEnabled(user.agencyId as string);
     const list = await this.usersService.listByAgency(user.agencyId as string, role);
     const rows = list.map((u: any) => ({
       Name: u.name,
@@ -103,5 +109,20 @@ export class UsersController {
   @Roles(Role.ADMIN)
   update(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: UpdateUserDto) {
     return this.usersService.update(id, user.agencyId as string, dto);
+  }
+
+  // Real (not just UI-hidden) gate — CSV export is a plan feature, and
+  // hiding the button in the frontend was never a substitute for checking
+  // it here. Mirrors DeliveryController.updateLocation's controller-level
+  // AgenciesService.hasFeature() check — this is a cross-cutting plan
+  // concern, not core user-domain logic.
+  private async assertAnalyticsExportEnabled(agencyId: string): Promise<void> {
+    const enabled = await this.agenciesService.hasFeature(agencyId, 'analyticsExport');
+    if (!enabled) {
+      throw new ConflictAppException(
+        'ANALYTICS_EXPORT_NOT_ON_PLAN',
+        'CSV export is not enabled for your agency. Ask your admin to upgrade the plan.',
+      );
+    }
   }
 }

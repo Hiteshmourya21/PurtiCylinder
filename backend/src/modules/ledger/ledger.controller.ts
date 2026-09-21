@@ -5,16 +5,20 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Role } from '../../common/enums/role.enum';
 import { AuthenticatedUser } from '../../common/interfaces/authenticated-user.interface';
-import { ForbiddenAppException } from '../../common/exceptions/app.exception';
+import { ConflictAppException, ForbiddenAppException } from '../../common/exceptions/app.exception';
 import { toCsv } from '../../common/utils/csv.util';
 import { LedgerService } from './ledger.service';
+import { AgenciesService } from '../agencies/agencies.service';
 import { LedgerAmountDto } from './dto/ledger-amount.dto';
 
 @ApiTags('ledger')
 @ApiBearerAuth()
 @Controller('ledger')
 export class LedgerController {
-  constructor(private readonly ledgerService: LedgerService) {}
+  constructor(
+    private readonly ledgerService: LedgerService,
+    private readonly agenciesService: AgenciesService,
+  ) {}
 
   @Get('outstanding')
   @Roles(Role.ADMIN)
@@ -52,6 +56,7 @@ export class LedgerController {
     @Query('from') from?: string,
     @Query('to') to?: string,
   ) {
+    await this.assertAnalyticsExportEnabled(user.agencyId as string);
     const { data } = await this.ledgerService.listTransactions(user.agencyId as string, {
       type,
       from,
@@ -115,5 +120,16 @@ export class LedgerController {
       createdBy: user.userId as string,
     });
     return entry;
+  }
+
+  // Real (not just UI-hidden) gate — see UsersController's identical helper.
+  private async assertAnalyticsExportEnabled(agencyId: string): Promise<void> {
+    const enabled = await this.agenciesService.hasFeature(agencyId, 'analyticsExport');
+    if (!enabled) {
+      throw new ConflictAppException(
+        'ANALYTICS_EXPORT_NOT_ON_PLAN',
+        'CSV export is not enabled for your agency. Ask your admin to upgrade the plan.',
+      );
+    }
   }
 }

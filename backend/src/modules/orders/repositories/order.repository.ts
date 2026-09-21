@@ -8,6 +8,7 @@ export interface CreateOrderData {
   agencyId: string;
   consumerId: string;
   sourceWarehouseId: string;
+  area?: string | null;
   quantity: Record<string, number>;
   originQuantity: Record<string, number>;
   unitPrices: Record<string, number>;

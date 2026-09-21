@@ -61,6 +61,7 @@ export class UsersService {
       role: dto.role,
       phone: dto.phone,
       address: dto.address,
+      area: dto.area,
       agencyId,
       location: dto.location,
     });

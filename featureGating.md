@@ -16,12 +16,12 @@ All gating reads the resolved `features`/`limits` from `GET /agency/configuratio
 ### `multiWarehouse`
 - **What it should do**: agency can only ever have the one warehouse it started with; no way to add more.
 - **Enforced**: `frontend/src/module/warehouses/component/WarehousesGrid.tsx` — the "Add Warehouse" button/dialog is hidden once the agency already has a warehouse and `multiWarehouse` is off; shows an upgrade message instead. (Pre-existing since Phase 4b — already correct, not touched in this pass.)
-- **Not enforced**: nothing stops the backend `POST /warehouses` route itself. Add a plan check there if this ever needs to be a hard limit rather than a UI nicety.
+- **Also backend-enforced**: `WarehousesService.create()` (`backend/src/modules/warehouses/warehouses.service.ts:37-58`) throws `MULTI_WAREHOUSE_NOT_ON_PLAN` once the agency already has one warehouse and the feature is off, and separately `WAREHOUSE_LIMIT_REACHED` against `limits.maxWarehouses` — a real server-side check, not just a hidden button. (This section previously said "not enforced" — that was stale; fixed in a later session without the doc being updated. Corrected 2026-09-21.)
 
 ### `analyticsExport`
 - **What it should do**: hide every CSV export button.
-- **Enforced** (frontend only): `CustomersTable.tsx`, `OrdersTable.tsx`, `module/warehouses/component/MovementsTable.tsx`, `module/transactions/component/TransactionsTable.tsx` — each `ExportCsvButton` is conditionally rendered behind `features.analyticsExport`.
-- **Not enforced**: the export endpoints themselves (`/users/export`, `/orders/export`, `/warehouses/movements/export`, `/ledger/transactions/export`) have no plan check — someone with the URL and a valid token can still fetch the CSV directly.
+- **Enforced** (frontend): `CustomersTable.tsx`, `OrdersTable.tsx`, `module/warehouses/component/MovementsTable.tsx`, `module/transactions/component/TransactionsTable.tsx` — each `ExportCsvButton` is conditionally rendered behind `features.analyticsExport`.
+- **Also backend-enforced** (2026-09-21, was frontend-only before): all five export routes now call `AgenciesService.hasFeature(agencyId, 'analyticsExport')` before building the CSV, throwing `ANALYTICS_EXPORT_NOT_ON_PLAN` if off — `GET /users/export`, `GET /orders/export`, `GET /orders/payments/export`, `GET /warehouses/movements/export`, `GET /ledger/transactions/export`. Each is a controller-level check via a directly-injected `AgenciesService` (small private `assertAnalyticsExportEnabled()` helper duplicated per controller, same shape each time) — mirrors `DeliveryController.updateLocation`'s existing pattern, used there rather than a service-level check because this is a cross-cutting plan concern spanning four unrelated modules' own domain services, not something any one of them owns.
 
 ### `whiteLabel`
 - **What it should do**: hide the branding/theme customization UI.
@@ -47,6 +47,10 @@ All gating reads the resolved `features`/`limits` from `GET /agency/configuratio
 - **Related, NOT plan features**:
   - Onboarding email — planned via Brevo, not a feature flag.
   - WhatsApp transactional messaging — planned as a future **add-on** (see below), not a plan feature.
+
+## Authorization fixes (not feature gates, but worth cross-referencing)
+
+- **Delivery-agent order visibility** (2026-09-21): `OrdersService.getDetailForUser`/`getActivity`/`getTracking` previously only checked ownership for `Role.CONSUMER` — a delivery agent could view any order's detail/activity/tracking in their own agency, not just orders assigned to them. Fixed with a matching `Role.DELIVERY_AGENT` ownership check. `listForUser` had a related bug: an agent passing `?deliveryAgent=unassigned` bypassed the own-orders restriction entirely (the fallback branches that would otherwise apply were both admin-only), returning every order in the agency. Both fixed in `orders.service.ts`; see `superpower/` for the write-up and `orders.service.visibility.spec.ts` for the regression tests. Not a plan/add-on gate — this was a straight authorization bug, present for every agency regardless of plan.
 
 ## Add-ons
 

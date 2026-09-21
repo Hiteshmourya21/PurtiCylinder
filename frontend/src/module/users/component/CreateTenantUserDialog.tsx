@@ -121,6 +121,12 @@ export function CreateTenantUserDialog({ role, triggerLabel, dialogTitle }: Crea
           </div>
           {role === "consumer" && (
             <div className="space-y-1.5">
+              <Label htmlFor="area">{t("Area (Delivery Pro)")}</Label>
+              <Input id="area" placeholder={t("e.g. Sector 12")} {...register("area")} />
+            </div>
+          )}
+          {role === "consumer" && (
+            <div className="space-y-1.5">
               <Label>{t("Delivery location (Delivery Pro)")}</Label>
               <LocationPickerMap value={location} onChange={setLocation} />
             </div>

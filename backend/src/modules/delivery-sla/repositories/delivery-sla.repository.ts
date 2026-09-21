@@ -51,6 +51,19 @@ export interface AgentPerformanceMetrics {
   reassignedCount: number; // times an order was reassigned away from OR onto this agent
 }
 
+export interface AreaPerformanceRow {
+  // null = orders whose customer had no area set at placement time.
+  area: string | null;
+  ordersAssigned: number;
+  delivered: number;
+  cancelled: number;
+  delayedCount: number;
+  successfulDeliveryRate: number; // delivered / ordersAssigned, 0-100
+  delayedRate: number; // delayedCount / ordersAssigned
+  onTimeDeliveryRate: number | null; // null when no delivered order had a deadline to judge against
+  avgCompletionMinutes: number | null; // null when there's no delivered order to average
+}
+
 export interface DeliverySlaRepository {
   getOpsSummary(agencyId: string): Promise<OpsSummary>;
   getAgentWorkload(agencyId: string): Promise<AgentWorkloadRow[]>;
@@ -78,6 +91,9 @@ export interface DeliverySlaRepository {
     from: Date,
     to: Date,
   ): Promise<AgentPerformanceMetrics>;
+
+  /** Delivery performance grouped by the customer's snapshotted `Order.area`, over [from, to). */
+  getAreaPerformance(agencyId: string, from: Date, to: Date): Promise<AreaPerformanceRow[]>;
 }
 
 export const DELIVERY_SLA_REPOSITORY = Symbol('DELIVERY_SLA_REPOSITORY');

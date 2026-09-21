@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { IdentifiersModule } from '../../common/identifiers/identifiers.module';
 import { MailModule } from '../../common/mail/mail.module';
+import { AgenciesModule } from '../agencies/agencies.module';
 import { User, UserSchema } from './schemas/user.schema';
 import { UsersService } from './users.service';
 import { UsersController } from './users.controller';
@@ -13,6 +14,7 @@ import { MongooseUserRepository } from './repositories/user.repository.mongoose'
     MongooseModule.forFeature([{ name: User.name, schema: UserSchema }]),
     IdentifiersModule,
     MailModule,
+    AgenciesModule,
   ],
   controllers: [UsersController],
   providers: [UsersService, { provide: USER_REPOSITORY, useClass: MongooseUserRepository }],

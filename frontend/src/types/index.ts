@@ -24,6 +24,8 @@ export interface User {
   agency: string | null;
   phone?: string;
   address?: string;
+  // Free-text area/zone (consumer only) — Delivery Pro's area-wise performance breakdown.
+  area?: string | null;
   cylinderPrices?: Record<string, number>;
   udharLimit?: number | null;
   udharBalanceCache?: number;
@@ -227,6 +229,9 @@ export interface Order {
   consumer: PopulatedRef<{ name: string; phone?: string; address?: string; location?: GeoPoint | null }>;
   deliveryAgent: PopulatedRef<{ name: string; phone?: string; currentLocation?: AgentLocation | null }> | null;
   sourceWarehouse: PopulatedRef<{ name: string; address?: string }>;
+  // Snapshot of the consumer's area at placement time (Delivery Pro's
+  // area-wise performance breakdown) — null if the customer had no area set.
+  area: string | null;
   quantity: Record<string, number>;
   originQuantity: Record<string, number>;
   // Per-cylinder-type price at order-placement time. Empty on orders placed
@@ -751,4 +756,17 @@ export interface AgentPerformanceMetrics {
   onTimeDeliveryRate: number | null;
   delayedCount: number;
   reassignedCount: number;
+}
+
+export interface AreaPerformanceRow {
+  // null = orders whose customer had no area set at placement time.
+  area: string | null;
+  ordersAssigned: number;
+  delivered: number;
+  cancelled: number;
+  delayedCount: number;
+  successfulDeliveryRate: number;
+  delayedRate: number;
+  onTimeDeliveryRate: number | null;
+  avgCompletionMinutes: number | null;
 }

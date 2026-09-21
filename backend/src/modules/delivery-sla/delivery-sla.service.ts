@@ -37,6 +37,12 @@ export class DeliverySlaService {
     return this.deliverySla.getAgentPerformance(agencyId, agentId, from, to);
   }
 
+  /** Delivery performance grouped by the customer's snapshotted area — needs `Order.area` set at placement time (see User.area), see delivery-sla.repository.ts's AreaPerformanceRow. */
+  async getAreaPerformance(agencyId: string, from: Date, to: Date) {
+    await this.assertDeliveryProEnabled(agencyId);
+    return this.deliverySla.getAreaPerformance(agencyId, from, to);
+  }
+
   async getOpsSummary(agencyId: string) {
     await this.assertDeliveryProEnabled(agencyId);
     const [summary, agentWorkload] = await Promise.all([

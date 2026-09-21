@@ -37,6 +37,14 @@ export class Order {
   @Prop({ type: SchemaTypes.String, ref: 'Warehouse', required: true })
   sourceWarehouse: string;
 
+  // Snapshot of the consumer's User.area at placement time (Delivery Pro's
+  // area-wise performance breakdown) — not a live reference, so a later
+  // edit to the customer's area never retroactively changes historical
+  // area-performance numbers, same idiom as unitPrices below. Explicit
+  // `type: String` — see backend.md §12 item 6.
+  @Prop({ type: String, default: null })
+  area: string | null;
+
   // Remaining quantity to be delivered per cylinder type. Plain Object, not
   // Mongoose Map — see the note on User.cylinderPrices.
   @Prop({ type: Object, required: true })

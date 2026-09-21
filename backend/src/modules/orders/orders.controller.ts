@@ -8,6 +8,7 @@ import { AuthenticatedUser } from '../../common/interfaces/authenticated-user.in
 import { ConflictAppException } from '../../common/exceptions/app.exception';
 import { toCsv } from '../../common/utils/csv.util';
 import { OrdersService } from './orders.service';
+import { AgenciesService } from '../agencies/agencies.service';
 import { PlaceOrderDto } from './dto/place-order.dto';
 import { DeliverOrderDto } from './dto/deliver-order.dto';
 
@@ -15,7 +16,10 @@ import { DeliverOrderDto } from './dto/deliver-order.dto';
 @ApiBearerAuth()
 @Controller('orders')
 export class OrdersController {
-  constructor(private readonly ordersService: OrdersService) {}
+  constructor(
+    private readonly ordersService: OrdersService,
+    private readonly agenciesService: AgenciesService,
+  ) {}
 
   @Get()
   list(
@@ -54,6 +58,7 @@ export class OrdersController {
     @Query('from') from?: string,
     @Query('to') to?: string,
   ) {
+    await this.assertAnalyticsExportEnabled(user.agencyId as string);
     const { data } = await this.ordersService.listForUser(user.agencyId as string, user, {
       status,
       paymentStatus,
@@ -116,6 +121,7 @@ export class OrdersController {
     @Query('to') to?: string,
     @Query('verified') verified?: 'verified' | 'unverified' | 'all',
   ) {
+    await this.assertAnalyticsExportEnabled(user.agencyId as string);
     const { data } = await this.ordersService.listPayments(user.agencyId as string, {
       customerId,
       method,
@@ -270,5 +276,16 @@ export class OrdersController {
   @Roles(Role.ADMIN)
   verifyAdmin(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
     return this.ordersService.verifyAdmin(user.agencyId as string, id, user.userId as string);
+  }
+
+  // Real (not just UI-hidden) gate — see UsersController's identical helper.
+  private async assertAnalyticsExportEnabled(agencyId: string): Promise<void> {
+    const enabled = await this.agenciesService.hasFeature(agencyId, 'analyticsExport');
+    if (!enabled) {
+      throw new ConflictAppException(
+        'ANALYTICS_EXPORT_NOT_ON_PLAN',
+        'CSV export is not enabled for your agency. Ask your admin to upgrade the plan.',
+      );
+    }
   }
 }

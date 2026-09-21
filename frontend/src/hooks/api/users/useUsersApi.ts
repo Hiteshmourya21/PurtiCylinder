@@ -41,6 +41,9 @@ interface CreateUserPayload {
   role: "consumer" | "delivery_agent";
   phone?: string;
   address?: string;
+  // Free-text area/zone — only meaningful for role: "consumer", ignored
+  // server-side for a delivery agent, same as address.
+  area?: string;
   // Consumer's delivery destination — only meaningful for role: "consumer",
   // ignored server-side for a delivery agent (they use currentLocation).
   location?: { lat: number; lng: number };

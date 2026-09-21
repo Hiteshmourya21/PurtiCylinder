@@ -17,6 +17,11 @@ export class UpdateUserDto {
   @IsString()
   address?: string;
 
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  area?: string;
+
   @ApiProperty({ required: false, example: { '14.2': 950 } })
   @IsOptional()
   @IsObject()
