@@ -56,8 +56,9 @@ async function bootstrap() {
 
   app.setGlobalPrefix('api');
   const port = config.get<number>('port') ?? 5000;
-  await app.listen(port);
+  await app.listen(port, '0.0.0.0');
   logMemory('after listen');
+
   console.log(`PurtiCylinder backend listening on port ${port}`);
 }
 bootstrap();
