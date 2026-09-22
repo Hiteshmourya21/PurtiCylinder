@@ -5,7 +5,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Role } from '../../common/enums/role.enum';
 import { AuthenticatedUser } from '../../common/interfaces/authenticated-user.interface';
-import { ConflictAppException } from '../../common/exceptions/app.exception';
+import { ConflictAppException, ForbiddenAppException } from '../../common/exceptions/app.exception';
 import { toCsv } from '../../common/utils/csv.util';
 import { UsersService } from './users.service';
 import { AgenciesService } from '../agencies/agencies.service';
@@ -25,7 +25,7 @@ export class UsersController {
   ) {}
 
   @Get()
-  @Roles(Role.ADMIN, Role.DELIVERY_AGENT)
+  @Roles(Role.ADMIN, Role.MANAGER, Role.DELIVERY_AGENT)
   list(
     @CurrentUser() user: AuthenticatedUser,
     @Query('role') role?: Role,
@@ -36,8 +36,15 @@ export class UsersController {
   ) {
     // A delivery agent can only ever list customers (e.g. to pick one when
     // collecting empties) — never other agents/admins, regardless of what
-    // `role` they pass.
-    const effectiveRole = user.role === Role.DELIVERY_AGENT ? Role.CONSUMER : role;
+    // `role` they pass. A manager can list customers and delivery agents
+    // (both are managerVisible pages), but never admins/managers/platform
+    // staff, regardless of what `role` they pass either.
+    const effectiveRole =
+      user.role === Role.DELIVERY_AGENT
+        ? Role.CONSUMER
+        : user.role === Role.MANAGER && role !== Role.CONSUMER && role !== Role.DELIVERY_AGENT
+          ? Role.CONSUMER
+          : role;
     return this.usersService.searchByAgency(user.agencyId as string, effectiveRole, {
       search,
       isActive: isActive != null ? isActive === 'true' : undefined,
@@ -100,15 +107,27 @@ export class UsersController {
   }
 
   @Get(':id')
-  @Roles(Role.ADMIN, Role.DELIVERY_AGENT)
-  findOne(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
-    return this.usersService.findByIdScopedOrThrow(id, user.agencyId as string);
+  @Roles(Role.ADMIN, Role.MANAGER, Role.DELIVERY_AGENT)
+  async findOne(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    const target = await this.usersService.findByIdScopedOrThrow(id, user.agencyId as string);
+    // findByIdScopedOrThrow is a shared low-level lookup used all over the
+    // backend (attendance, orders, intelligence, ...) — the "a manager may
+    // only look up a customer/agent, never another admin/manager" rule
+    // belongs here, at the route a manager can actually reach, not on the
+    // shared service method.
+    if (user.role === Role.MANAGER && target.role !== Role.CONSUMER && target.role !== Role.DELIVERY_AGENT) {
+      throw new ForbiddenAppException(
+        'MANAGER_PERMISSION_DENIED',
+        'You do not have permission to view this.',
+      );
+    }
+    return target;
   }
 
   @Patch(':id')
-  @Roles(Role.ADMIN)
+  @Roles(Role.ADMIN, Role.MANAGER)
   update(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: UpdateUserDto) {
-    return this.usersService.update(id, user.agencyId as string, dto);
+    return this.usersService.update(id, user.agencyId as string, dto, user);
   }
 
   // Real (not just UI-hidden) gate — CSV export is a plan feature, and

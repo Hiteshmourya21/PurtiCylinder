@@ -84,3 +84,11 @@ export function refField<T extends string | number | boolean | object>(
   if (!ref || typeof ref === "string") return undefined;
   return ref[field] as T | undefined;
 }
+
+// A manager-gated mutation (place/assign/cancel/verify order, adjust
+// inventory, edit a profile, ...) returns this shape instead of its normal
+// result when the manager's permission has 2-step verification on — the
+// request was queued for admin approval rather than actually performed.
+export function isPendingManagerAction(value: unknown): value is { pending: true; pendingActionId: string } {
+  return typeof value === "object" && value !== null && (value as { pending?: unknown }).pending === true;
+}

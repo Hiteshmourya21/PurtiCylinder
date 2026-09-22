@@ -4,6 +4,20 @@ import { OrderStatus, PaymentMethod, PaymentStatus } from '../../../common/enums
 
 export type OrderDocument = HydratedDocument<Order>;
 
+// Delivery Pro delivery slots — the customer's proposed window at
+// placement time. A nested schema class (not a plain `{type: Object}`
+// blob) since its shape is fixed and known, unlike the dynamic-key maps
+// elsewhere in this codebase — needs its own `@Schema()` so Mongoose
+// applies field-level types to the subdocument (backend.md §12 item 4).
+@Schema({ _id: false })
+export class RequestedSlot {
+  @Prop({ required: true })
+  windowStart: Date;
+
+  @Prop({ required: true })
+  windowEnd: Date;
+}
+
 export class PaymentHistoryEntry {
   @Prop({ required: true })
   amount: number;
@@ -142,6 +156,23 @@ export class Order {
   // re-notify/re-flag on every run — see DeliverySlaService.
   @Prop({ type: Date, default: null })
   delayFlaggedAt: Date | null;
+
+  // Delivery Pro delivery slots — the customer's proposed window, set only
+  // at placement (see PlaceOrderDto.requestedSlot), never edited afterward
+  // by the customer. `null` for every order placed before this existed, or
+  // where the customer didn't propose one.
+  @Prop({ type: RequestedSlot, default: null })
+  requestedSlot: RequestedSlot | null;
+
+  // Set once admin/manager acts on `requestedSlot` (OrdersService.confirmSlot)
+  // — the decision itself (confirmed-as-is vs. adjusted) isn't its own field;
+  // it's derived by comparing `expectedDeliveryBy` to `requestedSlot.windowEnd`,
+  // avoiding a second parallel "confirmed window" concept (see the Increment 3
+  // writeup) — confirming/adjusting a slot just sets `expectedDeliveryBy`,
+  // which already flows into assignment/SLA exactly like an admin-entered
+  // deadline always has.
+  @Prop({ type: Date, default: null })
+  slotConfirmedAt: Date | null;
 }
 
 export const OrderSchema = SchemaFactory.createForClass(Order);

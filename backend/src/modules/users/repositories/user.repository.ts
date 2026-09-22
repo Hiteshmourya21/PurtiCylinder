@@ -1,6 +1,7 @@
 import { TransactionContext } from '../../../common/persistence/transaction.interface';
 import { Role } from '../../../common/enums/role.enum';
-import { User } from '../schemas/user.schema';
+import { ManagerPermissionKey } from '../../../common/enums/manager-permission.enum';
+import { ManagerPermissionSetting, User } from '../schemas/user.schema';
 
 export type UserRecord = User & { _id: string; createdAt?: Date; updatedAt?: Date };
 export type UserRecordWithPassword = UserRecord & { passwordHash: string };
@@ -31,6 +32,9 @@ export interface CreateTenantUserData {
   // picking it on a map for the customer) rather than only after the fact
   // via PATCH — see UpdateUserDto.location for the same field post-create.
   location?: { lat: number; lng: number };
+  locationLocked?: boolean;
+  warehouseId?: string;
+  managerPermissions?: Partial<Record<ManagerPermissionKey, ManagerPermissionSetting>>;
 }
 
 export interface ListUsersFilters {

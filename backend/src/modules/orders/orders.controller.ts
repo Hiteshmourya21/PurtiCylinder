@@ -11,6 +11,7 @@ import { OrdersService } from './orders.service';
 import { AgenciesService } from '../agencies/agencies.service';
 import { PlaceOrderDto } from './dto/place-order.dto';
 import { DeliverOrderDto } from './dto/deliver-order.dto';
+import { ConfirmSlotDto } from './dto/confirm-slot.dto';
 
 @ApiTags('orders')
 @ApiBearerAuth()
@@ -33,6 +34,7 @@ export class OrdersController {
     @Query('search') search?: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
+    @Query('needsSlotConfirmation') needsSlotConfirmation?: string,
   ) {
     return this.ordersService.listForUser(user.agencyId as string, user, {
       status,
@@ -44,6 +46,7 @@ export class OrdersController {
       search,
       page: page ? Number(page) : undefined,
       limit: limit ? Number(limit) : undefined,
+      needsSlotConfirmation: needsSlotConfirmation === 'true',
     });
   }
 
@@ -147,7 +150,7 @@ export class OrdersController {
   }
 
   @Get('agent/:agentId/activity')
-  @Roles(Role.ADMIN)
+  @Roles(Role.ADMIN, Role.MANAGER)
   agentActivity(
     @CurrentUser() user: AuthenticatedUser,
     @Param('agentId') agentId: string,
@@ -165,13 +168,13 @@ export class OrdersController {
   }
 
   @Get('agent/:agentId/cash-in-hand')
-  @Roles(Role.ADMIN)
+  @Roles(Role.ADMIN, Role.MANAGER)
   agentCashInHand(@CurrentUser() user: AuthenticatedUser, @Param('agentId') agentId: string) {
     return this.ordersService.getAgentCashInHand(user.agencyId as string, agentId);
   }
 
   @Get('agent/:agentId/cylinder-stats')
-  @Roles(Role.ADMIN)
+  @Roles(Role.ADMIN, Role.MANAGER)
   agentCylinderStats(
     @CurrentUser() user: AuthenticatedUser,
     @Param('agentId') agentId: string,
@@ -199,31 +202,32 @@ export class OrdersController {
   // Delivery Pro's "assisted assignment" panel — ranked agent suggestions
   // for a pending order (distance + workload), advisory only.
   @Get(':id/assignment-suggestions')
-  @Roles(Role.ADMIN)
+  @Roles(Role.ADMIN, Role.MANAGER)
   assignmentSuggestions(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
     return this.ordersService.getAssignmentSuggestions(user.agencyId as string, id);
   }
 
   @Post()
-  @Roles(Role.CONSUMER, Role.ADMIN)
+  @Roles(Role.CONSUMER, Role.ADMIN, Role.MANAGER)
   place(@CurrentUser() user: AuthenticatedUser, @Body() dto: PlaceOrderDto) {
-    // Admins place orders on behalf of a customer (e.g. a phone-in order);
-    // consumers can only ever place their own.
-    const consumerId = user.role === Role.ADMIN ? dto.consumerId : (user.userId as string);
+    // Admins/managers place orders on behalf of a customer (e.g. a phone-in
+    // order); consumers can only ever place their own.
+    const consumerId =
+      user.role === Role.ADMIN || user.role === Role.MANAGER ? dto.consumerId : (user.userId as string);
     if (!consumerId) {
       throw new ConflictAppException(
         'CONSUMER_ID_REQUIRED',
         'consumerId is required when placing an order as admin.',
       );
     }
-    return this.ordersService.placeOrder(user.agencyId as string, consumerId, dto);
+    return this.ordersService.placeOrder(user.agencyId as string, consumerId, dto, user);
   }
 
   // Also the reassignment endpoint — see OrdersService.assignDeliveryAgent's
   // own comment. `reason` is only required (checked in the service) when
   // the order is already assigned to someone.
   @Patch(':id/assign')
-  @Roles(Role.ADMIN)
+  @Roles(Role.ADMIN, Role.MANAGER)
   assign(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
@@ -239,6 +243,7 @@ export class OrdersController {
       priority,
       expectedDeliveryBy ? new Date(expectedDeliveryBy) : undefined,
       reason,
+      user,
     );
   }
 
@@ -254,6 +259,25 @@ export class OrdersController {
     return this.ordersService.markInTransit(user.agencyId as string, id, user.userId as string);
   }
 
+  // Warehouse-manager witness record — see OrdersService.confirmPickup.
+  @Patch(':id/pickup/confirm')
+  @Roles(Role.ADMIN, Role.MANAGER)
+  confirmPickup(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body('confirmedQuantity') confirmedQuantity?: Record<string, number>,
+  ) {
+    return this.ordersService.confirmPickup(user.agencyId as string, id, user, confirmedQuantity);
+  }
+
+  // Delivery Pro delivery slots — see OrdersService.confirmSlot. Omit both
+  // fields to confirm the customer's proposed window as-is.
+  @Patch(':id/confirm-slot')
+  @Roles(Role.ADMIN, Role.MANAGER)
+  confirmSlot(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: ConfirmSlotDto) {
+    return this.ordersService.confirmSlot(user.agencyId as string, id, user, dto.windowStart, dto.windowEnd);
+  }
+
   @Patch(':id/deliver')
   @Roles(Role.DELIVERY_AGENT)
   deliver(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: DeliverOrderDto) {
@@ -261,9 +285,9 @@ export class OrdersController {
   }
 
   @Patch(':id/cancel')
-  @Roles(Role.ADMIN)
+  @Roles(Role.ADMIN, Role.MANAGER)
   cancel(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
-    return this.ordersService.cancel(user.agencyId as string, id, user.userId as string);
+    return this.ordersService.cancel(user.agencyId as string, id, user.userId as string, user);
   }
 
   @Patch(':id/verify-customer')
@@ -273,9 +297,9 @@ export class OrdersController {
   }
 
   @Patch(':id/verify-admin')
-  @Roles(Role.ADMIN)
+  @Roles(Role.ADMIN, Role.MANAGER)
   verifyAdmin(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
-    return this.ordersService.verifyAdmin(user.agencyId as string, id, user.userId as string);
+    return this.ordersService.verifyAdmin(user.agencyId as string, id, user.userId as string, user);
   }
 
   // Real (not just UI-hidden) gate — see UsersController's identical helper.

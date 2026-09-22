@@ -22,7 +22,11 @@ type Platform = 'web' | 'app';
 
 // Roles the single-session rule applies to — see login()/refresh()/logout().
 // Consumer and platform_admin have no session restriction.
-const SESSION_RESTRICTED_ROLES: Role[] = [Role.ADMIN, Role.DELIVERY_AGENT];
+const SESSION_RESTRICTED_ROLES: Role[] = [Role.ADMIN, Role.DELIVERY_AGENT, Role.MANAGER];
+// Single slot total (web OR app, not both) — same restriction as delivery
+// agent, per explicit product decision for the manager role. Admin keeps
+// independent web+app slots (see claimSession below).
+const SINGLE_SLOT_ROLES: Role[] = [Role.DELIVERY_AGENT, Role.MANAGER];
 
 interface RefreshTokenPayload {
   sub: string;
@@ -64,19 +68,19 @@ export class AuthService {
 
   /**
    * Single-session enforcement: admin gets one web slot + one app slot,
-   * independent of each other; delivery agent gets exactly one slot total,
-   * on whichever platform they most recently logged into (logging in on the
-   * other platform ends the first). Returns the new session info to embed in
-   * the refresh token, or undefined for roles with no restriction.
+   * independent of each other; delivery agent and manager get exactly one
+   * slot total, on whichever platform they most recently logged into
+   * (logging in on the other platform ends the first). Returns the new
+   * session info to embed in the refresh token, or undefined for roles with
+   * no restriction.
    */
   private async claimSession(user: UserRecord, platform: Platform) {
     if (!SESSION_RESTRICTED_ROLES.includes(user.role)) return undefined;
     const sessionId = randomUUID();
     const current = user.sessionTokens ?? { web: null, app: null };
-    const next =
-      user.role === Role.DELIVERY_AGENT
-        ? { web: null, app: null, [platform]: sessionId } // single slot total
-        : { ...current, [platform]: sessionId }; // admin: independent slots
+    const next = SINGLE_SLOT_ROLES.includes(user.role)
+      ? { web: null, app: null, [platform]: sessionId } // single slot total
+      : { ...current, [platform]: sessionId }; // admin: independent slots
     await this.usersService.setSessionTokens(user._id, next);
     return { sessionId, platform };
   }

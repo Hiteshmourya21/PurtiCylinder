@@ -17,6 +17,7 @@ export interface CreateOrderData {
   status: OrderStatus;
   paymentStatus: PaymentStatus;
   deliveryOtp: string | null;
+  requestedSlot?: { windowStart: Date; windowEnd: Date } | null;
 }
 
 export interface ListOptions {

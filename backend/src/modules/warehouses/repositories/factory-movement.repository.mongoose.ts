@@ -45,7 +45,10 @@ export class MongooseFactoryMovementRepository implements FactoryMovementReposit
     return movement.toObject();
   }
 
-  async list(agencyId: string, filters: MovementFilters): Promise<{ data: FactoryMovementRecord[]; total: number }> {
+  async list(
+    agencyId: string,
+    filters: MovementFilters,
+  ): Promise<{ data: FactoryMovementRecord[]; total: number }> {
     const filter: Record<string, unknown> = { agency: agencyId };
     if (filters.warehouseId) filter.warehouse = filters.warehouseId;
     if (filters.type) filter.type = filters.type;

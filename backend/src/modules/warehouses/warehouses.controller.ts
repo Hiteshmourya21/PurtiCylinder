@@ -24,19 +24,22 @@ export class WarehousesController {
   ) {}
 
   // Overrides the controller's admin-only default — a delivery agent needs
-  // to see warehouse names/ids to pick one when returning empties.
+  // to see warehouse names/ids to pick one when returning empties; a
+  // manager needs the same read access to operate day-to-day.
   @Get()
-  @Roles(Role.ADMIN, Role.DELIVERY_AGENT)
+  @Roles(Role.ADMIN, Role.DELIVERY_AGENT, Role.MANAGER)
   list(@CurrentUser() user: AuthenticatedUser) {
     return this.warehousesService.listByAgency(user.agencyId as string);
   }
 
   @Get('low-stock')
+  @Roles(Role.ADMIN, Role.MANAGER)
   lowStock(@CurrentUser() user: AuthenticatedUser) {
     return this.warehousesService.getLowStockSummary(user.agencyId as string);
   }
 
   @Get('movements')
+  @Roles(Role.ADMIN, Role.MANAGER)
   allMovements(
     @CurrentUser() user: AuthenticatedUser,
     @Query('type') type?: string,
@@ -109,6 +112,7 @@ export class WarehousesController {
   }
 
   @Post(':id/factory-in')
+  @Roles(Role.ADMIN, Role.MANAGER)
   factoryIn(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
@@ -120,10 +124,12 @@ export class WarehousesController {
       type: FactoryMovementType.FILLED_IN,
       quantities: dto.quantities,
       recordedBy: user.userId as string,
+      actor: user,
     });
   }
 
   @Post(':id/factory-out')
+  @Roles(Role.ADMIN, Role.MANAGER)
   factoryOut(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
@@ -135,10 +141,12 @@ export class WarehousesController {
       type: FactoryMovementType.EMPTY_OUT,
       quantities: dto.quantities,
       recordedBy: user.userId as string,
+      actor: user,
     });
   }
 
   @Post(':id/transfer')
+  @Roles(Role.ADMIN, Role.MANAGER)
   transfer(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: TransferStockDto) {
     return this.warehousesService.transferStock(
       id,
@@ -146,10 +154,12 @@ export class WarehousesController {
       user.agencyId as string,
       { filled: dto.filled, empty: dto.empty },
       user.userId as string,
+      user,
     );
   }
 
   @Post(':id/adjust')
+  @Roles(Role.ADMIN, Role.MANAGER)
   adjust(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: ManualAdjustmentDto) {
     return this.warehousesService.manualAdjustment({
       agencyId: user.agencyId as string,
@@ -157,6 +167,7 @@ export class WarehousesController {
       changes: { filled: dto.filled, empty: dto.empty },
       note: dto.note,
       recordedBy: user.userId as string,
+      actor: user,
     });
   }
 

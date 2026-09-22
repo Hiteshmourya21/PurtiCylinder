@@ -13,6 +13,13 @@ export enum OrderEventType {
   ASSIGNED = 'assigned',
   REASSIGNED = 'reassigned',
   PICKED_UP = 'picked_up',
+  // Warehouse-manager confirming (visually verifying) how many cylinders
+  // were actually loaded — a witness record, not an inventory mutation
+  // (that already happened in markPickedUp). See OrdersService.confirmPickup.
+  PICKUP_CONFIRMED = 'pickup_confirmed',
+  // Delivery Pro delivery slots — admin/manager confirmed (or adjusted) the
+  // customer's proposed delivery window. See OrdersService.confirmSlot.
+  SLOT_CONFIRMED = 'slot_confirmed',
   IN_TRANSIT = 'in_transit',
   DELIVERED = 'delivered',
   PARTIAL_DELIVERY = 'partial_delivery',

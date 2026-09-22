@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { toast } from "sonner";
-import { ArrowLeft, KeyRound, MapPin, ShieldCheck } from "lucide-react";
+import { ArrowLeft, CalendarClock, KeyRound, MapPin, ShieldCheck } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -19,9 +19,20 @@ import {
 } from "@/hooks/api/orders/useOrdersApi";
 import { useLedgerStatementApi } from "@/hooks/api/ledger/useLedgerApi";
 import { NavigateButton } from "@/components/NavigateButton";
-import { formatCylinderMap, formatDateTime, formatMoney, formatRelativeTime, refField, refId, refName } from "@/utils/format";
+import {
+  formatCylinderMap,
+  formatDateTime,
+  formatMoney,
+  formatRelativeTime,
+  isPendingManagerAction,
+  refField,
+  refId,
+  refName,
+} from "@/utils/format";
 import { OrderStatusBadge, PaymentStatusBadge } from "./StatusBadge";
 import { AssignAgentDialog } from "./AssignAgentDialog";
+import { ConfirmPickupDialog } from "./ConfirmPickupDialog";
+import { ConfirmSlotDialog } from "./ConfirmSlotDialog";
 import { OrderInvoice } from "./OrderInvoice";
 import type { GeoPoint } from "@/types";
 
@@ -30,6 +41,8 @@ const EVENT_LABELS: Record<string, string> = {
   assigned: "Assigned to delivery agent",
   reassigned: "Reassigned to a different agent",
   picked_up: "Picked up from warehouse",
+  pickup_confirmed: "Truck pickup confirmed by manager",
+  slot_confirmed: "Delivery slot confirmed",
   in_transit: "Out for delivery",
   delivered: "Delivered",
   partial_delivery: "Partially delivered",
@@ -60,6 +73,10 @@ export function OrderDetail({ orderId }: { orderId: string }) {
 
   const hasUdhar = agencyConfig?.features.udharManagement ?? true;
   const overUdharLimit = hasUdhar && ledger?.udharLimit != null && ledger.currentBalance > ledger.udharLimit;
+  const hasManagingPro = agencyConfig?.features.managingPro ?? false;
+  const pickupAlreadyConfirmed = activity?.some((e) => e.type === "pickup_confirmed") ?? false;
+  const canConfirmPickup =
+    hasManagingPro && !["pending", "assigned", "cancelled"].includes(order.status) && !pickupAlreadyConfirmed;
 
   return (
     <div className="space-y-6">
@@ -92,7 +109,12 @@ export function OrderDetail({ orderId }: { orderId: string }) {
               onClick={() =>
                 cancelOrder.mutate(
                   { orderId: order._id },
-                  { onSuccess: () => toast.success(t("Order cancelled.")) },
+                  {
+                    onSuccess: (result) =>
+                      isPendingManagerAction(result)
+                        ? toast.info(t("Submitted for admin approval."))
+                        : toast.success(t("Order cancelled.")),
+                  },
                 )
               }
             >
@@ -216,6 +238,44 @@ export function OrderDetail({ orderId }: { orderId: string }) {
         </div>
 
         <div className="space-y-6">
+          {order.requestedSlot && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <CalendarClock className="h-4 w-4" /> {t("Delivery Slot")}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 text-sm">
+                <div>
+                  <p className="text-xs text-muted-foreground">{t("Requested by customer")}</p>
+                  <p className="font-medium">
+                    {formatDateTime(order.requestedSlot.windowStart)} – {formatDateTime(order.requestedSlot.windowEnd)}
+                  </p>
+                </div>
+                {order.slotConfirmedAt ? (
+                  <div>
+                    <Badge variant="default">
+                      {order.expectedDeliveryBy && order.expectedDeliveryBy !== order.requestedSlot.windowEnd
+                        ? t("Adjusted")
+                        : t("Confirmed")}
+                    </Badge>
+                    {order.expectedDeliveryBy && (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {t("Deliver by")} {formatDateTime(order.expectedDeliveryBy)}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <ConfirmSlotDialog orderId={order._id} requestedSlot={order.requestedSlot} />
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          {canConfirmPickup && (
+            <ConfirmPickupDialog orderId={order._id} originQuantity={order.originQuantity} />
+          )}
+
           {order.deliveryOtp && (
             <Card>
               <CardHeader>
@@ -305,7 +365,12 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                     onClick={() =>
                       verifyAdmin.mutate(
                         { orderId: order._id },
-                        { onSuccess: () => toast.success(t("Order verified and completed.")) },
+                        {
+                          onSuccess: (result) =>
+                            isPendingManagerAction(result)
+                              ? toast.info(t("Submitted for admin approval."))
+                              : toast.success(t("Order verified and completed.")),
+                        },
                       )
                     }
                   >

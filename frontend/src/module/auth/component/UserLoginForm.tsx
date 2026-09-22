@@ -3,6 +3,7 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
+import { User as UserIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -46,8 +47,10 @@ export function UserLoginForm() {
   return (
     <Card className="w-full max-w-sm">
       <CardHeader>
-        <CardTitle>{t("Login")}</CardTitle>
-        <CardDescription>{t("Log in to your account")}</CardDescription>
+        <CardTitle className="flex items-center gap-2">
+          <UserIcon className="h-5 w-5 text-primary" /> {t("Customer Login")}
+        </CardTitle>
+        <CardDescription>{t("Log in to place orders and track deliveries")}</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={onSubmit} className="space-y-4">

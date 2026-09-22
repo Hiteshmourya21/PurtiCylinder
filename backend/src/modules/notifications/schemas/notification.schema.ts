@@ -20,6 +20,10 @@ export enum NotificationType {
   PICKUP_APPROVED = 'pickup_approved',
   PICKUP_REJECTED = 'pickup_rejected',
   GENERAL = 'general',
+  // Managing Pro — a manager's 2-step-verification-gated action is awaiting
+  // admin sign-off, or that decision has now been made.
+  MANAGER_APPROVAL_REQUESTED = 'manager_approval_requested',
+  MANAGER_ACTION_DECIDED = 'manager_action_decided',
 }
 
 // The single choke point for every in-app notification — this is also

@@ -1,4 +1,4 @@
-export type Role = "platform_admin" | "admin" | "delivery_agent" | "consumer";
+export type Role = "platform_admin" | "admin" | "manager" | "delivery_agent" | "consumer";
 
 export type Locale = "en" | "hi";
 
@@ -39,6 +39,105 @@ export interface User {
   isAvailable?: boolean;
   // Managing Pro — only meaningful for a delivery_agent.
   shift?: string | null;
+  // Consumer-only — when true, the customer can't self-update their own
+  // location (admin-locked, see featureGating.md-adjacent notes).
+  locationLocked?: boolean;
+  // Manager role only — which Warehouse this manager is scoped to.
+  warehouse?: string | null;
+  // Manager role only — see ManagerPermissionKey/ManagerPermissions below.
+  managerPermissions?: ManagerPermissions;
+}
+
+export type ManagerPermissionKey =
+  | "assignOrder"
+  | "reassignOrder"
+  | "cancelOrder"
+  | "viewDeliveryOtp"
+  | "completeDelivery"
+  | "setPriority"
+  | "setExpectedDelivery"
+  | "adjustTruckInventory"
+  | "editProfile"
+  | "updateCustomerLocation"
+  | "adjustWarehouseInventory"
+  | "createOrder"
+  | "confirmPickup"
+  | "confirmDeliverySlot";
+
+export const MANAGER_PERMISSION_KEYS: ManagerPermissionKey[] = [
+  "assignOrder",
+  "reassignOrder",
+  "cancelOrder",
+  "viewDeliveryOtp",
+  "completeDelivery",
+  "setPriority",
+  "setExpectedDelivery",
+  "adjustTruckInventory",
+  "editProfile",
+  "updateCustomerLocation",
+  "adjustWarehouseInventory",
+  "createOrder",
+  "confirmPickup",
+  "confirmDeliverySlot",
+];
+
+export interface ManagerPermissionSetting {
+  enabled: boolean;
+  // When true, this manager's use of this permission is deferred to a
+  // PendingManagerAction instead of running immediately — see
+  // PendingManagerAction/AuditLogEntry below.
+  requiresApproval: boolean;
+}
+
+export type ManagerPermissions = Partial<Record<ManagerPermissionKey, ManagerPermissionSetting>>;
+
+// Managing Pro — 2-step-verification workflow + audit trail (Increment 2).
+export type PendingManagerActionStatus = "pending" | "approved" | "rejected";
+export type ManagerActionTargetType = "order" | "warehouse" | "inventory-adjustment" | "user";
+
+export interface PendingManagerAction {
+  _id: string;
+  agency: string;
+  manager: string;
+  managerName: string;
+  permission: ManagerPermissionKey;
+  targetType: ManagerActionTargetType;
+  targetId: string | null;
+  summary: string;
+  payload: Record<string, unknown>;
+  status: PendingManagerActionStatus;
+  decidedBy: string | null;
+  decidedByName: string | null;
+  decidedAt: string | null;
+  rejectionReason: string | null;
+  createdAt: string;
+}
+
+// What a manager-gated mutation (place/assign/cancel/verify order, etc.)
+// returns instead of its normal result when that manager's permission has
+// 2-step verification on — the action was queued, not performed. Never
+// returned for an admin caller.
+export interface PendingManagerActionResult {
+  pending: true;
+  pendingActionId: string;
+}
+
+export type AuditLogEntryStatus = "completed" | "pending_approval" | "approved" | "rejected";
+
+export interface AuditLogEntry {
+  _id: string;
+  agency: string;
+  manager: string;
+  managerName: string;
+  permission: ManagerPermissionKey;
+  targetType: ManagerActionTargetType;
+  targetId: string | null;
+  summary: string;
+  status: AuditLogEntryStatus;
+  decidedBy: string | null;
+  decidedByName: string | null;
+  relatedPendingActionId: string | null;
+  createdAt: string;
 }
 
 // The shape every backend error response takes (see backend's AllExceptionsFilter).
@@ -269,6 +368,14 @@ export interface Order {
   expectedDeliveryBy: string | null;
   promisedDeliveryBy: string | null;
   delayFlaggedAt: string | null;
+  // Delivery Pro delivery slots — the customer's proposed window at
+  // placement (null if they didn't propose one). `slotConfirmedAt` is set
+  // once admin/manager acts on it; whether it was confirmed-as-is or
+  // adjusted is derived by comparing `expectedDeliveryBy` to
+  // `requestedSlot.windowEnd`, not stored as its own field — see backend
+  // OrdersService.confirmSlot.
+  requestedSlot: { windowStart: string; windowEnd: string } | null;
+  slotConfirmedAt: string | null;
 }
 
 export type PickupRequestStatus = "pending" | "approved" | "rejected";
@@ -435,7 +542,10 @@ export interface PerformanceTarget {
 export type OrderEventType =
   | "created"
   | "assigned"
+  | "reassigned"
   | "picked_up"
+  | "pickup_confirmed"
+  | "slot_confirmed"
   | "in_transit"
   | "delivered"
   | "partial_delivery"

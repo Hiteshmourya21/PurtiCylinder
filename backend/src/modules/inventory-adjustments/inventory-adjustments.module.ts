@@ -25,5 +25,6 @@ import { InventoryAdjustmentsController } from './inventory-adjustments.controll
     InventoryAdjustmentsService,
     { provide: INVENTORY_ADJUSTMENT_REPOSITORY, useClass: MongooseInventoryAdjustmentRepository },
   ],
+  exports: [InventoryAdjustmentsService],
 })
 export class InventoryAdjustmentsModule {}

@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { LayoutDashboard, Users, Truck, Warehouse, Package, Receipt, MapPinned, Settings, Zap, CreditCard, BrainCircuit, ListChecks } from "lucide-react";
+import { LayoutDashboard, Users, Truck, Warehouse, Package, Receipt, MapPinned, Settings, Zap, CreditCard, BrainCircuit, ListChecks, UserCog } from "lucide-react";
 
 export interface NavItem {
   label: string; // English literal — passed through t()
@@ -17,15 +17,24 @@ export interface NavItem {
   // BottomNav-only: render this item as the raised, emphasized center
   // button instead of a regular tab. Ignored by the sidebar's NavLinks.
   emphasize?: boolean;
+  // Warehouse-manager role (2026-09-21) — a manager reuses this whole
+  // portal/nav, just scoped down to day-to-day ops; analytics/settings/plan
+  // stay admin-only regardless of any permission the manager has been
+  // granted. Omit (default false) for anything analytics/settings-shaped.
+  managerVisible?: boolean;
 }
 
 export const ADMIN_NAV_ITEMS: NavItem[] = [
   { label: "Dashboard", href: "/admin/dashboard", icon: LayoutDashboard },
-  { label: "Action Center", href: "/admin/actions", icon: Zap },
-  { label: "Orders", href: "/admin/orders", icon: Package },
-  { label: "Customers", href: "/admin/customers", icon: Users },
-  { label: "Delivery Agents", href: "/admin/delivery-agents", icon: Truck },
-  { label: "Warehouses", href: "/admin/warehouses", icon: Warehouse },
+  { label: "Action Center", href: "/admin/actions", icon: Zap, managerVisible: true },
+  { label: "Orders", href: "/admin/orders", icon: Package, managerVisible: true },
+  { label: "Customers", href: "/admin/customers", icon: Users, managerVisible: true },
+  { label: "Delivery Agents", href: "/admin/delivery-agents", icon: Truck, managerVisible: true },
+  { label: "Warehouses", href: "/admin/warehouses", icon: Warehouse, managerVisible: true },
+  // Admin-only, deliberately not managerVisible — a manager never manages
+  // other managers, regardless of any permission granted. Gated on
+  // managingPro since the whole role is that add-on's — see featureGating.md.
+  { label: "Managers", href: "/admin/managers", icon: UserCog, requiresFeature: "managingPro" },
   { label: "Transactions", href: "/admin/transactions", icon: Receipt },
   {
     label: "Live Tracking",

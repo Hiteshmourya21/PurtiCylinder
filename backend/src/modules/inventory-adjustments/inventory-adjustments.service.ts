@@ -1,8 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConflictAppException } from '../../common/exceptions/app.exception';
 import { Role } from '../../common/enums/role.enum';
+import { ManagerPermissionKey } from '../../common/enums/manager-permission.enum';
 import { FactoryMovementType } from '../../common/enums/ledger.enum';
 import { UNIT_OF_WORK, UnitOfWork } from '../../common/persistence/transaction.interface';
+import { AuthenticatedUser } from '../../common/interfaces/authenticated-user.interface';
 import { AgenciesService } from '../agencies/agencies.service';
 import { UsersService } from '../users/users.service';
 import { WarehousesService } from '../warehouses/warehouses.service';
@@ -53,8 +55,34 @@ export class InventoryAdjustmentsService {
     }
   }
 
-  async adjust(agencyId: string, params: AdjustInventoryParams) {
+  async adjust(
+    agencyId: string,
+    params: AdjustInventoryParams,
+    actor?: AuthenticatedUser,
+    bypassApprovalGate = false,
+  ) {
     await this.assertDeliveryProEnabled(agencyId);
+    if (actor) {
+      await this.usersService.assertManagerAllowed(actor, ManagerPermissionKey.ADJUST_TRUCK_INVENTORY);
+      if (actor.role === Role.MANAGER && !bypassApprovalGate) {
+        const requiresApproval = await this.usersService.managerActionRequiresApproval(
+          actor,
+          ManagerPermissionKey.ADJUST_TRUCK_INVENTORY,
+        );
+        if (requiresApproval) {
+          const pending = await this.usersService.enqueueManagerAction({
+            agencyId,
+            manager: actor,
+            permission: ManagerPermissionKey.ADJUST_TRUCK_INVENTORY,
+            targetType: 'inventory-adjustment',
+            targetId: params.targetUserId,
+            summary: `Adjust truck inventory: ${params.reason}`,
+            payload: { params },
+          });
+          return { pending: true as const, pendingActionId: pending._id };
+        }
+      }
+    }
 
     const target = await this.usersService.findByIdScopedOrThrow(params.targetUserId, agencyId);
     if (target.role !== Role.DELIVERY_AGENT && target.role !== Role.CONSUMER) {
@@ -75,78 +103,92 @@ export class InventoryAdjustmentsService {
       ? await this.warehousesService.findByIdScopedOrThrow(params.warehouseId, agencyId)
       : null;
 
-    return this.unitOfWork.runInTransaction(async (ctx) => {
-      const newFilled = { ...target.filledInventory };
-      const newEmpty = { ...target.emptyInventory };
-      const lines: InventoryAdjustmentLine[] = [];
+    return this.unitOfWork
+      .runInTransaction(async (ctx) => {
+        const newFilled = { ...target.filledInventory };
+        const newEmpty = { ...target.emptyInventory };
+        const lines: InventoryAdjustmentLine[] = [];
 
-      for (const [cylinderType, delta] of Object.entries(params.filledDelta ?? {})) {
-        if (delta === 0) continue;
-        const quantityBefore = newFilled[cylinderType] ?? 0;
-        const quantityAfter = quantityBefore + delta;
-        if (quantityAfter < 0) {
-          throw new ConflictAppException(
-            'INSUFFICIENT_STOCK',
-            `Not enough filled stock of ${cylinderType} to remove.`,
-          );
+        for (const [cylinderType, delta] of Object.entries(params.filledDelta ?? {})) {
+          if (delta === 0) continue;
+          const quantityBefore = newFilled[cylinderType] ?? 0;
+          const quantityAfter = quantityBefore + delta;
+          if (quantityAfter < 0) {
+            throw new ConflictAppException(
+              'INSUFFICIENT_STOCK',
+              `Not enough filled stock of ${cylinderType} to remove.`,
+            );
+          }
+          newFilled[cylinderType] = quantityAfter;
+          lines.push({ cylinderType, stockType: 'filled', quantityBefore, delta, quantityAfter });
         }
-        newFilled[cylinderType] = quantityAfter;
-        lines.push({ cylinderType, stockType: 'filled', quantityBefore, delta, quantityAfter });
-      }
 
-      for (const [cylinderType, delta] of Object.entries(params.emptyDelta ?? {})) {
-        if (delta === 0) continue;
-        const quantityBefore = newEmpty[cylinderType] ?? 0;
-        const quantityAfter = quantityBefore + delta;
-        if (quantityAfter < 0) {
-          throw new ConflictAppException(
-            'INSUFFICIENT_STOCK',
-            `Not enough empty stock of ${cylinderType} to remove.`,
-          );
+        for (const [cylinderType, delta] of Object.entries(params.emptyDelta ?? {})) {
+          if (delta === 0) continue;
+          const quantityBefore = newEmpty[cylinderType] ?? 0;
+          const quantityAfter = quantityBefore + delta;
+          if (quantityAfter < 0) {
+            throw new ConflictAppException(
+              'INSUFFICIENT_STOCK',
+              `Not enough empty stock of ${cylinderType} to remove.`,
+            );
+          }
+          newEmpty[cylinderType] = quantityAfter;
+          lines.push({ cylinderType, stockType: 'empty', quantityBefore, delta, quantityAfter });
         }
-        newEmpty[cylinderType] = quantityAfter;
-        lines.push({ cylinderType, stockType: 'empty', quantityBefore, delta, quantityAfter });
-      }
 
-      if (lines.length === 0) {
-        throw new ConflictAppException('NO_CHANGES', 'At least one cylinder type must be adjusted.');
-      }
+        if (lines.length === 0) {
+          throw new ConflictAppException('NO_CHANGES', 'At least one cylinder type must be adjusted.');
+        }
 
-      await this.usersService.setInventory(
-        params.targetUserId,
-        { filledInventory: newFilled, emptyInventory: newEmpty },
-        ctx,
-      );
-
-      if (params.adjustWarehouse && warehouse) {
-        // The warehouse moves opposite to the target — e.g. +2 to an
-        // agent's truck is -2 from the warehouse it came from.
-        await this.warehousesService.recordMovement({
-          agencyId,
-          warehouseId: warehouse._id,
-          type: FactoryMovementType.MANUAL_ADJUSTMENT,
-          changes: { filled: negate(params.filledDelta), empty: negate(params.emptyDelta) },
-          recordedBy: params.performedBy,
-          relatedAgent: targetType === 'agent' ? params.targetUserId : undefined,
-          note: `Inventory adjustment (${targetType}): ${params.reason}`,
+        await this.usersService.setInventory(
+          params.targetUserId,
+          { filledInventory: newFilled, emptyInventory: newEmpty },
           ctx,
-        });
-      }
+        );
 
-      return this.adjustments.create(
-        {
-          agencyId,
-          targetType,
-          targetId: params.targetUserId,
-          warehouseId: params.adjustWarehouse ? warehouse!._id : null,
-          changes: lines,
-          reason: params.reason,
-          adjustWarehouse: params.adjustWarehouse,
-          performedBy: params.performedBy,
-        },
-        ctx,
-      );
-    });
+        if (params.adjustWarehouse && warehouse) {
+          // The warehouse moves opposite to the target — e.g. +2 to an
+          // agent's truck is -2 from the warehouse it came from.
+          await this.warehousesService.recordMovement({
+            agencyId,
+            warehouseId: warehouse._id,
+            type: FactoryMovementType.MANUAL_ADJUSTMENT,
+            changes: { filled: negate(params.filledDelta), empty: negate(params.emptyDelta) },
+            recordedBy: params.performedBy,
+            relatedAgent: targetType === 'agent' ? params.targetUserId : undefined,
+            note: `Inventory adjustment (${targetType}): ${params.reason}`,
+            ctx,
+          });
+        }
+
+        return this.adjustments.create(
+          {
+            agencyId,
+            targetType,
+            targetId: params.targetUserId,
+            warehouseId: params.adjustWarehouse ? warehouse!._id : null,
+            changes: lines,
+            reason: params.reason,
+            adjustWarehouse: params.adjustWarehouse,
+            performedBy: params.performedBy,
+          },
+          ctx,
+        );
+      })
+      .then(async (result) => {
+        if (actor?.role === Role.MANAGER) {
+          await this.usersService.recordManagerAudit({
+            agencyId,
+            actor,
+            permission: ManagerPermissionKey.ADJUST_TRUCK_INVENTORY,
+            targetType: 'inventory-adjustment',
+            targetId: params.targetUserId,
+            summary: `Adjusted truck inventory: ${params.reason}`,
+          });
+        }
+        return result;
+      });
   }
 
   async listForTarget(agencyId: string, targetUserId: string, opts: { page?: number; limit?: number } = {}) {

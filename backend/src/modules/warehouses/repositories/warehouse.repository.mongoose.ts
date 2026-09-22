@@ -6,7 +6,12 @@ import { unwrapSession } from '../../../common/persistence/mongoose/mongoose-tra
 import { IdGeneratorService } from '../../../common/identifiers/id-generator.service';
 import { ENTITY_CODES } from '../../../common/identifiers/id-format.util';
 import { Warehouse, WarehouseDocument } from '../schemas/warehouse.schema';
-import { CreateWarehouseData, StockUpdate, WarehouseRecord, WarehouseRepository } from './warehouse.repository';
+import {
+  CreateWarehouseData,
+  StockUpdate,
+  WarehouseRecord,
+  WarehouseRepository,
+} from './warehouse.repository';
 
 @Injectable()
 export class MongooseWarehouseRepository implements WarehouseRepository {
@@ -34,7 +39,10 @@ export class MongooseWarehouseRepository implements WarehouseRepository {
   }
 
   findById(id: string, ctx?: TransactionContext): Promise<WarehouseRecord | null> {
-    return this.warehouseModel.findById(id).session(unwrapSession(ctx) ?? null).lean();
+    return this.warehouseModel
+      .findById(id)
+      .session(unwrapSession(ctx) ?? null)
+      .lean();
   }
 
   async findDefaultOrFirst(agencyId: string): Promise<WarehouseRecord | null> {

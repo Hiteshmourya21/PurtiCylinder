@@ -1,6 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEmail, IsEnum, IsObject, IsOptional, IsString, MinLength } from 'class-validator';
+import { IsBoolean, IsEmail, IsEnum, IsObject, IsOptional, IsString, MinLength } from 'class-validator';
 import { Role } from '../../../common/enums/role.enum';
+import { ManagerPermissionKey } from '../../../common/enums/manager-permission.enum';
+import { ManagerPermissionSetting } from '../schemas/user.schema';
 
 export class CreateUserDto {
   @ApiProperty()
@@ -16,9 +18,9 @@ export class CreateUserDto {
   @MinLength(6)
   password: string;
 
-  @ApiProperty({ enum: [Role.DELIVERY_AGENT, Role.CONSUMER] })
-  @IsEnum([Role.DELIVERY_AGENT, Role.CONSUMER])
-  role: Role.DELIVERY_AGENT | Role.CONSUMER;
+  @ApiProperty({ enum: [Role.DELIVERY_AGENT, Role.CONSUMER, Role.MANAGER] })
+  @IsEnum([Role.DELIVERY_AGENT, Role.CONSUMER, Role.MANAGER])
+  role: Role.DELIVERY_AGENT | Role.CONSUMER | Role.MANAGER;
 
   @ApiProperty({ required: false })
   @IsOptional()
@@ -45,4 +47,23 @@ export class CreateUserDto {
   @IsOptional()
   @IsObject()
   location?: { lat: number; lng: number };
+
+  // Consumer-only, admin-set at creation time — see User.locationLocked.
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsBoolean()
+  locationLocked?: boolean;
+
+  // Manager role only — which Warehouse this manager is scoped to.
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  warehouseId?: string;
+
+  // Manager role only — loosely validated like cylinderPrices/location
+  // elsewhere in this DTO; see User.managerPermissions for the shape.
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsObject()
+  managerPermissions?: Partial<Record<ManagerPermissionKey, ManagerPermissionSetting>>;
 }

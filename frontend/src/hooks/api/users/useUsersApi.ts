@@ -1,7 +1,7 @@
 import { useApiQuery } from "@/hooks/utilities/useApiQuery";
 import { useApiMutation } from "@/hooks/utilities/useApiMutation";
 import { API_URLS, buildQuery } from "@/config/apiUrls";
-import type { PaginatedResult, Role, User } from "@/types";
+import type { ManagerPermissions, PaginatedResult, PendingManagerActionResult, Role, User } from "@/types";
 
 export interface UserListFilters {
   search?: string;
@@ -11,7 +11,7 @@ export interface UserListFilters {
 }
 
 export function useUsersListApi(
-  role: Extract<Role, "consumer" | "delivery_agent">,
+  role: Extract<Role, "consumer" | "delivery_agent" | "manager">,
   filters: UserListFilters = {},
   options?: { refetchInterval?: number },
 ) {
@@ -38,7 +38,7 @@ interface CreateUserPayload {
   name: string;
   email: string;
   password: string;
-  role: "consumer" | "delivery_agent";
+  role: "consumer" | "delivery_agent" | "manager";
   phone?: string;
   address?: string;
   // Free-text area/zone — only meaningful for role: "consumer", ignored
@@ -47,9 +47,14 @@ interface CreateUserPayload {
   // Consumer's delivery destination — only meaningful for role: "consumer",
   // ignored server-side for a delivery agent (they use currentLocation).
   location?: { lat: number; lng: number };
+  // Consumer-only.
+  locationLocked?: boolean;
+  // Manager role only.
+  warehouseId?: string;
+  managerPermissions?: ManagerPermissions;
 }
 
-export function useCreateUserApi(role: "consumer" | "delivery_agent") {
+export function useCreateUserApi(role: "consumer" | "delivery_agent" | "manager") {
   return useApiMutation<User, CreateUserPayload>({
     method: "POST",
     url: API_URLS.users.create(),
@@ -62,14 +67,21 @@ interface UpdateUserPayload {
   name?: string;
   phone?: string;
   address?: string;
+  area?: string;
   cylinderPrices?: Record<string, number>;
   udharLimit?: number;
   isActive?: boolean;
   location?: { lat: number; lng: number };
+  locationLocked?: boolean;
+  warehouseId?: string;
+  managerPermissions?: ManagerPermissions;
 }
 
-export function useUpdateUserApi(role: "consumer" | "delivery_agent") {
-  return useApiMutation<User, UpdateUserPayload>({
+// A manager whose editProfile/updateCustomerLocation grant has 2-step
+// verification on gets PendingManagerActionResult back instead of the
+// updated User — see isPendingManagerAction in utils/format.ts.
+export function useUpdateUserApi(role: "consumer" | "delivery_agent" | "manager") {
+  return useApiMutation<User | PendingManagerActionResult, UpdateUserPayload>({
     method: "PATCH",
     url: (variables) => API_URLS.users.detail(variables.id),
     // `id` is only for the URL — the backend's UpdateUserDto whitelist would

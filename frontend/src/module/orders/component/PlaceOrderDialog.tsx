@@ -19,6 +19,7 @@ import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { useUsersListApi } from "@/hooks/api/users/useUsersApi";
 import { usePlaceOrderApi } from "@/hooks/api/orders/useOrdersApi";
+import { isPendingManagerAction } from "@/utils/format";
 
 export function PlaceOrderDialog() {
   const { t } = useTranslation();
@@ -42,8 +43,8 @@ export function PlaceOrderDialog() {
     placeOrder.mutate(
       { consumerId, quantity },
       {
-        onSuccess: () => {
-          toast.success(t("Order placed."));
+        onSuccess: (result) => {
+          toast.success(isPendingManagerAction(result) ? t("Submitted for admin approval.") : t("Order placed."));
           setConsumerId("");
           setQuantity({});
           setOpen(false);

@@ -26,6 +26,8 @@ import { PerformanceTargetsModule } from './modules/performance-targets/performa
 import { IntelligenceModule } from './modules/intelligence/intelligence.module';
 import { DeliverySlaModule } from './modules/delivery-sla/delivery-sla.module';
 import { InventoryAdjustmentsModule } from './modules/inventory-adjustments/inventory-adjustments.module';
+import { ManagerActionsModule } from './modules/manager-actions/manager-actions.module';
+import { ManagerApprovalsModule } from './modules/manager-approvals/manager-approvals.module';
 
 @Module({
   imports: [
@@ -57,6 +59,8 @@ import { InventoryAdjustmentsModule } from './modules/inventory-adjustments/inve
     IntelligenceModule,
     DeliverySlaModule,
     InventoryAdjustmentsModule,
+    ManagerActionsModule,
+    ManagerApprovalsModule,
   ],
   controllers: [HealthController],
   providers: [

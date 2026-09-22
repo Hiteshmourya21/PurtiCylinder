@@ -3,17 +3,24 @@ import * as bcrypt from 'bcryptjs';
 import { TransactionContext } from '../../common/persistence/transaction.interface';
 import {
   ConflictAppException,
+  ForbiddenAppException,
   NotFoundAppException,
   UnauthorizedAppException,
 } from '../../common/exceptions/app.exception';
 import { assertSameAgency } from '../../common/utils/tenant.util';
 import { Role } from '../../common/enums/role.enum';
+import { ManagerPermissionKey } from '../../common/enums/manager-permission.enum';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UpdateSelfDto } from './dto/update-self.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { InventoryUpdate, USER_REPOSITORY, UserRepository } from './repositories/user.repository';
 import { MailService } from '../../common/mail/mail.service';
+import { AgenciesService } from '../agencies/agencies.service';
+import { AuthenticatedUser } from '../../common/interfaces/authenticated-user.interface';
+import { PendingManagerActionsService } from '../manager-actions/pending-manager-actions.service';
+import { AuditLogService } from '../manager-actions/audit-log.service';
+import { PendingManagerActionTargetType } from '../manager-actions/schemas/pending-manager-action.schema';
 
 export interface ListUsersFilters {
   search?: string;
@@ -29,6 +36,9 @@ export class UsersService {
   constructor(
     @Inject(USER_REPOSITORY) private readonly users: UserRepository,
     private readonly mailService: MailService,
+    private readonly agenciesService: AgenciesService,
+    private readonly pendingManagerActions: PendingManagerActionsService,
+    private readonly auditLog: AuditLogService,
   ) {}
 
   /** Always called with a real (already-allocated) agency id — see AuthService.provisionAgency. */
@@ -53,6 +63,19 @@ export class UsersService {
 
   async createTenantUser(agencyId: string, dto: CreateUserDto) {
     await this.assertEmailAvailable(dto.email);
+    if (dto.role === Role.MANAGER) {
+      // Real (not just UI-hidden) gate — the warehouse-manager role is
+      // Managing Pro's, same discipline as every other premium capability
+      // in this codebase (see featureGating.md).
+      const hasManagingPro = await this.agenciesService.hasFeature(agencyId, 'managingPro');
+      if (!hasManagingPro) {
+        throw new ConflictAppException(
+          'MANAGING_PRO_NOT_ON_PLAN',
+          'Managing Pro is not enabled for your agency. Ask your admin to add the Managing Pro add-on.',
+        );
+      }
+      if (dto.warehouseId) await this.assertManagerLimitNotReached(agencyId, dto.warehouseId);
+    }
     const passwordHash = await bcrypt.hash(dto.password, 10);
     const created = await this.users.createTenantUser({
       name: dto.name,
@@ -64,6 +87,9 @@ export class UsersService {
       area: dto.area,
       agencyId,
       location: dto.location,
+      locationLocked: dto.locationLocked,
+      warehouseId: dto.warehouseId,
+      managerPermissions: dto.managerPermissions,
     });
     // select: false on passwordHash only guards future queries, not a
     // just-created in-memory record — strip it here too.
@@ -80,6 +106,151 @@ export class UsersService {
     if (await this.users.existsByEmail(email)) {
       throw new ConflictAppException('EMAIL_ALREADY_REGISTERED', 'This email is already registered.');
     }
+  }
+
+  /**
+   * Default 1 manager per warehouse — a Plan limit (`limits.maxManagersPerWarehouse`),
+   * not a tenant-admin setting, same shape as WarehousesService.create's own
+   * maxWarehouses check. Configurable per-agency from the utility portal for
+   * an agency that genuinely needs more than one manager on a single
+   * warehouse.
+   */
+  private async assertManagerLimitNotReached(agencyId: string, warehouseId: string): Promise<void> {
+    const [{ limits }, existingManagers] = await Promise.all([
+      this.agenciesService.getResolvedConfiguration(agencyId),
+      this.users.listByAgency(agencyId, Role.MANAGER),
+    ]);
+    const maxPerWarehouse = limits.maxManagersPerWarehouse ?? 1;
+    const currentCount = existingManagers.filter((m) => m.warehouse === warehouseId).length;
+    if (currentCount >= maxPerWarehouse) {
+      throw new ConflictAppException(
+        'MANAGER_LIMIT_REACHED',
+        `This plan allows up to ${maxPerWarehouse} manager(s) per warehouse.`,
+      );
+    }
+  }
+
+  /**
+   * Non-throwing check backing assertManagerAllowed below, and for call
+   * sites that need a yes/no rather than a thrown exception (e.g. deciding
+   * whether to strip the delivery OTP). True for Role.ADMIN always; for
+   * Role.MANAGER, true only when the specific permission is enabled; false
+   * for every other role. `requiresApproval` is read from the stored
+   * setting but not yet acted on anywhere — see ManagerPermissionSetting's
+   * own comment; that's the Increment 2 approval-workflow piece.
+   */
+  async hasManagerPermission(user: AuthenticatedUser, permission: ManagerPermissionKey): Promise<boolean> {
+    if (user.role === Role.ADMIN) return true;
+    if (user.role !== Role.MANAGER) return false;
+    // Re-checked on every call, not just at manager-creation time — if the
+    // agency's Managing Pro add-on is later removed, every existing
+    // manager's gated actions stop working immediately, same discipline as
+    // AttendanceService/PerformanceTargetsService's own per-call checks.
+    const hasManagingPro = await this.agenciesService.hasFeature(user.agencyId as string, 'managingPro');
+    if (!hasManagingPro) return false;
+    const manager = await this.findByIdOrThrow(user.userId as string);
+    return manager.managerPermissions?.[permission]?.enabled === true;
+  }
+
+  /**
+   * The real access-control check for every Manager-gated action. Every
+   * gated service method calls this before doing anything; the route-level
+   * @Roles(...) guard alone is never sufficient (it only says "an admin or
+   * a manager may call this route," not "which manager may do what").
+   */
+  async assertManagerAllowed(user: AuthenticatedUser, permission: ManagerPermissionKey): Promise<void> {
+    if (await this.hasManagerPermission(user, permission)) return;
+    throw new ForbiddenAppException('MANAGER_PERMISSION_DENIED', 'You do not have permission to do this.');
+  }
+
+  /**
+   * Increment 2 — the 2-step-verification piece. Orthogonal to
+   * hasManagerPermission/assertManagerAllowed (which answer "is this
+   * manager allowed to do this at all"): this answers "does THIS specific
+   * grant require admin sign-off before it takes effect." Always false for
+   * admin/non-manager; only ever true when the manager's own stored
+   * ManagerPermissionSetting for this permission has requiresApproval set.
+   * A call site should only call this after its own assertManagerAllowed
+   * check already passed.
+   */
+  async managerActionRequiresApproval(
+    user: AuthenticatedUser | undefined,
+    permission: ManagerPermissionKey,
+  ): Promise<boolean> {
+    if (!user || user.role !== Role.MANAGER) return false;
+    const manager = await this.findByIdOrThrow(user.userId as string);
+    return manager.managerPermissions?.[permission]?.requiresApproval === true;
+  }
+
+  /**
+   * Defers a gated action instead of running it — called by a gated
+   * service method once managerActionRequiresApproval returns true. No
+   * notification is sent to admins here (see PendingManagerActionsService's
+   * own comment on why — a NotificationsModule dependency from this module
+   * would recreate a real circular-module graph); the request surfaces via
+   * the Action Center's "Manager Approvals" card instead.
+   */
+  async enqueueManagerAction(params: {
+    agencyId: string;
+    manager: AuthenticatedUser;
+    permission: ManagerPermissionKey;
+    targetType: PendingManagerActionTargetType;
+    targetId: string | null;
+    summary: string;
+    payload: Record<string, unknown>;
+  }) {
+    const managerRecord = await this.findByIdOrThrow(params.manager.userId as string);
+    const pending = await this.pendingManagerActions.enqueue({
+      agencyId: params.agencyId,
+      managerId: params.manager.userId as string,
+      managerName: managerRecord.name,
+      permission: params.permission,
+      targetType: params.targetType,
+      targetId: params.targetId,
+      summary: params.summary,
+      payload: params.payload,
+    });
+    await this.auditLog.record({
+      agencyId: params.agencyId,
+      managerId: params.manager.userId as string,
+      managerName: managerRecord.name,
+      permission: params.permission,
+      targetType: params.targetType,
+      targetId: params.targetId,
+      summary: params.summary,
+      status: 'pending_approval',
+      relatedPendingActionId: pending._id,
+    });
+    return pending;
+  }
+
+  /**
+   * The audit-trail write for a manager action that ran immediately (no
+   * approval required, or this is a post-approval replay) — the "completed"
+   * counterpart to enqueueManagerAction's "pending_approval" entry. A no-op
+   * for an admin actor: this trail is deliberately manager-only, see
+   * AuditLogEntry's own comment.
+   */
+  async recordManagerAudit(params: {
+    agencyId: string;
+    actor: AuthenticatedUser | undefined;
+    permission: ManagerPermissionKey;
+    targetType: PendingManagerActionTargetType;
+    targetId: string | null;
+    summary: string;
+  }): Promise<void> {
+    if (!params.actor || params.actor.role !== Role.MANAGER) return;
+    const managerRecord = await this.findByIdOrThrow(params.actor.userId as string);
+    await this.auditLog.record({
+      agencyId: params.agencyId,
+      managerId: params.actor.userId as string,
+      managerName: managerRecord.name,
+      permission: params.permission,
+      targetType: params.targetType,
+      targetId: params.targetId,
+      summary: params.summary,
+      status: 'completed',
+    });
   }
 
   async changePassword(userId: string, dto: ChangePasswordDto) {
@@ -152,12 +323,112 @@ export class UsersService {
     return { data, total, page, limit };
   }
 
-  async update(id: string, agencyId: string, dto: UpdateUserDto) {
-    await this.findByIdScopedOrThrow(id, agencyId);
-    return this.users.update(id, { ...dto });
+  // Fields a manager may never set on another user, regardless of which
+  // permissions they've been granted — pricing/credit/active-status/
+  // warehouse-assignment/permission-editing stay admin-only, matching
+  // manager-permission.enum.ts's own "deliberately excluded" list.
+  private static readonly MANAGER_RESTRICTED_UPDATE_FIELDS = [
+    'cylinderPrices',
+    'udharLimit',
+    'isActive',
+    'warehouseId',
+    'managerPermissions',
+  ] as const;
+
+  async update(
+    id: string,
+    agencyId: string,
+    dto: UpdateUserDto,
+    actor?: AuthenticatedUser,
+    bypassApprovalGate = false,
+  ) {
+    const existing = await this.findByIdScopedOrThrow(id, agencyId);
+
+    let primaryPermission: ManagerPermissionKey | null = null;
+    if (actor?.role === Role.MANAGER) {
+      if (existing.role !== Role.CONSUMER && existing.role !== Role.DELIVERY_AGENT) {
+        throw new ForbiddenAppException(
+          'MANAGER_PERMISSION_DENIED',
+          'A manager can only edit customer or delivery-agent profiles.',
+        );
+      }
+      const attemptedRestrictedField = UsersService.MANAGER_RESTRICTED_UPDATE_FIELDS.find(
+        (field) => dto[field] !== undefined,
+      );
+      if (attemptedRestrictedField) {
+        throw new ForbiddenAppException(
+          'MANAGER_PERMISSION_DENIED',
+          'You do not have permission to do this.',
+        );
+      }
+      primaryPermission =
+        dto.location !== undefined
+          ? ManagerPermissionKey.UPDATE_CUSTOMER_LOCATION
+          : ManagerPermissionKey.EDIT_PROFILE;
+      await this.assertManagerAllowed(actor, primaryPermission);
+      // Every other field in the same call (name/phone/address/area) also
+      // needs editProfile even when location is what triggered the check
+      // above — a manager with only updateCustomerLocation shouldn't be
+      // able to smuggle a name change through the same request.
+      const alsoNeedsEditProfile =
+        dto.location !== undefined && Object.keys(dto).some((k) => k !== 'location');
+      if (alsoNeedsEditProfile) {
+        await this.assertManagerAllowed(actor, ManagerPermissionKey.EDIT_PROFILE);
+      }
+
+      if (!bypassApprovalGate) {
+        const permissionsInPlay = alsoNeedsEditProfile
+          ? [primaryPermission, ManagerPermissionKey.EDIT_PROFILE]
+          : [primaryPermission];
+        const anyRequiresApproval = (
+          await Promise.all(permissionsInPlay.map((p) => this.managerActionRequiresApproval(actor, p)))
+        ).some(Boolean);
+        if (anyRequiresApproval) {
+          const pending = await this.enqueueManagerAction({
+            agencyId,
+            manager: actor,
+            permission: primaryPermission,
+            targetType: 'user',
+            targetId: id,
+            summary: `Update ${existing.role} profile for ${existing.name}`,
+            payload: { id, dto },
+          });
+          return { pending: true as const, pendingActionId: pending._id };
+        }
+      }
+    }
+
+    const { warehouseId, ...rest } = dto;
+    if (warehouseId !== undefined && warehouseId !== existing.warehouse) {
+      if (existing.role === Role.MANAGER) await this.assertManagerLimitNotReached(agencyId, warehouseId);
+    }
+    const updated = await this.users.update(id, {
+      ...rest,
+      ...(warehouseId !== undefined ? { warehouse: warehouseId } : {}),
+    });
+    if (primaryPermission) {
+      await this.recordManagerAudit({
+        agencyId,
+        actor,
+        permission: primaryPermission,
+        targetType: 'user',
+        targetId: id,
+        summary: `Update ${existing.role} profile for ${existing.name}`,
+      });
+    }
+    return updated;
   }
 
   async updateSelf(userId: string, dto: UpdateSelfDto) {
+    if (dto.location) {
+      const user = await this.findByIdOrThrow(userId);
+      if (user.locationLocked) {
+        throw new ForbiddenAppException(
+          'LOCATION_LOCKED',
+          'Your delivery location is locked by your agency admin. Contact them to update it.',
+        );
+      }
+    }
     return this.users.update(userId, { ...dto });
   }
 

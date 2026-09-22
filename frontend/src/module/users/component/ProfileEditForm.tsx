@@ -6,9 +6,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { LocationPickerMap } from "@/components/LocationPickerMap";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useUpdateUserApi } from "@/hooks/api/users/useUsersApi";
+import { isPendingManagerAction } from "@/utils/format";
 import type { GeoPoint, User } from "@/types";
 
 // The admin-side counterpart to CreateTenantUserDialog's create-time fields
@@ -30,7 +32,9 @@ export function ProfileEditForm({
   const [name, setName] = useState(user.name);
   const [phone, setPhone] = useState(user.phone ?? "");
   const [address, setAddress] = useState(user.address ?? "");
+  const [area, setArea] = useState(user.area ?? "");
   const [location, setLocation] = useState<GeoPoint | null>(user.location ?? null);
+  const [locationLocked, setLocationLocked] = useState(user.locationLocked ?? false);
 
   function handleSave() {
     if (!name.trim()) {
@@ -43,9 +47,13 @@ export function ProfileEditForm({
         name: name.trim(),
         phone: phone.trim(),
         address: address.trim(),
+        ...(showLocation ? { area: area.trim(), locationLocked } : {}),
         ...(showLocation && location ? { location } : {}),
       },
-      { onSuccess: () => toast.success(t("Profile updated.")) },
+      {
+        onSuccess: (result) =>
+          toast.success(isPendingManagerAction(result) ? t("Submitted for admin approval.") : t("Profile updated.")),
+      },
     );
   }
 
@@ -71,8 +79,30 @@ export function ProfileEditForm({
         </div>
         {showLocation && (
           <div className="space-y-1.5">
+            <Label htmlFor="profile-area">{t("Area (Delivery Pro)")}</Label>
+            <Input
+              id="profile-area"
+              placeholder={t("e.g. Sector 12")}
+              value={area}
+              onChange={(e) => setArea(e.target.value)}
+            />
+          </div>
+        )}
+        {showLocation && (
+          <div className="space-y-1.5">
             <Label>{t("Delivery location (Delivery Pro)")}</Label>
             <LocationPickerMap value={location} onChange={setLocation} />
+          </div>
+        )}
+        {showLocation && (
+          <div className="flex items-center justify-between gap-3 rounded-md border p-3">
+            <div>
+              <Label htmlFor="profile-location-locked">{t("Lock delivery location")}</Label>
+              <p className="text-xs text-muted-foreground">
+                {t("When on, the customer can't change their own saved location — only an admin or a permitted manager can.")}
+              </p>
+            </div>
+            <Switch id="profile-location-locked" checked={locationLocked} onCheckedChange={setLocationLocked} />
           </div>
         )}
         <Button onClick={handleSave} disabled={updateUser.isPending}>
