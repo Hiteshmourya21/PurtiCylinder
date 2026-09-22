@@ -10,13 +10,13 @@ import { CreateInventoryAdjustmentDto } from './dto/create-inventory-adjustment.
 @ApiTags('inventory-adjustments')
 @ApiBearerAuth()
 @Controller('inventory-adjustments')
-@Roles(Role.ADMIN)
+@Roles(Role.ADMIN, Role.MANAGER)
 export class InventoryAdjustmentsController {
   constructor(private readonly service: InventoryAdjustmentsService) {}
 
   @Post()
   create(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateInventoryAdjustmentDto) {
-    return this.service.adjust(user.agencyId as string, { ...dto, performedBy: user.userId as string });
+    return this.service.adjust(user.agencyId as string, { ...dto, performedBy: user.userId as string }, user);
   }
 
   @Get()

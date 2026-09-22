@@ -3,7 +3,11 @@ import { TransactionContext } from '../../common/persistence/transaction.interfa
 import { ConflictAppException, NotFoundAppException } from '../../common/exceptions/app.exception';
 import { assertSameAgency } from '../../common/utils/tenant.util';
 import { FactoryMovementType } from '../../common/enums/ledger.enum';
+import { Role } from '../../common/enums/role.enum';
+import { ManagerPermissionKey } from '../../common/enums/manager-permission.enum';
+import { AuthenticatedUser } from '../../common/interfaces/authenticated-user.interface';
 import { AgenciesService } from '../agencies/agencies.service';
+import { UsersService } from '../users/users.service';
 import { CreateWarehouseDto } from './dto/create-warehouse.dto';
 import { WAREHOUSE_REPOSITORY, WarehouseRepository } from './repositories/warehouse.repository';
 import {
@@ -32,6 +36,7 @@ export class WarehousesService {
     @Inject(WAREHOUSE_REPOSITORY) private readonly warehouses: WarehouseRepository,
     @Inject(FACTORY_MOVEMENT_REPOSITORY) private readonly movements: FactoryMovementRepository,
     private readonly agenciesService: AgenciesService,
+    private readonly usersService: UsersService,
   ) {}
 
   async create(agencyId: string, dto: CreateWarehouseDto, ctx?: TransactionContext) {
@@ -132,7 +137,36 @@ export class WarehousesService {
     agencyId: string,
     changes: StockChange,
     recordedBy: string,
+    actor?: AuthenticatedUser,
+    bypassApprovalGate = false,
   ) {
+    if (actor) {
+      await this.usersService.assertManagerAllowed(actor, ManagerPermissionKey.ADJUST_WAREHOUSE_INVENTORY);
+      if (actor.role === Role.MANAGER && !bypassApprovalGate) {
+        const requiresApproval = await this.usersService.managerActionRequiresApproval(
+          actor,
+          ManagerPermissionKey.ADJUST_WAREHOUSE_INVENTORY,
+        );
+        if (requiresApproval) {
+          const pending = await this.usersService.enqueueManagerAction({
+            agencyId,
+            manager: actor,
+            permission: ManagerPermissionKey.ADJUST_WAREHOUSE_INVENTORY,
+            targetType: 'warehouse',
+            targetId: fromWarehouseId,
+            summary: `Transfer stock from warehouse to warehouse`,
+            payload: {
+              warehouseActionType: 'transfer',
+              fromWarehouseId,
+              toWarehouseId,
+              changes,
+              recordedBy,
+            },
+          });
+          return { pending: true as const, pendingActionId: pending._id };
+        }
+      }
+    }
     const negate = (obj?: Record<string, number>) =>
       obj ? Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, -v])) : undefined;
 
@@ -152,22 +186,65 @@ export class WarehousesService {
       recordedBy,
       relatedWarehouse: fromWarehouseId,
     });
+
+    if (actor?.role === Role.MANAGER) {
+      await this.usersService.recordManagerAudit({
+        agencyId,
+        actor,
+        permission: ManagerPermissionKey.ADJUST_WAREHOUSE_INVENTORY,
+        targetType: 'warehouse',
+        targetId: fromWarehouseId,
+        summary: `Transferred stock from warehouse to warehouse`,
+      });
+    }
   }
 
-  recordFactoryMovement(params: {
+  async recordFactoryMovement(params: {
     agencyId: string;
     warehouseId: string;
     type: FactoryMovementType.FILLED_IN | FactoryMovementType.EMPTY_OUT;
     quantities: Record<string, number>;
     recordedBy: string;
+    actor?: AuthenticatedUser;
+    bypassApprovalGate?: boolean;
   }) {
+    if (params.actor) {
+      await this.usersService.assertManagerAllowed(
+        params.actor,
+        ManagerPermissionKey.ADJUST_WAREHOUSE_INVENTORY,
+      );
+      if (params.actor.role === Role.MANAGER && !params.bypassApprovalGate) {
+        const requiresApproval = await this.usersService.managerActionRequiresApproval(
+          params.actor,
+          ManagerPermissionKey.ADJUST_WAREHOUSE_INVENTORY,
+        );
+        if (requiresApproval) {
+          const pending = await this.usersService.enqueueManagerAction({
+            agencyId: params.agencyId,
+            manager: params.actor,
+            permission: ManagerPermissionKey.ADJUST_WAREHOUSE_INVENTORY,
+            targetType: 'warehouse',
+            targetId: params.warehouseId,
+            summary: `Record ${params.type === FactoryMovementType.FILLED_IN ? 'filled-in' : 'empty-out'} factory movement`,
+            payload: {
+              warehouseActionType: 'factoryMovement',
+              warehouseId: params.warehouseId,
+              type: params.type,
+              quantities: params.quantities,
+              recordedBy: params.recordedBy,
+            },
+          });
+          return { pending: true as const, pendingActionId: pending._id };
+        }
+      }
+    }
     // FILLED_IN: the factory returns filled cylinders -> filled stock goes up.
     // EMPTY_OUT: the warehouse sends empties to the factory -> empty stock goes down.
     // These are recorded as two separate one-directional events (not a paired
     // exchange) since the quantities sent out and received back rarely match
     // exactly or happen at the same time in practice.
     const negated = Object.fromEntries(Object.entries(params.quantities).map(([k, v]) => [k, -v]));
-    return this.recordMovement({
+    const result = await this.recordMovement({
       agencyId: params.agencyId,
       warehouseId: params.warehouseId,
       type: params.type,
@@ -177,6 +254,17 @@ export class WarehousesService {
       },
       recordedBy: params.recordedBy,
     });
+    if (params.actor?.role === Role.MANAGER) {
+      await this.usersService.recordManagerAudit({
+        agencyId: params.agencyId,
+        actor: params.actor,
+        permission: ManagerPermissionKey.ADJUST_WAREHOUSE_INVENTORY,
+        targetType: 'warehouse',
+        targetId: params.warehouseId,
+        summary: `Recorded ${params.type === FactoryMovementType.FILLED_IN ? 'filled-in' : 'empty-out'} factory movement`,
+      });
+    }
+    return result;
   }
 
   async manualAdjustment(params: {
@@ -185,13 +273,67 @@ export class WarehousesService {
     changes: StockChange;
     note: string;
     recordedBy: string;
+    actor?: AuthenticatedUser;
+    bypassApprovalGate?: boolean;
   }) {
-    return this.recordMovement({ ...params, type: FactoryMovementType.MANUAL_ADJUSTMENT });
+    if (params.actor) {
+      await this.usersService.assertManagerAllowed(
+        params.actor,
+        ManagerPermissionKey.ADJUST_WAREHOUSE_INVENTORY,
+      );
+      if (params.actor.role === Role.MANAGER && !params.bypassApprovalGate) {
+        const requiresApproval = await this.usersService.managerActionRequiresApproval(
+          params.actor,
+          ManagerPermissionKey.ADJUST_WAREHOUSE_INVENTORY,
+        );
+        if (requiresApproval) {
+          const pending = await this.usersService.enqueueManagerAction({
+            agencyId: params.agencyId,
+            manager: params.actor,
+            permission: ManagerPermissionKey.ADJUST_WAREHOUSE_INVENTORY,
+            targetType: 'warehouse',
+            targetId: params.warehouseId,
+            summary: `Manually adjust warehouse stock: ${params.note}`,
+            payload: {
+              warehouseActionType: 'manualAdjustment',
+              warehouseId: params.warehouseId,
+              changes: params.changes,
+              note: params.note,
+              recordedBy: params.recordedBy,
+            },
+          });
+          return { pending: true as const, pendingActionId: pending._id };
+        }
+      }
+    }
+    const { actor: _actor, bypassApprovalGate: _bypass, ...movementParams } = params;
+    const result = await this.recordMovement({
+      ...movementParams,
+      type: FactoryMovementType.MANUAL_ADJUSTMENT,
+    });
+    if (params.actor?.role === Role.MANAGER) {
+      await this.usersService.recordManagerAudit({
+        agencyId: params.agencyId,
+        actor: params.actor,
+        permission: ManagerPermissionKey.ADJUST_WAREHOUSE_INVENTORY,
+        targetType: 'warehouse',
+        targetId: params.warehouseId,
+        summary: `Manually adjusted warehouse stock: ${params.note}`,
+      });
+    }
+    return result;
   }
 
   async getMovementHistory(
     agencyId: string,
-    params: { warehouseId?: string; type?: string; from?: string; to?: string; page?: number; limit?: number } = {},
+    params: {
+      warehouseId?: string;
+      type?: string;
+      from?: string;
+      to?: string;
+      page?: number;
+      limit?: number;
+    } = {},
   ) {
     const page = params.page ?? 1;
     const limit = Math.min(params.limit ?? 50, 200);

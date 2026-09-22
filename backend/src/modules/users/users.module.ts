@@ -3,6 +3,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { IdentifiersModule } from '../../common/identifiers/identifiers.module';
 import { MailModule } from '../../common/mail/mail.module';
 import { AgenciesModule } from '../agencies/agencies.module';
+import { ManagerActionsModule } from '../manager-actions/manager-actions.module';
 import { User, UserSchema } from './schemas/user.schema';
 import { UsersService } from './users.service';
 import { UsersController } from './users.controller';
@@ -15,6 +16,7 @@ import { MongooseUserRepository } from './repositories/user.repository.mongoose'
     IdentifiersModule,
     MailModule,
     AgenciesModule,
+    ManagerActionsModule,
   ],
   controllers: [UsersController],
   providers: [UsersService, { provide: USER_REPOSITORY, useClass: MongooseUserRepository }],

@@ -20,6 +20,7 @@ import { OrderEventType } from './schemas/order-event.schema';
 import { PlaceOrderDto } from './dto/place-order.dto';
 import { DeliverOrderDto } from './dto/deliver-order.dto';
 import { Role } from '../../common/enums/role.enum';
+import { ManagerPermissionKey } from '../../common/enums/manager-permission.enum';
 import { AuthenticatedUser } from '../../common/interfaces/authenticated-user.interface';
 import { ORDER_REPOSITORY, OrderRecord, OrderRepository } from './repositories/order.repository';
 import {
@@ -40,6 +41,10 @@ export interface OrderListFilters {
   search?: string;
   page?: number;
   limit?: number;
+  // Delivery Pro delivery slots — orders with a customer-proposed window
+  // still awaiting admin/manager confirmation. The Action Center's "Needs
+  // Slot Confirmation" card is the only consumer.
+  needsSlotConfirmation?: boolean;
 }
 
 @Injectable()
@@ -131,10 +136,51 @@ export class OrdersService {
     );
   }
 
-  async placeOrder(agencyId: string, consumerId: string, dto: PlaceOrderDto) {
+  async placeOrder(
+    agencyId: string,
+    consumerId: string,
+    dto: PlaceOrderDto,
+    actor?: AuthenticatedUser,
+    bypassApprovalGate = false,
+  ) {
+    if (actor?.role === Role.MANAGER) {
+      await this.usersService.assertManagerAllowed(actor, ManagerPermissionKey.CREATE_ORDER);
+      if (!bypassApprovalGate) {
+        const requiresApproval = await this.usersService.managerActionRequiresApproval(
+          actor,
+          ManagerPermissionKey.CREATE_ORDER,
+        );
+        if (requiresApproval) {
+          const pending = await this.usersService.enqueueManagerAction({
+            agencyId,
+            manager: actor,
+            permission: ManagerPermissionKey.CREATE_ORDER,
+            targetType: 'order',
+            targetId: null,
+            summary: `Place a new order (${JSON.stringify(dto.quantity)})`,
+            payload: { consumerId, dto },
+          });
+          return { pending: true as const, pendingActionId: pending._id };
+        }
+      }
+    }
     // Enforced here (not just in the controller) so this can never regress
     // into a cross-tenant hole regardless of who calls it.
     const consumer = await this.usersService.findByIdScopedOrThrow(consumerId, agencyId);
+
+    let requestedSlot: { windowStart: Date; windowEnd: Date } | null = null;
+    if (dto.requestedSlot) {
+      await this.assertDeliveryProEnabled(agencyId);
+      const windowStart = new Date(dto.requestedSlot.windowStart);
+      const windowEnd = new Date(dto.requestedSlot.windowEnd);
+      if (windowEnd <= windowStart) {
+        throw new ConflictAppException(
+          'INVALID_DELIVERY_SLOT',
+          'The delivery window end must be after its start.',
+        );
+      }
+      requestedSlot = { windowStart, windowEnd };
+    }
 
     const warehouse = dto.warehouseId
       ? await this.warehousesService.findByIdScopedOrThrow(dto.warehouseId, agencyId)
@@ -164,6 +210,7 @@ export class OrdersService {
       status: OrderStatus.PENDING,
       paymentStatus: PaymentStatus.UNPAID,
       deliveryOtp: this.generateOtp(),
+      requestedSlot,
     });
 
     await this.logEvent({
@@ -181,6 +228,17 @@ export class OrdersService {
       relatedOrderId: order._id,
       relatedCustomerId: consumerId,
     });
+
+    if (actor?.role === Role.MANAGER) {
+      await this.usersService.recordManagerAudit({
+        agencyId,
+        actor,
+        permission: ManagerPermissionKey.CREATE_ORDER,
+        targetType: 'order',
+        targetId: order._id,
+        summary: `Placed order for ${consumer.name} (${JSON.stringify(dto.quantity)})`,
+      });
+    }
 
     return order;
   }
@@ -207,6 +265,10 @@ export class OrdersService {
     }
     if (filters.deliveryAgent === 'unassigned' && user.role === Role.ADMIN) {
       filter.deliveryAgent = null;
+    }
+    if (filters.needsSlotConfirmation) {
+      filter.requestedSlot = { $ne: null };
+      filter.slotConfirmedAt = null;
     }
     const dateRange = normalizeDateRange(filters.from, filters.to);
     if (dateRange) filter.createdAt = dateRange;
@@ -251,7 +313,18 @@ export class OrdersService {
     ) {
       throw new ForbiddenAppException('NOT_YOUR_ORDER', 'This is not your order.');
     }
-    return user.role === Role.DELIVERY_AGENT ? this.stripOtpForAgent(order) : order;
+    // A manager is warehouse-scoped, not agent-scoped — unlike a delivery
+    // agent, they can see any order in their agency (same as admin); the
+    // OTP is what's gated behind a specific permission, not the order itself.
+    if (user.role === Role.DELIVERY_AGENT) return this.stripOtpForAgent(order);
+    if (user.role === Role.MANAGER) {
+      const canViewOtp = await this.usersService.hasManagerPermission(
+        user,
+        ManagerPermissionKey.VIEW_DELIVERY_OTP,
+      );
+      return canViewOtp ? order : this.stripOtpForAgent(order);
+    }
+    return order;
   }
 
   async getActivity(orderId: string, agencyId: string, user: AuthenticatedUser) {
@@ -290,6 +363,8 @@ export class OrdersService {
     priority?: 'normal' | 'high' | 'urgent' | null,
     expectedDeliveryBy?: Date,
     reason?: string,
+    actor?: AuthenticatedUser,
+    bypassApprovalGate = false,
   ) {
     const agent = await this.usersService.findByIdScopedOrThrow(deliveryAgentId, agencyId);
     const order = await this.findByIdScopedOrThrow(orderId, agencyId);
@@ -306,6 +381,55 @@ export class OrdersService {
         'REASSIGNMENT_REASON_REQUIRED',
         'A reason is required to reassign an order.',
       );
+    }
+    const primaryPermission = isReassignment
+      ? ManagerPermissionKey.REASSIGN_ORDER
+      : ManagerPermissionKey.ASSIGN_ORDER;
+    if (actor) {
+      await this.usersService.assertManagerAllowed(actor, primaryPermission);
+      if (priority !== undefined) {
+        await this.usersService.assertManagerAllowed(actor, ManagerPermissionKey.SET_PRIORITY);
+      }
+      if (expectedDeliveryBy !== undefined) {
+        await this.usersService.assertManagerAllowed(actor, ManagerPermissionKey.SET_EXPECTED_DELIVERY);
+      }
+
+      if (!bypassApprovalGate) {
+        const permissionsInPlay = [
+          primaryPermission,
+          ...(priority !== undefined ? [ManagerPermissionKey.SET_PRIORITY] : []),
+          ...(expectedDeliveryBy !== undefined ? [ManagerPermissionKey.SET_EXPECTED_DELIVERY] : []),
+        ];
+        const anyRequiresApproval = (
+          await Promise.all(
+            permissionsInPlay.map((p) => this.usersService.managerActionRequiresApproval(actor, p)),
+          )
+        ).some(Boolean);
+        if (anyRequiresApproval) {
+          const pending = await this.usersService.enqueueManagerAction({
+            agencyId,
+            manager: actor,
+            permission: primaryPermission,
+            targetType: 'order',
+            targetId: orderId,
+            summary: `${isReassignment ? 'Reassign' : 'Assign'} order to ${agent.name}`,
+            payload: {
+              orderId,
+              deliveryAgentId,
+              priority: priority ?? null,
+              expectedDeliveryBy: expectedDeliveryBy ? expectedDeliveryBy.toISOString() : null,
+              reason: reason ?? null,
+              // Distinguishes "priority/expectedDeliveryBy was never passed"
+              // (undefined -> leave the order's existing value alone on
+              // replay) from "was explicitly passed as null/a value" — the
+              // null coercion above would otherwise collapse both cases.
+              priorityProvided: priority !== undefined,
+              expectedDeliveryByProvided: expectedDeliveryBy !== undefined,
+            },
+          });
+          return { pending: true as const, pendingActionId: pending._id };
+        }
+      }
     }
 
     const previousAgentId = order.deliveryAgent;
@@ -387,6 +511,17 @@ export class OrdersService {
       ]);
     }
 
+    if (actor?.role === Role.MANAGER) {
+      await this.usersService.recordManagerAudit({
+        agencyId,
+        actor,
+        permission: primaryPermission,
+        targetType: 'order',
+        targetId: orderId,
+        summary: `${isReassignment ? 'Reassigned' : 'Assigned'} order to ${agent.name}`,
+      });
+    }
+
     return updated;
   }
 
@@ -449,6 +584,148 @@ export class OrdersService {
       return result;
     });
     return this.stripOtpForAgent(updated);
+  }
+
+  /**
+   * A warehouse manager's witness record that they physically verified how
+   * many cylinders were actually loaded for this delivery — deliberately
+   * NOT a re-run of markPickedUp (that already moved stock from the
+   * warehouse to the agent's truck pool, credited to the agent, not the
+   * manager). This never touches inventory; it's audit-trail only.
+   */
+  async confirmPickup(
+    agencyId: string,
+    orderId: string,
+    actor: AuthenticatedUser,
+    confirmedQuantity?: Record<string, number>,
+    bypassApprovalGate = false,
+  ) {
+    await this.usersService.assertManagerAllowed(actor, ManagerPermissionKey.CONFIRM_PICKUP);
+    const order = await this.findByIdScopedOrThrow(orderId, agencyId);
+    if ([OrderStatus.PENDING, OrderStatus.ASSIGNED, OrderStatus.CANCELLED].includes(order.status)) {
+      throw new ConflictAppException(
+        'ORDER_NOT_YET_PICKED_UP',
+        'This order has not been picked up yet — nothing to confirm.',
+      );
+    }
+
+    if (!bypassApprovalGate) {
+      const requiresApproval = await this.usersService.managerActionRequiresApproval(
+        actor,
+        ManagerPermissionKey.CONFIRM_PICKUP,
+      );
+      if (requiresApproval) {
+        const pending = await this.usersService.enqueueManagerAction({
+          agencyId,
+          manager: actor,
+          permission: ManagerPermissionKey.CONFIRM_PICKUP,
+          targetType: 'order',
+          targetId: orderId,
+          summary: `Confirm truck pickup for order #${orderId.slice(-6).toUpperCase()}`,
+          payload: { orderId, confirmedQuantity: confirmedQuantity ?? null },
+        });
+        return { pending: true as const, pendingActionId: pending._id };
+      }
+    }
+
+    await this.logEvent({
+      agencyId,
+      orderId: order._id,
+      type: OrderEventType.PICKUP_CONFIRMED,
+      actorId: actor.userId as string,
+      metadata: confirmedQuantity ? { confirmedQuantity } : {},
+    });
+    await this.usersService.recordManagerAudit({
+      agencyId,
+      actor,
+      permission: ManagerPermissionKey.CONFIRM_PICKUP,
+      targetType: 'order',
+      targetId: orderId,
+      summary: `Confirmed truck pickup for order #${orderId.slice(-6).toUpperCase()}`,
+    });
+    return { success: true };
+  }
+
+  /**
+   * Delivery Pro delivery slots — admin/manager confirms (both args
+   * omitted) or adjusts (either/both passed) the customer's proposed
+   * `requestedSlot`. Deliberately does NOT introduce a second "confirmed
+   * window" field: this just sets `expectedDeliveryBy` to the resolved
+   * window's end, the same admin-entered-deadline field
+   * assignDeliveryAgent already reads — so a slot confirmed before
+   * assignment flows straight into the existing SLA/priority machinery
+   * with no extra plumbing. Whether it counts as "confirmed" or "adjusted"
+   * is derived by the caller comparing `expectedDeliveryBy` to
+   * `requestedSlot.windowEnd`, not stored separately.
+   */
+  async confirmSlot(
+    agencyId: string,
+    orderId: string,
+    actor: AuthenticatedUser,
+    windowStart?: string,
+    windowEnd?: string,
+    bypassApprovalGate = false,
+  ) {
+    await this.usersService.assertManagerAllowed(actor, ManagerPermissionKey.CONFIRM_DELIVERY_SLOT);
+    const order = await this.findByIdScopedOrThrow(orderId, agencyId);
+    if (!order.requestedSlot) {
+      throw new ConflictAppException(
+        'NO_DELIVERY_SLOT_REQUESTED',
+        'This order has no proposed delivery slot to confirm.',
+      );
+    }
+
+    if (!bypassApprovalGate) {
+      const requiresApproval = await this.usersService.managerActionRequiresApproval(
+        actor,
+        ManagerPermissionKey.CONFIRM_DELIVERY_SLOT,
+      );
+      if (requiresApproval) {
+        const pending = await this.usersService.enqueueManagerAction({
+          agencyId,
+          manager: actor,
+          permission: ManagerPermissionKey.CONFIRM_DELIVERY_SLOT,
+          targetType: 'order',
+          targetId: orderId,
+          summary: `Confirm delivery slot for order #${orderId.slice(-6).toUpperCase()}`,
+          payload: { orderId, windowStart: windowStart ?? null, windowEnd: windowEnd ?? null },
+        });
+        return { pending: true as const, pendingActionId: pending._id };
+      }
+    }
+
+    const resolvedWindowStart = windowStart ? new Date(windowStart) : order.requestedSlot.windowStart;
+    const resolvedWindowEnd = windowEnd ? new Date(windowEnd) : order.requestedSlot.windowEnd;
+    if (resolvedWindowEnd <= resolvedWindowStart) {
+      throw new ConflictAppException(
+        'INVALID_DELIVERY_SLOT',
+        'The delivery window end must be after its start.',
+      );
+    }
+    const wasAdjusted = resolvedWindowEnd.getTime() !== order.requestedSlot.windowEnd.getTime();
+
+    const updated = (await this.orders.update(orderId, {
+      expectedDeliveryBy: resolvedWindowEnd,
+      slotConfirmedAt: new Date(),
+    }))!;
+
+    await this.logEvent({
+      agencyId,
+      orderId: order._id,
+      type: OrderEventType.SLOT_CONFIRMED,
+      actorId: actor.userId as string,
+      note: wasAdjusted ? 'Delivery slot adjusted' : 'Delivery slot confirmed',
+      metadata: { windowStart: resolvedWindowStart, windowEnd: resolvedWindowEnd, adjusted: wasAdjusted },
+    });
+    await this.usersService.recordManagerAudit({
+      agencyId,
+      actor,
+      permission: ManagerPermissionKey.CONFIRM_DELIVERY_SLOT,
+      targetType: 'order',
+      targetId: orderId,
+      summary: `${wasAdjusted ? 'Adjusted' : 'Confirmed'} delivery slot for order #${orderId.slice(-6).toUpperCase()}`,
+    });
+    return updated;
   }
 
   async markInTransit(agencyId: string, orderId: string, deliveryAgentUserId: string) {
@@ -783,7 +1060,14 @@ export class OrdersService {
    * within their limit, applying any pending overpayment-as-repayment first
    * so a repayment that brings them back under the limit still counts.
    */
-  async verifyAdmin(agencyId: string, orderId: string, adminUserId: string) {
+  async verifyAdmin(
+    agencyId: string,
+    orderId: string,
+    adminUserId: string,
+    actor?: AuthenticatedUser,
+    bypassApprovalGate = false,
+  ) {
+    if (actor) await this.usersService.assertManagerAllowed(actor, ManagerPermissionKey.COMPLETE_DELIVERY);
     const order = await this.findByIdScopedOrThrow(orderId, agencyId);
     if (order.status !== OrderStatus.DELIVERED) {
       throw new ConflictAppException(
@@ -792,6 +1076,25 @@ export class OrdersService {
       );
     }
     if (order.adminVerifiedAt) return order;
+
+    if (actor?.role === Role.MANAGER && !bypassApprovalGate) {
+      const requiresApproval = await this.usersService.managerActionRequiresApproval(
+        actor,
+        ManagerPermissionKey.COMPLETE_DELIVERY,
+      );
+      if (requiresApproval) {
+        const pending = await this.usersService.enqueueManagerAction({
+          agencyId,
+          manager: actor,
+          permission: ManagerPermissionKey.COMPLETE_DELIVERY,
+          targetType: 'order',
+          targetId: orderId,
+          summary: `Complete delivery for order #${orderId.slice(-6).toUpperCase()}`,
+          payload: { orderId, adminUserId },
+        });
+        return { pending: true as const, pendingActionId: pending._id };
+      }
+    }
 
     const updated = await this.unitOfWork.runInTransaction(async (ctx) => {
       let pendingRepaymentAmount = order.pendingRepaymentAmount;
@@ -838,6 +1141,17 @@ export class OrdersService {
       message: 'Your order has been verified and completed.',
       relatedOrderId: order._id,
     });
+
+    if (actor?.role === Role.MANAGER) {
+      await this.usersService.recordManagerAudit({
+        agencyId,
+        actor,
+        permission: ManagerPermissionKey.COMPLETE_DELIVERY,
+        targetType: 'order',
+        targetId: orderId,
+        summary: `Completed delivery for order #${orderId.slice(-6).toUpperCase()}`,
+      });
+    }
     return updated;
   }
 
@@ -940,10 +1254,40 @@ export class OrdersService {
     return { data, total, page, limit };
   }
 
-  async cancel(agencyId: string, orderId: string, actorId: string) {
+  // `actor` is optional only so the existing admin-path Jest fixtures don't
+  // all need updating — the controller (the only real caller) always passes
+  // it. Never omit it from a new call site; without it a manager's
+  // permission never gets checked.
+  async cancel(
+    agencyId: string,
+    orderId: string,
+    actorId: string,
+    actor?: AuthenticatedUser,
+    bypassApprovalGate = false,
+  ) {
+    if (actor) await this.usersService.assertManagerAllowed(actor, ManagerPermissionKey.CANCEL_ORDER);
     const order = await this.findByIdScopedOrThrow(orderId, agencyId);
     if ([OrderStatus.DELIVERED, OrderStatus.COMPLETED, OrderStatus.CANCELLED].includes(order.status)) {
       throw new ConflictAppException('ORDER_ALREADY_CLOSED', 'This order is already closed.');
+    }
+
+    if (actor?.role === Role.MANAGER && !bypassApprovalGate) {
+      const requiresApproval = await this.usersService.managerActionRequiresApproval(
+        actor,
+        ManagerPermissionKey.CANCEL_ORDER,
+      );
+      if (requiresApproval) {
+        const pending = await this.usersService.enqueueManagerAction({
+          agencyId,
+          manager: actor,
+          permission: ManagerPermissionKey.CANCEL_ORDER,
+          targetType: 'order',
+          targetId: orderId,
+          summary: `Cancel order #${orderId.slice(-6).toUpperCase()}`,
+          payload: { orderId, actorId },
+        });
+        return { pending: true as const, pendingActionId: pending._id };
+      }
     }
 
     const stockWasTaken = [
@@ -977,6 +1321,17 @@ export class OrdersService {
     }
 
     await this.logEvent({ agencyId, orderId: order._id, type: OrderEventType.CANCELLED, actorId });
+
+    if (actor?.role === Role.MANAGER) {
+      await this.usersService.recordManagerAudit({
+        agencyId,
+        actor,
+        permission: ManagerPermissionKey.CANCEL_ORDER,
+        targetType: 'order',
+        targetId: orderId,
+        summary: `Cancelled order #${orderId.slice(-6).toUpperCase()}`,
+      });
+    }
     return { ...order, status: OrderStatus.CANCELLED };
   }
 

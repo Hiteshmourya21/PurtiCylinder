@@ -20,7 +20,7 @@ import { useOrdersListApi, useCancelOrderApi } from "@/hooks/api/orders/useOrder
 import { useUsersListApi } from "@/hooks/api/users/useUsersApi";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { API_URLS, buildQuery } from "@/config/apiUrls";
-import { formatCylinderMap, formatDate, formatMoney, refId, refName } from "@/utils/format";
+import { formatCylinderMap, formatDate, formatMoney, isPendingManagerAction, refId, refName } from "@/utils/format";
 import type { OrderStatus, PaymentStatus } from "@/types";
 import { ORDER_STATUS_STYLES, PAYMENT_STATUS_STYLES } from "../util/statusStyles";
 import { OrderStatusBadge, PaymentStatusBadge } from "./StatusBadge";
@@ -245,7 +245,12 @@ export function OrdersTable({
                           onClick={() =>
                             cancelOrder.mutate(
                               { orderId: order._id },
-                              { onSuccess: () => toast.success(t("Order cancelled.")) },
+                              {
+                                onSuccess: (result) =>
+                                  isPendingManagerAction(result)
+                                    ? toast.info(t("Submitted for admin approval."))
+                                    : toast.success(t("Order cancelled.")),
+                              },
                             )
                           }
                         >

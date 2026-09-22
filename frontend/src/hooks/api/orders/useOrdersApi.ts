@@ -1,7 +1,21 @@
 import { useApiQuery } from "@/hooks/utilities/useApiQuery";
 import { useApiMutation } from "@/hooks/utilities/useApiMutation";
 import { API_URLS, buildQuery } from "@/config/apiUrls";
-import type { AssignmentSuggestions, Order, OrderEvent, OrderTracking, PaginatedResult, PaymentRecord } from "@/types";
+import type {
+  AssignmentSuggestions,
+  Order,
+  OrderEvent,
+  OrderTracking,
+  PaginatedResult,
+  PaymentRecord,
+  PendingManagerActionResult,
+} from "@/types";
+
+// A manager whose grant for this action has 2-step verification on gets
+// PendingManagerActionResult back instead of the usual Order — see
+// isPendingManagerAction in utils/format.ts, which every call site below
+// must check before treating the result as a real Order.
+type OrderOrPending = Order | PendingManagerActionResult;
 
 export interface OrderFilters {
   status?: string;
@@ -13,6 +27,9 @@ export interface OrderFilters {
   search?: string;
   page?: number;
   limit?: number;
+  // Delivery Pro delivery slots — orders with a customer-proposed window
+  // still awaiting confirmation. The Action Center card is the only consumer.
+  needsSlotConfirmation?: boolean;
 }
 
 export function useOrdersListApi(filters: OrderFilters = {}) {
@@ -41,7 +58,7 @@ export function useOrderTrackingApi(id: string | undefined, options?: { refetchI
 }
 
 export function usePlaceOrderApi() {
-  return useApiMutation<Order, { consumerId: string; quantity: Record<string, number>; warehouseId?: string }>({
+  return useApiMutation<OrderOrPending, { consumerId: string; quantity: Record<string, number>; warehouseId?: string }>({
     method: "POST",
     url: API_URLS.orders.place(),
     invalidateKeys: [["orders"], ["admin", "dashboard"]],
@@ -61,7 +78,7 @@ export function useAssignmentSuggestionsApi(orderId: string | undefined, enabled
 
 export function useAssignDeliveryAgentApi() {
   return useApiMutation<
-    Order,
+    OrderOrPending,
     {
       orderId: string;
       deliveryAgentId: string;
@@ -77,7 +94,7 @@ export function useAssignDeliveryAgentApi() {
 }
 
 export function useCancelOrderApi() {
-  return useApiMutation<Order, { orderId: string }>({
+  return useApiMutation<OrderOrPending, { orderId: string }>({
     method: "PATCH",
     url: (variables) => API_URLS.orders.cancel(variables.orderId),
     invalidateKeys: [["orders"]],
@@ -118,10 +135,34 @@ export function useDeliverOrderApi() {
 }
 
 export function useVerifyAdminOrderApi() {
-  return useApiMutation<Order, { orderId: string }>({
+  return useApiMutation<OrderOrPending, { orderId: string }>({
     method: "PATCH",
     url: (variables) => API_URLS.orders.verifyAdmin(variables.orderId),
     invalidateKeys: [["orders"], ["admin", "dashboard"]],
+  });
+}
+
+// Warehouse-manager witness record for how many cylinders were actually
+// loaded for a pickup — see backend OrdersService.confirmPickup. Also
+// manager-gated (confirmPickup permission), so it can defer too.
+export function useConfirmPickupApi() {
+  return useApiMutation<OrderOrPending, { orderId: string; confirmedQuantity?: Record<string, number> }>({
+    method: "PATCH",
+    url: (variables) => API_URLS.orders.confirmPickup(variables.orderId),
+    body: ({ confirmedQuantity }) => ({ confirmedQuantity }),
+    invalidateKeys: [["orders"]],
+  });
+}
+
+// Delivery Pro delivery slots — confirms (both fields omitted) or adjusts
+// (either passed) a customer's proposed window. Also manager-gated, so it
+// can defer too. See backend OrdersService.confirmSlot.
+export function useConfirmSlotApi() {
+  return useApiMutation<OrderOrPending, { orderId: string; windowStart?: string; windowEnd?: string }>({
+    method: "PATCH",
+    url: (variables) => API_URLS.orders.confirmSlot(variables.orderId),
+    body: ({ windowStart, windowEnd }) => ({ windowStart, windowEnd }),
+    invalidateKeys: [["orders"]],
   });
 }
 

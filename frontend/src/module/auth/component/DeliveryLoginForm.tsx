@@ -3,6 +3,7 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
+import { Truck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -46,7 +47,9 @@ export function DeliveryLoginForm() {
   return (
     <Card className="w-full max-w-sm">
       <CardHeader>
-        <CardTitle>{t("Login")}</CardTitle>
+        <CardTitle className="flex items-center gap-2">
+          <Truck className="h-5 w-5 text-primary" /> {t("Delivery Agent Login")}
+        </CardTitle>
         <CardDescription>{t("Log in to your delivery account")}</CardDescription>
       </CardHeader>
       <CardContent>

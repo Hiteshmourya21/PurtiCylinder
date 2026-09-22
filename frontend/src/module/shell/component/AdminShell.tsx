@@ -23,15 +23,17 @@ import { ADMIN_NAV_ITEMS, ADMIN_BOTTOM_NAV_ITEMS } from "../constant/navigation"
 function NavLinks({
   onNavigate,
   features,
+  isManager,
 }: {
   onNavigate?: () => void;
   features?: Record<string, boolean>;
+  isManager?: boolean;
 }) {
   const { t } = useTranslation();
   const pathname = usePathname();
   const items = ADMIN_NAV_ITEMS.filter(
     (item) => !item.requiresFeature || (features?.[item.requiresFeature] ?? item.featureDefault ?? true),
-  );
+  ).filter((item) => !isManager || item.managerVisible);
 
   return (
     <nav className="flex flex-col gap-1 px-2">
@@ -68,6 +70,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const { data: agencyConfig } = useAgencyConfigurationApi();
   const agencyName = agencyConfig?.agency.name;
   const logoutMutation = useLogoutApi();
+  const isManager = user?.role === "manager";
 
   useEffect(() => {
     if (agencyName) document.title = agencyName;
@@ -87,7 +90,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
     <div className="flex min-h-screen">
       <aside className="hidden w-56 shrink-0 border-r bg-sidebar text-sidebar-foreground md:block">
         <div className="truncate p-4 text-lg font-semibold">{agencyName ?? "CylinderKhata"}</div>
-        <NavLinks features={agencyConfig?.features} />
+        <NavLinks features={agencyConfig?.features} isManager={isManager} />
       </aside>
       {/* The sidebar drawer is now opened only from BottomNav's "Menu" tab on
           mobile (no header trigger) — kept as a controlled Sheet with no
@@ -95,7 +98,11 @@ export function AdminShell({ children }: { children: ReactNode }) {
       <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
         <SheetContent side="left" className="w-56 bg-sidebar p-0 text-sidebar-foreground">
           <SheetTitle className="truncate p-4 text-lg font-semibold">{agencyName ?? "CylinderKhata"}</SheetTitle>
-          <NavLinks onNavigate={() => setMobileNavOpen(false)} features={agencyConfig?.features} />
+          <NavLinks
+            onNavigate={() => setMobileNavOpen(false)}
+            features={agencyConfig?.features}
+            isManager={isManager}
+          />
         </SheetContent>
       </Sheet>
       <div className="flex min-w-0 flex-1 flex-col">

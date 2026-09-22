@@ -7,6 +7,7 @@ export const KNOWN_LIMIT_KEYS = [
   "maxDeliveryAgents",
   "maxConsumers",
   "maxOrdersPerMonth",
+  "maxManagersPerWarehouse",
 ] as const;
 export type LimitKey = (typeof KNOWN_LIMIT_KEYS)[number];
 
@@ -15,6 +16,7 @@ export const LIMIT_KEY_LABELS: Record<LimitKey, string> = {
   maxDeliveryAgents: "Max Delivery Agents",
   maxConsumers: "Max Consumers",
   maxOrdersPerMonth: "Max Orders / Month",
+  maxManagersPerWarehouse: "Max Managers per Warehouse",
 };
 
 // liveTracking is deliberately excluded — it lives only on the Add-on side

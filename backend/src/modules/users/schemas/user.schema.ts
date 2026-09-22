@@ -1,8 +1,24 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, SchemaTypes } from 'mongoose';
 import { Role } from '../../../common/enums/role.enum';
+import { ManagerPermissionKey } from '../../../common/enums/manager-permission.enum';
 
 export type UserDocument = HydratedDocument<User>;
+
+export interface ManagerPermissionSetting {
+  enabled: boolean;
+  requiresApproval: boolean;
+}
+
+// Keyed by ManagerPermissionKey, but stored as a plain Object (not a
+// Mongoose Map, not per-key @Prop() fields) — same reasoning as
+// cylinderPrices/filledInventory below: a fixed-but-app-level-known key set
+// that reads through a `?? { enabled: false, requiresApproval: false }`
+// fallback (see UsersService.assertManagerAllowed), never relies on the
+// schema itself to guarantee every key exists. `requiresApproval` is inert
+// until the Increment 2 approval workflow ships — a manager with it on
+// behaves identically to one without, for now.
+export type ManagerPermissions = Partial<Record<ManagerPermissionKey, ManagerPermissionSetting>>;
 
 // minimize: false — Mongoose strips any key whose value is an empty plain
 // object ({}) before saving by default ("minimization"). filledInventory/
@@ -127,6 +143,25 @@ export class User {
   // clock-in as late (there's nothing to compare against).
   @Prop({ type: SchemaTypes.String, ref: 'Shift', default: null })
   shift: string | null;
+
+  // Warehouse-manager role — which Warehouse this manager is scoped to.
+  // Null for every other role. Explicit `type` — see backend.md §12 item 6.
+  @Prop({ type: SchemaTypes.String, ref: 'Warehouse', default: null })
+  warehouse: string | null;
+
+  // Consumer-only: when true, PATCH /users/me rejects a location change —
+  // set by an admin who's confirmed the customer's real delivery location
+  // and wants it to stop drifting from customer self-edits (see
+  // UsersService.updateSelf). Meaningless for any other role.
+  @Prop({ default: false })
+  locationLocked: boolean;
+
+  // Warehouse-manager role only — see manager-permission.enum.ts. Admin-set,
+  // editable at any time; the ~13 gated service methods each check this via
+  // UsersService.assertManagerAllowed before doing anything, never rely on
+  // the route-level @Roles(...) guard alone.
+  @Prop({ type: Object, default: () => ({}) })
+  managerPermissions: ManagerPermissions;
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);

@@ -3,6 +3,7 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
+import { Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -31,13 +32,16 @@ export function LoginForm() {
       { ...values, platform: currentPlatform() },
       {
         onSuccess: (data) => {
-          if (data.user.role !== "admin") {
-            setError("email", { message: "This login is for agency admins only." });
+          if (data.user.role !== "admin" && data.user.role !== "manager") {
+            setError("email", { message: "This login is for agency admins and managers only." });
             return;
           }
           adminTokenStorage.save(data.accessToken, data.refreshToken);
           notifyNative({ type: "AUTH_STATE", userId: data.user._id, role: data.user.role, agencyId: data.user.agency });
-          router.push("/admin/dashboard");
+          // A manager has no use for the KPI/chart-heavy dashboard (no
+          // interest in analytics, per the role's own design) — land them
+          // on the operational Action Center instead.
+          router.push(data.user.role === "manager" ? "/admin/actions" : "/admin/dashboard");
         },
       },
     );
@@ -46,8 +50,10 @@ export function LoginForm() {
   return (
     <Card className="w-full max-w-sm">
       <CardHeader>
-        <CardTitle>{t("Login")}</CardTitle>
-        <CardDescription>{t("Log in to your agency")}</CardDescription>
+        <CardTitle className="flex items-center gap-2">
+          <Building2 className="h-5 w-5 text-primary" /> {t("Agency Admin Login")}
+        </CardTitle>
+        <CardDescription>{t("For agency admins and warehouse managers")}</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={onSubmit} className="space-y-4">

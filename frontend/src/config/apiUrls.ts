@@ -52,6 +52,8 @@ export const API_URLS = {
     inTransit: (id: string) => `/orders/${id}/in-transit`,
     deliver: (id: string) => `/orders/${id}/deliver`,
     cancel: (id: string) => `/orders/${id}/cancel`,
+    confirmPickup: (id: string) => `/orders/${id}/pickup/confirm`,
+    confirmSlot: (id: string) => `/orders/${id}/confirm-slot`,
     verifyCustomer: (id: string) => `/orders/${id}/verify-customer`,
     verifyAdmin: (id: string) => `/orders/${id}/verify-admin`,
     agentActivity: (agentId: string) => `/orders/agent/${agentId}/activity`,
@@ -155,6 +157,13 @@ export const API_URLS = {
   inventoryAdjustments: {
     create: () => "/inventory-adjustments",
     list: () => "/inventory-adjustments",
+  },
+  managerActions: {
+    pending: () => "/manager-actions",
+    mine: () => "/manager-actions/mine",
+    approve: (id: string) => `/manager-actions/${id}/approve`,
+    reject: (id: string) => `/manager-actions/${id}/reject`,
+    auditLog: () => "/audit-log",
   },
 };
 

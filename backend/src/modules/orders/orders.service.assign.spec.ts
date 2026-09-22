@@ -57,7 +57,7 @@ describe('OrdersService.assignDeliveryAgent — reassignment and SLA', () => {
   it('assigns a pending order without requiring a reason', async () => {
     const { service, orderEvents } = buildService(baseOrder());
 
-    const result = await service.assignDeliveryAgent('agency-1', 'order-1', 'agent-a', 'normal');
+    const result: any = await service.assignDeliveryAgent('agency-1', 'order-1', 'agent-a', 'normal');
 
     expect(result.deliveryAgent).toBe('agent-a');
     expect(result.status).toBe(OrderStatus.ASSIGNED);
@@ -72,7 +72,7 @@ describe('OrdersService.assignDeliveryAgent — reassignment and SLA', () => {
       baseOrder({ status: OrderStatus.ASSIGNED, deliveryAgent: 'agent-a' }),
     );
 
-    const result = await service.assignDeliveryAgent(
+    const result: any = await service.assignDeliveryAgent(
       'agency-1',
       'order-1',
       'agent-b',
@@ -115,7 +115,7 @@ describe('OrdersService.assignDeliveryAgent — reassignment and SLA', () => {
   it('does not compute a deadline when no priority is set and no explicit date is given', async () => {
     const { service } = buildService(baseOrder());
 
-    const result = await service.assignDeliveryAgent('agency-1', 'order-1', 'agent-a', null);
+    const result: any = await service.assignDeliveryAgent('agency-1', 'order-1', 'agent-a', null);
 
     expect(result.priority).toBeNull();
     expect(result.promisedDeliveryBy).toBeNull();
@@ -124,7 +124,7 @@ describe('OrdersService.assignDeliveryAgent — reassignment and SLA', () => {
   it('does not compute a deadline when SLA is disabled, even with a priority', async () => {
     const { service } = buildService(baseOrder(), { enabled: false });
 
-    const result = await service.assignDeliveryAgent('agency-1', 'order-1', 'agent-a', 'urgent');
+    const result: any = await service.assignDeliveryAgent('agency-1', 'order-1', 'agent-a', 'urgent');
 
     expect(result.promisedDeliveryBy).toBeNull();
   });
@@ -133,7 +133,7 @@ describe('OrdersService.assignDeliveryAgent — reassignment and SLA', () => {
     const { service } = buildService(baseOrder());
     const before = Date.now();
 
-    const result = await service.assignDeliveryAgent('agency-1', 'order-1', 'agent-a', 'urgent');
+    const result: any = await service.assignDeliveryAgent('agency-1', 'order-1', 'agent-a', 'urgent');
 
     expect(result.promisedDeliveryBy).not.toBeNull();
     const deltaMinutes = (result.promisedDeliveryBy!.getTime() - before) / 60_000;
@@ -145,7 +145,13 @@ describe('OrdersService.assignDeliveryAgent — reassignment and SLA', () => {
     const { service } = buildService(baseOrder());
     const explicit = new Date(Date.now() + 10 * 24 * 60 * 60_000);
 
-    const result = await service.assignDeliveryAgent('agency-1', 'order-1', 'agent-a', 'urgent', explicit);
+    const result: any = await service.assignDeliveryAgent(
+      'agency-1',
+      'order-1',
+      'agent-a',
+      'urgent',
+      explicit,
+    );
 
     expect(result.promisedDeliveryBy).toEqual(explicit);
   });
@@ -154,7 +160,7 @@ describe('OrdersService.assignDeliveryAgent — reassignment and SLA', () => {
     const { service } = buildService(baseOrder());
     const explicit = new Date(Date.now() + 5 * 24 * 60 * 60_000);
 
-    const result = await service.assignDeliveryAgent('agency-1', 'order-1', 'agent-a', null, explicit);
+    const result: any = await service.assignDeliveryAgent('agency-1', 'order-1', 'agent-a', null, explicit);
 
     expect(result.promisedDeliveryBy).toEqual(explicit);
   });

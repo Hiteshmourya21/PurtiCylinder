@@ -40,6 +40,7 @@ export class MongooseOrderRepository implements OrderRepository {
       status: data.status,
       paymentStatus: data.paymentStatus,
       deliveryOtp: data.deliveryOtp,
+      requestedSlot: data.requestedSlot ?? null,
     });
     return created.toObject();
   }

@@ -30,7 +30,16 @@ export function useUserOrderTrackingApi(id: string | undefined, options?: { refe
 }
 
 export function useUserPlaceOrderApi() {
-  return useApiMutation<Order, { quantity: Record<string, number>; warehouseId?: string }>({
+  return useApiMutation<
+    Order,
+    {
+      quantity: Record<string, number>;
+      warehouseId?: string;
+      // Delivery Pro only — a preferred delivery window; admin/manager
+      // confirms or adjusts it afterward. See OrdersService.confirmSlot.
+      requestedSlot?: { windowStart: string; windowEnd: string };
+    }
+  >({
     method: "POST",
     url: API_URLS.orders.place(),
     invalidateKeys: [["user", "orders"]],

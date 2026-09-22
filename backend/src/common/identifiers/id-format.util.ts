@@ -30,6 +30,9 @@ export const ENTITY_CODES = {
   INVENTORY_ADJUSTMENT: 'iva',
   // Intelligence Pro.
   INSIGHT_ACTION: 'ia',
+  // Managing Pro — manager 2-step-verification approval workflow + audit trail.
+  MANAGER_ACTION: 'mpa',
+  AUDIT_LOG_ENTRY: 'ale',
 } as const;
 
 export type EntityCode = (typeof ENTITY_CODES)[keyof typeof ENTITY_CODES];

@@ -8,11 +8,15 @@ import { AGENCY_ID_PATTERN } from '../../../common/identifiers/id-format.util';
 // never at self-serve signup. See AuthService.provisionAgency /
 // IdGeneratorService.generateAgencyId.
 export class CreateAgencyForPlatformDto extends RegisterAgencyDto {
-  @ApiPropertyOptional({ example: 'purti', description: 'Custom agency ID prefix; auto-generated (ag1, ag2, ...) if omitted.' })
+  @ApiPropertyOptional({
+    example: 'purti',
+    description: 'Custom agency ID prefix; auto-generated (ag1, ag2, ...) if omitted.',
+  })
   @IsOptional()
   @IsString()
   @Matches(AGENCY_ID_PATTERN, {
-    message: 'customId must start with a letter and contain only lowercase letters, digits, and hyphens (2-20 characters).',
+    message:
+      'customId must start with a letter and contain only lowercase letters, digits, and hyphens (2-20 characters).',
   })
   customId?: string;
 }

@@ -9,7 +9,15 @@ import { PLAN_REPOSITORY, PlanRepository } from './repositories/plan.repository'
 export const DEFAULT_PLAN_SEED: UpsertPlanDto = {
   name: 'Free',
   slug: 'free',
-  limits: { maxWarehouses: 1, maxDeliveryAgents: 3, maxConsumers: 100, maxOrdersPerMonth: 500 },
+  limits: {
+    maxWarehouses: 1,
+    maxDeliveryAgents: 3,
+    maxConsumers: 100,
+    maxOrdersPerMonth: 500,
+    // Warehouse-manager role (2026-09-21) — default 1 manager per warehouse,
+    // utility-portal-editable per-agency for one that genuinely needs more.
+    maxManagersPerWarehouse: 1,
+  },
   features: {
     multiWarehouse: false,
     udharManagement: true,

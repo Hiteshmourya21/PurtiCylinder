@@ -76,6 +76,9 @@ export class MongooseUserRepository implements UserRepository {
       area: data.area ?? null,
       agency: data.agencyId,
       location: data.location ?? null,
+      locationLocked: data.locationLocked ?? false,
+      warehouse: data.warehouseId ?? null,
+      managerPermissions: data.managerPermissions ?? {},
     });
     return created.toObject();
   }

@@ -1,5 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsBoolean, IsNumber, IsObject, IsOptional, IsString, Min } from 'class-validator';
+import { ManagerPermissionKey } from '../../../common/enums/manager-permission.enum';
+import { ManagerPermissionSetting } from '../schemas/user.schema';
 
 export class UpdateUserDto {
   @ApiProperty({ required: false })
@@ -42,4 +44,22 @@ export class UpdateUserDto {
   @IsOptional()
   @IsObject()
   location?: { lat: number; lng: number };
+
+  // Consumer-only — see User.locationLocked.
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsBoolean()
+  locationLocked?: boolean;
+
+  // Manager role only — reassigning a manager to a different warehouse.
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  warehouseId?: string;
+
+  // Manager role only — see User.managerPermissions.
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsObject()
+  managerPermissions?: Partial<Record<ManagerPermissionKey, ManagerPermissionSetting>>;
 }

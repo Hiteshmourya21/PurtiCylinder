@@ -22,6 +22,7 @@ import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useUsersListApi } from "@/hooks/api/users/useUsersApi";
 import { useAssignDeliveryAgentApi, useAssignmentSuggestionsApi } from "@/hooks/api/orders/useOrdersApi";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
+import { isPendingManagerAction } from "@/utils/format";
 import type { AgentSuggestion } from "@/types";
 
 type Priority = "none" | "normal" | "high" | "urgent";
@@ -76,8 +77,12 @@ export function AssignAgentDialog({
         ...(isReassignment ? { reason: reason.trim() } : {}),
       },
       {
-        onSuccess: () => {
-          toast.success(isReassignment ? t("Order reassigned.") : t("Agent assigned."));
+        onSuccess: (result) => {
+          if (isPendingManagerAction(result)) {
+            toast.info(t("Submitted for admin approval."));
+          } else {
+            toast.success(isReassignment ? t("Order reassigned.") : t("Agent assigned."));
+          }
           setOpen(false);
           setReason("");
         },

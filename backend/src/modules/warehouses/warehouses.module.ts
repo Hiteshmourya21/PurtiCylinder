@@ -5,6 +5,7 @@ import { FactoryMovement, FactoryMovementSchema } from './schemas/factory-moveme
 import { WarehousesService } from './warehouses.service';
 import { WarehousesController } from './warehouses.controller';
 import { AgenciesModule } from '../agencies/agencies.module';
+import { UsersModule } from '../users/users.module';
 import { IdentifiersModule } from '../../common/identifiers/identifiers.module';
 import { WAREHOUSE_REPOSITORY } from './repositories/warehouse.repository';
 import { MongooseWarehouseRepository } from './repositories/warehouse.repository.mongoose';
@@ -18,6 +19,7 @@ import { MongooseFactoryMovementRepository } from './repositories/factory-moveme
       { name: FactoryMovement.name, schema: FactoryMovementSchema },
     ]),
     AgenciesModule,
+    UsersModule,
     IdentifiersModule,
   ],
   controllers: [WarehousesController],
