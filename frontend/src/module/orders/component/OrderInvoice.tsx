@@ -16,6 +16,8 @@ import {
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { formatDate, formatDateTime, formatMoney, refField, refName } from "@/utils/format";
 import type { Order } from "@/types";
+import { isInNativeShell } from "@/utils/nativeBridge";
+import { printHtmlInNativeShell } from "@/utils/printReport";
 
 function InvoiceLayout({ order, agencyName }: { order: Order; agencyName: string }) {
   const { t } = useTranslation();
@@ -173,10 +175,20 @@ export function OrderInvoice({ order, agencyName = "" }: { order: Order; agencyN
 
   useEffect(() => {
     if (!printing) return;
+    const root = document.getElementById("invoice-print-root");
+    // In the Android app shell window.print() is a no-op — hand the rendered
+    // invoice markup (portal below) to the native print dialog instead.
+    if (root && isInNativeShell()) {
+      const timer = setTimeout(() => {
+        printHtmlInNativeShell(root.innerHTML, t("Invoice / Receipt"));
+        setPrinting(false);
+      }, 0);
+      return () => clearTimeout(timer);
+    }
     document.body.classList.add("printing-invoice");
     const timer = setTimeout(() => window.print(), 50);
     return () => clearTimeout(timer);
-  }, [printing]);
+  }, [printing, t]);
 
   return (
     <Card>

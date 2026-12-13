@@ -30,7 +30,10 @@ export function currentPlatform(): "web" | "app" {
 type NativeBridgeMessage =
   | { type: "AUTH_STATE"; userId: string; role: string; agencyId: string | null }
   | { type: "AUTH_TOKENS"; portal: string; accessToken: string; refreshToken: string }
-  | { type: "LOGGED_OUT"; portal?: string };
+  | { type: "LOGGED_OUT"; portal?: string }
+  // Android WebView has no window.print()/popup support — the shell prints
+  // this full HTML document natively instead. See utils/printReport.ts.
+  | { type: "PRINT_HTML"; html: string; title: string; baseUrl: string };
 
 export function notifyNative(message: NativeBridgeMessage): void {
   if (!isInNativeShell()) return;

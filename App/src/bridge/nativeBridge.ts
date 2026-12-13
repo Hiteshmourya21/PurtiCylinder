@@ -1,3 +1,4 @@
+import { NativeModules } from 'react-native';
 import { saveSessionMarker, clearSessionMarker } from '../session/sessionStore';
 import { saveTokens, clearTokens } from '../session/tokenStore';
 
@@ -7,7 +8,14 @@ import { saveTokens, clearTokens } from '../session/tokenStore';
 type NativeBridgeMessage =
   | { type: 'AUTH_STATE'; userId: string; role: string; agencyId: string | null }
   | { type: 'AUTH_TOKENS'; portal: string; accessToken: string; refreshToken: string }
-  | { type: 'LOGGED_OUT'; portal?: string };
+  | { type: 'LOGGED_OUT'; portal?: string }
+  | { type: 'PRINT_HTML'; html: string; title: string; baseUrl: string };
+
+// Backed by PrintModule.kt — Android WebView can't print or open popups on its
+// own, so the web app hands printable HTML over to the system print dialog.
+const PrintNative = NativeModules.Print as
+  | { printHtml: (html: string, title: string, baseUrl: string) => void }
+  | undefined;
 
 export function handleBridgeMessage(rawData: string): void {
   let message: NativeBridgeMessage;
@@ -29,6 +37,11 @@ export function handleBridgeMessage(rawData: string): void {
     case 'LOGGED_OUT':
       clearSessionMarker().catch(() => {});
       clearTokens(message.portal).catch(() => {});
+      break;
+    case 'PRINT_HTML':
+      if (typeof message.html === 'string' && typeof message.baseUrl === 'string') {
+        PrintNative?.printHtml(message.html, message.title ?? '', message.baseUrl);
+      }
       break;
   }
 }
