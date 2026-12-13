@@ -223,4 +223,4 @@ _2026-12-13._ AES-256-GCM field encryption plus HMAC blind indexes. Core: `commo
 - **Attendance locations** and **`PendingManagerAction.payload.dto`** (phone/address/location) are handled in their own repositories.
 - **Search:** name is partial; phone and email match full values only (`phoneHash` / `emailHash`).
 - **Not encrypted:** names (register D-2), and free text such as notes and notification messages (register Q-2).
-- Keys, rollout order and rotation: `manualSetup.md`. Backfill: `npm run pii:backfill`.
+- Keys, rollout order and rotation: `manualSetup.md`. Migration: `npm run pii:migrate`.

@@ -3,6 +3,7 @@ dist
 coverage
 .env
 .env.local
+.env.migrate
 *.log
 
 # Firebase service-account keys (FIREBASE_SERVICE_ACCOUNT_JSON) — real

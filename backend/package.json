@@ -18,7 +18,7 @@
     "test:cov": "jest --coverage",
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "seed": "ts-node -r tsconfig-paths/register src/seed/seed.ts",
-    "pii:backfill": "node --env-file=.env -r ts-node/register src/scripts/encrypt-pii-backfill.ts"
+    "pii:migrate": "ts-node src/scripts/pii-migrate.ts"
   },
   "dependencies": {
     "@nestjs/common": "^10.4.15",
