@@ -1,3 +1,5 @@
+> **Archived (2026-12-13).** Historical reference only: current plan is `ROADMAP.md`, current state `todo.md`. Kept at this path because code comments cite it.
+
 # Premium Modules — Product & Architecture Plan
 
 _Written 2026-09-15. This is the living reference for the five premium modules (Delivery Pro, Communication Pro, Intelligence Pro, Managing Pro, Engagement Pro) described in the user's product brief. Update it as modules are built — check off feature-matrix rows, record architecture decisions, don't let it go stale like `frontend.md` did on the utility portal._

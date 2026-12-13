@@ -1,3 +1,5 @@
+> **Archived (2026-12-13).** Historical reference only: current plan is `ROADMAP.md`, current state `todo.md`. Kept at this path because code comments cite it.
+
 # PurtiCylinder — Future Improvements & Feature Roadmap
 
 This document captures the feature/architecture backlog surfaced while auditing the current codebase against `Refrence/meradhanda-frontend` and `Refrence/MeraDhandaApp`. It's organized by theme, roughly in priority order within each theme. Items marked **(requested)** came directly from the brief; the rest are suggestions worth considering alongside them.
