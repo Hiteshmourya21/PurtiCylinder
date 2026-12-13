@@ -1,7 +1,7 @@
 {
   "name": "com.cylinderkhata.app",
-  "version": "0.0.7",
-  "androidVersionCode": 7,
+  "version": "1.0.0",
+  "androidVersionCode": 8,
   "private": true,
   "scripts": {
     "android": "react-native run-android",
