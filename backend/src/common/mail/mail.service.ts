@@ -51,7 +51,8 @@ export class MailService {
       });
       await this.provider.send({ to: { email: input.email, name: input.name }, subject, html, text });
     } catch (error) {
-      this.logger.warn(`Failed to send onboarding email to ${input.email}: ${(error as Error).message}`);
+      // No address in the log: email is personal data (DPDP).
+      this.logger.warn(`Failed to send onboarding email (role=${input.role}): ${(error as Error).message}`);
     }
   }
 }

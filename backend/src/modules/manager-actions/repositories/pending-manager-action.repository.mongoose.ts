@@ -10,13 +10,20 @@ import {
   PendingManagerActionRecord,
   PendingManagerActionRepository,
 } from './pending-manager-action.repository';
+import { PiiCipher } from '../../../common/crypto/pii-cipher';
+import { decryptPayloadPii, encryptPayloadPii } from './pending-payload-pii';
 
 @Injectable()
 export class MongoosePendingManagerActionRepository implements PendingManagerActionRepository {
   constructor(
     @InjectModel(PendingManagerAction.name) private readonly model: Model<PendingManagerActionDocument>,
     private readonly idGenerator: IdGeneratorService,
+    private readonly cipher: PiiCipher,
   ) {}
+
+  private read<T extends PendingManagerActionRecord>(record: T): T {
+    return { ...record, payload: decryptPayloadPii(record.payload, this.cipher) };
+  }
 
   async create(data: CreatePendingManagerActionData): Promise<PendingManagerActionRecord> {
     const _id = await this.idGenerator.generateId(ENTITY_CODES.MANAGER_ACTION, data.agencyId);
@@ -29,14 +36,15 @@ export class MongoosePendingManagerActionRepository implements PendingManagerAct
       targetType: data.targetType,
       targetId: data.targetId,
       summary: data.summary,
-      payload: data.payload,
+      payload: encryptPayloadPii(data.payload, this.cipher),
       status: 'pending',
     });
-    return created.toObject();
+    return this.read(created.toObject());
   }
 
-  findById(id: string): Promise<PendingManagerActionRecord | null> {
-    return this.model.findById(id).lean();
+  async findById(id: string): Promise<PendingManagerActionRecord | null> {
+    const record = await this.model.findById(id).lean();
+    return record ? this.read(record) : null;
   }
 
   async listForAgency(
@@ -58,7 +66,7 @@ export class MongoosePendingManagerActionRepository implements PendingManagerAct
         .lean(),
       this.model.countDocuments(match),
     ]);
-    return { data, total };
+    return { data: data.map((record) => this.read(record)), total };
   }
 
   async decide(
@@ -68,12 +76,13 @@ export class MongoosePendingManagerActionRepository implements PendingManagerAct
     decidedByName: string,
     rejectionReason: string | null,
   ): Promise<PendingManagerActionRecord | null> {
-    return this.model
+    const record = await this.model
       .findByIdAndUpdate(
         id,
         { status, decidedBy, decidedByName, decidedAt: new Date(), rejectionReason },
         { new: true },
       )
       .lean();
+    return record ? this.read(record) : null;
   }
 }

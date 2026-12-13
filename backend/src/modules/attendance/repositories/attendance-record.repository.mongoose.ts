@@ -3,6 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { IdGeneratorService } from '../../../common/identifiers/id-generator.service';
 import { ENTITY_CODES } from '../../../common/identifiers/id-format.util';
+import { PiiCipher } from '../../../common/crypto/pii-cipher';
 import {
   AttendanceCorrection,
   AttendanceRecord,
@@ -53,7 +54,38 @@ export class MongooseAttendanceRecordRepository implements AttendanceRecordRepos
   constructor(
     @InjectModel(AttendanceRecord.name) private readonly model: Model<AttendanceRecordDocument>,
     private readonly idGenerator: IdGeneratorService,
+    private readonly cipher: PiiCipher,
   ) {}
+
+  // Clock-in/out locations are personal data (DPDP): stored encrypted
+  // (PiiCipher.encryptJson), decrypted on every read path below. The
+  // fields are Mixed (type: Object), so a ciphertext string fits as-is.
+  private encSession<T extends { clockInLocation?: unknown; clockOutLocation?: unknown }>(session: T): T {
+    return {
+      ...session,
+      clockInLocation: this.cipher.encryptJson(session.clockInLocation ?? null),
+      clockOutLocation: this.cipher.encryptJson(session.clockOutLocation ?? null),
+    };
+  }
+
+  private encPatch<T extends { sessions?: any[] }>(patch: T): T {
+    return patch.sessions ? { ...patch, sessions: patch.sessions.map((s) => this.encSession(s)) } : patch;
+  }
+
+  private read<T extends Record<string, any>>(doc: T): T {
+    const out: Record<string, any> = normalize(doc);
+    if (!out) return out as T;
+    if ('clockInLocation' in out) out.clockInLocation = this.cipher.decryptJson(out.clockInLocation);
+    if ('clockOutLocation' in out) out.clockOutLocation = this.cipher.decryptJson(out.clockOutLocation);
+    if (Array.isArray(out.sessions)) {
+      out.sessions = out.sessions.map((s: any) => ({
+        ...s,
+        clockInLocation: this.cipher.decryptJson(s.clockInLocation ?? null),
+        clockOutLocation: this.cipher.decryptJson(s.clockOutLocation ?? null),
+      }));
+    }
+    return out as T;
+  }
 
   async findForDate(agencyId: string, userId: string, date: Date): Promise<AttendanceRecordRecord | null> {
     const dayStart = startOfDay(date);
@@ -70,7 +102,7 @@ export class MongooseAttendanceRecordRepository implements AttendanceRecordRepos
         ],
       })
       .lean();
-    return doc ? normalize(doc) : null;
+    return doc ? this.read(doc) : null;
   }
 
   async create(data: CreateDayRecordData): Promise<AttendanceRecordRecord> {
@@ -85,18 +117,18 @@ export class MongooseAttendanceRecordRepository implements AttendanceRecordRepos
       agency: data.agencyId,
       user: data.userId,
       date: data.date,
-      sessions: data.sessions,
+      sessions: data.sessions.map((s) => this.encSession(s)),
       status: data.status,
       totalWorkingMinutes,
     });
-    return normalize(created.toObject());
+    return this.read(created.toObject());
   }
 
   async pushSession(id: string, session: AttendanceSession): Promise<AttendanceRecordRecord> {
     const updated = await this.model
-      .findByIdAndUpdate(id, { $push: { sessions: session } }, { new: true })
+      .findByIdAndUpdate(id, { $push: { sessions: this.encSession(session) } }, { new: true })
       .lean();
-    return normalize(updated!);
+    return this.read(updated!);
   }
 
   async closeLastSession(
@@ -112,11 +144,11 @@ export class MongooseAttendanceRecordRepository implements AttendanceRecordRepos
     const last = doc.sessions[doc.sessions.length - 1];
     const minutes = Math.round((data.clockOutAt.getTime() - last.clockInAt.getTime()) / 60_000);
     last.clockOutAt = data.clockOutAt;
-    last.clockOutLocation = data.clockOutLocation;
+    last.clockOutLocation = this.cipher.encryptJson(data.clockOutLocation) as any;
     last.clockOutReason = data.clockOutReason;
     doc.totalWorkingMinutes = (doc.totalWorkingMinutes ?? 0) + minutes;
     await doc.save();
-    return normalize(doc.toObject());
+    return this.read(doc.toObject());
   }
 
   async applyCorrection(
@@ -125,22 +157,28 @@ export class MongooseAttendanceRecordRepository implements AttendanceRecordRepos
     correction: AttendanceCorrection,
   ): Promise<AttendanceRecordRecord | null> {
     const updated = await this.model
-      .findByIdAndUpdate(id, { $set: patch, $push: { corrections: correction } }, { new: true })
+      .findByIdAndUpdate(
+        id,
+        { $set: this.encPatch(patch), $push: { corrections: correction } },
+        { new: true },
+      )
       .lean();
-    return updated ? normalize(updated) : null;
+    return updated ? this.read(updated) : null;
   }
 
   async findById(id: string): Promise<AttendanceRecordRecord | null> {
     const doc = await this.model.findById(id).lean();
-    return doc ? normalize(doc) : null;
+    return doc ? this.read(doc) : null;
   }
 
   async update(
     id: string,
     patch: Partial<Pick<AttendanceRecord, 'sessions' | 'status' | 'totalWorkingMinutes'>>,
   ): Promise<AttendanceRecordRecord> {
-    const updated = await this.model.findByIdAndUpdate(id, { $set: patch }, { new: true }).lean();
-    return normalize(updated!);
+    const updated = await this.model
+      .findByIdAndUpdate(id, { $set: this.encPatch(patch) }, { new: true })
+      .lean();
+    return this.read(updated!);
   }
 
   async listForUser(
@@ -158,7 +196,7 @@ export class MongooseAttendanceRecordRepository implements AttendanceRecordRepos
         .lean(),
       this.model.countDocuments(filter),
     ]);
-    return { data: data.map(normalize), total };
+    return { data: data.map((d) => this.read(d)), total };
   }
 
   async listForAgency(
@@ -185,7 +223,7 @@ export class MongooseAttendanceRecordRepository implements AttendanceRecordRepos
         .lean(),
       this.model.countDocuments(filter),
     ]);
-    return { data: data.map(normalize) as unknown as AttendanceRecordWithUser[], total };
+    return { data: data.map((d) => this.read(d)) as unknown as AttendanceRecordWithUser[], total };
   }
 
   async listForCalendar(
@@ -198,6 +236,6 @@ export class MongooseAttendanceRecordRepository implements AttendanceRecordRepos
       .find({ agency: agencyId, user: userId, date: { $gte: startOfDay(from), $lte: startOfDay(to) } })
       .sort({ date: 1 })
       .lean();
-    return docs.map(normalize);
+    return docs.map((d) => this.read(d));
   }
 }

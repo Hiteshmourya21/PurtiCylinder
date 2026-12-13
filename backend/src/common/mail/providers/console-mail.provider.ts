@@ -9,6 +9,12 @@ export class ConsoleMailProvider implements MailProvider {
   private readonly logger = new Logger('Mail (console)');
 
   async send(message: MailMessage): Promise<void> {
+    // Never print recipients or bodies (personal data, onboarding passwords)
+    // outside local development, e.g. if prod is ever left without a provider.
+    if (process.env.NODE_ENV === 'production') {
+      this.logger.warn(`Mail not sent (no MAIL_PROVIDER configured): "${message.subject}"`);
+      return;
+    }
     this.logger.log(
       `To: ${message.to.name ? `${message.to.name} <${message.to.email}>` : message.to.email}\n` +
         `Subject: ${message.subject}\n` +

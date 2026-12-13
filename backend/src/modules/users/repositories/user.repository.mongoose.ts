@@ -7,6 +7,7 @@ import { IdGeneratorService } from '../../../common/identifiers/id-generator.ser
 import { ENTITY_CODES } from '../../../common/identifiers/id-format.util';
 import { Role } from '../../../common/enums/role.enum';
 import { User, UserDocument } from '../schemas/user.schema';
+import { PiiCipher, looksLikeEmail, looksLikePhone } from '../../../common/crypto/pii-cipher';
 import {
   CreateAgencyAdminData,
   CreatePlatformAdminData,
@@ -18,15 +19,23 @@ import {
   UserRepository,
 } from './user.repository';
 
+// Search terms are user input, not regex syntax.
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 @Injectable()
 export class MongooseUserRepository implements UserRepository {
   constructor(
     @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
     private readonly idGenerator: IdGeneratorService,
+    private readonly cipher: PiiCipher,
   ) {}
 
+  // email/phone are encrypted at rest (user-pii.plugin.ts): exact lookups go
+  // through their HMAC blind index, never the raw field.
   async existsByEmail(email: string): Promise<boolean> {
-    return !!(await this.userModel.exists({ email: email.toLowerCase() }));
+    return !!(await this.userModel.exists({ emailHash: this.cipher.blindIndex('email', email) }));
   }
 
   async createAgencyAdmin(data: CreateAgencyAdminData, ctx?: TransactionContext): Promise<UserRecord> {
@@ -84,7 +93,10 @@ export class MongooseUserRepository implements UserRepository {
   }
 
   findByEmailWithPassword(email: string): Promise<UserRecordWithPassword | null> {
-    return this.userModel.findOne({ email: email.toLowerCase() }).select('+passwordHash').lean();
+    return this.userModel
+      .findOne({ emailHash: this.cipher.blindIndex('email', email) })
+      .select('+passwordHash')
+      .lean();
   }
 
   findByIdWithPassword(id: string): Promise<UserRecordWithPassword | null> {
@@ -113,8 +125,14 @@ export class MongooseUserRepository implements UserRepository {
     if (role) filter.role = role;
     if (filters.isActive != null) filter.isActive = filters.isActive;
     if (filters.search) {
-      const re = new RegExp(filters.search.trim(), 'i');
-      filter.$or = [{ name: re }, { phone: re }, { email: re }];
+      // Names are plaintext (register D-2) and keep partial matching;
+      // phone/email are encrypted, so they only match a *full* value via
+      // the blind index.
+      const term = filters.search.trim();
+      const or: Record<string, unknown>[] = [{ name: new RegExp(escapeRegex(term), 'i') }];
+      if (looksLikePhone(term)) or.push({ phoneHash: this.cipher.blindIndex('phone', term) });
+      if (looksLikeEmail(term)) or.push({ emailHash: this.cipher.blindIndex('email', term) });
+      filter.$or = or;
     }
 
     const page = filters.page ?? 1;

@@ -19,4 +19,11 @@ export default () => ({
   firebase: {
     serviceAccountJson: process.env.FIREBASE_SERVICE_ACCOUNT_JSON,
   },
+  // DPDP field-level encryption (common/crypto). Required in every
+  // environment: CryptoModule refuses to boot without them.
+  pii: {
+    keysJson: process.env.PII_ENCRYPTION_KEYS,
+    activeKeyId: process.env.PII_ENCRYPTION_ACTIVE_KEY_ID,
+    blindIndexKey: process.env.PII_BLIND_INDEX_KEY,
+  },
 });

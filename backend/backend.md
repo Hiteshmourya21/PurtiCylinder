@@ -212,3 +212,15 @@ _2026-09-15._ Second of the two "core module and setup" pieces. Confirmed scope 
 **The shell never calls this endpoint itself** — see `App/app.md` §8. The RN app relays its FCM token to the WebView over the bridge; the already-authenticated web app is what actually registers it, keeping "the web app owns every API call" true even for this native-originated data.
 
 **Not verified with a real send**: no live Firebase project/service-account/device was available. What *was* verified live (standalone instance): registering a device token, placing an order (which creates a notification), and confirming the full pipeline — persist → socket emit → push attempt — runs without throwing, with the `NoopPushProvider`'s debug log showing the exact title/body/token count it would have sent. The real `FcmPushProvider` path is implemented and typechecked but genuinely unverified end-to-end; flagged explicitly rather than assumed working.
+
+## 20. PII Encryption (DPDP)
+
+_2026-12-13._ AES-256-GCM field encryption plus HMAC blind indexes. Core: `common/crypto/` (`PiiCipher`, global `CryptoModule`).
+
+- **User** (`email`, `phone`, `address`, `location`, `currentLocation`): `users/schemas/user-pii.plugin.ts`, Mongoose middleware on `UserSchema`. It encrypts on save/update and decrypts on every find, including `.populate()` from other modules. A filter on a raw encrypted field throws.
+- **Raw `$lookup` into `users` bypasses the plugin.** Project only what you need and call `decryptUserPii()` on the result (see the order and analytics repositories).
+- **`insertMany` / `bulkWrite` on User are not covered** by the plugin. Nothing uses them today; don't add them without encrypting explicitly.
+- **Attendance locations** and **`PendingManagerAction.payload.dto`** (phone/address/location) are handled in their own repositories.
+- **Search:** name is partial; phone and email match full values only (`phoneHash` / `emailHash`).
+- **Not encrypted:** names (register D-2), and free text such as notes and notification messages (register Q-2).
+- Keys, rollout order and rotation: `manualSetup.md`. Backfill: `npm run pii:backfill`.

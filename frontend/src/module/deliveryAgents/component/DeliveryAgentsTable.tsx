@@ -60,7 +60,7 @@ export function DeliveryAgentsTable() {
             setSearch(v);
             setPage(1);
           }}
-          placeholder="Search by name or phone..."
+          placeholder="Search by name, full phone, or email..."
           className="w-full sm:w-72"
         />
         <Select

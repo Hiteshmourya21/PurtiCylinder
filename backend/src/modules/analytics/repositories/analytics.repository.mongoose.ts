@@ -3,6 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Order, OrderDocument } from '../../orders/schemas/order.schema';
 import { User, UserDocument } from '../../users/schemas/user.schema';
+import { decryptUserPii } from '../../users/schemas/user-pii.plugin';
 import { Role } from '../../../common/enums/role.enum';
 import { OrderStatus } from '../../../common/enums/order-status.enum';
 import { AnalyticsRepository, DashboardRawData, PeriodSummary, UsageRawData } from './analytics.repository';
@@ -36,7 +37,13 @@ export class MongooseAnalyticsRepository implements AnalyticsRepository {
       ]),
       this.orderModel.aggregate([
         { $match: rangeMatch },
-        { $group: { _id: null, totalCollected: { $sum: '$amountCollected' }, totalOrdered: { $sum: '$totalAmount' } } },
+        {
+          $group: {
+            _id: null,
+            totalCollected: { $sum: '$amountCollected' },
+            totalOrdered: { $sum: '$totalAmount' },
+          },
+        },
       ]),
       this.userModel.countDocuments({ agency: agencyId, role: Role.CONSUMER }),
       this.userModel.countDocuments({ agency: agencyId, role: Role.DELIVERY_AGENT }),
@@ -80,7 +87,13 @@ export class MongooseAnalyticsRepository implements AnalyticsRepository {
             status: { $in: [OrderStatus.DELIVERED, OrderStatus.COMPLETED] },
           },
         },
-        { $group: { _id: '$deliveryAgent', deliveredCount: { $sum: 1 }, totalCollected: { $sum: '$amountCollected' } } },
+        {
+          $group: {
+            _id: '$deliveryAgent',
+            deliveredCount: { $sum: 1 },
+            totalCollected: { $sum: '$amountCollected' },
+          },
+        },
         { $sort: { deliveredCount: -1 } },
         { $limit: 10 },
         { $lookup: { from: 'users', localField: '_id', foreignField: '_id', as: 'agent' } },
@@ -101,7 +114,8 @@ export class MongooseAnalyticsRepository implements AnalyticsRepository {
       ordersOverTime,
       cylinderDemand,
       paymentVsUdhar,
-      topCustomers,
+      // Raw $lookup bypasses the User schema plugin: decrypt the projected phone.
+      topCustomers: topCustomers.map((row: any) => decryptUserPii(row)),
       agentPerformance,
       activeDeliveries,
     };
@@ -114,7 +128,11 @@ export class MongooseAnalyticsRepository implements AnalyticsRepository {
         { $match: rangeMatch },
         { $group: { _id: null, orders: { $sum: 1 }, revenue: { $sum: '$amountCollected' } } },
       ]),
-      this.userModel.countDocuments({ agency: agencyId, role: Role.CONSUMER, createdAt: { $gte: from, $lte: to } }),
+      this.userModel.countDocuments({
+        agency: agencyId,
+        role: Role.CONSUMER,
+        createdAt: { $gte: from, $lte: to },
+      }),
       this.orderModel.aggregate([
         { $match: rangeMatch },
         { $project: { originQuantity: { $objectToArray: '$originQuantity' } } },

@@ -97,7 +97,7 @@ export function OrdersTable({
             setSearch(v);
             setPage(1);
           }}
-          placeholder="Search by customer, phone, or order ID..."
+          placeholder="Search by customer, full phone, or order ID..."
           className="w-full sm:w-72"
         />
         <Select

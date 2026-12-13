@@ -2,7 +2,7 @@
 _Keep this at 40 lines or fewer. Use the Now / Next / Blocked format only, with no narrative; history goes in `docs/work-logs/`. Pre-2026-12 history is in `docs/archive/todo-2026-09.md`._
 
 ## Now
-- **Phase 1.1: PII encryption (DPDP).** Encrypt user email, phone, address and location, and attendance locations; add blind-index search. Plan: `ROADMAP.md` Phase 1.
+- **Phase 1.1: PII encryption (DPDP).** Code done and tested on `feature/pii-encryption`; not merged or rolled out. Rollout steps: `manualSetup.md`.
 
 ## Next (Phase 1: ship-blocking; see `ROADMAP.md`)
 - DPDP and Play Store compliance:
@@ -22,6 +22,7 @@ _Keep this at 40 lines or fewer. Use the Now / Next / Blocked format only, with 
   - print on device (PrintModule, commit 8bcca8b)
 
 ## Blocked / waiting on user
+- PII rollout: create and back up the keys, confirm which DB the deployed backend uses (Q-4), then merge, deploy and backfill.
 - New app build with `PrintModule.kt` (needs a successful local Gradle build; the last one crashed from low RAM).
 - `App/package.json` version bump (1.0.0 / versionCode 8) is uncommitted. Commit it with the release.
 - Backend hosting: move from Netlify to Render (Netlify can't run a Node server). Check Render's GitHub app has access to the repo.

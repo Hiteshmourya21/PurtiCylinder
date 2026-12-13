@@ -35,7 +35,7 @@ Multi-tenant SaaS for Indian LPG cylinder distribution agencies. It covers inven
 - **Tenancy:** `Agency` is the tenant. Any by-id fetch-then-return/mutate calls `assertSameAgency()` (`backend/src/common/utils/tenant.util.ts`).
 - **Gating:** never hardcode a plan code. Branch on the resolved `features`/`limits` (`GET /agency/configuration`). The backend re-checks every gated write. Record each gate in `featureGating.md`.
 - **Errors:** `{ success, code, message, errors? }`. The backend never localizes; the frontend translates by `code`.
-- **PII (DPDP):** user email, phone, address and locations are encrypted at rest. Go through the repository and PII mapper; never query or log them raw. See `backend/CLAUDE.md`.
+- **PII (DPDP):** user email, phone, address and locations are encrypted at rest. Go through the repositories; never query or log them raw. See `backend/CLAUDE.md`.
 - **No stored generated files:** CSV, invoices and receipts are generated on demand (Atlas free-tier storage).
 - **Secrets:** never in git. `.env.example` holds placeholders only. Keystore, `google-services.json` and FCM JSON stay gitignored.
 - **Focused changes:** one feature per branch or commit. Verify (typecheck, tests, build, live) and say plainly what wasn't verified.

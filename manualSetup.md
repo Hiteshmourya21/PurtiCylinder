@@ -76,3 +76,18 @@ Razorpay/PayU integration is listed in `futureImprovement.md` as a pending backl
 ## 5. Naming decision — not a credential, but still an open "you must decide" item
 
 Per `CLAUDE.md` §6 item 2 and `todo.md`: confirm whether "CylinderKhata" applies only to the mobile app or the whole platform, and whether "GasFlow Pro" naming applies anywhere. Per your latest instruction, the project name for now is **CylinderKhata** — noting this here so it's not re-litigated in a future session; update this line if that changes.
+
+## PII encryption keys (DPDP): required before deploying the encrypted backend
+
+1. Generate two different keys (run twice): `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`
+2. Set these in `backend/.env` and on the backend host:
+   - `PII_ENCRYPTION_KEYS` = `{"k1":"<first key>"}` (wrap in single quotes in `.env`, no quotes on the host)
+   - `PII_ENCRYPTION_ACTIVE_KEY_ID` = `k1`
+   - `PII_BLIND_INDEX_KEY` = `<second key>`
+3. **Every backend that uses the same database must use the same keys.** Use different keys for `purticylinder` and `purticylinder_dev`.
+4. **Back the keys up in a password manager.** If they are lost, encrypted customer data can't be recovered.
+5. Roll out per database, in this order. Logins fail between steps b and c:
+   a. Take a database backup, and run `npm run pii:backfill -- --dry-run` in `backend/`
+   b. Deploy the new backend
+   c. Run `npm run pii:backfill` straight away. It uses `MONGO_URL` from `backend/.env`: check the database name it prints.
+6. Rotation: add `k2` to the JSON, set the active id to `k2`, and keep `k1` so old values still decrypt. Never change `PII_BLIND_INDEX_KEY` without recomputing the hashes.

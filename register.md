@@ -6,6 +6,7 @@ _Prefixes: Q = open question, A = assumption in use, D = decision, C = customer 
 - Q-1: Product naming. "CylinderKhata" (app) vs "GasFlow Pro" (platform): which name goes on the landing page and Play listing?
 - Q-2: Should free-text notes (order events, ledger, manager audit summaries, notification text) that may contain names also be encrypted?
 - Q-3: Pricing: what are the plan prices and add-on prices for the pricing page?
+- Q-4: Which database does the deployed backend use? A production-style env pointed at `purticylinder_dev`. Backfilling a DB that old code still uses breaks email login there.
 
 ## Assumptions
 - A-1: The production DB holds test/demo data only, so the PII backfill needs no zero-downtime migration (user, 2026-12-13).

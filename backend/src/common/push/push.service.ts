@@ -28,7 +28,7 @@ export class PushService {
 
       const { invalidTokens } = await this.provider.send(tokens, message);
       this.logger.log(
-        `Pushed "${message.title}" to user ${userId} (${tokens.length} token(s), ${invalidTokens.length} pruned)`,
+        `Pushed notification to user ${userId} (${tokens.length} token(s), ${invalidTokens.length} pruned)`,
       );
       if (invalidTokens.length > 0) {
         await this.usersService.removeDeviceTokens(userId, invalidTokens);

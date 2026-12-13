@@ -64,7 +64,7 @@ export function CustomersTable() {
             setSearch(v);
             setPage(1);
           }}
-          placeholder="Search by name, phone, or customer ID..."
+          placeholder="Search by name, full phone, or email..."
           className="w-full sm:w-72"
         />
         <Select

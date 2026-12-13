@@ -2,6 +2,7 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, SchemaTypes } from 'mongoose';
 import { Role } from '../../../common/enums/role.enum';
 import { ManagerPermissionKey } from '../../../common/enums/manager-permission.enum';
+import { userPiiPlugin } from './user-pii.plugin';
 
 export type UserDocument = HydratedDocument<User>;
 
@@ -36,8 +37,22 @@ export class User {
   @Prop({ required: true, trim: true })
   name: string;
 
-  @Prop({ required: true, unique: true, lowercase: true, trim: true, index: true })
+  // PII (DPDP): email, phone, address, location and currentLocation are
+  // stored encrypted (`enc:v1:...`) by user-pii.plugin.ts and are plaintext
+  // everywhere above the Mongoose layer. No lowercase/trim/unique here: a
+  // setter would corrupt the ciphertext, and ciphertext is randomised, so
+  // normalisation happens in the plugin and uniqueness lives on emailHash.
+  @Prop({ type: String, required: true })
   email: string;
+
+  // HMAC blind indexes (PiiCipher.blindIndex) for exact-match lookup on the
+  // encrypted fields. Never returned to callers (select: false + stripped by
+  // the plugin). Sparse: a not-yet-backfilled legacy doc simply has none.
+  @Prop({ type: String, unique: true, sparse: true, select: false })
+  emailHash?: string;
+
+  @Prop({ type: String, index: true, sparse: true, select: false })
+  phoneHash?: string | null;
 
   @Prop({ required: true, select: false })
   passwordHash: string;
@@ -165,3 +180,4 @@ export class User {
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);
+UserSchema.plugin(userPiiPlugin);

@@ -8,7 +8,8 @@ export class NoopPushProvider implements PushProvider {
   private readonly logger = new Logger('Push (noop)');
 
   async send(tokens: string[], message: PushMessage): Promise<PushResult> {
-    this.logger.debug(`Would push to ${tokens.length} token(s): "${message.title}" — ${message.body}`);
+    // No title/body in logs: notification text can contain customer names.
+    this.logger.debug(`Would push to ${tokens.length} token(s)`);
     return { invalidTokens: [] };
   }
 }

@@ -8,6 +8,8 @@ import { ENTITY_CODES } from '../../../common/identifiers/id-format.util';
 import { OrderStatus, PaymentMethod } from '../../../common/enums/order-status.enum';
 import { normalizeDateRange } from '../../../common/utils/date-range.util';
 import { Order, OrderDocument } from '../schemas/order.schema';
+import { PiiCipher, looksLikePhone } from '../../../common/crypto/pii-cipher';
+import { decryptUserPii } from '../../users/schemas/user-pii.plugin';
 import {
   CreateOrderData,
   ListOptions,
@@ -22,6 +24,7 @@ export class MongooseOrderRepository implements OrderRepository {
   constructor(
     @InjectModel(Order.name) private readonly orderModel: Model<OrderDocument>,
     private readonly idGenerator: IdGeneratorService,
+    private readonly cipher: PiiCipher,
   ) {}
 
   async create(data: CreateOrderData): Promise<OrderRecord> {
@@ -80,7 +83,7 @@ export class MongooseOrderRepository implements OrderRepository {
           // passwordHash, since `select: false` is a Mongoose query-builder
           // feature that raw aggregation pipelines never see. Project down
           // to the same fields the non-search path's .populate() exposes.
-          pipeline: [{ $project: { name: 1, phone: 1 } }],
+          pipeline: [{ $project: { name: 1, phone: 1, phoneHash: 1 } }],
           as: 'consumer',
         },
       },
@@ -90,14 +93,22 @@ export class MongooseOrderRepository implements OrderRepository {
           from: 'users',
           localField: 'deliveryAgent',
           foreignField: '_id',
-          pipeline: [{ $project: { name: 1, phone: 1 } }],
+          pipeline: [{ $project: { name: 1, phone: 1, phoneHash: 1 } }],
           as: 'deliveryAgent',
         },
       },
       { $unwind: { path: '$deliveryAgent', preserveNullAndEmptyArrays: true } },
       {
         $match: {
-          $or: [{ 'consumer.name': re }, { 'consumer.phone': re }, { _id: searchTerm }],
+          // consumer.phone is encrypted (user-pii.plugin.ts): only a full
+          // phone number matches, via its blind index.
+          $or: [
+            { 'consumer.name': re },
+            ...(looksLikePhone(searchTerm)
+              ? [{ 'consumer.phoneHash': this.cipher.blindIndex('phone', searchTerm) }]
+              : []),
+            { _id: searchTerm },
+          ],
         },
       },
       { $sort: { createdAt: -1 } },
@@ -110,6 +121,11 @@ export class MongooseOrderRepository implements OrderRepository {
       ]),
       this.orderModel.aggregate([...pipeline, { $count: 'total' }]),
     ]);
+    // A raw $lookup bypasses the User schema plugin: decrypt explicitly.
+    for (const row of data) {
+      decryptUserPii(row.consumer, this.cipher);
+      decryptUserPii(row.deliveryAgent, this.cipher);
+    }
     return { data, total: countResult[0]?.total ?? 0 };
   }
 
@@ -199,7 +215,10 @@ export class MongooseOrderRepository implements OrderRepository {
     });
 
     const [result] = await this.orderModel.aggregate(pipeline);
-    return { data: result?.data ?? [], total: result?.totalCount?.[0]?.count ?? 0 };
+    const data = result?.data ?? [];
+    // Raw $lookup bypasses the User schema plugin: decrypt the projected phone.
+    for (const row of data) decryptUserPii(row.consumer, this.cipher);
+    return { data, total: result?.totalCount?.[0]?.count ?? 0 };
   }
 
   async getAgentCashInHand(agencyId: string, agentId: string): Promise<number> {

@@ -18,9 +18,10 @@ Deep reference: `backend.md` (read only the section you need). Module context: `
 - Encrypted at rest:
   - User `email`, `phone`, `address`, `location`, `currentLocation`
   - Attendance `clockInLocation` / `clockOutLocation`
+  - `PendingManagerAction.payload.dto` phone, address, location
   - Format: `enc:v1:<keyId>:…`, AES-256-GCM.
 - **Email and phone lookup uses only `emailHash` / `phoneHash`** (HMAC blind index). Never put a raw email or phone in a filter.
-- **Any repo that populates or `$lookup`s a user decrypts the user before returning it** (the user PII mapper). Aggregations can't regex-match or sort on encrypted fields.
+- **`find` and `.populate()` decrypt automatically** (`users/schemas/user-pii.plugin.ts`). **A raw `$lookup` does not:** call `decryptUserPii()` on the result. Don't use `insertMany`/`bulkWrite` on User (backend.md §20). Aggregations can't regex-match or sort on encrypted fields.
 - **Never log PII**: no email, phone, address, location or message bodies. Log ids instead.
 
 ## Mongoose landmines (§12; read the full text before writing a schema)
@@ -32,4 +33,4 @@ Deep reference: `backend.md` (read only the section you need). Module context: `
 6. A missing `exports:` in a module only fails at a live boot. Boot the app after wiring a module.
 
 ## Verify
-`npx tsc --noEmit`, `npx jest`, and a live boot (`npm run start:dev`) for any schema or module change. Specs sit next to their source files and use `new Service(...)` with `jest.fn()` repo mocks.
+`npx tsc --noEmit`, `npx jest --runInBand` (parallel workers run out of memory on this machine), and a live boot (`npm run start:dev`) for any schema or module change. Specs sit next to their source files and use `new Service(...)` with `jest.fn()` repo mocks.
