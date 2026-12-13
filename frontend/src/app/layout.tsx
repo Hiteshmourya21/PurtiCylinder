@@ -33,9 +33,16 @@ export const metadata: Metadata = {
 // pins the viewport to the actual device width so wide tables scroll inside
 // their own container (already `overflow-x-auto`, see components/ui/
 // table.tsx) instead of blowing out the whole page's layout width.
+//
+// maximumScale/userScalable lock out pinch-zoom and input-focus auto-zoom so
+// the CylinderKhata WebView shell behaves like a native app. Lives here (not
+// in the RN shell's WebView props) so it ships with a web deploy, no app
+// rebuild needed.
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
