@@ -55,4 +55,25 @@ export class MailService {
       this.logger.warn(`Failed to send onboarding email (role=${input.role}): ${(error as Error).message}`);
     }
   }
+
+  /**
+   * Tells the platform owner there is a new demo request. Carries no personal
+   * data: the details stay in the platform portal. Never throws, because the
+   * request is already saved.
+   */
+  async sendDemoRequestAlert(): Promise<void> {
+    const to = this.configService.get<string>('mail.demoRequestTo');
+    if (!to) return;
+    try {
+      const url = `${this.configService.getOrThrow<string>('frontendBaseUrl')}/utility/demo-requests`;
+      await this.provider.send({
+        to: { email: to },
+        subject: 'New demo request on CylinderKhata',
+        text: `Someone asked for a demo. See the details: ${url}`,
+        html: `<p>Someone asked for a demo.</p><p><a href="${url}">See the details</a></p>`,
+      });
+    } catch (error) {
+      this.logger.warn(`Failed to send demo request alert: ${(error as Error).message}`);
+    }
+  }
 }

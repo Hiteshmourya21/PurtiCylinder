@@ -1,6 +1,7 @@
 import { NestFactory } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import { ValidationPipe } from '@nestjs/common';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import helmet from 'helmet';
 import * as cookieParser from 'cookie-parser';
@@ -22,12 +23,13 @@ function logMemory(label: string) {
 
 async function bootstrap() {
   logMemory('before NestFactory');
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   logMemory('after NestFactory');
 
   const config = app.get(ConfigService);
 
+  app.set('trust proxy', config.get<number>('trustProxyHops') ?? 0);
   app.use(helmet());
   app.use(cookieParser());
   app.enableCors({
