@@ -144,6 +144,15 @@ export const API_URLS = {
     delete: (id: string) => `/platform/agencies/${id}`,
     assignAddOn: (id: string) => `/platform/agencies/${id}/addons`,
     removeAddOn: (id: string, addOnId: string) => `/platform/agencies/${id}/addons/${addOnId}`,
+    maintenanceDue: () => "/platform/maintenance-due",
+    setMaintenanceDate: (id: string) => `/platform/agencies/${id}/maintenance`,
+    maintenancePaid: (id: string) => `/platform/agencies/${id}/maintenance/paid`,
+  },
+  demoRequests: {
+    // Public: no login needed.
+    create: () => "/demo-requests",
+    list: () => "/platform/demo-requests",
+    update: (id: string) => `/platform/demo-requests/${id}`,
   },
   plans: {
     list: () => "/platform/plans",

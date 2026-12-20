@@ -3,6 +3,10 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/* The landing page: a scrolling site on a real desktop window, one fixed screen
+   on a phone, including a phone held sideways. */
+@custom-variant site (@media (min-width: 768px) and (min-height: 481px));
+@custom-variant short (@media (max-height: 480px));
 
 @theme inline {
   --color-background: var(--background);

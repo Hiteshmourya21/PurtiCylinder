@@ -174,7 +174,15 @@ export interface AgencyConfiguration {
     // Delivery Pro SLA — minutes from assignment to promised delivery, per priority.
     defaultSlaMinutes: { enabled: boolean; normal: number; high: number; urgent: number };
   };
-  plan: { name: string; slug: string; billingPeriod: BillingPeriod; price: number } | null;
+  plan: {
+    name: string;
+    slug: string;
+    billingPeriod: PlanBillingPeriod;
+    price: number;
+    // Yearly charge after the first year. 0 when the plan has none.
+    maintenancePrice?: number;
+  } | null;
+  maintenanceDueAt?: string | null;
   activeAddOns: {
     id: string;
     name: string;
@@ -194,6 +202,8 @@ export interface AgencyConfiguration {
 export type AgencyUsage = Record<string, number>;
 
 export type BillingPeriod = "monthly" | "quarterly" | "annual";
+// Only a plan can be bought once; add-ons always renew.
+export type PlanBillingPeriod = BillingPeriod | "one-time";
 
 // Billing metadata only — price/billingPeriod are stored data, no payment
 // gateway wired up.
@@ -205,8 +215,9 @@ export interface Plan {
   features: Record<string, boolean>;
   isDefault: boolean;
   isActive: boolean;
-  billingPeriod: BillingPeriod;
+  billingPeriod: PlanBillingPeriod;
   price: number;
+  maintenancePrice?: number;
   createdAt: string;
 }
 
@@ -248,13 +259,38 @@ export interface AgencyPlatformDetail {
     subscriptionStatus: "active" | "suspended";
     isArchived: boolean;
     createdAt: string;
+    maintenanceDueAt?: string | null;
   };
   owner: { _id: string; name: string; email: string };
-  plan: { id: string; name: string; slug: string } | null;
+  plan: { id: string; name: string; slug: string; maintenancePrice?: number } | null;
   businessConfig: AgencyConfiguration["businessConfig"];
   activeAddOns: AgencyActiveAddOn[];
   limits: Record<string, number>;
   features: Record<string, boolean>;
+}
+
+// GET /platform/maintenance-due: overdue, or due within 30 days.
+export interface MaintenanceDue {
+  id: string;
+  name: string;
+  dueAt: string;
+  amount: number;
+}
+
+export type DemoRequestStatus = "new" | "called" | "demo_given" | "joined" | "not_interested";
+export type DemoOrdersPerDay = "under_20" | "20_to_100" | "over_100";
+
+export interface DemoRequest {
+  _id: string;
+  name: string;
+  agencyName: string;
+  phone: string;
+  ordersPerDay: DemoOrdersPerDay;
+  source: "web" | "app";
+  locale: Locale;
+  status: DemoRequestStatus;
+  note: string | null;
+  requestedAt: string;
 }
 
 export interface Warehouse {
