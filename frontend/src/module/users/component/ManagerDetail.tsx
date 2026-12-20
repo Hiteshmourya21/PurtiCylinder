@@ -15,6 +15,7 @@ import { useWarehousesListApi } from "@/hooks/api/warehouses/useWarehousesApi";
 import { useAuditLogApi } from "@/hooks/api/managerActions/useManagerActionsApi";
 import { MANAGER_PERMISSION_LABELS } from "@/module/users/constant/managerPermissions";
 import { formatDateTime } from "@/utils/format";
+import { DeletePersonCard, DeletionNotice } from "@/module/accountDeletion/component/PersonDeletion";
 import { EditTenantUserDialog } from "./EditTenantUserDialog";
 import type { AuditLogEntryStatus } from "@/types";
 
@@ -55,19 +56,23 @@ export function ManagerDetail({ managerId }: { managerId: string }) {
       <PageHeader
         back={{ href: "/admin/managers", label: t("Back to managers") }}
         title={manager.name}
-        description={[warehouseName, manager.phone, manager.email].filter(Boolean).join(" · ")}
+        description={[warehouseName, manager.phone, !manager.deletedAt && manager.email].filter(Boolean).join(" · ")}
         actions={
           <>
             <Badge variant={manager.isActive ? "default" : "secondary"}>
               {manager.isActive ? t("Active") : t("Inactive")}
             </Badge>
             {manager.phone && <CallButton phone={manager.phone} />}
-            <Button variant="outline" onClick={() => setEditing(true)}>
-              {t("Edit")}
-            </Button>
+            {!manager.deletedAt && (
+              <Button variant="outline" onClick={() => setEditing(true)}>
+                {t("Edit")}
+              </Button>
+            )}
           </>
         }
       />
+
+      <DeletionNotice user={manager} />
 
       <Card>
         <CardHeader>
@@ -147,6 +152,8 @@ export function ManagerDetail({ managerId }: { managerId: string }) {
           )}
         </CardContent>
       </Card>
+
+      <DeletePersonCard user={manager} />
 
       {editing && (
         <EditTenantUserDialog user={manager} open onOpenChange={setEditing} />

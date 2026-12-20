@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { Brand } from "@/components/Brand";
+import { LegalLinks } from "@/components/LegalLinks";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
@@ -129,6 +130,7 @@ export function WebLanding({ className, onRequestDemo }: { className?: string; o
             {t("Request a demo")}
           </Button>
         </div>
+        <LegalLinks className="border-t border-sidebar-border py-4 text-sidebar-foreground/80" />
       </footer>
     </div>
   );

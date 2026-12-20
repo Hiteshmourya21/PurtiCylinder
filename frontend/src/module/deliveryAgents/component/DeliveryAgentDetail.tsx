@@ -21,6 +21,7 @@ import { OrderHistoryTable } from "@/module/orders/component/OrderHistoryTable";
 import { ProfileEditForm } from "@/module/users/component/ProfileEditForm";
 import { InventoryAdjustmentDialog } from "@/module/inventoryAdjustments/component/InventoryAdjustmentDialog";
 import { InventoryAdjustmentHistory } from "@/module/inventoryAdjustments/component/InventoryAdjustmentHistory";
+import { DeletePersonCard, DeletionNotice } from "@/module/accountDeletion/component/PersonDeletion";
 import { AgentPerformance } from "./AgentPerformance";
 import { AttendanceHistoryCard } from "./AttendanceHistoryCard";
 import { AgentTargetsCard } from "./AgentTargetsCard";
@@ -63,23 +64,28 @@ export function DeliveryAgentDetail({ agentId }: { agentId: string }) {
   if (!agent) return <p className="text-muted-foreground">{t("Delivery agent not found.")}</p>;
 
   const assignedOrders = orders?.data ?? [];
+  const isDeleted = !!agent.deletedAt;
 
   return (
     <div className="space-y-4">
       <PageHeader
         back={{ href: "/admin/delivery-agents", label: t("Back to agents") }}
         title={agent.name}
-        description={[agent.phone, agent.email].filter(Boolean).join(" · ")}
+        description={isDeleted ? undefined : [agent.phone, agent.email].filter(Boolean).join(" · ")}
         actions={
           <>
-            <Badge variant={agent.isAvailable === false ? "secondary" : "outline"}>
-              {agent.isAvailable === false ? t("On delivery") : t("Available")}
-            </Badge>
+            {!isDeleted && (
+              <Badge variant={agent.isAvailable === false ? "secondary" : "outline"}>
+                {agent.isAvailable === false ? t("On delivery") : t("Available")}
+              </Badge>
+            )}
             {agent.phone && <CallButton phone={agent.phone} />}
-            <DisableLoginToggle user={agent} role="delivery_agent" />
+            {!isDeleted && <DisableLoginToggle user={agent} role="delivery_agent" />}
           </>
         }
       />
+
+      <DeletionNotice user={agent} />
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2">
         <KpiCard
@@ -91,14 +97,14 @@ export function DeliveryAgentDetail({ agentId }: { agentId: string }) {
         <KpiCard label={t("Filled Cylinders in Truck")} value={formatCylinderMap(agent.filledInventory)} icon={Flame} />
       </div>
 
-      <Tabs value={tab} onValueChange={setTab}>
+      <Tabs value={isDeleted && tab === "profile" ? "overview" : tab} onValueChange={setTab}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <TabsList>
             <TabsTrigger value="overview">{t("Overview")}</TabsTrigger>
             <TabsTrigger value="performance">{t("Performance")}</TabsTrigger>
             {hasManagingPro && <TabsTrigger value="attendance">{t("Attendance & Targets")}</TabsTrigger>}
             <TabsTrigger value="truck">{t("Truck")}</TabsTrigger>
-            <TabsTrigger value="profile">{t("Profile")}</TabsTrigger>
+            {!isDeleted && <TabsTrigger value="profile">{t("Profile")}</TabsTrigger>}
           </TabsList>
           {/* Hidden, not removed, on other tabs so it keeps the chosen dates. */}
           <div className={tab === "overview" || tab === "performance" ? "max-sm:w-full" : "hidden"}>
@@ -190,8 +196,9 @@ export function DeliveryAgentDetail({ agentId }: { agentId: string }) {
           {hasDeliveryPro && <InventoryAdjustmentHistory targetUserId={agentId} />}
         </TabsContent>
 
-        <TabsContent value="profile" className="pt-2">
+        <TabsContent value="profile" className="space-y-4 pt-2">
           <ProfileEditForm user={agent} role="delivery_agent" />
+          <DeletePersonCard user={agent} />
         </TabsContent>
       </Tabs>
     </div>

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent }
 import Link from "next/link";
 import { Pause, Play } from "lucide-react";
 import { Brand } from "@/components/Brand";
+import { LegalLinks } from "@/components/LegalLinks";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
@@ -168,6 +169,7 @@ export function AppIntro({
             <Link href={LOGIN_HREF}>{t("Log in")}</Link>
           </Button>
         </div>
+        <LegalLinks className="-mb-2 pt-1 text-xs short:hidden" />
       </div>
     </div>
   );

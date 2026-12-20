@@ -13,6 +13,8 @@ import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useUserSelfApi, useUserUpdateSelfApi } from "@/hooks/api/users/useUserSelfApi";
 import { useUserChangePasswordApi } from "@/hooks/api/users/useUserChangePasswordApi";
 import { ChangePasswordForm } from "@/components/ChangePasswordForm";
+import { LegalLinks } from "@/components/LegalLinks";
+import { UserDeleteAccount } from "@/module/accountDeletion/component/UserDeleteAccount";
 
 export function UserAccountForm() {
   const { t } = useTranslation();
@@ -98,6 +100,8 @@ export function UserAccountForm() {
       </Card>
 
       <ChangePasswordForm onSubmit={changePassword.mutate} isPending={changePassword.isPending} />
+      <UserDeleteAccount />
+      <LegalLinks />
     </div>
   );
 }

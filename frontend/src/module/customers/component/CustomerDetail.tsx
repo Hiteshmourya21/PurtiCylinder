@@ -18,6 +18,7 @@ import { OrderHistoryTable } from "@/module/orders/component/OrderHistoryTable";
 import { ProfileEditForm } from "@/module/users/component/ProfileEditForm";
 import { InventoryAdjustmentDialog } from "@/module/inventoryAdjustments/component/InventoryAdjustmentDialog";
 import { InventoryAdjustmentHistory } from "@/module/inventoryAdjustments/component/InventoryAdjustmentHistory";
+import { DeletePersonCard, DeletionNotice } from "@/module/accountDeletion/component/PersonDeletion";
 import { LedgerStatementCard } from "./LedgerStatementCard";
 import { PriceOverridesForm } from "./PriceOverridesForm";
 import { UdharLimitForm } from "./UdharLimitForm";
@@ -36,6 +37,7 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
   if (isLoading) return <Skeleton className="h-96 w-full" />;
   if (!customer) return <p className="text-muted-foreground">{t("Customer not found.")}</p>;
 
+  const isDeleted = !!customer.deletedAt;
   const recentOrders = orders?.data ?? [];
   const totalOrders = orders?.total ?? 0;
   // amountCollected reflects real money already taken, regardless of
@@ -48,17 +50,19 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
       <PageHeader
         back={{ href: "/admin/customers", label: t("Back to customers") }}
         title={customer.name}
-        description={[customer.phone, customer.address, customer.email].filter(Boolean).join(" · ")}
+        description={isDeleted ? undefined : [customer.phone, customer.address, customer.email].filter(Boolean).join(" · ")}
         actions={
           <>
             <Badge variant={customer.isActive ? "default" : "secondary"}>
               {customer.isActive ? t("Active") : t("Inactive")}
             </Badge>
             {customer.phone && <CallButton phone={customer.phone} />}
-            <DisableLoginToggle user={customer} role="consumer" />
+            {!isDeleted && <DisableLoginToggle user={customer} role="consumer" />}
           </>
         }
       />
+
+      <DeletionNotice user={customer} />
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {hasUdhar && (
@@ -86,13 +90,13 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
         />
       </div>
 
-      <Tabs defaultValue="orders">
+      <Tabs key={isDeleted ? "deleted" : "active"} defaultValue="orders">
         <TabsList>
           <TabsTrigger value="orders">{t("Orders")}</TabsTrigger>
           {hasUdhar && <TabsTrigger value="khata">{t("Khata")}</TabsTrigger>}
           <TabsTrigger value="cylinders">{t("Cylinders")}</TabsTrigger>
-          <TabsTrigger value="pricing">{t("Pricing")}</TabsTrigger>
-          <TabsTrigger value="profile">{t("Profile")}</TabsTrigger>
+          {!isDeleted && <TabsTrigger value="pricing">{t("Pricing")}</TabsTrigger>}
+          {!isDeleted && <TabsTrigger value="profile">{t("Profile")}</TabsTrigger>}
           <TabsTrigger value="trends">{t("Trends")}</TabsTrigger>
         </TabsList>
 
@@ -110,7 +114,7 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
         {hasUdhar && (
           <TabsContent value="khata" className="space-y-4 pt-2">
             <LedgerStatementCard customerId={customerId} />
-            <UdharLimitForm customer={customer} />
+            {!isDeleted && <UdharLimitForm customer={customer} />}
           </TabsContent>
         )}
 
@@ -145,8 +149,9 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
           <PriceOverridesForm customer={customer} />
         </TabsContent>
 
-        <TabsContent value="profile" className="pt-2">
+        <TabsContent value="profile" className="space-y-4 pt-2">
           <ProfileEditForm user={customer} role="consumer" showLocation />
+          <DeletePersonCard user={customer} />
         </TabsContent>
 
         <TabsContent value="trends" className="pt-2">

@@ -11,6 +11,7 @@ import { useDemoRequestsApi } from "@/hooks/api/platform/useDemoRequestsApi";
 import { useMaintenanceDueApi } from "@/hooks/api/platform/useMaintenanceApi";
 import { usePlatformAgenciesListApi } from "@/hooks/api/platform/usePlatformAgenciesApi";
 import { CreateAgencyDialog } from "@/module/platform/agencies/component/CreateAgencyDialog";
+import { AccountDeletionsCard } from "@/module/platform/accountDeletions/component/AccountDeletionsCard";
 import { DemoRequestList } from "@/module/platform/demoRequests/component/DemoRequestList";
 import { MaintenanceBadge } from "@/module/platform/maintenance/component/MaintenanceBadge";
 import { MarkPaidButton } from "@/module/platform/maintenance/component/MarkPaidButton";
@@ -55,6 +56,8 @@ export function PlatformOverview() {
         />
         <KpiCard label={t("Joined from a demo")} value={joined.data?.total ?? "—"} icon={UserCheck} />
       </div>
+
+      <AccountDeletionsCard />
 
       <div className="grid items-start gap-4 lg:grid-cols-[2fr_1fr]">
         <Card>

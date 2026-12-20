@@ -175,6 +175,12 @@ export const API_URLS = {
     detail: (id: string) => `/platform/add-ons/${id}`,
     delete: (id: string) => `/platform/add-ons/${id}`,
   },
+  accountDeletion: {
+    mine: () => "/account-deletion/mine",
+    user: (id: string) => `/account-deletion/users/${id}`,
+    platformList: () => "/platform/account-deletions",
+    platformComplete: (id: string) => `/platform/account-deletions/${id}/complete`,
+  },
   inventoryAdjustments: {
     create: () => "/inventory-adjustments",
     list: () => "/inventory-adjustments",

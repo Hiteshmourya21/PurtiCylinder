@@ -12,6 +12,8 @@ import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useDeliverySelfApi, useDeliveryUpdateSelfApi } from "@/hooks/api/users/useDeliverySelfApi";
 import { useDeliveryChangePasswordApi } from "@/hooks/api/users/useDeliveryChangePasswordApi";
 import { ChangePasswordForm } from "@/components/ChangePasswordForm";
+import { LegalLinks } from "@/components/LegalLinks";
+import { DeliveryDeleteAccount } from "@/module/accountDeletion/component/DeliveryDeleteAccount";
 
 export function DeliveryAccountForm() {
   const { t } = useTranslation();
@@ -63,6 +65,8 @@ export function DeliveryAccountForm() {
       </Card>
 
       <ChangePasswordForm onSubmit={changePassword.mutate} isPending={changePassword.isPending} />
+      <DeliveryDeleteAccount />
+      <LegalLinks />
     </div>
   );
 }

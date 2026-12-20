@@ -46,6 +46,31 @@ export interface User {
   warehouse?: string | null;
   // Manager role only — see ManagerPermissionKey/ManagerPermissions below.
   managerPermissions?: ManagerPermissions;
+  // Set when the person's data was erased. Nothing about them can change any more.
+  deletedAt?: string | null;
+}
+
+export interface DeletionBlocker {
+  type: "open_orders" | "udhar" | "cylinders" | "cash";
+  // Negative udhar: the agency owes the customer.
+  amount: number;
+}
+
+export interface DeletionState {
+  deleted: boolean;
+  requestedAt: string | null;
+  // The agency's owner: the platform finishes it, and it closes the agency.
+  closesAgency: boolean;
+  blockers: DeletionBlocker[];
+}
+
+export interface PlatformDeletionRequest {
+  _id: string;
+  requestedAt: string;
+  role: Role;
+  user: { _id: string; name: string };
+  agency: { _id: string; name: string };
+  closesAgency: boolean;
 }
 
 export type ManagerPermissionKey =

@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { BookOpenCheck, ChartColumn, ListTodo, Users, Truck, Warehouse, Package, Receipt, Route, Settings, CreditCard, BrainCircuit, UserCog } from "lucide-react";
+import { BookOpenCheck, CircleUserRound, ChartColumn, ListTodo, Users, Truck, Warehouse, Package, Receipt, Route, Settings, CreditCard, BrainCircuit, UserCog } from "lucide-react";
 import type { ManagerPermissionKey } from "@/types";
 
 export interface NavItem {
@@ -76,6 +76,7 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
     featureDefault: false,
   },
   { group: "Setup", label: "Settings", href: "/admin/settings", icon: Settings },
+  { group: "Setup", label: "My account", href: "/admin/account", icon: CircleUserRound, managerVisible: true },
   { group: "Setup", label: "My Plan", href: "/admin/plan", icon: CreditCard },
 ];
 

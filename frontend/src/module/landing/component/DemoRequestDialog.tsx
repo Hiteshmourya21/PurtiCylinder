@@ -2,6 +2,7 @@
 
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -146,7 +147,12 @@ function DemoRequestForm({ source, onClose }: { source: "web" | "app"; onClose: 
         <input id="demo-website" type="text" tabIndex={-1} autoComplete="off" {...register("website")} />
       </div>
 
-      <p className="text-xs text-muted-foreground">{t("We use your number only to call you about the demo.")}</p>
+      <p className="text-xs text-muted-foreground">
+        {t("We use your number only to call you about the demo.")}{" "}
+        <Link href="/privacy" className="underline">
+          {t("Privacy Policy")}
+        </Link>
+      </p>
       <DialogFooter>
         <Button type="submit" disabled={createRequest.isPending}>
           {createRequest.isPending ? t("Sending...") : t("Request a demo")}
