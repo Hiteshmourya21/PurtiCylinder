@@ -3,9 +3,10 @@ _Keep this at 40 lines or fewer. Use the Now / Next / Blocked format only, with 
 
 ## Now
 - **Phase 1.1: PII encryption (DPDP).** Merged to `main`; `purticylinder_dev` migrated. Steps for any other database: `manualSetup.md`.
-- **UI revamp:** design approved (2026-12-20), being built on `feature/ui-revamp`; merge to `main` only when complete. Built: D-9 (complete a part delivery, cancel fix), D-8 (extra cylinders), the new look, the agent screens, Today, order detail, the customer portal, the remaining admin and platform pages, the landing pages and platform overview; still to try on a real database and a real phone. Next: `ui-spec.md` section 6 step 8 (day close, dispatch, search).
+- **UI revamp:** every step of `ui-spec.md` section 6 is built on `feature/ui-revamp`, not merged. Before merging: try it on the dev database and a real phone (below), then the user decides.
 
 ## Next (Phase 1: ship-blocking; see `ROADMAP.md`)
+- UI revamp, first check on real data and a real phone: order to delivery with OTP, part delivery, extra cylinders, agent handover and day close, dispatch drag with a mouse, demo request and its email, Call and Navigate in the app
 - DPDP and Play Store compliance:
   - privacy policy and terms pages (then link them from the landing page and the demo form)
   - account deletion (in-app + public URL)

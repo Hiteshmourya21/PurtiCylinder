@@ -11,12 +11,10 @@ import { currentPlatform, notifyNative } from "@/utils/nativeBridge";
 import { AppShell } from "./AppShell";
 import { UserNotificationsBell } from "./UserNotificationsBell";
 import { USER_NAV_ITEMS } from "../constant/userNavigation";
-import type { NavItem } from "../constant/navigation";
+import { isOnPlan, type NavItem } from "../constant/navigation";
 
 function visibleNavItems(features: Record<string, boolean> | undefined): NavItem[] {
-  return USER_NAV_ITEMS.filter(
-    (item) => !item.requiresFeature || (features?.[item.requiresFeature] ?? item.featureDefault ?? true),
-  );
+  return USER_NAV_ITEMS.filter((item) => isOnPlan(item, features));
 }
 
 export function UserShell({ children }: { children: ReactNode }) {

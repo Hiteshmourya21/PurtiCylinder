@@ -5,12 +5,14 @@ import { useRouter } from "next/navigation";
 import { useAppSelector, useAppDispatch } from "@/redux/hooks";
 import { clearAdminUser } from "@/redux/slices/adminUser/adminUserSlice";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
+import { useManagerCan } from "@/hooks/utilities/useManagerCan";
+import { GlobalSearch } from "@/module/search/component/GlobalSearch";
 import { useLogoutApi } from "@/hooks/api/auth/useLogoutApi";
 import { adminTokenStorage } from "@/utils/api/tokenStorage";
 import { currentPlatform, notifyNative } from "@/utils/nativeBridge";
 import { AppShell } from "./AppShell";
 import { NotificationsBell } from "./NotificationsBell";
-import { ADMIN_NAV_ITEMS, ADMIN_BOTTOM_NAV_ITEMS } from "../constant/navigation";
+import { ADMIN_NAV_ITEMS, ADMIN_BOTTOM_NAV_ITEMS, isOnPlan } from "../constant/navigation";
 
 export function AdminShell({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -20,6 +22,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const agencyName = agencyConfig?.agency.name;
   const logoutMutation = useLogoutApi();
   const isManager = user?.role === "manager";
+  const can = useManagerCan();
 
   useEffect(() => {
     if (agencyName) document.title = agencyName;
@@ -37,8 +40,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   const navItems = ADMIN_NAV_ITEMS.filter(
     (item) =>
-      !item.requiresFeature || (agencyConfig?.features[item.requiresFeature] ?? item.featureDefault ?? true),
-  ).filter((item) => !isManager || item.managerVisible);
+      isOnPlan(item, agencyConfig?.features) &&
+      (!isManager || (item.managerVisible && (!item.managerPermission || can(item.managerPermission)))),
+  );
 
   return (
     <AppShell
@@ -46,7 +50,12 @@ export function AdminShell({ children }: { children: ReactNode }) {
       userName={user?.name}
       navItems={navItems}
       bottomNavItems={ADMIN_BOTTOM_NAV_ITEMS}
-      tools={<NotificationsBell />}
+      tools={
+        <>
+          <GlobalSearch pages={navItems} canAddPeople={!isManager} />
+          <NotificationsBell />
+        </>
+      }
       onLogout={handleLogout}
     >
       {children}

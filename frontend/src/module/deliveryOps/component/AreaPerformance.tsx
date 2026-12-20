@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/EmptyState";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAreaPerformanceApi } from "@/hooks/api/delivery/useDeliveryOpsApi";
 
@@ -20,7 +21,15 @@ export function AreaPerformance() {
   const { data, isLoading } = useAreaPerformanceApi();
 
   if (isLoading) return <Skeleton className="h-48 w-full" />;
-  if (!data || data.length === 0) return null;
+  if (!data || data.length === 0) {
+    return (
+      <EmptyState
+        icon={MapPin}
+        title={t("No area figures yet")}
+        description={t("Set an area on each customer to compare areas here.")}
+      />
+    );
+  }
 
   return (
     <Card>

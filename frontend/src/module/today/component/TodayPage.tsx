@@ -2,7 +2,7 @@
 
 import { Fragment, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { CheckCircle2, CircleCheck, Flame, IndianRupee, Truck, Wallet, X } from "lucide-react";
+import { BookOpenCheck, CheckCircle2, CircleCheck, Flame, IndianRupee, Truck, Wallet, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,6 +14,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAppSelector } from "@/redux/hooks";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
+import { useDayCloseApi } from "@/hooks/api/dayClose/useDayCloseApi";
 import { useDashboardApi } from "@/hooks/api/dashboard/useDashboardApi";
 import { useInsightActionsApi, useUpdateInsightActionApi } from "@/hooks/api/intelligence/useIntelligenceApi";
 import { useMyManagerActionsApi, usePendingManagerActionsApi } from "@/hooks/api/managerActions/useManagerActionsApi";
@@ -35,6 +36,7 @@ import { RestockDialog } from "./RestockDialog";
 
 const TAB_LABELS = {
   approvals: "Approvals",
+  cash: "Cash to count",
   assign: "To assign",
   check: "To check",
   slots: "Delivery times",
@@ -68,6 +70,7 @@ export function TodayPage() {
 
   // Analytics are for the owner only; the backend refuses a manager.
   const { data: dashboard } = useDashboardApi(undefined, { enabled: isAdmin });
+  const { data: dayClose } = useDayCloseApi({ enabled: isAdmin });
   const pending = useOrdersListApi({ status: "pending", limit: 50 });
   const delivered = useOrdersListApi({ status: "delivered", limit: 50 });
   const restNotNeeded = useOrdersListApi({ restNotNeeded: true, limit: 50 });
@@ -104,6 +107,24 @@ export function TodayPage() {
         href={orderHref(order)}
         detail={`${t("{{quantity}} extra", { quantity: formatCylinderMap(order.extraLoad.quantity) })} · ${orderTitle(order)}`}
         actions={<ExtraLoadDialog order={order} request={order.extraLoad} />}
+      />,
+    );
+  });
+  dayClose?.agents.forEach(({ agent, waiting }) => {
+    if (!waiting) return;
+    add(
+      "cash",
+      waiting._id,
+      <QueueRow
+        highlight
+        title={t("{{agent}} is handing over cash", { agent: agent.name })}
+        href="/admin/day-close"
+        detail={t("Sent {{amount}}", { amount: formatMoney(waiting.declaredCash ?? 0) })}
+        actions={
+          <Button asChild size="sm">
+            <Link href="/admin/day-close">{t("Count and settle")}</Link>
+          </Button>
+        }
       />,
     );
   });
@@ -248,21 +269,34 @@ export function TodayPage() {
         (dashboard ? (
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             <KpiCard label={t("Active Deliveries")} value={dashboard.kpis.activeDeliveries} icon={Truck} />
-            <KpiCard label={t("Cylinders in Stock")} value={dashboard.kpis.cylindersInStock} icon={Flame} />
-            {hasUdhar && (
+            <KpiCard
+              label={t("Collected today")}
+              value={
+                dayClose
+                  ? formatMoney(dayClose.collected.cash + dayClose.collected.upi + dayClose.collected.card)
+                  : "—"
+              }
+              icon={IndianRupee}
+              tone="success"
+            />
+            <Link href="/admin/day-close" className="rounded-xl *:h-full">
+              <KpiCard
+                label={t("Cash with agents")}
+                value={dayClose ? formatMoney(dayClose.cashWithAgents) : "—"}
+                icon={BookOpenCheck}
+                tone={dayClose && dayClose.cashWithAgents > 0 ? "warning" : "default"}
+              />
+            </Link>
+            {hasUdhar ? (
               <KpiCard
                 label={t("Udhar Outstanding")}
                 value={formatMoney(dashboard.kpis.udharOutstanding)}
                 icon={Wallet}
                 tone={dashboard.kpis.udharOutstanding > 0 ? "destructive" : "default"}
               />
+            ) : (
+              <KpiCard label={t("Cylinders in Stock")} value={dashboard.kpis.cylindersInStock} icon={Flame} />
             )}
-            <KpiCard
-              label={t("Collected, last 30 days")}
-              value={formatMoney(dashboard.kpis.revenue)}
-              icon={IndianRupee}
-              tone="success"
-            />
           </div>
         ) : (
           <Skeleton className="h-24 w-full" />

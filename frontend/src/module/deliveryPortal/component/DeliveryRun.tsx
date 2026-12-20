@@ -20,6 +20,7 @@ import { logNavigationStarted } from "@/utils/activityEventBatcher";
 import type { GeoPoint, Order } from "@/types";
 import { isDoneForAgent, sortStops } from "../util/agentRun";
 import { CallButton } from "@/components/CallButton";
+import { CashLink } from "./CashLink";
 import { ClockInOutCard } from "./ClockInOutCard";
 import { DutyCard } from "./DutyCard";
 import { MyTargetsCard } from "./MyTargetsCard";
@@ -64,6 +65,9 @@ export function DeliveryRun() {
           description={t("New orders appear here when your agency gives them to you.")}
         />
       )}
+
+      {/* Below the next stop: the cash matters once the run is over. */}
+      <CashLink />
 
       {later.length > 0 && (
         <StopList

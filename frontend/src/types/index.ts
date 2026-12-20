@@ -682,6 +682,8 @@ export type NotificationType =
   | "pickup_requested"
   | "pickup_approved"
   | "pickup_rejected"
+  | "handover_submitted"
+  | "handover_settled"
   | "general";
 
 export interface AppNotification {
@@ -695,6 +697,103 @@ export interface AppNotification {
   relatedCustomer: string | null;
   isRead: boolean;
   createdAt: string;
+}
+
+// Money an agent took, by how it was paid. `credit` is udhar, not money.
+export type CollectedByMethod = Record<"cash" | "upi" | "card" | "credit", number>;
+
+// Number of notes per note value, e.g. { "500": 12 }.
+export type NoteCount = Record<string, number>;
+
+// Cash an agent brings back: what they declared, then what the agency counted.
+export interface AgentHandover {
+  _id: string;
+  agent: PopulatedRef<{ name: string }> | null;
+  status: "submitted" | "settled";
+  declaredNotes: NoteCount | null;
+  declaredCash: number | null;
+  submittedAt: string | null;
+  // From recorded payments, never from what the agent declared.
+  expectedCash: number;
+  countedNotes: NoteCount | null;
+  countedCash: number | null;
+  reason: string | null;
+  empties: Record<string, number>;
+  warehouse: string | null;
+  settledBy: PopulatedRef<{ name: string }> | null;
+  settledAt: string | null;
+  date: string | null;
+}
+
+export interface DayCloseAgent {
+  agent: { _id: string; name: string };
+  cash: number;
+  collectedToday: CollectedByMethod;
+  filledInventory: Record<string, number>;
+  emptyInventory: Record<string, number>;
+  waiting: AgentHandover | null;
+}
+
+export interface DayCloseToday {
+  // "YYYY-MM-DD", in Indian time.
+  date: string;
+  closedAt: string | null;
+  collected: CollectedByMethod;
+  cashWithAgents: number;
+  agents: DayCloseAgent[];
+  settled: AgentHandover[];
+}
+
+export interface MyDayClose {
+  date: string;
+  cash: number;
+  collectedToday: CollectedByMethod;
+  waiting: AgentHandover | null;
+  recent: AgentHandover[];
+}
+
+export interface BusinessDay {
+  _id: string;
+  date: string;
+  handovers: number;
+  expectedCash: number;
+  countedCash: number;
+  closedAt: string | null;
+}
+
+export interface DispatchLane {
+  agent: { _id: string; name: string; phone: string };
+  isAvailable: boolean;
+  // null when the plan has no attendance.
+  clockedIn: boolean | null;
+  filledInventory: Record<string, number>;
+  needed: Record<string, number>;
+  stops: Order[];
+}
+
+export interface DispatchBoard {
+  waiting: Order[];
+  waitingTotal: number;
+  lanes: DispatchLane[];
+}
+
+export interface SearchPerson {
+  _id: string;
+  name: string;
+  phone: string | null;
+}
+
+export interface SearchResults {
+  orders: {
+    _id: string;
+    status: OrderStatus;
+    customerName: string | null;
+    quantity: Record<string, number>;
+    totalAmount: number;
+    createdAt: string | null;
+  }[];
+  customers: SearchPerson[];
+  agents: SearchPerson[];
 }
 
 export interface AnalyticsDashboard {

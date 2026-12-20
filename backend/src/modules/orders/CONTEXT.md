@@ -23,7 +23,9 @@ Owns the order lifecycle from placement to completion: assignment, pickup, deliv
 - Extra cylinders (`extraLoad`) are truck stock only: never added to `quantity`, `originQuantity` or the bill. Loading the order alone is always allowed, whatever the setting or request says.
 - An agent can return only spare filled cylinders: on the truck, minus what loaded orders still need.
 - Extra-load events are hidden from customers (`INTERNAL_EVENT_TYPES`).
-- Never send `deliveryOtp` to an agent.
+- Never send `deliveryOtp` to an agent, to a manager without `viewDeliveryOtp`, or on the dispatch board.
+- Payments carry `collectedBy` (who took the money, even if the order moves to another agent) and `handover` (null until counted). Append them with the repository's `addPayment`, never by saving the whole array: two payments at once would lose one.
+- `AgentCashService` is the only reader of uncounted cash. `DispatchBoardService` builds the board in one request.
 
 ## Gates
 - Orders, completing a part delivery, cancelling and extra cylinders: every plan. Extra loading also follows the agency setting `extraLoadMode` (`off` by default). Slots and priority: `deliveryPro`. Manager approval: `managingPro`.
@@ -36,3 +38,4 @@ Owns the order lifecycle from placement to completion: assignment, pickup, deliv
 |---|---|---|
 | 2026-12-20 | Complete a part-delivered order; cancel takes a reason and refuses part-delivered orders | D-9 |
 | 2026-12-20 | Extra cylinders: setting, request and approval, return of spare filled stock | D-8 |
+| 2026-12-20 | Cash is tracked per collector until counted; dispatch board; manager order filters; search by order number | D-7 |

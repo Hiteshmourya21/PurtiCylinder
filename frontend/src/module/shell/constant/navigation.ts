@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
-import { ChartColumn, ListTodo, Users, Truck, Warehouse, Package, Receipt, MapPinned, Settings, CreditCard, BrainCircuit, ListChecks, UserCog } from "lucide-react";
+import { BookOpenCheck, ChartColumn, ListTodo, Users, Truck, Warehouse, Package, Receipt, Route, Settings, CreditCard, BrainCircuit, UserCog } from "lucide-react";
+import type { ManagerPermissionKey } from "@/types";
 
 export interface NavItem {
   label: string; // English literal — passed through t()
@@ -10,8 +11,9 @@ export interface NavItem {
   href: string;
   icon: LucideIcon;
   // Plan feature key gating this item — hidden when the resolved agency
-  // config has this feature off. Omit for anything ungated.
-  requiresFeature?: string;
+  // config has this feature off. Omit for anything ungated. With several, any
+  // one of them is enough.
+  requiresFeature?: string | string[];
   // What to show WHILE the agency config is still loading (features is
   // undefined) — true for a feature most agencies have by default (e.g. a
   // base plan feature like udharManagement), false for an opt-in paid
@@ -26,6 +28,14 @@ export interface NavItem {
   // stay admin-only regardless of any permission the manager has been
   // granted. Omit (default false) for anything analytics/settings-shaped.
   managerVisible?: boolean;
+  // Shown to a manager only with this permission, because the page refuses
+  // them without it.
+  managerPermission?: ManagerPermissionKey;
+}
+
+export function isOnPlan(item: NavItem, features: Record<string, boolean> | undefined): boolean {
+  if (!item.requiresFeature) return true;
+  return [item.requiresFeature].flat().some((key) => features?.[key] ?? item.featureDefault ?? true);
 }
 
 export const ADMIN_NAV_ITEMS: NavItem[] = [
@@ -33,21 +43,16 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   { group: "Operations", label: "Orders", href: "/admin/orders", icon: Package, managerVisible: true },
   {
     group: "Operations",
-    label: "Delivery Ops",
-    href: "/admin/delivery-ops",
-    icon: ListChecks,
-    requiresFeature: "deliveryPro",
+    label: "Dispatch",
+    href: "/admin/dispatch",
+    icon: Route,
+    requiresFeature: ["deliveryPro", "liveTracking"],
     featureDefault: false,
-  },
-  {
-    group: "Operations",
-    label: "Live Tracking",
-    href: "/admin/tracking",
-    icon: MapPinned,
-    requiresFeature: "liveTracking",
-    featureDefault: false,
+    managerVisible: true,
+    managerPermission: "assignOrder",
   },
   { group: "Operations", label: "Stock", href: "/admin/warehouses", icon: Warehouse, managerVisible: true },
+  { group: "Operations", label: "Day close", href: "/admin/day-close", icon: BookOpenCheck },
   {
     group: "Customers and money",
     label: "Customers",

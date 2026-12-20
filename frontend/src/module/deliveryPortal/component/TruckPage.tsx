@@ -12,6 +12,7 @@ import { useDeliverySelfApi } from "@/hooks/api/users/useDeliverySelfApi";
 import { totalCylinders } from "@/module/orders/util/partialOrder";
 import { formatCylinderMap, refName } from "@/utils/format";
 import { spareFilled } from "../util/agentRun";
+import { CashLink } from "./CashLink";
 import { RequestPickupDialog } from "./RequestPickupDialog";
 import { ReturnStockDialog } from "./ReturnStockDialog";
 
@@ -38,6 +39,7 @@ export function TruckPage() {
   return (
     <div className="space-y-4">
       <PageHeader title={t("My Truck")} description={t("What you are carrying now.")} />
+      <CashLink />
 
       {isLoading ? (
         <Skeleton className="h-40 w-full" />

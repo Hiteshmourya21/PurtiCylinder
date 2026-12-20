@@ -5,12 +5,15 @@ import { AlertOctagon, Clock3, PackageX, UserX, Users } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/EmptyState";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useDeliveryExceptionsApi } from "@/hooks/api/delivery/useDeliveryOpsApi";
 import { formatDateTime } from "@/utils/format";
 import type { ExceptionOrderRow } from "@/types";
 
 function OrderRow({ order, extra }: { order: ExceptionOrderRow; extra?: string }) {
+  const { t } = useTranslation();
   return (
     <Link
       href={`/admin/orders/${order._id}`}
@@ -25,7 +28,7 @@ function OrderRow({ order, extra }: { order: ExceptionOrderRow; extra?: string }
       </div>
       {order.priority && order.priority !== "normal" && (
         <Badge variant={order.priority === "urgent" ? "destructive" : "outline"} className="shrink-0">
-          {order.priority}
+          {t(order.priority)}
         </Badge>
       )}
     </Link>
@@ -65,19 +68,25 @@ function ExceptionSection({
   );
 }
 
-// Delivery Pro's Exception Center (expansion §29) — a single place to spot
-// what needs admin attention: unassigned/delayed/approaching-SLA/recently
-// failed orders, plus agents who are unavailable while still holding active
-// orders or who are overloaded. Advisory only, same as assisted assignment —
-// nothing here auto-acts.
+// Dispatch's "Problems" tab: late, nearly late and recently failed orders, and
+// agents who are unavailable or overloaded. Nothing here acts by itself. Orders
+// without an agent are on the board.
 export function DeliveryExceptionCenter() {
   const { t } = useTranslation();
-  const { data, isLoading } = useDeliveryExceptionsApi();
+  const { data, isLoading, isError, refetch } = useDeliveryExceptionsApi();
 
+  if (isError) {
+    return (
+      <EmptyState
+        title={t("Could not load this. Try again.")}
+        action={<Button onClick={() => refetch()}>{t("Try again")}</Button>}
+      />
+    );
+  }
   if (isLoading || !data) {
     return (
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {Array.from({ length: 4 }).map((_, i) => (
+        {Array.from({ length: 3 }).map((_, i) => (
           <Skeleton key={i} className="h-40 w-full" />
         ))}
       </div>
@@ -88,14 +97,7 @@ export function DeliveryExceptionCenter() {
 
   return (
     <div className="space-y-4">
-      <h2 className="text-lg font-semibold">{t("Exception Center")}</h2>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <ExceptionSection
-          icon={PackageX}
-          title={t("Unassigned orders")}
-          orders={data.unassignedOrders}
-          emptyLabel={t("Nothing waiting for assignment.")}
-        />
         <ExceptionSection
           icon={AlertOctagon}
           title={t("Delayed orders")}
@@ -105,7 +107,7 @@ export function DeliveryExceptionCenter() {
         />
         <ExceptionSection
           icon={Clock3}
-          title={t("Approaching SLA deadline")}
+          title={t("Due within the hour")}
           orders={data.approachingSlaOrders}
           emptyLabel={t("Nothing due within the next hour.")}
           extra={(o) => (o.promisedDeliveryBy ? t("due {{when}}", { when: formatDateTime(o.promisedDeliveryBy) }) : undefined)}

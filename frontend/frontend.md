@@ -212,7 +212,9 @@ A running inventory of what's actually built, kept current as later phases land 
 | Order detail | `/admin/orders/[id]` | Full order info, payment history, **activity timeline** (append-only event log: created/assigned/picked-up/in-transit/delivered/cancelled/payment-recorded), **live delivery tracking** (agent's last-known location + freshness, polled every 60s, only while pickedup/in-transit), **on-demand invoice** (preview dialog + browser print/Save-as-PDF — never stored on the backend) |
 | Stock | `/admin/warehouses` | Tab 1: card grid per warehouse with filled/empty stock table; **create warehouse** (plan-gated), **factory in/out**, **transfer to another warehouse**, **manual adjustment** (signed deltas + required reason) actions per card. Tab 2 (**Movements**): full inventory audit trail — every stock change ever recorded, filterable by type/warehouse, paginated, CSV export |
 | Payments | `/admin/transactions` | Agency-wide ledger view (all udhar/repayment/credit-charge/adjustment entries), filterable by type + date range, paginated, CSV export |
-| Live Tracking | `/admin/tracking` | Map (react-leaflet) of every delivery agent currently sharing a location, paired with their active order/destination via a client-side join against `/delivery/active-agents` + `/orders`; side list shows each agent's status and location freshness |
+| Dispatch | `/admin/dispatch` | `deliveryPro` or `liveTracking`. Board: waiting orders beside one lane per agent (loaded against needed, stops), assign by button or by dragging with a mouse. Owner also gets Live map, Problems and By area. `/admin/tracking` and `/admin/delivery-ops` redirect here |
+| Day close | `/admin/day-close` | Owner only. Cash per agent, count notes, reason for a difference, empties back to a warehouse, close the day, earlier days |
+| Search | header, Ctrl+K | Orders, customers, agents, pages and new-record forms. Full screen on a phone (`module/search`) |
 | Settings → General | `/admin/settings` | Edit agency-wide config: cylinder types (comma-separated), default price per cylinder type, default udhar limit for new customers |
 | Settings → Branding | `/admin/settings` | Pick a brand color for light and dark mode (auto-computes readable button text); applies instantly, agency-wide, for every user — see §8 |
 
@@ -237,6 +239,7 @@ A running inventory of what's actually built, kept current as later phases land 
 | `/delivery/login` | Login; rejects any account whose role isn't `delivery_agent` |
 | `/delivery/orders` | Orders assigned to this agent (backend auto-scopes — no client-side filtering needed), a "My Truck" card (own filled/empty inventory), active/all/delivered/completed view; inline **Start Pickup** / **Start Delivery** / **Complete Delivery** actions per row — the last shown for both `in-transit` and `partial-delivery` (see §10a) |
 | `/delivery/orders/[id]` | Customer contact + address, order detail, the same status actions, activity timeline, a status note once `delivered`/`completed` (no more agent actions at that point) |
+| `/delivery/handover` | End of day: cash to hand over, count notes, send, earlier handovers. Opened from the cash line on My Deliveries and My Truck, or the menu |
 | `/delivery/nearby` | Suggested nearby unassigned orders (`GET /delivery/nearby-orders`, haversine-sorted server-side) — informational only; assignment stays an admin action |
 | `/delivery/account` | Edit name/phone/address |
 

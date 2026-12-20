@@ -1,5 +1,6 @@
-import { DeliveryOpsDashboard } from "@/module/deliveryOps/component/DeliveryOpsDashboard";
+import { redirect } from "next/navigation";
 
+// Delivery Ops became Dispatch. Kept for saved links.
 export default function AdminDeliveryOpsPage() {
-  return <DeliveryOpsDashboard />;
+  redirect("/admin/dispatch");
 }

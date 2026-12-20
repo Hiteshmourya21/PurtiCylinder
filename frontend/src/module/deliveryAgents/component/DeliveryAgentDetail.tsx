@@ -83,7 +83,7 @@ export function DeliveryAgentDetail({ agentId }: { agentId: string }) {
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2">
         <KpiCard
-          label={t("Unreconciled Cash")}
+          label={t("Cash not counted yet")}
           value={formatMoney(cashInHand?.cashInHand ?? 0)}
           icon={Wallet}
           tone={cashInHand && cashInHand.cashInHand > 0 ? "warning" : "default"}

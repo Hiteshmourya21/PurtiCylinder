@@ -70,18 +70,18 @@ Routes stay the same unless noted, so old links and push notifications keep work
 
 | Screen | Built from | Main change |
 |---|---|---|
-| Today (`/admin/dashboard`) | `dashboard`, `actionCenter` | One queue with filters. `/admin/actions` redirects here; charts moved to `/admin/reports`. "Collected today" and cash with agents wait for Day close: the dashboard counts payments by order date |
+| Today (`/admin/dashboard`) | `dashboard`, `actionCenter` | One queue with filters. `/admin/actions` redirects here; charts moved to `/admin/reports`. Key figures include what was collected today and the cash agents hold |
 | Orders, order detail | `orders` | Stepper on top, log below; cancelling asks for a reason |
-| **Dispatch** (`/admin/dispatch`, new) | `deliveryOps`, `deliveryTracking`, `AssignAgentDialog` | Absorbs Delivery Ops and Live Tracking; redirect both |
+| **Dispatch** (`/admin/dispatch`, new) | `deliveryOps`, `deliveryTracking`, `AssignAgentDialog` | Absorbs Delivery Ops and Live Tracking; both old links redirect. _Built 2026-12-20_ |
 | Stock | `warehouses`, `inventoryAdjustments` | One page per godown, with movements |
-| **Day close** (`/admin/day-close`, new) | cash-in-hand query | Section 5 |
+| **Day close** (`/admin/day-close`, new) | cash-in-hand query | Section 5. _Built 2026-12-20_ |
 | Customers, detail | `customers` | Tabs: Overview, Khata, Orders, Cylinders, Pricing |
 | Payments | `transactions` | Renamed from Transactions |
 | Agents, detail | `deliveryAgents` | Performance, attendance, targets, truck, cash |
 | Managers, detail | `users`, `actionCenter` approvals | Permissions, approval, audit trail |
 | Reports | `intelligence`, dashboard charts | Charts each have a table view |
 | Settings, Plan | `settings`, `plan` | Grouped sections |
-| Agent: run, stop, truck, nearby, account | `deliveryPortal` | "Next stop" card; delivery is 4 full-screen steps and a "saved" screen. _Built 2026-12-20_; cash in hand comes with Day close |
+| Agent: run, stop, truck, nearby, account | `deliveryPortal` | "Next stop" card; delivery is 4 full-screen steps and a "saved" screen. _Built 2026-12-20_; cash and the end-of-day count are at `/delivery/handover` |
 | Customer: home, order, orders, khata, account | `userPortal` | Pinned order total; OTP on the tracking screen |
 | Platform: agencies, plans, add-ons | `platform` | Same shell and components |
 | **Platform overview** (`/utility/dashboard`, new) | none, today it opens on Agencies | Demo requests and maintenance due |
@@ -100,16 +100,16 @@ Nav groups: Workspace (Today) · Operations (Orders, Dispatch, Stock, Day close)
 ## 5. Backend work for the new features
 Gates are decided: D-7 in `register.md`.
 
-**Day close** (every plan). Today there is only the read-only `GET /orders/agent/:id/cash-in-hand`.
-- New collection `agent_handovers`: agency, agent, date, expected and counted cash, notes by denomination, UPI total, empties, difference, reason, status (`submitted`, `settled`), who settled it and when.
-- Endpoints: agent submits; admin settles; admin closes the day. Settling needs a reason when counted and expected differ.
-- Payments need a settled marker, set in the same transaction. Without it, cash-in-hand keeps counting money already handed over.
-- A closed day refuses new or edited payments for that date. Decide what happens when an offline delivery arrives late.
-- The empties count should reuse `/delivery/return-empties`, not become a second source of truth.
+**Day close** (every plan). _Built 2026-12-20_, module `day-close`; see its `CONTEXT.md`. Two choices differ from the first plan:
+- Expected cash always comes from recorded payments, never from what the agent sends.
+- Settling needs a reason when counted and expected differ, and marks the payments counted in the same transaction.
+- Closing a day never blocks a delivery. Cash taken or counted after closing belongs to the next day, so an offline delivery that arrives late is safe.
+- Cash stays with the agent who took it until it is counted, even if the order is completed or given to someone else.
+- Empties given back use the same stock movement as `/delivery/return-empties`.
 
-**Dispatch** (existing `deliveryPro`). Reuses `assignment-suggestions`, `ops-summary`, `exceptions`, `area-performance` and `active-agents`. Needs one combined board endpoint to avoid a request per agent. Without the add-on, keep the plain agent picker. There is no truck capacity in the data model: the board compares what is loaded with what the stops need, by size. Drag always has a button alternative.
+**Dispatch** (existing `deliveryPro`). _Built 2026-12-20._ Reuses `assignment-suggestions`, `ops-summary`, `exceptions`, `area-performance` and `active-agents`. `GET /delivery/dispatch-board` returns the whole board, to avoid a request per agent. Without the add-on, keep the plain agent picker. There is no truck capacity in the data model: the board compares what is loaded with what the stops need, by size. Drag always has a button alternative.
 
-**Global search** (every plan). One endpoint over orders, customers and agents, limited to the agency and, for managers, to their warehouse. Per D-3: names by text, phone and email by exact match only.
+**Global search** (every plan). _Built 2026-12-20_, `GET /search`. One endpoint over orders, customers and agents, limited to the agency and, for managers, to their warehouse. Per D-3: names by text, phone and email by exact match only.
 
 **Extra cylinders on the truck** (D-8, every plan). _Built 2026-12-20._ Before this, `markPickedUp` always moved exactly `originQuantity`.
 - New `AgencyConfig.extraLoadMode`: `off` (default, as today), `approval`, `allowed`.
@@ -148,7 +148,7 @@ Each step can ship alone.
 5. Customers, Payments, Stock, Agents, Managers, Reports, Settings and platform. _Built 2026-12-20._ Hard-to-undo actions use `components/ConfirmDialog`.
 6. Landing pages, platform overview, demo requests, maintenance and plan prices. _Built 2026-12-20_ with the name CylinderKhata; if Q-1 changes it, search the frontend for that word. The landing must link a privacy policy before launch (Phase 1).
 7. Completing part-delivered orders and the cancel fix (built first, 2026-12-20): small, and it closes a real gap. Then extra cylinders.
-8. Day close, then Dispatch, then search. These need backend work.
+8. Day close, Dispatch and search. _Built 2026-12-20._
 
 Phase 1 of `ROADMAP.md` (compliance, hardening) still comes first; this is Phase 2.4 plus the features in section 5.
 

@@ -1,5 +1,6 @@
-import { LiveTrackingMap } from "@/module/deliveryTracking/component/LiveTrackingMap";
+import { redirect } from "next/navigation";
 
+// Live Tracking became a tab of Dispatch. Kept for saved links.
 export default function TrackingPage() {
-  return <LiveTrackingMap />;
+  redirect("/admin/dispatch?tab=map");
 }

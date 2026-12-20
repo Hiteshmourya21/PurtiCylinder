@@ -71,7 +71,7 @@ Use `AgenciesService.assertWithinLimit()` for a new limit.
 ### `liveTracking` (feature key unlocked: `liveTracking`)
 - **What it should do**: hide the admin's live-tracking map and stop delivery agents from being able to share their location, when the agency doesn't have this add-on.
 - **Enforced, frontend**:
-  - Admin nav: "Live Tracking" item hidden (`module/shell/constant/navigation.ts`, `requiresFeature: "liveTracking"`, `featureDefault: false` — this one defaults to hidden while loading, unlike `udharManagement`'s default-shown, since it's an opt-in paid add-on almost no agency starts with). The page itself (`module/deliveryTracking/component/LiveTrackingMap.tsx`) also shows a locked-feature notice if reached directly.
+  - Admin: the "Live map" tab of Dispatch (`module/dispatch/component/DispatchPage.tsx`) is hidden. `/admin/tracking` redirects to it.
   - Order detail map (admin and customer): `DeliveryMapCard` shows the agent's name and Call on every plan, and the map only with `liveTracking`.
   - Delivery portal: the location-sharing toggle (`module/shell/component/LocationSharingToggle.tsx`, driven from `DeliveryShell.tsx`) is hidden entirely when the add-on is off, and `useDeliveryLocationSharing` refuses to turn sharing on (and ignores a stale "was on" from localStorage) when not allowed — so it can't get stuck retrying into the backend's rejection below.
 - **Enforced, backend** (this one has a real server-side check, not just a hidden button): `DeliveryController.updateLocation` (`PATCH /delivery/location`) calls `AgenciesService.hasFeature(agencyId, 'liveTracking')` first and throws `LIVE_TRACKING_NOT_ON_PLAN` if it's off — mirrors the existing `WHITE_LABEL_NOT_ON_PLAN` pattern on `updateTheme`. Since this blocks the only place `User.currentLocation` ever gets written, every *read* path (the admin map's `GET /delivery/active-agents`, an order's `GET /orders/:id/tracking` used by both the admin order detail and the customer's own order page) naturally shows "no location available" without needing its own separate check — deliberately left alone rather than duplicating the gate on every consumer.
@@ -102,9 +102,9 @@ Use `AgenciesService.assertWithinLimit()` for a new limit.
 - **Not bundled with anything by default** — independent of `deliveryPro`/`managingPro`/`liveTracking`, though its business/agent reports read Managing Pro's attendance/target data (and gracefully omit that section) when the agency also has `managingPro`.
 
 ### `deliveryPro` SLA / priority (extension, 2026-09-16)
-- **What it should do**: unlock the Delivery Ops dashboard, priority selection at assignment, and SLA delay detection. Bundled into the existing `deliveryPro` gate — no new feature key.
-- **Enforced, backend**: `DeliverySlaService`'s own `assertDeliveryProEnabled()` gates `GET /delivery/ops-summary`; the 10-minute delay-detection cron (`DeliverySlaService.sweepAllAgencies`) skips any agency without the add-on.
-- **Enforced, frontend**: the "Delivery Ops" nav item and `AssignAgentDialog`'s priority selector are both gated on `features.deliveryPro`.
+- **What it should do**: unlock the Dispatch page (board, problems, figures by area), priority selection at assignment, and SLA delay detection. Bundled into the existing `deliveryPro` gate — no new feature key.
+- **Enforced, backend**: `DeliverySlaService`'s own `assertDeliveryProEnabled()` gates `GET /delivery/ops-summary`, `exceptions` and `area-performance`; `DispatchBoardService` gates `GET /delivery/dispatch-board` and needs the `assignOrder` permission from a manager; the 10-minute delay-detection cron (`DeliverySlaService.sweepAllAgencies`) skips any agency without the add-on.
+- **Enforced, frontend**: the "Dispatch" nav item shows with `deliveryPro` or `liveTracking`; each tab checks its own feature. `AssignAgentDialog`'s priority and date fields need `deliveryPro`, and for a manager the `setPriority` / `setExpectedDelivery` permission.
 
 ### `deliveryPro` delivery slots (extension, Increment 3, 2026-09-22)
 - **What it should do**: let a customer propose a delivery window at placement, admin/manager confirm or adjust it. Bundled into the existing `deliveryPro` gate — no new feature key. See `superpower/2026-09-22-2034-delivery-pro-delivery-slots-increment-3.md` for the full writeup.
@@ -150,3 +150,6 @@ Once every add-on has been re-saved through the utility portal at least once (wh
 2. If it's a plan feature, add it to `DEFAULT_PLAN_SEED` in `backend/src/modules/plans/plans.service.ts` too, so the Free plan has an explicit value for it (missing keys resolve as falsy, which is usually fine, but explicit is clearer).
 3. Find every place the feature should hide/restrict something, gate each with `agencyConfig.features.<key>` (or `?? true`/`?? false` matching whatever the sane default is while the config is still loading — mirror an existing gate above for the pattern).
 4. Add a row to this file describing what's gated and where, in the same "What it should do / Enforced / Not enforced" shape as above — especially call out anywhere the gate is frontend-only vs. also backend-enforced, since that distinction matters for anyone reasoning about whether this is real access control or just UI polish.
+
+### Day close and search: every plan (D-7, 2026-12-20)
+- No plan gate. `/day-close` is for the admin only, apart from `/day-close/mine` for the agent. `/search` is for admin and manager and follows the same access rules as the lists.

@@ -13,16 +13,11 @@ import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { PlaceOrderDialog } from "@/module/orders/component/PlaceOrderDialog";
 import { CreateTenantUserDialog } from "@/module/users/component/CreateTenantUserDialog";
 
-type Form = "order" | "customer" | "agent";
+export type NewForm = "order" | "customer" | "agent";
 
-// The dialogs sit outside the menu: the menu unmounts its items as it closes.
 export function NewMenu({ canAddPeople }: { canAddPeople: boolean }) {
   const { t } = useTranslation();
-  const [form, setForm] = useState<Form | null>(null);
-  const controls = (name: Form) => ({
-    open: form === name,
-    onOpenChange: (open: boolean) => setForm(open ? name : null),
-  });
+  const [form, setForm] = useState<NewForm | null>(null);
 
   return (
     <>
@@ -42,6 +37,29 @@ export function NewMenu({ canAddPeople }: { canAddPeople: boolean }) {
           )}
         </DropdownMenuContent>
       </DropdownMenu>
+      <NewFormDialogs form={form} onFormChange={setForm} canAddPeople={canAddPeople} />
+    </>
+  );
+}
+
+// Beside the menu or search box that opens them, never inside: those unmount
+// their items as they close.
+export function NewFormDialogs({
+  form,
+  onFormChange,
+  canAddPeople,
+}: {
+  form: NewForm | null;
+  onFormChange: (form: NewForm | null) => void;
+  canAddPeople: boolean;
+}) {
+  const controls = (name: NewForm) => ({
+    open: form === name,
+    onOpenChange: (open: boolean) => onFormChange(open ? name : null),
+  });
+
+  return (
+    <>
       <PlaceOrderDialog {...controls("order")} />
       {canAddPeople && (
         <>

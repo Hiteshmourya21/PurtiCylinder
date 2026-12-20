@@ -16,7 +16,7 @@ import { AppShell } from "./AppShell";
 import { DeliveryNotificationsBell } from "./DeliveryNotificationsBell";
 import { AvailabilityToggle } from "./AvailabilityToggle";
 import { LocationSharingToggle } from "./LocationSharingToggle";
-import { DELIVERY_NAV_ITEMS } from "../constant/deliveryNavigation";
+import { DELIVERY_BOTTOM_NAV_ITEMS, DELIVERY_NAV_ITEMS } from "../constant/deliveryNavigation";
 
 export function DeliveryShell({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -68,7 +68,7 @@ export function DeliveryShell({ children }: { children: ReactNode }) {
       brand={agencyName ?? "CylinderKhata"}
       userName={user?.name}
       navItems={DELIVERY_NAV_ITEMS}
-      bottomNavItems={DELIVERY_NAV_ITEMS}
+      bottomNavItems={DELIVERY_BOTTOM_NAV_ITEMS}
       tools={
         <>
           <LocationSharingToggle
