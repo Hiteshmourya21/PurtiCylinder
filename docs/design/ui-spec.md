@@ -70,7 +70,7 @@ Routes stay the same unless noted, so old links and push notifications keep work
 
 | Screen | Built from | Main change |
 |---|---|---|
-| Today (`/admin/dashboard`) | `dashboard`, `actionCenter` | One queue with filters. `/admin/actions` redirects here; charts move to Reports |
+| Today (`/admin/dashboard`) | `dashboard`, `actionCenter` | One queue with filters. `/admin/actions` redirects here; charts moved to `/admin/reports`. "Collected today" and cash with agents wait for Day close: the dashboard counts payments by order date |
 | Orders, order detail | `orders` | Stepper on top, log below; cancelling asks for a reason |
 | **Dispatch** (`/admin/dispatch`, new) | `deliveryOps`, `deliveryTracking`, `AssignAgentDialog` | Absorbs Delivery Ops and Live Tracking; redirect both |
 | Stock | `warehouses`, `inventoryAdjustments` | One page per godown, with movements |
@@ -143,7 +143,7 @@ Gates are decided: D-7 in `register.md`.
 Each step can ship alone.
 1. Tokens, fonts, shell, nav groups and the shared components. _Built 2026-12-20._ The normal `Table` turns into cards below 768px: give every `TableCell` except the first and the actions a `label`.
 2. Agent run and delivery steps: used most, and on a phone. _Built 2026-12-20._
-3. Today, Orders and order detail.
+3. Today, Orders and order detail. _Built 2026-12-20._
 4. Customer portal.
 5. Customers, Payments, Stock, Agents, Managers, Reports, Settings and platform.
 6. Landing pages, once Q-1 (name) is answered.

@@ -3,7 +3,7 @@ _Keep this at 40 lines or fewer. Use the Now / Next / Blocked format only, with 
 
 ## Now
 - **Phase 1.1: PII encryption (DPDP).** Merged to `main`; `purticylinder_dev` migrated. Steps for any other database: `manualSetup.md`.
-- **UI revamp:** design approved (2026-12-20), being built on `feature/ui-revamp`; merge to `main` only when complete. Built: D-9 (complete a part delivery, cancel fix), D-8 (extra cylinders), the new look and the agent screens; still to try on a real database and a real phone. Next: `ui-spec.md` section 6 step 3 (Today, Orders, order detail).
+- **UI revamp:** design approved (2026-12-20), being built on `feature/ui-revamp`; merge to `main` only when complete. Built: D-9 (complete a part delivery, cancel fix), D-8 (extra cylinders), the new look, the agent screens, Today and order detail; still to try on a real database and a real phone. Next: `ui-spec.md` section 6 step 4 (customer portal).
 
 ## Next (Phase 1: ship-blocking; see `ROADMAP.md`)
 - DPDP and Play Store compliance:

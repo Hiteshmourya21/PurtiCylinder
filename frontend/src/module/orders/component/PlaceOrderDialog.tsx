@@ -21,9 +21,18 @@ import { useUsersListApi } from "@/hooks/api/users/useUsersApi";
 import { usePlaceOrderApi } from "@/hooks/api/orders/useOrdersApi";
 import { isPendingManagerAction } from "@/utils/format";
 
-export function PlaceOrderDialog() {
+export function PlaceOrderDialog({
+  open: openProp,
+  onOpenChange,
+}: {
+  // Given together when something else opens the dialog; then it shows no button.
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = openProp ?? ownOpen;
+  const setOpen = onOpenChange ?? setOwnOpen;
   const [consumerId, setConsumerId] = useState("");
   const [quantity, setQuantity] = useState<Record<string, number>>({});
   const { data: agencyConfig } = useAgencyConfigurationApi();
@@ -55,11 +64,13 @@ export function PlaceOrderDialog() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button>
-          <Plus className="mr-1 h-4 w-4" /> {t("Place Order")}
-        </Button>
-      </DialogTrigger>
+      {openProp === undefined && (
+        <DialogTrigger asChild>
+          <Button>
+            <Plus className="mr-1 h-4 w-4" /> {t("Place Order")}
+          </Button>
+        </DialogTrigger>
+      )}
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t("Place a new order")}</DialogTitle>

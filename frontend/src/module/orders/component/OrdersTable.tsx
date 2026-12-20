@@ -27,6 +27,7 @@ import { AssignAgentDialog } from "./AssignAgentDialog";
 import { CancelOrderDialog } from "./CancelOrderDialog";
 import { canCancelOrder } from "../util/partialOrder";
 import { PlaceOrderDialog } from "./PlaceOrderDialog";
+import { VerifyOrderButton } from "./VerifyOrderButton";
 
 export function OrdersTable({
   initialStatus,
@@ -180,7 +181,6 @@ export function OrdersTable({
             <TableHeader>
               <TableRow>
                 <TableHead>{t("Order")}</TableHead>
-                <TableHead>{t("Customer")}</TableHead>
                 <TableHead>{t("Cylinders")}</TableHead>
                 <TableHead>{t("Agent")}</TableHead>
                 <TableHead>{t("Status")}</TableHead>
@@ -194,16 +194,12 @@ export function OrdersTable({
               {orders?.data.map((order) => (
                 <TableRow key={order._id}>
                   <TableCell>
-                    <Link
-                      href={`/admin/orders/${order._id}`}
-                      className="font-mono text-xs text-link hover:underline"
-                    >
-                      #{order._id.slice(-6).toUpperCase()}
-                    </Link>
-                  </TableCell>
-                  <TableCell label={t("Customer")} className="font-medium">
-                    <Link href={`/admin/orders/${order._id}`} className="hover:underline">
-                      {refName(order.consumer)}
+                    <Link href={`/admin/orders/${order._id}`} className="group/link block">
+                      <span className="font-semibold group-hover/link:underline">{refName(order.consumer)}</span>
+                      <span className="block text-xs text-link">
+                        #{order._id.slice(-6).toUpperCase()}
+                        {order.area && <span className="text-muted-foreground"> · {order.area}</span>}
+                      </span>
                     </Link>
                   </TableCell>
                   <TableCell label={t("Cylinders")} className="text-sm text-muted-foreground">
@@ -236,6 +232,7 @@ export function OrdersTable({
                       <Button variant="ghost" size="sm" asChild>
                         <Link href={`/admin/orders/${order._id}`}>{t("View")}</Link>
                       </Button>
+                      {order.status === "delivered" && <VerifyOrderButton orderId={order._id} size="sm" label="Complete" />}
                       {canCancelOrder(order) && <CancelOrderDialog order={order} label="Cancel" variant="ghost" />}
                     </div>
                   </TableCell>

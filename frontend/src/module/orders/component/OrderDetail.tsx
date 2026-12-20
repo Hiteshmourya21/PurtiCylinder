@@ -1,10 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { toast } from "sonner";
-import { ArrowLeft, CalendarClock, KeyRound, MapPin, ShieldCheck } from "lucide-react";
+import { CalendarClock, KeyRound, ShieldCheck } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
@@ -13,17 +11,15 @@ import {
   useOrderDetailApi,
   useOrderActivityApi,
   useOrderTrackingApi,
-  useVerifyAdminOrderApi,
   useAgentCashInHandApi,
 } from "@/hooks/api/orders/useOrdersApi";
 import { useLedgerStatementApi } from "@/hooks/api/ledger/useLedgerApi";
+import { PageHeader } from "@/components/PageHeader";
 import { NavigateButton } from "@/components/NavigateButton";
 import {
   formatCylinderMap,
   formatDateTime,
   formatMoney,
-  formatRelativeTime,
-  isPendingManagerAction,
   refField,
   refId,
   refName,
@@ -35,6 +31,9 @@ import { CompletePartialDialog } from "./CompletePartialDialog";
 import { ConfirmPickupDialog } from "./ConfirmPickupDialog";
 import { ExtraLoadDialog } from "./ExtraLoadDialog";
 import { ConfirmSlotDialog } from "./ConfirmSlotDialog";
+import { DeliveryMapCard } from "./DeliveryMapCard";
+import { OrderStepper } from "./OrderStepper";
+import { VerifyOrderButton } from "./VerifyOrderButton";
 import { OrderInvoice } from "./OrderInvoice";
 import { CLOSED_SHORT_REASON_LABELS, canCancelOrder, canCompletePartial, totalCylinders } from "../util/partialOrder";
 import type { GeoPoint } from "@/types";
@@ -67,7 +66,6 @@ export function OrderDetail({ orderId }: { orderId: string }) {
   const { data: tracking } = useOrderTrackingApi(orderId, {
     refetchInterval: isActiveDelivery ? 60_000 : undefined,
   });
-  const verifyAdmin = useVerifyAdminOrderApi();
   const { data: agencyConfig } = useAgencyConfigurationApi();
   const agentId = order ? refId(order.deliveryAgent) : null;
   const consumerId = order ? refId(order.consumer) : null;
@@ -86,30 +84,25 @@ export function OrderDetail({ orderId }: { orderId: string }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <Link
-            href="/admin/orders"
-            className="mb-1 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" /> {t("Back to orders")}
-          </Link>
-          <h1 className="text-2xl font-semibold">
-            {t("Order")} #{order._id.slice(-6).toUpperCase()}
-          </h1>
-          <p className="text-sm text-muted-foreground">{formatDateTime(order.createdAt)}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <OrderStatusBadge status={order.status} />
-          <PaymentStatusBadge status={order.paymentStatus} />
-          {order.priority && order.priority !== "normal" && (
-            <Badge variant={order.priority === "urgent" ? "destructive" : "outline"}>{t(order.priority)}</Badge>
-          )}
-          {order.delayFlaggedAt && <Badge variant="destructive">{t("Delayed")}</Badge>}
-          {canCompletePartial(order) && <CompletePartialDialog order={order} />}
-          {canCancelOrder(order) && <CancelOrderDialog order={order} />}
-        </div>
-      </div>
+      <PageHeader
+        back={{ href: "/admin/orders", label: t("Back to orders") }}
+        title={`${t("Order")} #${order._id.slice(-6).toUpperCase()}`}
+        description={`${refName(order.consumer)} · ${formatDateTime(order.createdAt)}`}
+        actions={
+          <>
+            <OrderStatusBadge status={order.status} />
+            <PaymentStatusBadge status={order.paymentStatus} />
+            {order.priority && order.priority !== "normal" && (
+              <Badge variant={order.priority === "urgent" ? "destructive" : "warning"}>{t(order.priority)}</Badge>
+            )}
+            {order.delayFlaggedAt && <Badge variant="destructive">{t("Delayed")}</Badge>}
+            {canCompletePartial(order) && <CompletePartialDialog order={order} />}
+            {canCancelOrder(order) && <CancelOrderDialog order={order} />}
+          </>
+        }
+      />
+
+      <OrderStepper status={order.status} />
 
       {order.status === "assigned" && order.extraLoad?.status === "pending" && (
         <div className="flex items-center justify-between gap-3 rounded-md border border-warn/30 bg-warn-bg text-warn p-3 text-sm">
@@ -144,6 +137,9 @@ export function OrderDetail({ orderId }: { orderId: string }) {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
+          {isActiveDelivery && tracking && (
+            <DeliveryMapCard tracking={tracking} showMap={agencyConfig?.features.liveTracking ?? false} />
+          )}
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>{t("Order details")}</CardTitle>
@@ -318,32 +314,6 @@ export function OrderDetail({ orderId }: { orderId: string }) {
             </Card>
           )}
 
-          {isActiveDelivery && tracking?.agent && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <MapPin className="h-4 w-4" /> {t("Live delivery tracking")}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2 text-sm">
-                <p className="font-medium">{tracking.agent.name}</p>
-                {tracking.agent.location ? (
-                  <>
-                    <p className="text-muted-foreground">
-                      {t("Last known location")}: {tracking.agent.location.lat.toFixed(5)},{" "}
-                      {tracking.agent.location.lng.toFixed(5)}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {t("Updated")} {formatRelativeTime(tracking.agent.location.updatedAt)}
-                    </p>
-                  </>
-                ) : (
-                  <p className="text-muted-foreground">{t("Location not shared yet.")}</p>
-                )}
-              </CardContent>
-            </Card>
-          )}
-
           {(order.status === "delivered" || order.status === "completed") && (
             <Card>
               <CardHeader>
@@ -385,23 +355,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                     {t("This order is fully completed.")}
                   </p>
                 ) : (
-                  <Button
-                    className="w-full"
-                    disabled={verifyAdmin.isPending}
-                    onClick={() =>
-                      verifyAdmin.mutate(
-                        { orderId: order._id },
-                        {
-                          onSuccess: (result) =>
-                            isPendingManagerAction(result)
-                              ? toast.info(t("Submitted for admin approval."))
-                              : toast.success(t("Order verified and completed.")),
-                        },
-                      )
-                    }
-                  >
-                    {t("Verify & Complete Order")}
-                  </Button>
+                  <VerifyOrderButton orderId={order._id} label="Verify & Complete Order" className="w-full" />
                 )}
               </CardContent>
             </Card>

@@ -38,10 +38,7 @@ export function LoginForm() {
           }
           adminTokenStorage.save(data.accessToken, data.refreshToken);
           notifyNative({ type: "AUTH_STATE", userId: data.user._id, role: data.user.role, agencyId: data.user.agency });
-          // A manager has no use for the KPI/chart-heavy dashboard (no
-          // interest in analytics, per the role's own design) — land them
-          // on the operational Action Center instead.
-          router.push(data.user.role === "manager" ? "/admin/actions" : "/admin/dashboard");
+          router.push("/admin/dashboard");
         },
       },
     );

@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { LayoutDashboard, Users, Truck, Warehouse, Package, Receipt, MapPinned, Settings, Zap, CreditCard, BrainCircuit, ListChecks, UserCog } from "lucide-react";
+import { ChartColumn, ListTodo, Users, Truck, Warehouse, Package, Receipt, MapPinned, Settings, CreditCard, BrainCircuit, ListChecks, UserCog } from "lucide-react";
 
 export interface NavItem {
   label: string; // English literal — passed through t()
@@ -29,8 +29,7 @@ export interface NavItem {
 }
 
 export const ADMIN_NAV_ITEMS: NavItem[] = [
-  { group: "Workspace", label: "Dashboard", href: "/admin/dashboard", icon: LayoutDashboard },
-  { group: "Workspace", label: "Action Center", href: "/admin/actions", icon: Zap, managerVisible: true },
+  { group: "Workspace", label: "Today", href: "/admin/dashboard", icon: ListTodo, managerVisible: true },
   { group: "Operations", label: "Orders", href: "/admin/orders", icon: Package, managerVisible: true },
   {
     group: "Operations",
@@ -62,6 +61,7 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   // other managers, regardless of any permission granted. Gated on
   // managingPro since the whole role is that add-on's — see featureGating.md.
   { group: "Team", label: "Managers", href: "/admin/managers", icon: UserCog, requiresFeature: "managingPro" },
+  { group: "Insight", label: "Reports", href: "/admin/reports", icon: ChartColumn },
   {
     group: "Insight",
     label: "Intelligence",
@@ -76,10 +76,10 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
 
 // The 4 highest-frequency admin actions, shown as the mobile bottom tab bar
 // (+ a 5th "Menu" tab, added by BottomNav itself, opening the full sidebar
-// above for everything else) — Action Center in the center slot, raised.
+// above for everything else) — Today in the center slot, raised.
 export const ADMIN_BOTTOM_NAV_ITEMS: NavItem[] = [
   { label: "Orders", href: "/admin/orders", icon: Package },
   { label: "Customers", href: "/admin/customers", icon: Users },
-  { label: "Action Center", href: "/admin/actions", icon: Zap, emphasize: true },
+  { label: "Today", href: "/admin/dashboard", icon: ListTodo, emphasize: true },
   { label: "Delivery Agents", shortLabel: "Agents", href: "/admin/delivery-agents", icon: Truck },
 ];

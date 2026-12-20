@@ -79,9 +79,10 @@ src/module/
   auth/
     util/loginSchema.ts       Zod schema, shared by all three portals
     component/LoginForm.tsx, UserLoginForm.tsx, DeliveryLoginForm.tsx
-  dashboard/
-    component/DashboardOverview.tsx, DashboardCharts.tsx (recharts), DashboardTables.tsx,
-              QuickActions.tsx, RecentOrdersCard.tsx
+  today/                       /admin/dashboard: one queue of everything waiting (was Action Center)
+    component/TodayPage.tsx, QueueRow.tsx, ManagerApprovalRow.tsx, NewMenu.tsx, RestockDialog.tsx
+  reports/                     /admin/reports: key figures and charts over time
+    component/ReportsOverview.tsx, ReportCharts.tsx (recharts), ReportTables.tsx
   customers/
     component/CustomersTable.tsx, CustomerDetail.tsx (Customer 360: KPIs, cylinders at
               home, udhar statement, full order history), LedgerStatementCard.tsx,

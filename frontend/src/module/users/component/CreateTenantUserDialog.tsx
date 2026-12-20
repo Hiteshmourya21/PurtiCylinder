@@ -27,11 +27,22 @@ interface CreateTenantUserDialogProps {
   role: "consumer" | "delivery_agent";
   triggerLabel: string;
   dialogTitle: string;
+  // Given together when something else opens the dialog; then it shows no button.
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
-export function CreateTenantUserDialog({ role, triggerLabel, dialogTitle }: CreateTenantUserDialogProps) {
+export function CreateTenantUserDialog({
+  role,
+  triggerLabel,
+  dialogTitle,
+  open: openProp,
+  onOpenChange,
+}: CreateTenantUserDialogProps) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = openProp ?? ownOpen;
+  const setOpen = onOpenChange ?? setOwnOpen;
   const [showPassword, setShowPassword] = useState(false);
   const [location, setLocation] = useState<GeoPoint | null>(null);
   const createUser = useCreateUserApi(role);
@@ -66,11 +77,13 @@ export function CreateTenantUserDialog({ role, triggerLabel, dialogTitle }: Crea
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button>
-          <Plus className="mr-1 h-4 w-4" /> {t(triggerLabel)}
-        </Button>
-      </DialogTrigger>
+      {openProp === undefined && (
+        <DialogTrigger asChild>
+          <Button>
+            <Plus className="mr-1 h-4 w-4" /> {t(triggerLabel)}
+          </Button>
+        </DialogTrigger>
+      )}
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t(dialogTitle)}</DialogTitle>

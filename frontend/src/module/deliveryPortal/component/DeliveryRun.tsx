@@ -19,7 +19,7 @@ import { formatCylinderMap, formatDateTime, formatMoney, refField, refName } fro
 import { logNavigationStarted } from "@/utils/activityEventBatcher";
 import type { GeoPoint, Order } from "@/types";
 import { isDoneForAgent, sortStops } from "../util/agentRun";
-import { CallButton } from "./CallButton";
+import { CallButton } from "@/components/CallButton";
 import { ClockInOutCard } from "./ClockInOutCard";
 import { DutyCard } from "./DutyCard";
 import { MyTargetsCard } from "./MyTargetsCard";

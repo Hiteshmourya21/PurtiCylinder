@@ -11,7 +11,7 @@ import type { DateRange } from "@/components/DateRangeFilter";
 import { MetricTile } from "./MetricTile";
 import { InsightsList } from "./InsightsList";
 import { PeriodCompareControls } from "./PeriodCompareControls";
-import { OrdersByStatusChart, CylinderDemandChart } from "@/module/dashboard/component/DashboardCharts";
+import { OrdersByStatusChart, CylinderDemandChart } from "@/module/reports/component/ReportCharts";
 
 export function IntelligenceDashboard() {
   const { t } = useTranslation();

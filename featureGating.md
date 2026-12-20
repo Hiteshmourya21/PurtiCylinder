@@ -31,7 +31,7 @@ All gating reads the resolved `features`/`limits` from `GET /agency/configuratio
 ### `udharManagement`
 - **What it should do**: hide everything related to udhar/credit tracking.
 - **Enforced** (frontend only), by surface:
-  - Admin dashboard: "Udhar Outstanding" KPI (`module/dashboard/component/DashboardOverview.tsx`) and the "Customers with outstanding udhar" alert (`AlertsCard` in `DashboardTables.tsx`, via a `showUdhar` prop).
+  - Today and Reports: "Udhar Outstanding" KPI (`module/today/component/TodayPage.tsx`, `module/reports/component/ReportsOverview.tsx`).
   - Admin nav: "Transactions" (`/admin/transactions`) is **no longer gated by `udharManagement`** — it was repurposed from a udhar-only ledger view into a general payments feed (`GET /orders/payments`, sourced from `Order.paymentHistory` across every method: cash/UPI/card/credit) so agencies without credit management still see their actual cash/UPI/card collections. It defaults to payments on admin-verified/completed orders, with a filter to also see agent-collected-but-not-yet-admin-verified ones. Credit-method rows simply never occur for a `udharManagement`-off agency, since `CompleteDeliveryDialog` already hides that payment option.
   - Customer detail (`CustomerDetail.tsx`): "Udhar Balance" KPI, `LedgerStatementCard`, `UdharLimitForm` all hidden.
   - Customers list (`CustomersTable.tsx`): "Udhar Balance" column hidden.
@@ -81,9 +81,9 @@ All gating reads the resolved `features`/`limits` from `GET /agency/configuratio
 - **Not bundled with anything by default** — unlike `deliveryPro` (which bundles `liveTracking`), `managingPro` is independent; an agency can have any combination of the three delivery/agent-related add-ons.
 
 ### `intelligencePro` (feature key unlocked: `intelligencePro`)
-- **What it should do**: unlock the Intelligence Pro dashboard/report-generator admin section and the Action Center's persisted-insights card. See `superpower/` (latest Intelligence Pro entry) for the full feature writeup — this row is gating only.
+- **What it should do**: unlock the Intelligence Pro dashboard/report-generator admin section and the Insights tab on Today. See `superpower/` (latest Intelligence Pro entry) for the full feature writeup — this row is gating only.
 - **Enforced, backend** (real server-side checks): `IntelligenceReportService.assertIntelligenceProEnabled()` and `IntelligenceActionsService.assertIntelligenceProEnabled()` (same `hasFeature()` pattern as `deliveryPro`/`managingPro`) gate every method — `GET/PATCH /intelligence/*` all throw `INTELLIGENCE_PRO_NOT_ON_PLAN` if the add-on is off.
-- **Enforced, frontend**: the admin nav's "Intelligence" item and `/admin/intelligence` page are gated on `features.intelligencePro`; the Action Center's "Insights" card only renders (and only fetches `/intelligence/actions`) when the feature is on.
+- **Enforced, frontend**: the admin nav's "Intelligence" item and `/admin/intelligence` page are gated on `features.intelligencePro`; the Today queue's "Insights" rows only renders (and only fetches `/intelligence/actions`) when the feature is on.
 - **Not bundled with anything by default** — independent of `deliveryPro`/`managingPro`/`liveTracking`, though its business/agent reports read Managing Pro's attendance/target data (and gracefully omit that section) when the agency also has `managingPro`.
 
 ### `deliveryPro` SLA / priority (extension, 2026-09-16)
@@ -94,7 +94,7 @@ All gating reads the resolved `features`/`limits` from `GET /agency/configuratio
 ### `deliveryPro` delivery slots (extension, Increment 3, 2026-09-22)
 - **What it should do**: let a customer propose a delivery window at placement, admin/manager confirm or adjust it. Bundled into the existing `deliveryPro` gate — no new feature key. See `superpower/2026-09-22-2034-delivery-pro-delivery-slots-increment-3.md` for the full writeup.
 - **Enforced, backend**: `OrdersService.placeOrder` calls the same `assertDeliveryProEnabled()` every other Delivery Pro method uses, but only when `dto.requestedSlot` is actually present — an agency without the add-on can still place a plain order. Confirming/adjusting (`OrdersService.confirmSlot`) doesn't need its own gate: it's already behind the manager-permission system (a manager requires `managingPro`, and a slot can only exist on an order placed under `deliveryPro` in the first place).
-- **Enforced, frontend**: the consumer-side "Request a preferred delivery window" toggle on `OrderCylindersForm.tsx` and the admin Action Center's "Needs Slot Confirmation" card are both gated on `features.deliveryPro`.
+- **Enforced, frontend**: the consumer-side "Request a preferred delivery window" toggle on `OrderCylindersForm.tsx` and the admin Today queue's "Delivery times" rows are both gated on `features.deliveryPro`.
 
 ### `managingPro` shifts / leave / absent (extension, 2026-09-16)
 - **What it should do**: unlock shift definitions, shift assignment, late/absent/leave classification, and the daily auto-absent cron. Bundled into the existing `managingPro` gate — no new feature key.
@@ -110,7 +110,7 @@ All gating reads the resolved `features`/`limits` from `GET /agency/configuratio
 ### `managingPro` 2-step-verification approval workflow + audit trail (extension, Increment 2, 2026-09-22)
 - **What it should do**: the `requiresApproval` flag on each of a manager's granted permissions actually does something — defers the action to a `PendingManagerAction` instead of running it, replayed once an admin approves. Also the append-only manager audit trail. Bundled into the same `managingPro` gate as the role itself (no separate check needed — a manager account can't exist without `managingPro` already on, per the row above, so every gated call site's existing `hasManagerPermission` re-check already covers this). See `superpower/2026-09-22-1948-warehouse-manager-role-increment-2.md` for the full writeup.
 - **Enforced, backend**: every one of the ~10 gated service methods (`OrdersService.placeOrder/assignDeliveryAgent/confirmPickup/verifyAdmin/cancel`, `WarehousesService.transferStock/recordFactoryMovement/manualAdjustment`, `InventoryAdjustmentsService.adjust`, `UsersService.update`) checks `UsersService.managerActionRequiresApproval()` after its existing `assertManagerAllowed()` passes — real, not UI-only: a manager cannot bypass a `requiresApproval` flag by calling the API directly, and replay re-runs `assertManagerAllowed` against the actual manager (not the approving admin), so a permission revoked between submission and approval fails the approval too.
-- **Enforced, frontend**: the Action Center's "Manager Approvals" card and `/admin/managers/[id]`'s Audit Trail tab are both admin-only (`showManagerApprovals = isAdmin && hasManagingPro`); the "My Requests" card is manager-only. `GET /manager-actions`, `PATCH /manager-actions/:id/approve|reject`, and `GET /audit-log` are all `@Roles(Role.ADMIN)` server-side — not just hidden nav.
+- **Enforced, frontend**: the Today queue's "Approvals" rows and `/admin/managers/[id]`'s Audit Trail tab are both admin-only (`showManagerApprovals = isAdmin && hasManagingPro`); the "My Requests" card is manager-only. `GET /manager-actions`, `PATCH /manager-actions/:id/approve|reject`, and `GET /audit-log` are all `@Roles(Role.ADMIN)` server-side — not just hidden nav.
 
 ### `intelligencePro` stock-out prediction / proactive insights (extension, 2026-09-16)
 - Folded into the existing business report's insights/inventory section — no new gate needed, already behind `IntelligenceReportService.assertIntelligenceProEnabled()`.

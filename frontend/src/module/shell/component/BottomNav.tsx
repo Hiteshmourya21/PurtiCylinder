@@ -11,7 +11,7 @@ import type { NavItem } from "../constant/navigation";
 // each portal passes its own short list of highest-frequency items; "Menu"
 // is always appended and toggles the SAME sidebar Sheet the desktop <aside>
 // uses, giving mobile access to everything not promoted to a tab. One item
-// may set `emphasize: true` (admin's Action Center) to render as a raised
+// may set `emphasize: true` (admin's Today) to render as a raised
 // center button instead of a regular tab, per the requested layout.
 export function BottomNav({ items, onMenuClick }: { items: NavItem[]; onMenuClick: () => void }) {
   const { t } = useTranslation();

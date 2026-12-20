@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function PageHeader({
@@ -6,12 +8,15 @@ export function PageHeader({
   description,
   actions,
   inline = false,
+  back,
 }: {
   title: string;
   description?: string;
   actions?: ReactNode;
   // A section heading inside a page, without the full-width band.
   inline?: boolean;
+  // The list this page belongs to.
+  back?: { href: string; label: string };
 }) {
   return (
     <div
@@ -22,6 +27,14 @@ export function PageHeader({
       )}
     >
       <div className="min-w-0">
+        {back && (
+          <Link
+            href={back.href}
+            className="mb-1 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" /> {back.label}
+          </Link>
+        )}
         <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{title}</h1>
         {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
       </div>

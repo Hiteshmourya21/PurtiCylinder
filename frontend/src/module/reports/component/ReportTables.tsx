@@ -1,10 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { AlertTriangle } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { formatMoney } from "@/utils/format";
 import type { AnalyticsDashboard } from "@/types";
@@ -82,54 +80,6 @@ export function AgentPerformanceCard({ data }: { data: AnalyticsDashboard["agent
               ))}
             </TableBody>
           </Table>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-export function AlertsCard({
-  lowStock,
-  udharOutstanding,
-  customersWithBalance,
-  showUdhar = true,
-}: {
-  lowStock: AnalyticsDashboard["lowStock"];
-  udharOutstanding: number;
-  customersWithBalance: number;
-  showUdhar?: boolean;
-}) {
-  const { t } = useTranslation();
-  const hasAlerts = lowStock.length > 0 || (showUdhar && customersWithBalance > 0);
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
-          <AlertTriangle className="h-4 w-4 text-warn" /> {t("Alerts")}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {!hasAlerts && <p className="text-sm text-muted-foreground">{t("No active alerts. Everything looks healthy.")}</p>}
-        {lowStock.map((item) => (
-          <div key={item.cylinderType} className="flex items-center justify-between text-sm">
-            <span>
-              {t("Low stock")}: {item.cylinderType}kg
-            </span>
-            <Badge variant="destructive">
-              {item.filledStock} / {item.threshold}
-            </Badge>
-          </div>
-        ))}
-        {showUdhar && customersWithBalance > 0 && (
-          <div className="flex items-center justify-between text-sm">
-            <Link href="/admin/customers" className="hover:underline">
-              {t("Customers with outstanding udhar")}
-            </Link>
-            <Badge variant="secondary">
-              {customersWithBalance} · {formatMoney(udharOutstanding)}
-            </Badge>
-          </div>
         )}
       </CardContent>
     </Card>

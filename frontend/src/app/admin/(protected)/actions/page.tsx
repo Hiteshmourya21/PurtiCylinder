@@ -1,5 +1,6 @@
-import { ActionCenter } from "@/module/actionCenter/component/ActionCenter";
+import { redirect } from "next/navigation";
 
-export default function AdminActionCenterPage() {
-  return <ActionCenter />;
+// The Action Center became Today. Kept for saved links.
+export default function AdminActionsPage() {
+  redirect("/admin/dashboard");
 }

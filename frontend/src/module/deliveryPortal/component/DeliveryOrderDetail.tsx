@@ -14,7 +14,7 @@ import {
 import { formatCylinderMap, formatDateTime, formatMoney, refField, refName } from "@/utils/format";
 import { logNavigationStarted } from "@/utils/activityEventBatcher";
 import { OrderStatusBadge, PaymentStatusBadge } from "@/module/orders/component/StatusBadge";
-import { CallButton } from "./CallButton";
+import { CallButton } from "@/components/CallButton";
 import { OrderActionButton } from "./OrderActionButton";
 import type { GeoPoint } from "@/types";
 
