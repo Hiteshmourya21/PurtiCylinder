@@ -31,6 +31,7 @@ _Prefixes: Q = open question, A = assumption in use, D = decision, C = customer 
 - D-16 (2026-12-20, Claude's default, not yet confirmed by the user): closed demo requests are deleted after 12 months. Plan limits on agents, customers and monthly orders are now checked by the backend; an agency already above a limit keeps its records and can't add more.
 - D-17 (2026-12-20, Claude's default, not yet confirmed by the user): deleting an account removes personal data but keeps orders and khata under "Deleted user". It waits while orders, udhar, cylinders or cash are open, unless the agency owner forces it. An owner's request closes the whole agency and is completed by the platform team.
 - D-18 (2026-12-20, Claude's default, not yet confirmed by the user): consent is asked at each person's own first sign-in, because someone else creates most accounts. Existing users are asked too, and everyone again when `LEGAL_VERSION` changes. Platform staff are not asked.
+- D-19 (2026-12-20): The remaining Play Store work (legal page details, lawyer review, Data Safety answers, data-export request) waits for a separate session, when the user decides to publish. Until then the app is tested through Firebase App Distribution.
 
 ## Customer / marketing asks
 _(none yet: log every request from a pilot agency or the marketing team here)_

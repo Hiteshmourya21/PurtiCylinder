@@ -7,7 +7,7 @@ _Keep this at 40 lines or fewer. Use the Now / Next / Blocked format only, with 
 
 ## Next (Phase 1: ship-blocking; see `ROADMAP.md`)
 - UI revamp, first check on real data and a real phone: order to delivery with OTP, part delivery, extra cylinders, agent handover and day close, dispatch drag with a mouse, demo request and its email, Call and Navigate in the app
-- DPDP and Play Store compliance:
+- DPDP and Play Store compliance (**on hold until the user decides to publish, D-19**; testing goes through Firebase until then):
   - privacy, terms, account deletion and consent at first sign-in are built on `feature/ui-revamp`; delete one test account of each role on the dev database
   - Data Safety answers
 - Production hardening:
@@ -22,7 +22,7 @@ _Keep this at 40 lines or fewer. Use the Now / Next / Blocked format only, with 
   - print on device (PrintModule, commit 8bcca8b)
 
 ## Blocked / waiting on user
-- Legal pages show as drafts until `frontend/src/constant/legal.ts` is filled and a lawyer has read them (Q-6, `manualSetup.md`).
+- On hold (D-19): legal pages show as drafts until `frontend/src/constant/legal.ts` is filled and a lawyer has read them (Q-6, `manualSetup.md`).
 - PII rollout: `purticylinder_dev` is encrypted (2026-12-13). Still to do: confirm live login, back up the keys, delete the unencrypted backup, and migrate `purticylinder` if a backend uses it (Q-4).
 - New app build with `PrintModule.kt` (needs a successful local Gradle build; the last one crashed from low RAM).
 - Backend hosting: move from Netlify to Render (Netlify can't run a Node server). Check Render's GitHub app has access to the repo.
