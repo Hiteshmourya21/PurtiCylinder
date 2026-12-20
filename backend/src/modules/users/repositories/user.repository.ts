@@ -64,7 +64,7 @@ export interface UserRepository {
   findByEmailWithPassword(email: string): Promise<UserRecordWithPassword | null>;
   findByIdWithPassword(id: string): Promise<UserRecordWithPassword | null>;
   findById(id: string, ctx?: TransactionContext): Promise<UserRecord | null>;
-  /** Plain array, no pagination — internal callers (notification fan-out, etc.) that need "all of them". */
+  /** Plain array, no pagination — internal callers (notification fan-out, etc.) that need "all of them". Like every list and count here, it skips deleted accounts. */
   listByAgency(agencyId: string, role?: Role): Promise<UserRecord[]>;
   /** Active and inactive: what the plan's agent and customer limits count. */
   countByRole(agencyId: string, role: Role): Promise<number>;
@@ -90,6 +90,8 @@ export interface UserRepository {
   setSessionTokens(id: string, tokens: { web: string | null; app: string | null }): Promise<UserRecord>;
   /** Caller (UsersService.changePassword) has already verified the current password and hashed the new one. */
   setPasswordHash(id: string, passwordHash: string): Promise<void>;
+  /** Replaces everything that identifies the person and blocks sign-in. The row and its figures stay. */
+  erasePersonalData(id: string, passwordHash: string): Promise<void>;
   /** Idempotent — adds only if not already present. */
   addDeviceToken(id: string, token: string): Promise<void>;
   /** Only what PushService needs to send — no ctx, this is never called mid-transaction. */

@@ -51,6 +51,10 @@ export class MongooseInsightActionRepository implements InsightActionRepository 
     return created.toObject();
   }
 
+  async deleteForEntity(agencyId: string, entityId: string): Promise<void> {
+    await this.model.deleteMany({ agency: agencyId, relatedEntityId: entityId });
+  }
+
   findById(id: string): Promise<InsightActionRecord | null> {
     return this.model.findById(id).lean();
   }

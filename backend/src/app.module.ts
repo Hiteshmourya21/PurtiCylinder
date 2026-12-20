@@ -30,6 +30,7 @@ import { InventoryAdjustmentsModule } from './modules/inventory-adjustments/inve
 import { ManagerActionsModule } from './modules/manager-actions/manager-actions.module';
 import { DayCloseModule } from './modules/day-close/day-close.module';
 import { SearchModule } from './modules/search/search.module';
+import { AccountDeletionModule } from './modules/account-deletion/account-deletion.module';
 import { DemoRequestsModule } from './modules/demo-requests/demo-requests.module';
 import { ManagerApprovalsModule } from './modules/manager-approvals/manager-approvals.module';
 
@@ -69,6 +70,7 @@ import { ManagerApprovalsModule } from './modules/manager-approvals/manager-appr
     DemoRequestsModule,
     DayCloseModule,
     SearchModule,
+    AccountDeletionModule,
   ],
   controllers: [HealthController],
   providers: [

@@ -72,6 +72,12 @@ export class AttendanceService {
     private readonly usersService: UsersService,
   ) {}
 
+  /** Account deletion. Not gated: the data exists even if the add-on has ended. */
+  async erasePersonalData(agencyId: string, userId: string): Promise<void> {
+    await this.records.clearLocations(agencyId, userId);
+    await this.activityEvents.deleteForUser(agencyId, userId);
+  }
+
   // Real (not just UI-hidden) gate — same discipline as Delivery Pro's own
   // gate on its endpoints.
   private async assertManagingProEnabled(agencyId: string): Promise<void> {

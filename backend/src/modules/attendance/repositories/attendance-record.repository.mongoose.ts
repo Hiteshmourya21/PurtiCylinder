@@ -87,6 +87,16 @@ export class MongooseAttendanceRecordRepository implements AttendanceRecordRepos
     return out as T;
   }
 
+  async clearLocations(agencyId: string, userId: string): Promise<void> {
+    const mine = { agency: agencyId, user: userId };
+    await this.model.updateMany(mine, { $set: { clockInLocation: null, clockOutLocation: null } });
+    // `$[]` fails on a document without the array (the old shape).
+    await this.model.updateMany(
+      { ...mine, 'sessions.0': { $exists: true } },
+      { $set: { 'sessions.$[].clockInLocation': null, 'sessions.$[].clockOutLocation': null } },
+    );
+  }
+
   async findForDate(agencyId: string, userId: string, date: Date): Promise<AttendanceRecordRecord | null> {
     const dayStart = startOfDay(date);
     const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);

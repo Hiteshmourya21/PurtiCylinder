@@ -92,6 +92,11 @@ export class NotificationsService {
     return { data, total, page, limit };
   }
 
+  /** Account deletion: messages carry names. */
+  deleteForUser(agencyId: string, userId: string) {
+    return this.notifications.deleteForUser(agencyId, userId);
+  }
+
   getUnreadCount(recipientId: string) {
     return this.notifications.countUnread(recipientId);
   }

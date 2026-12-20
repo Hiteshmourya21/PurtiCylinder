@@ -13,6 +13,7 @@ export interface CreateActivityEventData {
 export interface AgentActivityEventRepository {
   create(data: CreateActivityEventData): Promise<AgentActivityEventRecord>;
   createMany(data: CreateActivityEventData[]): Promise<void>;
+  deleteForUser(agencyId: string, userId: string): Promise<void>;
   /** Ascending, for building a day's activity timeline / app-active-minutes calculation. */
   listForUserInRange(
     agencyId: string,

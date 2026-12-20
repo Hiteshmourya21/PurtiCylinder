@@ -19,6 +19,8 @@ export interface NotificationRepository {
   /** Oldest-first ids beyond `keep` for this recipient — used to enforce the per-recipient cap. */
   findStaleIds(recipientId: string, keep: number): Promise<string[]>;
   deleteByIds(ids: string[]): Promise<void>;
+  /** Everything sent to this person, and everything sent to others that is linked to them. */
+  deleteForUser(agencyId: string, userId: string): Promise<void>;
   listForRecipient(
     recipientId: string,
     params: { page: number; limit: number; unreadOnly?: boolean },

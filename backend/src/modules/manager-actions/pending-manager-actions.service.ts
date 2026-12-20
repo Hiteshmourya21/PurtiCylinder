@@ -39,6 +39,10 @@ export class PendingManagerActionsService {
     return this.actions.create(params);
   }
 
+  eraseUser(agencyId: string, userId: string) {
+    return this.actions.eraseUser(agencyId, userId);
+  }
+
   async findByIdScopedOrThrow(id: string, agencyId: string) {
     const action = await this.actions.findById(id);
     if (!action) throw new NotFoundAppException('MANAGER_ACTION_NOT_FOUND', 'This request was not found.');

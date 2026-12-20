@@ -29,6 +29,8 @@ export interface AttendanceRecordFilters {
 }
 
 export interface AttendanceRecordRepository {
+  /** Removes where this person punched in and out. Days and hours stay. */
+  clearLocations(agencyId: string, userId: string): Promise<void>;
   /** The one record for this agency+user+calendar day, if any — the natural key the whole session model is built around. */
   findForDate(agencyId: string, userId: string, date: Date): Promise<AttendanceRecordRecord | null>;
   /** Generates its own _id internally — callers never see or supply one. */

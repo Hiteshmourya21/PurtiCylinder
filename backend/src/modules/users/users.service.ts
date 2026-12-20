@@ -1,7 +1,9 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
+import { randomUUID } from 'node:crypto';
 import { TransactionContext } from '../../common/persistence/transaction.interface';
 import {
+  AppException,
   ConflictAppException,
   ForbiddenAppException,
   NotFoundAppException,
@@ -30,18 +32,19 @@ export interface ListUsersFilters {
 }
 
 // Plan limits per role. Managers have their own per-warehouse check below.
-const ROLE_LIMITS: Partial<Record<Role, { key: string; code: string; message: (limit: number) => string }>> = {
-  [Role.DELIVERY_AGENT]: {
-    key: 'maxDeliveryAgents',
-    code: 'DELIVERY_AGENT_LIMIT_REACHED',
-    message: (limit) => `Your plan allows up to ${limit} delivery agent(s). Upgrade to add more.`,
-  },
-  [Role.CONSUMER]: {
-    key: 'maxConsumers',
-    code: 'CUSTOMER_LIMIT_REACHED',
-    message: (limit) => `Your plan allows up to ${limit} customer(s). Upgrade to add more.`,
-  },
-};
+const ROLE_LIMITS: Partial<Record<Role, { key: string; code: string; message: (limit: number) => string }>> =
+  {
+    [Role.DELIVERY_AGENT]: {
+      key: 'maxDeliveryAgents',
+      code: 'DELIVERY_AGENT_LIMIT_REACHED',
+      message: (limit) => `Your plan allows up to ${limit} delivery agent(s). Upgrade to add more.`,
+    },
+    [Role.CONSUMER]: {
+      key: 'maxConsumers',
+      code: 'CUSTOMER_LIMIT_REACHED',
+      message: (limit) => `Your plan allows up to ${limit} customer(s). Upgrade to add more.`,
+    },
+  };
 
 @Injectable()
 export class UsersService {
@@ -290,6 +293,19 @@ export class UsersService {
     await this.users.setPasswordHash(userId, passwordHash);
   }
 
+  /** For an action that must be confirmed by the person, not just by an open session. 400, not 401, so the app doesn't take it for an expired session. */
+  async assertPassword(userId: string, password: string): Promise<void> {
+    const user = await this.users.findByIdWithPassword(userId);
+    if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+      throw new AppException('INVALID_CURRENT_PASSWORD', 'Current password is incorrect.');
+    }
+  }
+
+  /** Only the account-deletion module may call this: it checks first that nothing is left to settle. */
+  async erasePersonalData(userId: string): Promise<void> {
+    await this.users.erasePersonalData(userId, await bcrypt.hash(randomUUID(), 10));
+  }
+
   async registerDeviceToken(userId: string, token: string, previousToken?: string) {
     // A device's FCM token rotates (reinstall, data clear, Firebase
     // Installation reset) — without swapping out the previous value, stale
@@ -367,6 +383,12 @@ export class UsersService {
     bypassApprovalGate = false,
   ) {
     const existing = await this.findByIdScopedOrThrow(id, agencyId);
+    if (existing.deletedAt) {
+      throw new ConflictAppException(
+        'ACCOUNT_DELETED',
+        'This account was deleted and can no longer be changed.',
+      );
+    }
 
     let primaryPermission: ManagerPermissionKey | null = null;
     if (actor?.role === Role.MANAGER) {

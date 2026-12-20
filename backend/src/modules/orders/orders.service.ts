@@ -143,6 +143,15 @@ export class OrdersService {
     );
   }
 
+  /** For account deletion: what must be finished first. */
+  countOpenForCustomer(agencyId: string, customerId: string) {
+    return this.orders.countOpenForCustomer(agencyId, customerId);
+  }
+
+  countActiveForAgent(agencyId: string, agentId: string) {
+    return this.orders.countActiveForAgent(agencyId, agentId);
+  }
+
   private async notifyAdmins(
     agencyId: string,
     input: Omit<Parameters<NotificationsService['create']>[0], 'agencyId' | 'recipientId'>,
@@ -184,6 +193,12 @@ export class OrdersService {
     // Enforced here (not just in the controller) so this can never regress
     // into a cross-tenant hole regardless of who calls it.
     const consumer = await this.usersService.findByIdScopedOrThrow(consumerId, agencyId);
+    if (consumer.deletedAt) {
+      throw new ConflictAppException(
+        'ACCOUNT_DELETED',
+        'This account was deleted and can no longer be changed.',
+      );
+    }
 
     // Same month start as AnalyticsService.getUsage.
     const startOfMonth = new Date();

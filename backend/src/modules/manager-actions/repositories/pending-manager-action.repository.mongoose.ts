@@ -11,6 +11,7 @@ import {
   PendingManagerActionRepository,
 } from './pending-manager-action.repository';
 import { PiiCipher } from '../../../common/crypto/pii-cipher';
+import { DELETED_USER_NAME } from '../../../common/utils/deleted-user.util';
 import { decryptPayloadPii, encryptPayloadPii } from './pending-payload-pii';
 
 @Injectable()
@@ -67,6 +68,25 @@ export class MongoosePendingManagerActionRepository implements PendingManagerAct
       this.model.countDocuments(match),
     ]);
     return { data: data.map((record) => this.read(record)), total };
+  }
+
+  async eraseUser(agencyId: string, userId: string): Promise<void> {
+    const about = { agency: agencyId, targetType: 'user', targetId: userId };
+    await this.model.updateMany(
+      { ...about, status: 'pending' },
+      { $set: { status: 'rejected', decidedAt: new Date(), rejectionReason: 'Account deleted.' } },
+    );
+    await this.model.updateMany(about, {
+      $set: { summary: `Update profile for ${DELETED_USER_NAME}`, payload: { id: userId } },
+    });
+    await this.model.updateMany(
+      { agency: agencyId, manager: userId },
+      { $set: { managerName: DELETED_USER_NAME } },
+    );
+    await this.model.updateMany(
+      { agency: agencyId, decidedBy: userId },
+      { $set: { decidedByName: DELETED_USER_NAME } },
+    );
   }
 
   async decide(

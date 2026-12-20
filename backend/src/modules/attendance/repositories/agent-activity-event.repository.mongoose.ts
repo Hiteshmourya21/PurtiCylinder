@@ -41,6 +41,10 @@ export class MongooseAgentActivityEventRepository implements AgentActivityEventR
     await this.model.insertMany(docs);
   }
 
+  async deleteForUser(agencyId: string, userId: string): Promise<void> {
+    await this.model.deleteMany({ agency: agencyId, user: userId });
+  }
+
   listForUserInRange(agencyId: string, userId: string, from: Date, to: Date) {
     return this.model
       .find({ agency: agencyId, user: userId, at: { $gte: from, $lte: to } })
