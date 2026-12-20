@@ -13,7 +13,6 @@ import {
   useOrderDetailApi,
   useOrderActivityApi,
   useOrderTrackingApi,
-  useCancelOrderApi,
   useVerifyAdminOrderApi,
   useAgentCashInHandApi,
 } from "@/hooks/api/orders/useOrdersApi";
@@ -31,9 +30,12 @@ import {
 } from "@/utils/format";
 import { OrderStatusBadge, PaymentStatusBadge } from "./StatusBadge";
 import { AssignAgentDialog } from "./AssignAgentDialog";
+import { CancelOrderDialog } from "./CancelOrderDialog";
+import { CompletePartialDialog } from "./CompletePartialDialog";
 import { ConfirmPickupDialog } from "./ConfirmPickupDialog";
 import { ConfirmSlotDialog } from "./ConfirmSlotDialog";
 import { OrderInvoice } from "./OrderInvoice";
+import { CLOSED_SHORT_REASON_LABELS, canCancelOrder, canCompletePartial, totalCylinders } from "../util/partialOrder";
 import type { GeoPoint } from "@/types";
 
 const EVENT_LABELS: Record<string, string> = {
@@ -46,6 +48,7 @@ const EVENT_LABELS: Record<string, string> = {
   in_transit: "Out for delivery",
   delivered: "Delivered",
   partial_delivery: "Partially delivered",
+  completed_partial: "Completed with fewer cylinders",
   cancelled: "Cancelled",
   payment_recorded: "Payment recorded",
   customer_verified: "Customer confirmed delivery",
@@ -60,7 +63,6 @@ export function OrderDetail({ orderId }: { orderId: string }) {
   const { data: tracking } = useOrderTrackingApi(orderId, {
     refetchInterval: isActiveDelivery ? 60_000 : undefined,
   });
-  const cancelOrder = useCancelOrderApi();
   const verifyAdmin = useVerifyAdminOrderApi();
   const { data: agencyConfig } = useAgencyConfigurationApi();
   const agentId = order ? refId(order.deliveryAgent) : null;
@@ -93,36 +95,38 @@ export function OrderDetail({ orderId }: { orderId: string }) {
           </h1>
           <p className="text-sm text-muted-foreground">{formatDateTime(order.createdAt)}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <OrderStatusBadge status={order.status} />
           <PaymentStatusBadge status={order.paymentStatus} />
           {order.priority && order.priority !== "normal" && (
             <Badge variant={order.priority === "urgent" ? "destructive" : "outline"}>{t(order.priority)}</Badge>
           )}
           {order.delayFlaggedAt && <Badge variant="destructive">{t("Delayed")}</Badge>}
-          {!["delivered", "completed", "cancelled"].includes(order.status) && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="text-destructive hover:text-destructive"
-              disabled={cancelOrder.isPending}
-              onClick={() =>
-                cancelOrder.mutate(
-                  { orderId: order._id },
-                  {
-                    onSuccess: (result) =>
-                      isPendingManagerAction(result)
-                        ? toast.info(t("Submitted for admin approval."))
-                        : toast.success(t("Order cancelled.")),
-                  },
-                )
-              }
-            >
-              {t("Cancel order")}
-            </Button>
-          )}
+          {canCompletePartial(order) && <CompletePartialDialog order={order} />}
+          {canCancelOrder(order) && <CancelOrderDialog order={order} />}
         </div>
       </div>
+
+      {order.restNotNeeded && canCompletePartial(order) && (
+        <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+          {t("The agent says the customer does not need the rest. Complete the order to bill only what was delivered.")}
+        </p>
+      )}
+      {order.closedShort && (
+        <div className="rounded-md border bg-muted/50 p-3 text-sm">
+          <p className="font-medium">
+            {t("Completed with {{delivered}} of {{ordered}} cylinders", {
+              delivered: totalCylinders(order.originQuantity),
+              ordered: totalCylinders(order.closedShort.orderedQuantity),
+            })}
+          </p>
+          <p className="text-muted-foreground">
+            {t(CLOSED_SHORT_REASON_LABELS[order.closedShort.reason])} · {t("Bill before")}{" "}
+            {formatMoney(order.closedShort.orderedTotal)}
+            {order.closedShort.note ? ` · ${order.closedShort.note}` : ""}
+          </p>
+        </div>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
@@ -169,7 +173,9 @@ export function OrderDetail({ orderId }: { orderId: string }) {
               )}
               <div>
                 <p className="text-xs text-muted-foreground">{t("Cylinders ordered")}</p>
-                <p className="font-medium">{formatCylinderMap(order.originQuantity)}</p>
+                <p className="font-medium">
+                  {formatCylinderMap(order.closedShort?.orderedQuantity ?? order.originQuantity)}
+                </p>
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">{t("Cylinders remaining to deliver")}</p>

@@ -26,6 +26,7 @@ import { MANAGER_PERMISSION_LABELS } from "@/module/users/constant/managerPermis
 import { formatCylinderMap, formatDateTime, formatMoney, isPendingManagerAction, refName } from "@/utils/format";
 import { insightDrillDownUrl } from "@/utils/insightLinks";
 import { AssignAgentDialog } from "@/module/orders/component/AssignAgentDialog";
+import { CompletePartialDialog } from "@/module/orders/component/CompletePartialDialog";
 import { ConfirmSlotDialog } from "@/module/orders/component/ConfirmSlotDialog";
 import { RestockDialog } from "./RestockDialog";
 
@@ -39,6 +40,10 @@ export function ActionCenter() {
   const { data: pendingOrders, isLoading: isPendingLoading } = useOrdersListApi({ status: "pending", limit: 50 });
   const { data: deliveredOrders, isLoading: isDeliveredLoading } = useOrdersListApi({
     status: "delivered",
+    limit: 50,
+  });
+  const { data: restNotNeededOrders, isLoading: isRestLoading } = useOrdersListApi({
+    restNotNeeded: true,
     limit: 50,
   });
   const { data: lowStock, isLoading: isLowStockLoading } = useLowStockApi();
@@ -72,7 +77,7 @@ export function ActionCenter() {
   const [rejectReason, setRejectReason] = useState("");
 
   const needsAssignment = pendingOrders?.data ?? [];
-  const needsVerification = deliveredOrders?.data ?? [];
+  const needsVerification = [...(restNotNeededOrders?.data ?? []), ...(deliveredOrders?.data ?? [])];
   const lowStockItems = lowStock ?? [];
   const insights = hasIntelligencePro ? (openInsights?.data ?? []) : [];
   const managerApprovals = showManagerApprovals ? (pendingManagerActions?.data ?? []) : [];
@@ -154,7 +159,7 @@ export function ActionCenter() {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            {isDeliveredLoading ? (
+            {isDeliveredLoading || isRestLoading ? (
               <Skeleton className="h-24 w-full" />
             ) : needsVerification.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t("No orders waiting for verification.")}</p>
@@ -165,25 +170,33 @@ export function ActionCenter() {
                     <Link href={`/admin/orders/${order._id}`} className="font-medium hover:underline">
                       {refName(order.consumer)}
                     </Link>
-                    <p className="text-xs text-muted-foreground">{formatMoney(order.totalAmount)}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {order.status === "partial-delivery"
+                        ? t("Customer does not need the rest")
+                        : formatMoney(order.totalAmount)}
+                    </p>
                   </div>
-                  <Button
-                    size="sm"
-                    disabled={verifyAdmin.isPending}
-                    onClick={() =>
-                      verifyAdmin.mutate(
-                        { orderId: order._id },
-                        {
-                          onSuccess: (result) =>
-                            isPendingManagerAction(result)
-                              ? toast.info(t("Submitted for admin approval."))
-                              : toast.success(t("Order completed.")),
-                        },
-                      )
-                    }
-                  >
-                    {t("Verify")}
-                  </Button>
+                  {order.status === "partial-delivery" ? (
+                    <CompletePartialDialog order={order} />
+                  ) : (
+                    <Button
+                      size="sm"
+                      disabled={verifyAdmin.isPending}
+                      onClick={() =>
+                        verifyAdmin.mutate(
+                          { orderId: order._id },
+                          {
+                            onSuccess: (result) =>
+                              isPendingManagerAction(result)
+                                ? toast.info(t("Submitted for admin approval."))
+                                : toast.success(t("Order completed.")),
+                          },
+                        )
+                      }
+                    >
+                      {t("Verify")}
+                    </Button>
+                  )}
                 </div>
               ))
             )}

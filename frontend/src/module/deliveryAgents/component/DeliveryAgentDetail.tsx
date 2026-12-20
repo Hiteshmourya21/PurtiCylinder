@@ -32,6 +32,7 @@ const EVENT_LABELS: Record<string, string> = {
   in_transit: "Out for delivery",
   delivered: "Delivered",
   partial_delivery: "Partially delivered",
+  completed_partial: "Completed with fewer cylinders",
   cancelled: "Cancelled",
   payment_recorded: "Payment recorded",
   customer_verified: "Customer confirmed delivery",

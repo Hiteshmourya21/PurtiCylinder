@@ -151,6 +151,8 @@ export class MongooseOrderRepository implements OrderRepository {
       deliveryAgent: agentId,
       _id: { $ne: excludeOrderId },
       status: { $in: [OrderStatus.IN_TRANSIT, OrderStatus.PARTIAL_DELIVERY] },
+      // The agent has nothing left to do on these — they wait for an admin.
+      restNotNeeded: { $ne: true },
     });
     return !!found;
   }

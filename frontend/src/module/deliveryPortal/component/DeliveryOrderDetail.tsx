@@ -28,6 +28,7 @@ const EVENT_LABELS: Record<string, string> = {
   in_transit: "Out for delivery",
   delivered: "Delivered",
   partial_delivery: "Partially delivered",
+  completed_partial: "Completed with fewer cylinders",
   cancelled: "Cancelled",
   payment_recorded: "Payment recorded",
   customer_verified: "Customer confirmed delivery",
@@ -48,8 +49,9 @@ export function DeliveryOrderDetail({ orderId }: { orderId: string }) {
   const consumerPhone = refField<string>(order.consumer, "phone");
   const consumerAddress = refField<string>(order.consumer, "address");
   const hasAnotherActiveDelivery =
-    allMyOrders?.data.some((o) => o._id !== order._id && ["in-transit", "partial-delivery"].includes(o.status)) ??
-    false;
+    allMyOrders?.data.some(
+      (o) => o._id !== order._id && !o.restNotNeeded && ["in-transit", "partial-delivery"].includes(o.status),
+    ) ?? false;
 
   return (
     <div className="space-y-6">
@@ -146,7 +148,12 @@ export function DeliveryOrderDetail({ orderId }: { orderId: string }) {
             {t("Finish your current delivery before starting another.")}
           </p>
         )}
-        {(order.status === "in-transit" || order.status === "partial-delivery") && (
+        {order.status === "partial-delivery" && order.restNotNeeded && (
+          <p className="text-sm text-muted-foreground">
+            {t("The customer does not need the rest. Waiting for your agency to complete this order.")}
+          </p>
+        )}
+        {["in-transit", "partial-delivery"].includes(order.status) && !order.restNotNeeded && (
           <CompleteDeliveryDialog order={order} />
         )}
         {order.status === "delivered" && (

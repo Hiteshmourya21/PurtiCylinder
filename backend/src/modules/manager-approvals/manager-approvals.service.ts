@@ -91,6 +91,15 @@ export class ManagerApprovalsService {
         );
 
       case ManagerPermissionKey.COMPLETE_DELIVERY:
+        if (payload.completePartial) {
+          return this.ordersService.completePartial(
+            agencyId,
+            payload.orderId,
+            managerActor,
+            payload.completePartial,
+            true,
+          );
+        }
         return this.ordersService.verifyAdmin(
           agencyId,
           payload.orderId,
@@ -100,7 +109,14 @@ export class ManagerApprovalsService {
         );
 
       case ManagerPermissionKey.CANCEL_ORDER:
-        return this.ordersService.cancel(agencyId, payload.orderId, payload.actorId, managerActor, true);
+        return this.ordersService.cancel(
+          agencyId,
+          payload.orderId,
+          payload.actorId,
+          managerActor,
+          true,
+          payload.reason ?? undefined,
+        );
 
       case ManagerPermissionKey.CONFIRM_DELIVERY_SLOT:
         return this.ordersService.confirmSlot(

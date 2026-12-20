@@ -119,15 +119,15 @@ Gates are decided: D-7 in `register.md`.
 - Extra goes into the agent's `filledInventory`, never into the order or the bill. Record it on the stock movement and the order event.
 - Agents need a way to return **filled** cylinders. Today `returnEmptiesToWarehouse` takes empties only. Limit the return to spare stock: on the truck, minus what loaded orders still need.
 
-**Complete a part-delivered order** (D-9, every plan). Today `verifyAdmin` refuses anything that isn't `delivered`, so an order with 8 of 10 delivered stays open.
+**Complete a part-delivered order** (D-9, every plan). _Built 2026-12-20._ Before this, `verifyAdmin` refuses anything that isn't `delivered`, so an order with 8 of 10 delivered stays open.
 - New endpoint, for admins and managers with `completeDelivery` (including its approval step). Allowed only from `partial-delivery`. A reason is required.
-- Keep `originQuantity` as ordered. Store the undelivered quantity, reason, person and time; set `quantity` to zero and the status to `completed`; clear the OTP.
+- Set `originQuantity` and `totalAmount` to what was delivered, so invoices, reports, targets and exports stay correct unchanged. Keep the original quantity and total, the undelivered quantity, reason, person and time in `closedShort`. Set `quantity` to zero and the status to `completed`; clear the OTP.
 - Recalculate `totalAmount` from `unitPrices` for what was delivered. Older orders have no `unitPrices`: refuse or ask for the amount.
 - If more was paid or put on khata than the new total, credit the difference to the khata in the same transaction. The udhar limit check still applies, after that credit.
 - Undelivered cylinders stay on the truck, or move back to the godown if the admin says so.
-- The customer sees "You ordered 10 and received 8", and the invoice shows 8. Check reports and targets that read `originQuantity`.
+- The customer sees "You ordered 10 and received 8", and the invoice shows 8.
 - The agent can mark "customer does not need it" during the delivery. That puts the order in the Today queue; it does not close it.
-- **Fix with this:** `cancel` accepts a `partial-delivery` order and marks the whole order cancelled, although part was delivered and may be paid. Refuse it, and point to this action instead.
+- **Fixed with this:** `cancel` accepted a `partial-delivery` order and marks the whole order cancelled, although part was delivered and may be paid. Refuse it, and point to this action instead.
 
 **Plans and prices** (D-10, D-12). `Plan.billingPeriod` allows only `monthly`, `quarterly` and `annual`: add `one-time` for Growth (₹15,000). Add-ons use `annual`. Lower the limits of the default `Free` plan (`plans.service.ts`) and of the existing database row. Check `seed.ts`, which starts from that plan, and decide what happens to agencies already above the new limits.
 - **Yearly maintenance** (D-14): starts one year after the agency joins Growth. Store the amount on the plan and the next due date on the agency. There is no payment gateway, so the platform team marks it paid, which moves the date one year on. Show it as due from 30 days before. Nothing is suspended automatically.
@@ -147,7 +147,7 @@ Each step can ship alone.
 4. Customer portal.
 5. Customers, Payments, Stock, Agents, Managers, Reports, Settings and platform.
 6. Landing pages, once Q-1 (name) is answered.
-7. Completing part-delivered orders and the cancel fix: small, and it closes a real gap. Then extra cylinders.
+7. Completing part-delivered orders and the cancel fix (built first, 2026-12-20): small, and it closes a real gap. Then extra cylinders.
 8. Day close, then Dispatch, then search. These need backend work.
 
 Phase 1 of `ROADMAP.md` (compliance, hardening) still comes first; this is Phase 2.4 plus the features in section 5.

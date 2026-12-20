@@ -63,7 +63,7 @@ describe('ManagerApprovalsService.approve — replay dispatch', () => {
       targetType: 'order',
       targetId: 'order-1',
       summary: 'Cancel order #ABC123',
-      payload: { orderId: 'order-1', actorId: 'manager-1' },
+      payload: { orderId: 'order-1', actorId: 'manager-1', reason: 'Wrong order' },
       status: 'pending',
     };
     const { service, ordersService, pendingActions, auditLog } = buildService(pendingAction);
@@ -76,6 +76,7 @@ describe('ManagerApprovalsService.approve — replay dispatch', () => {
       'manager-1',
       expect.objectContaining({ userId: 'manager-1', role: Role.MANAGER }),
       true,
+      'Wrong order',
     );
     expect(result).toEqual({ _id: 'order-1', status: 'cancelled' });
     expect(pendingActions.markDecided).toHaveBeenCalledWith('pma-1', 'approved', 'admin-1', 'User admin-1');

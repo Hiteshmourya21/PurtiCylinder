@@ -52,6 +52,7 @@ export const API_URLS = {
     inTransit: (id: string) => `/orders/${id}/in-transit`,
     deliver: (id: string) => `/orders/${id}/deliver`,
     cancel: (id: string) => `/orders/${id}/cancel`,
+    completePartial: (id: string) => `/orders/${id}/complete-partial`,
     confirmPickup: (id: string) => `/orders/${id}/pickup/confirm`,
     confirmSlot: (id: string) => `/orders/${id}/confirm-slot`,
     verifyCustomer: (id: string) => `/orders/${id}/verify-customer`,

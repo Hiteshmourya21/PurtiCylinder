@@ -32,6 +32,21 @@ export class PaymentHistoryEntry {
   collectedAt: Date;
 }
 
+// Set when an admin closes a part-delivered order without the rest (see
+// OrdersService.completePartial). From then on the order's own
+// originQuantity/totalAmount describe what was really delivered, so
+// invoices, reports and targets need no special case; what the customer
+// first asked for survives only here.
+export interface ClosedShort {
+  orderedQuantity: Record<string, number>;
+  orderedTotal: number;
+  undeliveredQuantity: Record<string, number>;
+  reason: string;
+  note: string | null;
+  closedBy: string;
+  closedAt: Date;
+}
+
 @Schema({ timestamps: true })
 export class Order {
   // App-generated (see common/identifiers/id-generator.service.ts), not
@@ -173,6 +188,15 @@ export class Order {
   // deadline always has.
   @Prop({ type: Date, default: null })
   slotConfirmedAt: Date | null;
+
+  // The agent's report, on a partial delivery, that the customer doesn't
+  // want the remaining cylinders. Doesn't close anything: it asks an admin
+  // to, and frees the agent to start their next delivery.
+  @Prop({ type: Boolean, default: false })
+  restNotNeeded: boolean;
+
+  @Prop({ type: Object, default: null })
+  closedShort: ClosedShort | null;
 }
 
 export const OrderSchema = SchemaFactory.createForClass(Order);

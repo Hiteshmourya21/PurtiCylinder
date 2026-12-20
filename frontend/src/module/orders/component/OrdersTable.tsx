@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { toast } from "sonner";
 import { PackageSearch } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
@@ -16,15 +15,18 @@ import { DataTablePagination } from "@/components/DataTablePagination";
 import { ExportCsvButton } from "@/components/ExportCsvButton";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useDebounce } from "@/hooks/utilities/useDebounce";
-import { useOrdersListApi, useCancelOrderApi } from "@/hooks/api/orders/useOrdersApi";
+import { useOrdersListApi } from "@/hooks/api/orders/useOrdersApi";
 import { useUsersListApi } from "@/hooks/api/users/useUsersApi";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { API_URLS, buildQuery } from "@/config/apiUrls";
-import { formatCylinderMap, formatDate, formatMoney, isPendingManagerAction, refId, refName } from "@/utils/format";
+import { formatCylinderMap, formatDate, formatMoney, refId, refName } from "@/utils/format";
 import type { OrderStatus, PaymentStatus } from "@/types";
 import { ORDER_STATUS_STYLES, PAYMENT_STATUS_STYLES } from "../util/statusStyles";
 import { OrderStatusBadge, PaymentStatusBadge } from "./StatusBadge";
 import { AssignAgentDialog } from "./AssignAgentDialog";
+import { CancelOrderDialog } from "./CancelOrderDialog";
+import { CompletePartialDialog } from "./CompletePartialDialog";
+import { canCancelOrder, canCompletePartial } from "../util/partialOrder";
 import { PlaceOrderDialog } from "./PlaceOrderDialog";
 
 export function OrdersTable({
@@ -65,7 +67,6 @@ export function OrdersTable({
 
   const { data: orders, isLoading } = useOrdersListApi(filters);
   const { data: agents } = useUsersListApi("delivery_agent", { limit: 200 });
-  const cancelOrder = useCancelOrderApi();
   const { data: agencyConfig } = useAgencyConfigurationApi();
   const hasAnalyticsExport = agencyConfig?.features.analyticsExport ?? false;
 
@@ -236,27 +237,8 @@ export function OrdersTable({
                       <Button variant="ghost" size="sm" asChild>
                         <Link href={`/admin/orders/${order._id}`}>{t("View")}</Link>
                       </Button>
-                      {!["delivered", "completed", "cancelled"].includes(order.status) && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="text-destructive hover:text-destructive"
-                          disabled={cancelOrder.isPending}
-                          onClick={() =>
-                            cancelOrder.mutate(
-                              { orderId: order._id },
-                              {
-                                onSuccess: (result) =>
-                                  isPendingManagerAction(result)
-                                    ? toast.info(t("Submitted for admin approval."))
-                                    : toast.success(t("Order cancelled.")),
-                              },
-                            )
-                          }
-                        >
-                          {t("Cancel")}
-                        </Button>
-                      )}
+                      {canCompletePartial(order) && <CompletePartialDialog order={order} />}
+                      {canCancelOrder(order) && <CancelOrderDialog order={order} label="Cancel" variant="ghost" />}
                     </div>
                   </TableCell>
                 </TableRow>

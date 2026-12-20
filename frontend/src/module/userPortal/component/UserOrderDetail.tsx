@@ -17,6 +17,7 @@ import {
 import { formatCylinderMap, formatDateTime, formatMoney, formatRelativeTime, refName } from "@/utils/format";
 import { OrderStatusBadge, PaymentStatusBadge } from "@/module/orders/component/StatusBadge";
 import { OrderInvoice } from "@/module/orders/component/OrderInvoice";
+import { totalCylinders } from "@/module/orders/util/partialOrder";
 
 const EVENT_LABELS: Record<string, string> = {
   created: "Order created",
@@ -25,6 +26,7 @@ const EVENT_LABELS: Record<string, string> = {
   in_transit: "Out for delivery",
   delivered: "Delivered",
   partial_delivery: "Partially delivered",
+  completed_partial: "Order completed",
   cancelled: "Cancelled",
   payment_recorded: "Payment recorded",
   customer_verified: "You confirmed this delivery",
@@ -68,6 +70,15 @@ export function UserOrderDetail({ orderId }: { orderId: string }) {
         </div>
       </div>
 
+      {order.closedShort && (
+        <p className="rounded-md border bg-muted/50 p-3 text-sm">
+          {t("You ordered {{ordered}} and received {{delivered}}. The bill is for {{delivered}} only.", {
+            ordered: totalCylinders(order.closedShort.orderedQuantity),
+            delivered: totalCylinders(order.originQuantity),
+          })}
+        </p>
+      )}
+
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           <Card>
@@ -77,7 +88,9 @@ export function UserOrderDetail({ orderId }: { orderId: string }) {
             <CardContent className="grid gap-4 sm:grid-cols-2">
               <div>
                 <p className="text-xs text-muted-foreground">{t("Cylinders ordered")}</p>
-                <p className="font-medium">{formatCylinderMap(order.originQuantity)}</p>
+                <p className="font-medium">
+                  {formatCylinderMap(order.closedShort?.orderedQuantity ?? order.originQuantity)}
+                </p>
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">{t("Remaining to deliver")}</p>

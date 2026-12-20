@@ -57,7 +57,9 @@ export function DeliveryOrdersList() {
     status === "active" ? !["delivered", "completed", "cancelled"].includes(o.status) : true,
   );
   const hasAnotherActiveDelivery = (orderId: string) =>
-    allMyOrders?.data.some((o) => o._id !== orderId && ACTIVE_DELIVERY_STATUSES.includes(o.status)) ?? false;
+    allMyOrders?.data.some(
+      (o) => o._id !== orderId && !o.restNotNeeded && ACTIVE_DELIVERY_STATUSES.includes(o.status),
+    ) ?? false;
 
   return (
     <div className="space-y-4">
@@ -195,7 +197,10 @@ export function DeliveryOrdersList() {
                           {t("Start Delivery")}
                         </Button>
                       )}
-                      {(order.status === "in-transit" || order.status === "partial-delivery") && (
+                      {order.status === "partial-delivery" && order.restNotNeeded && (
+                        <span className="self-center text-xs text-muted-foreground">{t("Waiting for agency")}</span>
+                      )}
+                      {ACTIVE_DELIVERY_STATUSES.includes(order.status) && !order.restNotNeeded && (
                         <CompleteDeliveryDialog order={order} />
                       )}
                       <NavigateButton

@@ -15,6 +15,8 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { CylinderQuantityFields } from "@/components/CylinderQuantityFields";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { deliveredSoFar, totalCylinders } from "@/module/orders/util/partialOrder";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useDeliveryDeliverOrderApi } from "@/hooks/api/orders/useDeliveryOrdersApi";
 import { useDeliverySelfApi } from "@/hooks/api/users/useDeliverySelfApi";
@@ -58,6 +60,7 @@ export function CompleteDeliveryDialog({ order }: { order: Order }) {
   const [method, setMethod] = useState<PaymentMethod>("credit");
   const [receiptNumber, setReceiptNumber] = useState("");
   const [otp, setOtp] = useState("");
+  const [restPlan, setRestPlan] = useState<"later" | "not_needed">("later");
   const deliver = useDeliveryDeliverOrderApi();
   const { data: self } = useDeliverySelfApi();
   const { data: agencyConfig } = useDeliveryAgencyConfigurationApi();
@@ -66,6 +69,14 @@ export function CompleteDeliveryDialog({ order }: { order: Order }) {
   const cylinderTypes = Object.keys(order.quantity);
   const truckStock = self?.filledInventory ?? {};
   const hasUnitPrices = Object.keys(order.unitPrices ?? {}).length > 0;
+  const restCount = cylinderTypes.reduce(
+    (sum, type) => sum + Math.max(0, (order.quantity[type] ?? 0) - (deliveredQuantity[type] ?? 0)),
+    0,
+  );
+  const fullyDelivered = restCount === 0;
+  // Nothing handed over on any visit means there is nothing to complete.
+  const deliveredAny = totalCylinders(deliveredQuantity) > 0 || totalCylinders(deliveredSoFar(order)) > 0;
+  const restNotNeeded = !fullyDelivered && deliveredAny && restPlan === "not_needed";
 
   useEffect(() => {
     if (!amountTouched) {
@@ -88,6 +99,7 @@ export function CompleteDeliveryDialog({ order }: { order: Order }) {
       setAmountTouched(false);
       setReceiptNumber("");
       setOtp("");
+      setRestPlan("later");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -128,6 +140,25 @@ export function CompleteDeliveryDialog({ order }: { order: Order }) {
               hintFor={(type) => t("{{count}} in your truck", { count: truckStock[type] ?? 0 })}
             />
           </div>
+          {!fullyDelivered && deliveredAny && (
+            <div className="space-y-2 rounded-md border p-3">
+              <Label>{t("What about the other {{count}}?", { count: restCount })}</Label>
+              <RadioGroup value={restPlan} onValueChange={(v) => setRestPlan(v as "later" | "not_needed")}>
+                <div className="flex items-center gap-2">
+                  <RadioGroupItem id="rest-later" value="later" />
+                  <Label htmlFor="rest-later" className="font-normal">
+                    {t("I will bring them later")}
+                  </Label>
+                </div>
+                <div className="flex items-center gap-2">
+                  <RadioGroupItem id="rest-not-needed" value="not_needed" />
+                  <Label htmlFor="rest-not-needed" className="font-normal">
+                    {t("Customer does not need them")}
+                  </Label>
+                </div>
+              </RadioGroup>
+            </div>
+          )}
           <div>
             <Label className="mb-1.5 block">{t("Empty cylinders collected")}</Label>
             <CylinderQuantityFields cylinderTypes={cylinderTypes} values={collectedEmpties} onChange={setCollectedEmpties} />
@@ -208,9 +239,6 @@ export function CompleteDeliveryDialog({ order }: { order: Order }) {
                 );
                 return;
               }
-              const fullyDelivered = cylinderTypes.every(
-                (type) => (order.quantity[type] ?? 0) - (deliveredQuantity[type] ?? 0) <= 0,
-              );
               deliver.mutate(
                 {
                   orderId: order._id,
@@ -218,13 +246,16 @@ export function CompleteDeliveryDialog({ order }: { order: Order }) {
                   collectedEmpties,
                   payment: collectPayment && amount > 0 ? { amount, method, receiptNumber: receiptNumber || undefined } : undefined,
                   otp: otp.trim(),
+                  restNotNeeded: restNotNeeded || undefined,
                 },
                 {
                   onSuccess: () => {
                     toast.success(
                       fullyDelivered
                         ? t("Delivered — waiting on customer and admin verification.")
-                        : t("Partial delivery recorded."),
+                        : restNotNeeded
+                          ? t("Saved. Your agency will complete this order.")
+                          : t("Partial delivery recorded."),
                     );
                     setOpen(false);
                   },

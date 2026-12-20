@@ -12,6 +12,8 @@ import { AgenciesService } from '../agencies/agencies.service';
 import { PlaceOrderDto } from './dto/place-order.dto';
 import { DeliverOrderDto } from './dto/deliver-order.dto';
 import { ConfirmSlotDto } from './dto/confirm-slot.dto';
+import { CancelOrderDto } from './dto/cancel-order.dto';
+import { CompletePartialDto } from './dto/complete-partial.dto';
 
 @ApiTags('orders')
 @ApiBearerAuth()
@@ -35,6 +37,7 @@ export class OrdersController {
     @Query('page') page?: string,
     @Query('limit') limit?: string,
     @Query('needsSlotConfirmation') needsSlotConfirmation?: string,
+    @Query('restNotNeeded') restNotNeeded?: string,
   ) {
     return this.ordersService.listForUser(user.agencyId as string, user, {
       status,
@@ -47,6 +50,7 @@ export class OrdersController {
       page: page ? Number(page) : undefined,
       limit: limit ? Number(limit) : undefined,
       needsSlotConfirmation: needsSlotConfirmation === 'true',
+      restNotNeeded: restNotNeeded === 'true',
     });
   }
 
@@ -286,8 +290,15 @@ export class OrdersController {
 
   @Patch(':id/cancel')
   @Roles(Role.ADMIN, Role.MANAGER)
-  cancel(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
-    return this.ordersService.cancel(user.agencyId as string, id, user.userId as string, user);
+  cancel(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: CancelOrderDto) {
+    return this.ordersService.cancel(
+      user.agencyId as string,
+      id,
+      user.userId as string,
+      user,
+      false,
+      dto.reason,
+    );
   }
 
   @Patch(':id/verify-customer')
@@ -300,6 +311,17 @@ export class OrdersController {
   @Roles(Role.ADMIN, Role.MANAGER)
   verifyAdmin(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
     return this.ordersService.verifyAdmin(user.agencyId as string, id, user.userId as string, user);
+  }
+
+  // Close a part-delivered order with what was delivered (e.g. 8 of 10).
+  @Patch(':id/complete-partial')
+  @Roles(Role.ADMIN, Role.MANAGER)
+  completePartial(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() dto: CompletePartialDto,
+  ) {
+    return this.ordersService.completePartial(user.agencyId as string, id, user, dto);
   }
 
   // Real (not just UI-hidden) gate — see UsersController's identical helper.

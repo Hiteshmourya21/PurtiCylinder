@@ -19,6 +19,7 @@ import { TransactionContext, UNIT_OF_WORK, UnitOfWork } from '../../common/persi
 import { OrderEventType } from './schemas/order-event.schema';
 import { PlaceOrderDto } from './dto/place-order.dto';
 import { DeliverOrderDto } from './dto/deliver-order.dto';
+import { CompletePartialDto } from './dto/complete-partial.dto';
 import { Role } from '../../common/enums/role.enum';
 import { ManagerPermissionKey } from '../../common/enums/manager-permission.enum';
 import { AuthenticatedUser } from '../../common/interfaces/authenticated-user.interface';
@@ -45,6 +46,9 @@ export interface OrderListFilters {
   // still awaiting admin/manager confirmation. The Action Center's "Needs
   // Slot Confirmation" card is the only consumer.
   needsSlotConfirmation?: boolean;
+  // Part-delivered orders an agent reported as "customer doesn't need the
+  // rest" — waiting for completePartial.
+  restNotNeeded?: boolean;
 }
 
 @Injectable()
@@ -269,6 +273,10 @@ export class OrdersService {
     if (filters.needsSlotConfirmation) {
       filter.requestedSlot = { $ne: null };
       filter.slotConfirmedAt = null;
+    }
+    if (filters.restNotNeeded) {
+      filter.status = OrderStatus.PARTIAL_DELIVERY;
+      filter.restNotNeeded = true;
     }
     const dateRange = normalizeDateRange(filters.from, filters.to);
     if (dateRange) filter.createdAt = dateRange;
@@ -944,6 +952,7 @@ export class OrdersService {
       // that needs its own fresh OTP so the one just used can't be reused.
       // Nothing left to protect once the order is fully delivered.
       patch.deliveryOtp = fullyDelivered ? null : this.generateOtp();
+      patch.restNotNeeded = !fullyDelivered && dto.restNotNeeded === true;
       const result = (await this.orders.update(orderId, patch, ctx))!;
 
       await this.logEvent(
@@ -955,6 +964,7 @@ export class OrdersService {
           metadata: {
             deliveredQuantity: dto.deliveredQuantity,
             collectedEmpties: dto.collectedEmpties ?? {},
+            ...(patch.restNotNeeded ? { restNotNeeded: true } : {}),
           },
         },
         ctx,
@@ -987,6 +997,15 @@ export class OrdersService {
         : 'Part of your order was delivered — the rest is still pending.',
       relatedOrderId: order._id,
     });
+    if (updated.restNotNeeded) {
+      await this.notifyAdmins(agencyId, {
+        type: NotificationType.GENERAL,
+        title: 'Order can be completed',
+        message: `The customer does not need the rest of order #${order._id.toString().slice(-6).toUpperCase()}. Complete it with what was delivered.`,
+        relatedOrderId: order._id,
+        relatedCustomerId: order.consumer.toString(),
+      });
+    }
     if (dto.payment) {
       await this.notifyAdmins(agencyId, {
         type: NotificationType.PAYMENT_RECEIVED,
@@ -1155,6 +1174,234 @@ export class OrdersService {
     return updated;
   }
 
+  private hasDeliveredAny(order: Pick<OrderRecord, 'originQuantity' | 'quantity'>): boolean {
+    return Object.entries(order.originQuantity).some(([type, qty]) => qty > (order.quantity[type] ?? 0));
+  }
+
+  /** The bill for a subset of an order, at the prices the customer was quoted. */
+  private priceDelivered(order: OrderRecord, delivered: Record<string, number>): number {
+    const orderedTypes = Object.entries(order.originQuantity).filter(([, qty]) => qty > 0);
+    return Object.entries(delivered).reduce((sum, [type, qty]) => {
+      let price = order.unitPrices?.[type];
+      // Orders placed before unitPrices existed: still exact if only one
+      // size was ordered, otherwise there's no honest way to split the total.
+      if (price == null && orderedTypes.length === 1) price = order.totalAmount / orderedTypes[0][1];
+      if (price == null) {
+        throw new ConflictAppException(
+          'ORDER_HAS_NO_UNIT_PRICES',
+          'This older order has no price per cylinder, so its bill cannot be recalculated.',
+        );
+      }
+      return sum + price * qty;
+    }, 0);
+  }
+
+  /**
+   * Admin (or a manager with COMPLETE_DELIVERY) closes a part-delivered
+   * order with what was actually handed over, e.g. 8 of 10. The bill drops
+   * to the delivered cylinders, and anything collected or charged beyond
+   * that goes back to the customer's udhar balance. The undelivered
+   * cylinders stay in the agent's truck pool unless `returnToWarehouse`.
+   * Same udhar-limit rule as verifyAdmin.
+   */
+  async completePartial(
+    agencyId: string,
+    orderId: string,
+    actor: AuthenticatedUser,
+    dto: CompletePartialDto,
+    bypassApprovalGate = false,
+  ) {
+    await this.usersService.assertManagerAllowed(actor, ManagerPermissionKey.COMPLETE_DELIVERY);
+    const assertClosable = (o: OrderRecord) => {
+      if (o.status !== OrderStatus.PARTIAL_DELIVERY) {
+        throw new ConflictAppException(
+          'ORDER_NOT_PARTLY_DELIVERED',
+          'Only a part-delivered order can be completed this way.',
+        );
+      }
+      if (!this.hasDeliveredAny(o)) {
+        throw new ConflictAppException(
+          'NOTHING_DELIVERED',
+          'No cylinders were delivered on this order. Cancel it instead.',
+        );
+      }
+    };
+    const found = await this.findByIdScopedOrThrow(orderId, agencyId);
+    assertClosable(found);
+    const shortId = orderId.slice(-6).toUpperCase();
+
+    if (actor.role === Role.MANAGER && !bypassApprovalGate) {
+      const requiresApproval = await this.usersService.managerActionRequiresApproval(
+        actor,
+        ManagerPermissionKey.COMPLETE_DELIVERY,
+      );
+      if (requiresApproval) {
+        const pending = await this.usersService.enqueueManagerAction({
+          agencyId,
+          manager: actor,
+          permission: ManagerPermissionKey.COMPLETE_DELIVERY,
+          targetType: 'order',
+          targetId: orderId,
+          summary: `Complete part-delivered order #${shortId}`,
+          payload: {
+            orderId,
+            completePartial: {
+              reason: dto.reason,
+              note: dto.note ?? null,
+              returnToWarehouse: dto.returnToWarehouse ?? false,
+            },
+          },
+        });
+        return { pending: true as const, pendingActionId: pending._id };
+      }
+    }
+
+    const updated = await this.unitOfWork.runInTransaction(async (ctx) => {
+      // Re-read inside the transaction: money and stock are computed from
+      // these fields, and the agent may have delivered more meanwhile.
+      const order = await this.orders.findById(orderId, ctx);
+      if (!order) throw new NotFoundAppException('ORDER_NOT_FOUND', 'Order not found.');
+      assertClosable(order);
+
+      const undelivered: Record<string, number> = {};
+      const delivered: Record<string, number> = {};
+      for (const [type, ordered] of Object.entries(order.originQuantity)) {
+        const left = order.quantity[type] ?? 0;
+        if (left > 0) undelivered[type] = left;
+        if (ordered - left > 0) delivered[type] = ordered - left;
+      }
+
+      const totalAmount = this.priceDelivered(order, delivered);
+      const amountCollected = Math.min(order.amountCollected, totalAmount);
+      const amountRemaining = totalAmount - amountCollected;
+      const creditBack = order.amountCollected - amountCollected + order.pendingRepaymentAmount;
+      if (creditBack > 0) {
+        await this.ledgerService.recordRepayment(
+          {
+            agencyId,
+            customerId: order.consumer.toString(),
+            amount: creditBack,
+            note: `Order #${shortId} completed with fewer cylinders`,
+            createdBy: actor.userId as string,
+          },
+          ctx,
+        );
+      }
+
+      const consumer = await this.usersService.findByIdOrThrow(order.consumer, ctx);
+      if (consumer.udharLimit != null && (consumer.udharBalanceCache ?? 0) > consumer.udharLimit) {
+        throw new ConflictAppException(
+          'UDHAR_LIMIT_EXCEEDED_BLOCKS_COMPLETION',
+          `This customer's udhar balance (${consumer.udharBalanceCache}) is over their limit (${consumer.udharLimit}). Raise the limit or have them repay before completing this order.`,
+        );
+      }
+
+      if (dto.returnToWarehouse && order.deliveryAgent) {
+        const agentId = order.deliveryAgent.toString();
+        const agent = await this.usersService.findByIdOrThrow(agentId, ctx);
+        const filledInventory = { ...agent.filledInventory };
+        const returned: Record<string, number> = {};
+        for (const [type, left] of Object.entries(undelivered)) {
+          // The truck is a shared pool — the rest may already have gone to
+          // another customer, so never return more than is really on it.
+          const qty = Math.min(left, filledInventory[type] ?? 0);
+          if (qty <= 0) continue;
+          returned[type] = qty;
+          filledInventory[type] -= qty;
+        }
+        if (Object.keys(returned).length > 0) {
+          await this.warehousesService.recordMovement({
+            agencyId,
+            warehouseId: order.sourceWarehouse.toString(),
+            type: FactoryMovementType.ORDER_RETURN,
+            changes: { filled: returned },
+            recordedBy: actor.userId as string,
+            relatedOrder: order._id.toString(),
+            relatedAgent: agentId,
+            ctx,
+          });
+          await this.usersService.setInventory(agentId, { filledInventory }, ctx);
+        }
+      }
+
+      const now = new Date();
+      const result = (await this.orders.update(
+        orderId,
+        {
+          originQuantity: delivered,
+          quantity: Object.fromEntries(Object.keys(delivered).map((type) => [type, 0])),
+          totalAmount,
+          amountCollected,
+          amountRemaining,
+          paymentStatus:
+            amountRemaining === 0
+              ? PaymentStatus.PAID
+              : amountCollected > 0
+                ? PaymentStatus.PARTIAL_PAID
+                : PaymentStatus.UNPAID,
+          pendingRepaymentAmount: 0,
+          status: OrderStatus.COMPLETED,
+          isDone: true,
+          adminVerifiedAt: now,
+          deliveryOtp: null,
+          restNotNeeded: false,
+          closedShort: {
+            orderedQuantity: order.originQuantity,
+            orderedTotal: order.totalAmount,
+            undeliveredQuantity: undelivered,
+            reason: dto.reason,
+            note: dto.note?.trim() || null,
+            closedBy: actor.userId as string,
+            closedAt: now,
+          },
+        },
+        ctx,
+      ))!;
+
+      await this.logEvent(
+        {
+          agencyId,
+          orderId: order._id,
+          type: OrderEventType.COMPLETED_PARTIAL,
+          actorId: actor.userId as string,
+          metadata: { deliveredQuantity: delivered, undeliveredQuantity: undelivered, reason: dto.reason },
+        },
+        ctx,
+      );
+      return result;
+    });
+
+    await this.notificationsService.create({
+      agencyId,
+      recipientId: updated.consumer.toString(),
+      type: NotificationType.ORDER_COMPLETED,
+      title: 'Order completed',
+      message: 'Your order was completed with the cylinders you received. You are billed only for those.',
+      relatedOrderId: updated._id,
+    });
+    if (updated.deliveryAgent) {
+      await this.notificationsService.create({
+        agencyId,
+        recipientId: updated.deliveryAgent.toString(),
+        type: NotificationType.GENERAL,
+        title: 'Order completed',
+        message: `Order #${shortId} is complete. The rest does not need to be delivered.`,
+        relatedOrderId: updated._id,
+      });
+    }
+    if (actor.role === Role.MANAGER) {
+      await this.usersService.recordManagerAudit({
+        agencyId,
+        actor,
+        permission: ManagerPermissionKey.COMPLETE_DELIVERY,
+        targetType: 'order',
+        targetId: orderId,
+        summary: `Completed part-delivered order #${shortId}`,
+      });
+    }
+    return updated;
+  }
+
   /**
    * Flattened, paginated feed of every payment ever collected on an order —
    * any method (cash/UPI/card/credit) — for the admin Transactions page.
@@ -1264,11 +1511,20 @@ export class OrdersService {
     actorId: string,
     actor?: AuthenticatedUser,
     bypassApprovalGate = false,
+    reason?: string,
   ) {
     if (actor) await this.usersService.assertManagerAllowed(actor, ManagerPermissionKey.CANCEL_ORDER);
     const order = await this.findByIdScopedOrThrow(orderId, agencyId);
     if ([OrderStatus.DELIVERED, OrderStatus.COMPLETED, OrderStatus.CANCELLED].includes(order.status)) {
       throw new ConflictAppException('ORDER_ALREADY_CLOSED', 'This order is already closed.');
+    }
+    // Cancelling would write off cylinders the customer already has (and may
+    // have paid for). Those orders close through completePartial instead.
+    if (order.status === OrderStatus.PARTIAL_DELIVERY && this.hasDeliveredAny(order)) {
+      throw new ConflictAppException(
+        'ORDER_PARTLY_DELIVERED',
+        'Part of this order was already delivered. Complete it with the delivered quantity instead of cancelling.',
+      );
     }
 
     if (actor?.role === Role.MANAGER && !bypassApprovalGate) {
@@ -1284,7 +1540,7 @@ export class OrdersService {
           targetType: 'order',
           targetId: orderId,
           summary: `Cancel order #${orderId.slice(-6).toUpperCase()}`,
-          payload: { orderId, actorId },
+          payload: { orderId, actorId, reason: reason ?? null },
         });
         return { pending: true as const, pendingActionId: pending._id };
       }
@@ -1320,7 +1576,13 @@ export class OrdersService {
       await this.orders.update(orderId, { status: OrderStatus.CANCELLED });
     }
 
-    await this.logEvent({ agencyId, orderId: order._id, type: OrderEventType.CANCELLED, actorId });
+    await this.logEvent({
+      agencyId,
+      orderId: order._id,
+      type: OrderEventType.CANCELLED,
+      actorId,
+      note: reason?.trim() || undefined,
+    });
 
     if (actor?.role === Role.MANAGER) {
       await this.usersService.recordManagerAudit({

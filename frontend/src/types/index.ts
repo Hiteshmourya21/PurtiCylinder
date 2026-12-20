@@ -322,6 +322,12 @@ export interface PaymentRecord {
   collectedAt: string;
 }
 
+export type ClosedShortReason =
+  | "customer_does_not_need"
+  | "not_enough_stock"
+  | "customer_will_reorder"
+  | "wrong_quantity";
+
 export interface Order {
   _id: string;
   agency: string;
@@ -376,6 +382,22 @@ export interface Order {
   // OrdersService.confirmSlot.
   requestedSlot: { windowStart: string; windowEnd: string } | null;
   slotConfirmedAt: string | null;
+  // The agent reported at the door that the customer doesn't want the rest
+  // of a part-delivered order — waiting for admin/manager to complete it.
+  // Absent on orders placed before these two fields existed.
+  restNotNeeded?: boolean;
+  // Set when an order was completed with fewer cylinders than ordered.
+  // originQuantity/totalAmount then hold what was delivered and billed; the
+  // original figures live here.
+  closedShort?: {
+    orderedQuantity: Record<string, number>;
+    orderedTotal: number;
+    undeliveredQuantity: Record<string, number>;
+    reason: ClosedShortReason;
+    note: string | null;
+    closedBy: string;
+    closedAt: string;
+  } | null;
 }
 
 export type PickupRequestStatus = "pending" | "approved" | "rejected";
@@ -549,6 +571,7 @@ export type OrderEventType =
   | "in_transit"
   | "delivered"
   | "partial_delivery"
+  | "completed_partial"
   | "cancelled"
   | "payment_recorded"
   | "customer_verified"

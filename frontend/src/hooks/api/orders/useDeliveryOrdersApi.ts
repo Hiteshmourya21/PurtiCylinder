@@ -68,6 +68,8 @@ interface DeliverPayload {
   collectedEmpties?: Record<string, number>;
   payment?: { amount: number; method: string; receiptNumber?: string };
   otp?: string;
+  // The customer said they don't want the undelivered cylinders.
+  restNotNeeded?: boolean;
 }
 
 export function useDeliveryDeliverOrderApi() {
