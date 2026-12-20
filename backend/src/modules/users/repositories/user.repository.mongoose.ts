@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
+import { escapeRegex } from '../../../common/utils/regex.util';
 import { TransactionContext } from '../../../common/persistence/transaction.interface';
 import { unwrapSession } from '../../../common/persistence/mongoose/mongoose-transaction-context';
 import { IdGeneratorService } from '../../../common/identifiers/id-generator.service';
@@ -18,11 +19,6 @@ import {
   UserRecordWithPassword,
   UserRepository,
 } from './user.repository';
-
-// Search terms are user input, not regex syntax.
-function escapeRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
 
 @Injectable()
 export class MongooseUserRepository implements UserRepository {

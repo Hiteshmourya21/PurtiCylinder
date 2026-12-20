@@ -33,6 +33,7 @@ export const ENTITY_CODES = {
   // Managing Pro — manager 2-step-verification approval workflow + audit trail.
   MANAGER_ACTION: 'mpa',
   AUDIT_LOG_ENTRY: 'ale',
+  AGENT_HANDOVER: 'ah',
   // Platform-level: a "request a demo" form submission.
   DEMO_REQUEST: 'dr',
 } as const;

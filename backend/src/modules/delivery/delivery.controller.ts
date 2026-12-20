@@ -7,6 +7,7 @@ import { AuthenticatedUser } from '../../common/interfaces/authenticated-user.in
 import { ConflictAppException } from '../../common/exceptions/app.exception';
 import { UsersService } from '../users/users.service';
 import { OrdersService } from '../orders/orders.service';
+import { DispatchBoardService } from '../orders/services/dispatch-board.service';
 import { AgenciesService } from '../agencies/agencies.service';
 import { UpdateLocationDto } from './dto/update-location.dto';
 import { ReturnEmptiesDto } from './dto/return-empties.dto';
@@ -25,6 +26,7 @@ export class DeliveryController {
     private readonly usersService: UsersService,
     private readonly ordersService: OrdersService,
     private readonly agenciesService: AgenciesService,
+    private readonly dispatchBoard: DispatchBoardService,
   ) {}
 
   @Patch('location')
@@ -73,6 +75,12 @@ export class DeliveryController {
   @Roles(Role.ADMIN)
   activeAgents(@CurrentUser() user: AuthenticatedUser) {
     return this.usersService.listAgentsWithLocation(user.agencyId as string);
+  }
+
+  @Get('dispatch-board')
+  @Roles(Role.ADMIN, Role.MANAGER)
+  board(@CurrentUser() user: AuthenticatedUser) {
+    return this.dispatchBoard.getBoard(user.agencyId as string, user);
   }
 
   @Patch('return-filled')

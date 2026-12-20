@@ -1,6 +1,6 @@
 import { TransactionContext } from '../../../common/persistence/transaction.interface';
-import { Order } from '../schemas/order.schema';
-import { OrderStatus, PaymentStatus } from '../../../common/enums/order-status.enum';
+import { Order, PaymentHistoryEntry } from '../schemas/order.schema';
+import { OrderStatus, PaymentMethod, PaymentStatus } from '../../../common/enums/order-status.enum';
 
 export type OrderRecord = Order & { _id: string; createdAt?: Date; updatedAt?: Date };
 
@@ -78,7 +78,27 @@ export interface OrderRepository {
     agencyId: string,
     filters: PaymentsFilter,
   ): Promise<{ data: Record<string, unknown>[]; total: number }>;
-  getAgentCashInHand(agencyId: string, agentId: string): Promise<number>;
+  /** Atomic push, so it can't undo a handover mark made on an earlier payment at the same moment. */
+  addPayment(id: string, payment: PaymentHistoryEntry, ctx?: TransactionContext): Promise<void>;
+  /** Cash taken by each agent and not yet counted by an admin. */
+  listUncountedCash(
+    agencyId: string,
+    agentId?: string,
+    ctx?: TransactionContext,
+  ): Promise<{ agentId: string; amount: number }[]>;
+  /** Marks all of an agent's uncounted cash as counted in this handover. */
+  markCashCounted(
+    agencyId: string,
+    agentId: string,
+    handoverId: string,
+    ctx?: TransactionContext,
+  ): Promise<void>;
+  /** What each agent took in [from, to), by payment method. */
+  sumCollectedByMethod(
+    agencyId: string,
+    from: Date,
+    to: Date,
+  ): Promise<{ agentId: string | null; method: PaymentMethod; amount: number }[]>;
   /** Not-yet-delivered orders unassigned or assigned to this agent, oldest-first, `consumer` populated — for the "what's nearby" suggestion list. */
   findAvailableForAgent(agencyId: string, agentId: string, limit: number): Promise<OrderWithRelations[]>;
   /**

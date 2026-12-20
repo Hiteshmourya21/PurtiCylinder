@@ -195,7 +195,8 @@ export class OrdersService {
       () => this.orders.countPlacedSince(agencyId, startOfMonth),
       {
         code: 'ORDER_LIMIT_REACHED',
-        message: () => 'The agency has reached its number of orders for this month. No new orders can be placed.',
+        message: () =>
+          'The agency has reached its number of orders for this month. No new orders can be placed.',
       },
     );
 
@@ -283,7 +284,8 @@ export class OrdersService {
     // at all for that combination (the two 'unassigned'/explicit-id branches
     // below are both admin-only) and returned every order in the agency to
     // any delivery agent who asked for it. 'unassigned' stays meaningful
-    // only for Role.ADMIN.
+    // only for admins and managers.
+    const isStaff = user.role === Role.ADMIN || user.role === Role.MANAGER;
     if (user.role === Role.DELIVERY_AGENT) {
       filter.deliveryAgent = user.userId as string;
     }
@@ -291,10 +293,10 @@ export class OrdersService {
     if (filters.status) filter.status = filters.status;
     if (filters.paymentStatus) filter.paymentStatus = filters.paymentStatus;
     if (filters.consumer && user.role !== Role.CONSUMER) filter.consumer = filters.consumer;
-    if (filters.deliveryAgent && filters.deliveryAgent !== 'unassigned' && user.role === Role.ADMIN) {
+    if (filters.deliveryAgent && filters.deliveryAgent !== 'unassigned' && isStaff) {
       filter.deliveryAgent = filters.deliveryAgent;
     }
-    if (filters.deliveryAgent === 'unassigned' && user.role === Role.ADMIN) {
+    if (filters.deliveryAgent === 'unassigned' && isStaff) {
       filter.deliveryAgent = null;
     }
     if (filters.needsSlotConfirmation) {
@@ -323,8 +325,12 @@ export class OrdersService {
       ? await this.orders.searchWithLookup(filter, searchTerm, { page, limit })
       : await this.orders.list(filter, { page, limit });
 
+    const hideOtp =
+      user.role === Role.DELIVERY_AGENT ||
+      (user.role === Role.MANAGER &&
+        !(await this.usersService.hasManagerPermission(user, ManagerPermissionKey.VIEW_DELIVERY_OTP)));
     return {
-      data: user.role === Role.DELIVERY_AGENT ? data.map((o) => this.stripOtpForAgent(o)) : data,
+      data: hideOtp ? data.map((o) => this.stripOtpForAgent(o)) : data,
       total,
       page,
       limit,
@@ -1171,10 +1177,18 @@ export class OrdersService {
         const appliedToOrder = Math.min(rawAmount, remainingBeforePayment);
         const excess = method === PaymentMethod.CREDIT ? 0 : rawAmount - appliedToOrder;
 
-        patch.paymentHistory = [
-          ...order.paymentHistory,
-          { amount: rawAmount, method, receiptNumber: dto.payment?.receiptNumber, collectedAt: new Date() },
-        ];
+        await this.orders.addPayment(
+          order._id,
+          {
+            amount: rawAmount,
+            method,
+            receiptNumber: dto.payment?.receiptNumber,
+            collectedAt: new Date(),
+            collectedBy: deliveryAgentUserId,
+            handover: null,
+          },
+          ctx,
+        );
         patch.amountCollected = order.amountCollected + appliedToOrder;
         patch.amountRemaining = Math.max(0, order.totalAmount - patch.amountCollected);
         patch.paymentStatus =
@@ -1698,9 +1712,10 @@ export class OrdersService {
     return { data, total, page, limit };
   }
 
-  /** Sum of cash this agent is currently holding — orders they delivered that admin hasn't verified/reconciled yet. */
+  /** Cash this agent holds: collected, and not yet counted in a day-close handover. */
   async getAgentCashInHand(agencyId: string, agentId: string) {
-    return { cashInHand: await this.orders.getAgentCashInHand(agencyId, agentId) };
+    const [held] = await this.orders.listUncountedCash(agencyId, agentId);
+    return { cashInHand: held?.amount ?? 0 };
   }
 
   /**
@@ -2072,35 +2087,46 @@ export class OrdersService {
     warehouseId: string,
     quantities: Record<string, number>,
   ) {
-    await this.unitOfWork.runInTransaction(async (ctx) => {
-      const agent = await this.usersService.findByIdOrThrow(agentId, ctx);
-      const emptyInventory = { ...agent.emptyInventory };
-
-      for (const [type, qty] of Object.entries(quantities)) {
-        if (qty <= 0) continue;
-        const agentHas = emptyInventory[type] ?? 0;
-        if (qty > agentHas) {
-          throw new ConflictAppException(
-            'INSUFFICIENT_TRUCK_INVENTORY',
-            `You only have ${agentHas} × ${type}kg empties in your truck — can't return ${qty}.`,
-          );
-        }
-        emptyInventory[type] = agentHas - qty;
-      }
-      await this.usersService.setInventory(agentId, { emptyInventory }, ctx);
-
-      await this.warehousesService.recordMovement({
-        agencyId,
-        warehouseId,
-        type: FactoryMovementType.AGENT_EMPTY_RETURN,
-        changes: { empty: quantities },
-        recordedBy: agentId,
-        relatedAgent: agentId,
-        ctx,
-      });
-    });
-
+    await this.unitOfWork.runInTransaction((ctx) =>
+      this.moveEmptiesToWarehouse(agencyId, agentId, warehouseId, quantities, agentId, ctx),
+    );
     return this.usersService.findByIdOrThrow(agentId);
+  }
+
+  /** The one place empties go from a truck to a godown: the agent's own return, and day close. */
+  async moveEmptiesToWarehouse(
+    agencyId: string,
+    agentId: string,
+    warehouseId: string,
+    quantities: Record<string, number>,
+    recordedBy: string,
+    ctx: TransactionContext,
+  ) {
+    const agent = await this.usersService.findByIdOrThrow(agentId, ctx);
+    const emptyInventory = { ...agent.emptyInventory };
+
+    for (const [type, qty] of Object.entries(quantities)) {
+      if (qty <= 0) continue;
+      const onTruck = emptyInventory[type] ?? 0;
+      if (qty > onTruck) {
+        throw new ConflictAppException(
+          'INSUFFICIENT_TRUCK_INVENTORY',
+          `Only ${onTruck} × ${type}kg empties are on this truck — can't return ${qty}.`,
+        );
+      }
+      emptyInventory[type] = onTruck - qty;
+    }
+    await this.usersService.setInventory(agentId, { emptyInventory }, ctx);
+
+    await this.warehousesService.recordMovement({
+      agencyId,
+      warehouseId,
+      type: FactoryMovementType.AGENT_EMPTY_RETURN,
+      changes: { empty: quantities },
+      recordedBy,
+      relatedAgent: agentId,
+      ctx,
+    });
   }
 
   /**

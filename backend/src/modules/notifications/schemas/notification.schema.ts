@@ -19,6 +19,9 @@ export enum NotificationType {
   PICKUP_REQUESTED = 'pickup_requested',
   PICKUP_APPROVED = 'pickup_approved',
   PICKUP_REJECTED = 'pickup_rejected',
+  // Day close: an agent sent their cash count, or an admin counted it.
+  HANDOVER_SUBMITTED = 'handover_submitted',
+  HANDOVER_SETTLED = 'handover_settled',
   GENERAL = 'general',
   // Managing Pro — a manager's 2-step-verification-gated action is awaiting
   // admin sign-off, or that decision has now been made.

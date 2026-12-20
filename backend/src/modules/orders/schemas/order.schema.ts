@@ -30,6 +30,16 @@ export class PaymentHistoryEntry {
 
   @Prop({ default: () => new Date() })
   collectedAt: Date;
+
+  // The agent who took the money. Kept on the payment because the order can
+  // be given to another agent later. Missing on payments from before day close.
+  @Prop({ type: String })
+  collectedBy?: string;
+
+  // Day close: the handover in which an admin counted this cash. Null or
+  // missing means the agent still has it.
+  @Prop({ type: String })
+  handover?: string | null;
 }
 
 // Set when an admin closes a part-delivered order without the rest (see
