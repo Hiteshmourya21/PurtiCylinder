@@ -11,6 +11,20 @@ All gating reads the resolved `features`/`limits` from `GET /agency/configuratio
 
 **Convention**: gating is frontend-only (hide the affordance) except where explicitly noted as backend-enforced too. A client-side hide is UX, not security — anyone hitting the raw API can still call a "hidden" endpoint; add a real backend check before treating any of these as an access-control boundary.
 
+## Plan limits (all backend-enforced since 2026-12-20)
+
+`-1` or a missing value means unlimited. An agency above a limit keeps what it has and can't add more.
+
+| Limit | Checked in | Error code |
+|---|---|---|
+| `maxWarehouses` | `WarehousesService.create` | `WAREHOUSE_LIMIT_REACHED` |
+| `maxDeliveryAgents` | `UsersService.createTenantUser` | `DELIVERY_AGENT_LIMIT_REACHED` |
+| `maxConsumers` | `UsersService.createTenantUser` | `CUSTOMER_LIMIT_REACHED` |
+| `maxOrdersPerMonth` | `OrdersService.placeOrder` (calendar month) | `ORDER_LIMIT_REACHED` |
+| `maxManagersPerWarehouse` | `UsersService` (manager assignment) | see there |
+
+Use `AgenciesService.assertWithinLimit()` for a new limit.
+
 ## Plan features
 
 ### `multiWarehouse`

@@ -1,7 +1,7 @@
 import { useApiQuery } from "@/hooks/utilities/utility/useApiQuery";
 import { useApiMutation } from "@/hooks/utilities/utility/useApiMutation";
 import { API_URLS, buildQuery } from "@/config/apiUrls";
-import type { BillingPeriod, Plan } from "@/types";
+import type { Plan, PlanBillingPeriod } from "@/types";
 
 const KEY = ["platform", "plans"];
 
@@ -19,8 +19,9 @@ export interface PlanFieldsPayload {
   slug: string;
   limits: Record<string, number>;
   features: Record<string, boolean>;
-  billingPeriod: BillingPeriod;
+  billingPeriod: PlanBillingPeriod;
   price: number;
+  maintenancePrice?: number;
   isDefault?: boolean;
   isActive?: boolean;
 }

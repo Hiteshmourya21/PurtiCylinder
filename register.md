@@ -27,6 +27,7 @@ _Prefixes: Q = open question, A = assumption in use, D = decision, C = customer 
 - D-13 (2026-12-20): In the app the landing is one screen with sideways-sliding content and no scrolling. The web keeps the full page.
 - D-14 (2026-12-20): Growth agencies pay a small yearly maintenance charge, ₹3,000, starting one year after joining.
 - D-15 (2026-12-20): "Request a demo" submissions appear on a new platform Overview page, with a status for each.
+- D-16 (2026-12-20, Claude's default, not yet confirmed by the user): closed demo requests are deleted after 12 months. Plan limits on agents, customers and monthly orders are now checked by the backend; an agency already above a limit keeps its records and can't add more.
 
 ## Customer / marketing asks
 _(none yet: log every request from a pilot agency or the marketing team here)_

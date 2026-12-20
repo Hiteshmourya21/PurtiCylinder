@@ -50,8 +50,15 @@ export function PlansTable() {
                     {plan.name} {plan.isDefault && <Badge variant="outline" className="ml-1">{t("Default Plan")}</Badge>}
                   </TableCell>
                   <TableCell label={t("Slug")} className="font-mono text-xs text-muted-foreground">{plan.slug}</TableCell>
-                  <TableCell label={t("Billing Period")} className="capitalize">{t(plan.billingPeriod)}</TableCell>
-                  <TableCell label={t("Price")} className="text-right">{formatMoney(plan.price)}</TableCell>
+                  <TableCell label={t("Billing Period")} className="capitalize">{t(plan.billingPeriod === "one-time" ? "One time" : plan.billingPeriod)}</TableCell>
+                  <TableCell label={t("Price")} className="text-right">
+                    {formatMoney(plan.price)}
+                    {!!plan.maintenancePrice && (
+                      <span className="block text-xs text-muted-foreground">
+                        {t("+ {{amount}} a year after year one", { amount: formatMoney(plan.maintenancePrice) })}
+                      </span>
+                    )}
+                  </TableCell>
                   <TableCell label={t("Status")}>
                     <Badge variant={plan.isActive ? "default" : "secondary"}>
                       {plan.isActive ? t("Active") : t("Deactivated")}

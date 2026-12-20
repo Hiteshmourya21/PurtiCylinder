@@ -129,10 +129,10 @@ Gates are decided: D-7 in `register.md`.
 - The agent can mark "customer does not need it" during the delivery. That puts the order in the Today queue; it does not close it.
 - **Fixed with this:** `cancel` accepted a `partial-delivery` order and marks the whole order cancelled, although part was delivered and may be paid. Refuse it, and point to this action instead.
 
-**Plans and prices** (D-10, D-12). `Plan.billingPeriod` allows only `monthly`, `quarterly` and `annual`: add `one-time` for Growth (₹15,000). Add-ons use `annual`. Lower the limits of the default `Free` plan (`plans.service.ts`) and of the existing database row. Check `seed.ts`, which starts from that plan, and decide what happens to agencies already above the new limits.
+**Plans and prices** (D-10, D-12). _Built 2026-12-20._ `Plan.billingPeriod` allows only `monthly`, `quarterly` and `annual`: add `one-time` for Growth (₹15,000). Add-ons use `annual`. Lower the limits of the default `Free` plan (`plans.service.ts`) and of the existing database row. Check `seed.ts`, which starts from that plan, and decide what happens to agencies already above the new limits.
 - **Yearly maintenance** (D-14): starts one year after the agency joins Growth. Store the amount on the plan and the next due date on the agency. There is no payment gateway, so the platform team marks it paid, which moves the date one year on. Show it as due from 30 days before. Nothing is suspended automatically.
 
-**Demo requests** (D-15).
+**Demo requests** (D-15). _Built 2026-12-20._
 - New collection `demo_requests`: name, agency name, phone, orders a day, source (web or app), language, status (`new`, `called`, `demo_given`, `joined`, `not_interested`), note, created time. It belongs to the platform, not to an agency, so `assertSameAgency` doesn't apply; only the platform role may read it.
 - The create endpoint is public: strict rate limit per IP, a hidden trap field against bots, length limits, and phone validation. Return the same answer for a repeated phone number, and update the existing open request instead of adding another.
 - The phone number is personal data: encrypt it like user phones, never log it, link the privacy policy on the form, and delete closed requests after a set time (proposed: 12 months).
@@ -146,7 +146,7 @@ Each step can ship alone.
 3. Today, Orders and order detail. _Built 2026-12-20._
 4. Customer portal. _Built 2026-12-20._
 5. Customers, Payments, Stock, Agents, Managers, Reports, Settings and platform. _Built 2026-12-20._ Hard-to-undo actions use `components/ConfirmDialog`.
-6. Landing pages, once Q-1 (name) is answered.
+6. Landing pages, platform overview, demo requests, maintenance and plan prices. _Built 2026-12-20_ with the name CylinderKhata; if Q-1 changes it, search the frontend for that word. The landing must link a privacy policy before launch (Phase 1).
 7. Completing part-delivered orders and the cancel fix (built first, 2026-12-20): small, and it closes a real gap. Then extra cylinders.
 8. Day close, then Dispatch, then search. These need backend work.
 

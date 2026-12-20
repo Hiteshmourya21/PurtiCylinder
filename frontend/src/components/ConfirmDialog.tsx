@@ -13,13 +13,15 @@ import {
 } from "@/components/ui/dialog";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 
-// Asks before an action that is hard to undo. Texts arrive translated.
+// Asks before an action that is hard to undo. Texts arrive translated. Pass
+// `destructive={false}` when the action is a normal step, not a loss.
 export function ConfirmDialog({
   trigger,
   title,
   description,
   confirmLabel,
   isPending,
+  destructive = true,
   onConfirm,
 }: {
   trigger: ReactNode;
@@ -27,6 +29,7 @@ export function ConfirmDialog({
   description: string;
   confirmLabel: string;
   isPending?: boolean;
+  destructive?: boolean;
   onConfirm: (close: () => void) => void;
 }) {
   const { t } = useTranslation();
@@ -44,7 +47,11 @@ export function ConfirmDialog({
           <Button variant="outline" onClick={() => setOpen(false)}>
             {t("Go back")}
           </Button>
-          <Button variant="destructive" disabled={isPending} onClick={() => onConfirm(() => setOpen(false))}>
+          <Button
+            variant={destructive ? "destructive" : "default"}
+            disabled={isPending}
+            onClick={() => onConfirm(() => setOpen(false))}
+          >
             {confirmLabel}
           </Button>
         </DialogFooter>

@@ -34,7 +34,7 @@ This isolation is not just architectural tidiness — it's load-bearing for the 
 src/app/
   layout.tsx              RootLayout: fonts (Inter, Plus Jakarta Sans, Noto Sans Devanagari), <Providers>
   providers.tsx            composition root: Redux, TanStack Query, ThemeProvider, LocaleProvider
-  page.tsx                 "/" — redirects to /admin/login or /admin/dashboard (thin, see below)
+  page.tsx                 "/" — landing page (thin, see below)
   admin/
     login/page.tsx
     (protected)/
@@ -68,7 +68,9 @@ src/app/
       account/page.tsx
 ```
 
-`app/page.tsx` is a placeholder redirect, not a real landing page — once a public marketing page exists (see `futureImprovement.md`) it replaces this.
+`app/page.tsx` is the landing page (`module/landing`). A signed-in user is sent to their own portal. The app and phones get `AppIntro`, one fixed screen; a desktop window gets `WebLanding`, which has prices. The app never renders prices at any size. The Tailwind variants `site:` and `short:` (globals.css) decide. Prices on the page are sales copy in `module/landing/constant/landing.ts`: change them when `/utility/plans` changes.
+
+`/utility` opens on Overview (`module/platform/overview`): new demo requests, maintenance due, agency counts.
 
 ## 4. "Routes Are Dumb, `module/` Is Where Logic Lives"
 
@@ -240,7 +242,7 @@ A running inventory of what's actually built, kept current as later phases land 
 
 **Cross-cutting, present on every `/delivery` page**: an **availability toggle** (online/off-duty, `PATCH /delivery/availability`) and a **location-sharing toggle** (§10a) in the header alongside the notifications bell and language/theme toggles.
 
-**Not yet built** (tracked in `futureImprovement.md`): a real public landing page (root `/` is a placeholder auth-check redirect), the `/utility` portal (agency/plan management), warehouse edit/deactivate, delivery-agent/customer edit forms beyond price overrides and self-service profile fields, and a dedicated Settings revamp (explicitly deprioritized for the demo — existing Settings stays functional as-is).
+**Not yet built** (tracked in `futureImprovement.md`): warehouse edit/deactivate, delivery-agent/customer edit forms beyond price overrides and self-service profile fields, and a dedicated Settings revamp (explicitly deprioritized for the demo — existing Settings stays functional as-is).
 
 ## 10a. Phase 4f: Order Verification, Payment Rework, Location Sharing (2026-09-13)
 
@@ -259,7 +261,7 @@ Live-testing feedback on the Phase 4b–4e build surfaced real gaps in the deliv
 ## 11. Known Gaps / Deliberately Deferred
 
 - The `/utility` portal (agency/plan management) is not built — see `futureImprovement.md`.
-- `app/page.tsx` is a placeholder redirect, not a real public landing page.
+- No privacy policy, terms or account deletion pages yet, so the landing page does not link them.
 - No locale persisted server-side yet (needs a `PATCH /auth/me/locale`-equivalent backend endpoint, not built yet) — locale is `localStorage`-only today, per-browser rather than per-account.
 - Hindi translation coverage is complete for the customer portal (a hard requirement) and broad-but-not-exhaustive for admin/delivery — `useTranslation`'s literal-fallback design means an untranslated string just renders in English rather than breaking, so gaps are safe to fill in incrementally (see `constant/translations/hi.ts`'s own note).
 - ~~A delivery agent's `getDetailForUser`/`getActivity`/`getTracking` ownership check only restricts the `consumer` role~~ — **FIXED 2026-09-21**: a matching delivery-agent ownership check was added backend-side (`orders.service.ts`), plus a related `listForUser` fix (an agent passing `?deliveryAgent=unassigned` previously saw every order in the agency). See `backend/backend.md` §14 and `superpower/`.

@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { useAgencyUsageApi } from "@/hooks/api/dashboard/useDashboardApi";
-import { formatMoney } from "@/utils/format";
+import { formatDate, formatMoney } from "@/utils/format";
 import {
   KNOWN_LIMIT_KEYS,
   LIMIT_KEY_LABELS,
@@ -66,11 +66,19 @@ export function PlanUsagePage() {
         {agencyConfig.plan && (
           <CardContent className="flex flex-wrap gap-6 text-sm">
             <span className="text-muted-foreground">
-              {t("Billing Period")}: <span className="font-medium text-foreground">{t(agencyConfig.plan.billingPeriod)}</span>
+              {t("Billing Period")}: <span className="font-medium text-foreground">{t(agencyConfig.plan.billingPeriod === "one-time" ? "One time" : agencyConfig.plan.billingPeriod)}</span>
             </span>
             <span className="text-muted-foreground">
               {t("Price")}: <span className="font-medium text-foreground">{formatMoney(agencyConfig.plan.price)}</span>
             </span>
+            {!!agencyConfig.plan.maintenancePrice && (
+              <span className="text-muted-foreground">
+                {t("Yearly maintenance")}:{" "}
+                <span className="font-medium text-foreground">{formatMoney(agencyConfig.plan.maintenancePrice)}</span>
+                {agencyConfig.maintenanceDueAt &&
+                  ` (${t("next due {{date}}", { date: formatDate(agencyConfig.maintenanceDueAt) })})`}
+              </span>
+            )}
           </CardContent>
         )}
       </Card>

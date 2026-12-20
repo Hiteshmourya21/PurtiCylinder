@@ -56,6 +56,7 @@ export function PlanFieldsForm({
               <SelectItem value="monthly">{t("Monthly")}</SelectItem>
               <SelectItem value="quarterly">{t("Quarterly")}</SelectItem>
               <SelectItem value="annual">{t("Annual")}</SelectItem>
+              <SelectItem value="one-time">{t("One time")}</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -68,6 +69,20 @@ export function PlanFieldsForm({
             value={values.price || ""}
             onChange={(e) => onChange({ ...values, price: Number(e.target.value) || 0 })}
           />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="plan-maintenance">{t("Yearly maintenance")}</Label>
+          <Input
+            id="plan-maintenance"
+            type="number"
+            min={0}
+            placeholder="0"
+            value={values.maintenancePrice || ""}
+            onChange={(e) => onChange({ ...values, maintenancePrice: Number(e.target.value) || 0 })}
+          />
+          <p className="text-xs text-muted-foreground">
+            {t("Charged each year, starting one year after the agency joins the plan.")}
+          </p>
         </div>
       </div>
 

@@ -6,7 +6,7 @@ import { useAppSelector, useAppDispatch } from "@/redux/hooks";
 import { clearUtilityUser } from "@/redux/slices/utilityUser/utilityUserSlice";
 import { utilityTokenStorage } from "@/utils/api/tokenStorage";
 import { AppShell } from "./AppShell";
-import { UTILITY_NAV_ITEMS } from "../constant/utilityNavigation";
+import { UTILITY_BOTTOM_NAV_ITEMS, UTILITY_NAV_ITEMS } from "../constant/utilityNavigation";
 
 export function UtilityShell({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -24,7 +24,7 @@ export function UtilityShell({ children }: { children: ReactNode }) {
       brand="CylinderKhata"
       userName={user?.name}
       navItems={UTILITY_NAV_ITEMS}
-      bottomNavItems={UTILITY_NAV_ITEMS}
+      bottomNavItems={UTILITY_BOTTOM_NAV_ITEMS}
       onLogout={handleLogout}
     >
       {children}

@@ -88,3 +88,10 @@ Per `CLAUDE.md` §6 item 2 and `todo.md`: confirm whether "CylinderKhata" applie
 5. Every backend on the same database must use the same keys.
 6. After checking the live app, delete the backup (it holds unencrypted data) and `.env.migrate`.
 7. Rotation: add `k2` to the JSON, set the active id to `k2`, and keep `k1` so old values still decrypt. Never change `PII_BLIND_INDEX_KEY` without recomputing the hashes.
+
+## Demo requests and prices (once per environment)
+- [ ] On the backend host set `TRUST_PROXY_HOPS` to the number of proxies in front of it (Render: 1). Without it every visitor shares one rate limit.
+- [ ] Set `DEMO_REQUEST_EMAIL` to get an email for each new demo request. The email has no personal data. Without it, requests still show in the platform portal.
+- [ ] In `/utility/plans`: Growth = one time, ₹15,000, yearly maintenance ₹3,000. Free = 1 godown, 1 agent, 10 customers, 30 orders a month.
+- [ ] In `/utility/add-ons`: Delivery Pro ₹8,000, Managing Pro ₹5,000, Intelligence Pro ₹3,000, all annual. Turn off a separate Live Tracking add-on.
+- [ ] For each agency already on Growth, set the maintenance date on its page in `/utility/agencies`.

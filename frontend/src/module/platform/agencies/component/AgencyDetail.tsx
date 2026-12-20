@@ -17,6 +17,7 @@ import {
 import { formatDate } from "@/utils/format";
 import { PlanAssignmentCard } from "./PlanAssignmentCard";
 import { AddOnsAssignmentCard } from "./AddOnsAssignmentCard";
+import { MaintenanceCard } from "@/module/platform/maintenance/component/MaintenanceCard";
 
 // Suspend/reactivate/delete here are all soft: suspend blocks the agency's
 // users from logging in (see AuthService.login/refresh); delete archives
@@ -118,7 +119,17 @@ export function AgencyDetail({ agencyId }: { agencyId: string }) {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <PlanAssignmentCard agencyId={agencyId} currentPlanId={detail.plan?.id ?? null} />
-        <AddOnsAssignmentCard agencyId={agencyId} activeAddOns={detail.activeAddOns} />
+        <div className="space-y-4">
+          {!!detail.plan?.maintenancePrice && (
+            <MaintenanceCard
+              agencyId={agencyId}
+              agencyName={detail.agency.name}
+              amount={detail.plan.maintenancePrice}
+              dueAt={detail.agency.maintenanceDueAt ?? null}
+            />
+          )}
+          <AddOnsAssignmentCard agencyId={agencyId} activeAddOns={detail.activeAddOns} />
+        </div>
       </div>
     </div>
   );

@@ -68,7 +68,10 @@ Tokens: short-lived access token + longer-lived refresh token, both returned in 
 
 - **Agency-level business config** (`Agency.config`): cylinder types, pricing mode, default cylinder prices, default udhar limit, currency, default locale — editable by the agency admin via `PATCH /agency/config`. No more hardcoded cylinder-size/pricing constants.
 - **Plan & feature flags** (`modules/plans`): a `Plan` has open-ended `limits` (e.g. `maxWarehouses`) and `features` (e.g. `multiWarehouse`, `udharManagement`) JSON objects. `Agency.plan` + `Agency.planOverrides` resolve into an effective config via `GET /agency/configuration`. Services re-check limits/features on every gated write (e.g. `WarehousesService.create` checks the `multiWarehouse` feature and `maxWarehouses` limit) — client-side gating is UX only.
-- Plan CRUD lives under `/platform/plans`, gated to `platform_admin` — this is the API surface the future utility portal (Phase 6) will call.
+- Plan CRUD lives under `/platform/plans`, gated to `platform_admin`, and is used by the `/utility` portal.
+- **Limits** are checked with `AgenciesService.assertWithinLimit()`; the list is in `featureGating.md`.
+- **Prices:** `Plan.billingPeriod` can be `one-time`. `Plan.maintenancePrice` is a yearly charge; `Agency.maintenanceDueAt` starts one year after the plan is assigned. `POST /platform/agencies/:id/maintenance/paid` takes the date on screen and is refused if it has moved, so a double press cannot skip a year. Nothing is suspended automatically.
+- **Demo requests** (`modules/demo-requests`) belong to the platform, not an agency. The public create endpoint is limited to 20 an hour per IP (needs `TRUST_PROXY_HOPS` behind a host), answers the same for a repeated phone number, and encrypts name, phone and note. Closed requests are deleted after 12 months by a TTL index.
 
 ## 7. Multi-Warehouse Support
 
