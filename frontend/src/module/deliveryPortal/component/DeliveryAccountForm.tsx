@@ -13,6 +13,7 @@ import { useDeliverySelfApi, useDeliveryUpdateSelfApi } from "@/hooks/api/users/
 import { useDeliveryChangePasswordApi } from "@/hooks/api/users/useDeliveryChangePasswordApi";
 import { ChangePasswordForm } from "@/components/ChangePasswordForm";
 import { LegalLinks } from "@/components/LegalLinks";
+import { ConsentNote } from "@/module/legal/component/ConsentNote";
 import { DeliveryDeleteAccount } from "@/module/accountDeletion/component/DeliveryDeleteAccount";
 
 export function DeliveryAccountForm() {
@@ -66,6 +67,7 @@ export function DeliveryAccountForm() {
 
       <ChangePasswordForm onSubmit={changePassword.mutate} isPending={changePassword.isPending} />
       <DeliveryDeleteAccount />
+      <ConsentNote user={self} />
       <LegalLinks />
     </div>
   );

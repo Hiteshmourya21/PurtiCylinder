@@ -1,15 +1,11 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
-import { useAppSelector, useAppDispatch } from "@/redux/hooks";
-import { clearDeliveryPortalUser } from "@/redux/slices/deliveryPortalUser/deliveryPortalUserSlice";
+import { useAppSelector } from "@/redux/hooks";
 import { useQueryClient } from "@tanstack/react-query";
 import { useDeliveryAgencyConfigurationApi } from "@/hooks/api/agency/useDeliveryAgencyConfigurationApi";
-import { useDeliveryLogoutApi } from "@/hooks/api/auth/useDeliveryLogoutApi";
+import { useDeliverySignOut } from "@/hooks/utilities/useSignOut";
 import { autoClockIn } from "@/hooks/api/attendance/useDeliveryAttendanceApi";
-import { deliveryTokenStorage } from "@/utils/api/tokenStorage";
-import { currentPlatform, notifyNative } from "@/utils/nativeBridge";
 import { startActivityEventBatcher } from "@/utils/activityEventBatcher";
 import { captureLocation } from "@/utils/captureLocation";
 import { AppShell } from "./AppShell";
@@ -19,13 +15,11 @@ import { LocationSharingToggle } from "./LocationSharingToggle";
 import { DELIVERY_BOTTOM_NAV_ITEMS, DELIVERY_NAV_ITEMS } from "../constant/deliveryNavigation";
 
 export function DeliveryShell({ children }: { children: ReactNode }) {
-  const router = useRouter();
-  const dispatch = useAppDispatch();
   const user = useAppSelector((state) => state.deliveryPortalUser.user);
   const { data: agencyConfig } = useDeliveryAgencyConfigurationApi();
   const agencyName = agencyConfig?.agency.name;
   const hasManagingPro = agencyConfig?.features.managingPro ?? false;
-  const logoutMutation = useDeliveryLogoutApi();
+  const signOut = useDeliverySignOut();
   const queryClient = useQueryClient();
 
   useEffect(() => {
@@ -55,14 +49,6 @@ export function DeliveryShell({ children }: { children: ReactNode }) {
     };
   }, [hasManagingPro, queryClient]);
 
-  function handleLogout() {
-    logoutMutation.mutate({ platform: currentPlatform() });
-    notifyNative({ type: "LOGGED_OUT" });
-    deliveryTokenStorage.clear();
-    dispatch(clearDeliveryPortalUser());
-    router.replace("/delivery/login");
-  }
-
   return (
     <AppShell
       brand={agencyName ?? "CylinderKhata"}
@@ -79,7 +65,7 @@ export function DeliveryShell({ children }: { children: ReactNode }) {
           <DeliveryNotificationsBell />
         </>
       }
-      onLogout={handleLogout}
+      onLogout={() => signOut()}
     >
       {children}
     </AppShell>

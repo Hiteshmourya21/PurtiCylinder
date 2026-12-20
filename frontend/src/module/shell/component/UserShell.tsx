@@ -1,13 +1,9 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
-import { useAppSelector, useAppDispatch } from "@/redux/hooks";
-import { clearUserPortalUser } from "@/redux/slices/userPortalUser/userPortalUserSlice";
+import { useAppSelector } from "@/redux/hooks";
 import { useUserAgencyConfigurationApi } from "@/hooks/api/agency/useUserAgencyConfigurationApi";
-import { useUserLogoutApi } from "@/hooks/api/auth/useUserLogoutApi";
-import { userTokenStorage } from "@/utils/api/tokenStorage";
-import { currentPlatform, notifyNative } from "@/utils/nativeBridge";
+import { useUserSignOut } from "@/hooks/utilities/useSignOut";
 import { AppShell } from "./AppShell";
 import { UserNotificationsBell } from "./UserNotificationsBell";
 import { USER_NAV_ITEMS } from "../constant/userNavigation";
@@ -18,24 +14,14 @@ function visibleNavItems(features: Record<string, boolean> | undefined): NavItem
 }
 
 export function UserShell({ children }: { children: ReactNode }) {
-  const router = useRouter();
-  const dispatch = useAppDispatch();
   const user = useAppSelector((state) => state.userPortalUser.user);
   const { data: agencyConfig } = useUserAgencyConfigurationApi();
   const agencyName = agencyConfig?.agency.name;
-  const logoutMutation = useUserLogoutApi();
+  const signOut = useUserSignOut();
 
   useEffect(() => {
     if (agencyName) document.title = agencyName;
   }, [agencyName]);
-
-  function handleLogout() {
-    logoutMutation.mutate({ platform: currentPlatform() });
-    notifyNative({ type: "LOGGED_OUT" });
-    userTokenStorage.clear();
-    dispatch(clearUserPortalUser());
-    router.replace("/user/login");
-  }
 
   const navItems = visibleNavItems(agencyConfig?.features);
 
@@ -46,7 +32,7 @@ export function UserShell({ children }: { children: ReactNode }) {
       navItems={navItems}
       bottomNavItems={navItems}
       tools={<UserNotificationsBell />}
-      onLogout={handleLogout}
+      onLogout={() => signOut()}
     >
       {children}
     </AppShell>

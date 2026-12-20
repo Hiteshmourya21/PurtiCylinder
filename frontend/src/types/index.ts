@@ -16,6 +16,12 @@ export interface AgentLocation extends GeoPoint {
 // the `refName`/`refId` helpers in utils/format.ts rather than assuming one shape.
 export type PopulatedRef<T> = string | (T & { _id: string });
 
+export interface LegalConsent {
+  version: string;
+  locale: Locale;
+  acceptedAt: string;
+}
+
 export interface User {
   _id: string;
   name: string;
@@ -46,6 +52,8 @@ export interface User {
   warehouse?: string | null;
   // Manager role only — see ManagerPermissionKey/ManagerPermissions below.
   managerPermissions?: ManagerPermissions;
+  // The terms and privacy version this person agreed to, set only by them.
+  legalConsent?: LegalConsent | null;
   // Set when the person's data was erased. Nothing about them can change any more.
   deletedAt?: string | null;
 }

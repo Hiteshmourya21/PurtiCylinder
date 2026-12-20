@@ -15,6 +15,7 @@ import { ManagerPermissionKey } from '../../common/enums/manager-permission.enum
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UpdateSelfDto } from './dto/update-self.dto';
+import { LegalConsentDto } from './dto/legal-consent.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { InventoryUpdate, USER_REPOSITORY, UserRepository } from './repositories/user.repository';
 import { MailService } from '../../common/mail/mail.service';
@@ -476,6 +477,13 @@ export class UsersService {
       }
     }
     return this.users.update(userId, { ...dto });
+  }
+
+  /** Agreeing again to the same version keeps the first date. */
+  async recordLegalConsent(userId: string, { version, locale }: LegalConsentDto) {
+    const user = await this.findByIdOrThrow(userId);
+    if (user.legalConsent?.version === version) return user;
+    return this.users.update(userId, { legalConsent: { version, locale, acceptedAt: new Date() } });
   }
 
   async updateOwnLocation(userId: string, location: { lat: number; lng: number }) {

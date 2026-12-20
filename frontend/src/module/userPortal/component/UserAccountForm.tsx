@@ -14,6 +14,7 @@ import { useUserSelfApi, useUserUpdateSelfApi } from "@/hooks/api/users/useUserS
 import { useUserChangePasswordApi } from "@/hooks/api/users/useUserChangePasswordApi";
 import { ChangePasswordForm } from "@/components/ChangePasswordForm";
 import { LegalLinks } from "@/components/LegalLinks";
+import { ConsentNote } from "@/module/legal/component/ConsentNote";
 import { UserDeleteAccount } from "@/module/accountDeletion/component/UserDeleteAccount";
 
 export function UserAccountForm() {
@@ -101,6 +102,7 @@ export function UserAccountForm() {
 
       <ChangePasswordForm onSubmit={changePassword.mutate} isPending={changePassword.isPending} />
       <UserDeleteAccount />
+      <ConsentNote user={self} />
       <LegalLinks />
     </div>
   );

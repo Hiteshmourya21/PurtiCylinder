@@ -114,7 +114,8 @@ export const PRIVACY: LegalContent = {
               "See and correct your details on the Account page, or ask your agency.",
               "Delete your account: see the link below.",
               "Turn off location or notifications in your phone settings. Deliveries and tracking may then not work fully.",
-              "Take back your consent, or name someone to use these rights for you if you die or can't act yourself. Write to us or to your agency.",
+              "Take back the agreement you gave at your first sign-in by deleting your account. Your agency may still keep records that the law requires or allows.",
+              "Name someone to use these rights for you if you die or can't act yourself. Write to us or to your agency.",
             ],
           },
           { links: [{ href: "/delete-account", label: "How to delete your account" }] },
@@ -136,7 +137,7 @@ export const PRIVACY: LegalContent = {
       {
         heading: "Changes",
         blocks: [
-          "When this policy changes, we put the new date at the top. If the change is important, we also tell you in the app or by email. If the English and Hindi versions differ, the English one applies.",
+          "When this policy changes, we put the new date at the top. If the change is important, the app shows it to you and asks you to agree again. If the English and Hindi versions differ, the English one applies.",
         ],
       },
     ],
@@ -246,7 +247,8 @@ export const PRIVACY: LegalContent = {
               "अकाउंट पेज पर अपनी जानकारी देखें और ठीक करें, या अपनी एजेंसी से कहें।",
               "अपना खाता डिलीट करें: नीचे का लिंक देखें।",
               "फ़ोन की सेटिंग में लोकेशन या नोटिफिकेशन बंद करें। तब हो सकता है कि डिलीवरी और ट्रैकिंग पूरी तरह काम न करे।",
-              "अपनी सहमति वापस लें, या किसी को नामित करें जो आपकी मृत्यु के बाद या आपके असमर्थ होने पर ये अधिकार इस्तेमाल करे। हमें या अपनी एजेंसी को लिखें।",
+              "पहली बार लॉग इन करते समय दी गई सहमति वापस लेने के लिए अपना खाता डिलीट करें। जो रिकॉर्ड रखना कानून ज़रूरी मानता है या जिसकी अनुमति देता है, एजेंसी उन्हें रख सकती है।",
+              "किसी को नामित करें जो आपकी मृत्यु के बाद या आपके असमर्थ होने पर ये अधिकार इस्तेमाल करे। हमें या अपनी एजेंसी को लिखें।",
             ],
           },
           { links: [{ href: "/delete-account", label: "खाता कैसे डिलीट करें" }] },
@@ -268,7 +270,7 @@ export const PRIVACY: LegalContent = {
       {
         heading: "बदलाव",
         blocks: [
-          "यह पॉलिसी बदलने पर हम ऊपर नई तारीख डालते हैं। बड़ा बदलाव हो तो ऐप में या ईमेल से भी बताते हैं। अंग्रेज़ी और हिंदी में फ़र्क हो, तो अंग्रेज़ी वाला मान्य होगा।",
+          "यह पॉलिसी बदलने पर हम ऊपर नई तारीख डालते हैं। बड़ा बदलाव हो तो ऐप आपको दिखाकर दोबारा सहमति माँगता है। अंग्रेज़ी और हिंदी में फ़र्क हो, तो अंग्रेज़ी वाला मान्य होगा।",
         ],
       },
     ],

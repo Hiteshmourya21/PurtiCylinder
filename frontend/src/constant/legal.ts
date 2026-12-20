@@ -3,10 +3,10 @@
 // one shows as a highlighted "to be added" on the page.
 export const LEGAL = {
   /** Legal name, exactly as on the Play Store listing. */
-  company: "",
-  address: "",
+  company: "VIZWORLDS",
+  address: "Bhilai, Chhattisgarh, India",
   /** Support address. Also receives account deletion requests. */
-  email: "",
+  email: "vijay@vizworlds.com",
   /** The person who answers privacy complaints. */
   grievanceOfficer: "",
   /** The company that runs the server. */
@@ -21,6 +21,13 @@ export const LEGAL = {
   /** For example "1 January 2027". */
   effectiveDate: "",
 };
+
+/**
+ * The version people agree to (YYYY-MM-DD). Change it when the terms or privacy
+ * pages change in a way that matters: everyone is then asked again at their
+ * next sign-in. Leave it for spelling fixes.
+ */
+export const LEGAL_VERSION = "2026-12-20";
 
 export type LegalField = keyof typeof LEGAL;
 

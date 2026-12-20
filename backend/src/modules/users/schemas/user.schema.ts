@@ -11,6 +11,12 @@ export interface ManagerPermissionSetting {
   requiresApproval: boolean;
 }
 
+export interface LegalConsent {
+  version: string;
+  locale: 'en' | 'hi';
+  acceptedAt: Date;
+}
+
 // Keyed by ManagerPermissionKey, but stored as a plain Object (not a
 // Mongoose Map, not per-key @Prop() fields) — same reasoning as
 // cylinderPrices/filledInventory below: a fixed-but-app-level-known key set
@@ -177,6 +183,12 @@ export class User {
   // the route-level @Roles(...) guard alone.
   @Prop({ type: Object, default: () => ({}) })
   managerPermissions: ManagerPermissions;
+
+  // When this person agreed to the terms and privacy policy, which version,
+  // and in which language they read it. Someone else creates most accounts, so
+  // each person is asked at their own first sign-in. Only they can set it.
+  @Prop({ type: Object, default: null })
+  legalConsent: LegalConsent | null;
 
   // Set when the person's data was erased (account-deletion module). The row
   // stays so old orders and khata still point at something; it can never be

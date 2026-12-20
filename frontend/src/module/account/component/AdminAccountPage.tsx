@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { useChangePasswordApi } from "@/hooks/api/users/useChangePasswordApi";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { AdminDeleteAccount } from "@/module/accountDeletion/component/AdminDeleteAccount";
+import { ConsentNote } from "@/module/legal/component/ConsentNote";
 import { useAppSelector } from "@/redux/hooks";
 
 // The signed-in person's own login. Owner and managers.
@@ -29,6 +30,7 @@ export function AdminAccountPage() {
       </Card>
       <ChangePasswordForm onSubmit={changePassword.mutate} isPending={changePassword.isPending} />
       <AdminDeleteAccount />
+      <ConsentNote user={user} />
       <LegalLinks />
     </div>
   );

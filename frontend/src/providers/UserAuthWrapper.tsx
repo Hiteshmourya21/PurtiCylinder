@@ -11,6 +11,8 @@ import { useRealtimeInvalidation } from "@/hooks/realtime/useRealtimeInvalidatio
 import { useDeviceTokenRegistration } from "@/hooks/push/useDeviceTokenRegistration";
 import { useNotificationTapNavigation } from "@/hooks/push/useNotificationTapNavigation";
 import { useUserRegisterDeviceTokenApi } from "@/hooks/api/users/useUserRegisterDeviceTokenApi";
+import { UserConsent } from "@/module/legal/component/UserConsent";
+import { hasAgreedToLegal } from "@/module/legal/util/consent";
 import { RemoteThemeApplier } from "./RemoteThemeApplier";
 
 // Session bootstrap for the customer (/user) portal — mirrors
@@ -25,9 +27,12 @@ export function UserAuthWrapper({ children }: { children: ReactNode }) {
   const { data, error, isError, isSuccess } = useUserMeApi(hasToken);
   const { data: theme } = useUserThemeApi(!!user);
   useRealtimeInvalidation(userTokenStorage, !!user);
+  // Until this person agrees, the portal stays closed: no alerts are set up and
+  // nothing inside it (location, attendance) starts.
+  const hasAgreed = hasAgreedToLegal(user);
   const registerDeviceToken = useUserRegisterDeviceTokenApi();
-  useDeviceTokenRegistration(registerDeviceToken.mutate, !!user);
-  useNotificationTapNavigation("/user", !!user);
+  useDeviceTokenRegistration(registerDeviceToken.mutate, hasAgreed);
+  useNotificationTapNavigation("/user", hasAgreed);
 
   useEffect(() => {
     if (!hasToken) {
@@ -55,7 +60,7 @@ export function UserAuthWrapper({ children }: { children: ReactNode }) {
   return (
     <>
       <RemoteThemeApplier data={theme} />
-      {children}
+      {hasAgreed ? children : <UserConsent user={user} />}
     </>
   );
 }
