@@ -1,8 +1,8 @@
 "use client";
 
-import { Lock } from "lucide-react";
+import { Lock, Wallet } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/EmptyState";
@@ -10,6 +10,7 @@ import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useUserSelfApi } from "@/hooks/api/users/useUserSelfApi";
 import { useUserLedgerStatementApi } from "@/hooks/api/ledger/useUserLedgerApi";
 import { useUserAgencyConfigurationApi } from "@/hooks/api/agency/useUserAgencyConfigurationApi";
+import { cn } from "@/lib/utils";
 import { formatDate, formatMoney } from "@/utils/format";
 
 const ENTRY_TYPE_LABEL: Record<string, string> = {
@@ -22,12 +23,12 @@ const ENTRY_TYPE_LABEL: Record<string, string> = {
 export function UdharStatement() {
   const { t } = useTranslation();
   const { data: self } = useUserSelfApi();
-  const { data, isLoading } = useUserLedgerStatementApi(self?._id);
+  const { data, isError, refetch } = useUserLedgerStatementApi(self?._id);
   const { data: agencyConfig } = useUserAgencyConfigurationApi();
   const hasUdhar = agencyConfig?.features.udharManagement ?? true;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader title={t("Udhar & Payments")} description={t("Your credit balance and payment history.")} />
 
       {agencyConfig && !hasUdhar ? (
@@ -36,53 +37,88 @@ export function UdharStatement() {
           title={t("Udhar isn't available for your account")}
           description={t("Your agency hasn't enabled udhar management.")}
         />
-      ) : isLoading || !data ? (
+      ) : isError ? (
+        <EmptyState
+          icon={Wallet}
+          title={t("Could not load your udhar")}
+          description={t("Check your internet connection and try again.")}
+          action={<Button onClick={() => refetch()}>{t("Try again")}</Button>}
+        />
+      ) : !data ? (
         <Skeleton className="h-64 w-full" />
       ) : (
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("Current balance")}</CardTitle>
-            <p className="mt-1 text-2xl font-semibold text-destructive">{formatMoney(data.currentBalance)}</p>
-            <p className="text-sm text-muted-foreground">
-              {t("Limit")}: {data.udharLimit != null ? formatMoney(data.udharLimit) : t("Not set")}
-            </p>
-          </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t("Date")}</TableHead>
-                  <TableHead>{t("Type")}</TableHead>
-                  <TableHead>{t("Note")}</TableHead>
-                  <TableHead className="text-right">{t("Amount")}</TableHead>
-                  <TableHead className="text-right">{t("Balance")}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {data.entries.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={5} className="text-center text-muted-foreground">
-                      {t("No ledger entries yet.")}
-                    </TableCell>
-                  </TableRow>
-                )}
+        <>
+          <BalanceCard balance={data.currentBalance} limit={data.udharLimit} />
+          <Card className={data.entries.length > 0 ? "pb-0" : undefined}>
+            <CardHeader>
+              <CardTitle>{t("Entries")}</CardTitle>
+            </CardHeader>
+            {data.entries.length === 0 ? (
+              <CardContent className="text-muted-foreground">{t("No ledger entries yet.")}</CardContent>
+            ) : (
+              <ul className="divide-y border-t">
                 {data.entries.map((entry) => (
-                  <TableRow key={entry._id}>
-                    <TableCell>{formatDate(entry.createdAt)}</TableCell>
-                    <TableCell label={t("Type")}>{t(ENTRY_TYPE_LABEL[entry.type] ?? entry.type)}</TableCell>
-                    <TableCell label={t("Note")} className="text-muted-foreground">{entry.note ?? "—"}</TableCell>
-                    <TableCell label={t("Amount")} className={`text-right ${entry.amount > 0 ? "text-destructive" : "text-good"}`}>
-                      {entry.amount > 0 ? "+" : ""}
-                      {formatMoney(entry.amount)}
-                    </TableCell>
-                    <TableCell label={t("Balance")} className="text-right">{formatMoney(entry.balanceAfter)}</TableCell>
-                  </TableRow>
+                  <li key={entry._id} className="flex items-start justify-between gap-4 px-4 py-3">
+                    <div className="min-w-0">
+                      <p className="font-semibold">{t(ENTRY_TYPE_LABEL[entry.type] ?? entry.type)}</p>
+                      <p className="text-muted-foreground">
+                        {formatDate(entry.createdAt)}
+                        {entry.note && ` · ${entry.note}`}
+                      </p>
+                    </div>
+                    <div className="shrink-0 text-right tabular-nums">
+                      <p className={cn("font-semibold", entry.amount > 0 ? "text-bad" : "text-good")}>
+                        {entry.amount > 0 ? "+" : ""}
+                        {formatMoney(entry.amount)}
+                      </p>
+                      <p className="text-muted-foreground">
+                        {t("Balance")} {formatMoney(entry.balanceAfter)}
+                      </p>
+                    </div>
+                  </li>
                 ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
+              </ul>
+            )}
+          </Card>
+        </>
       )}
     </div>
+  );
+}
+
+function BalanceCard({ balance, limit }: { balance: number; limit: number | null }) {
+  const { t } = useTranslation();
+  const isOver = limit != null && balance > limit;
+
+  return (
+    <Card>
+      <CardContent className="space-y-3">
+        <div>
+          <p className="text-muted-foreground">{t("Current balance")}</p>
+          <p className={cn("font-heading text-4xl font-extrabold tabular-nums", isOver && "text-bad")}>
+            {formatMoney(balance)}
+          </p>
+        </div>
+        {limit != null && (
+          <>
+            <div className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
+              <div
+                className={cn("h-full rounded-full", isOver ? "bg-bad" : "bg-primary")}
+                style={{ width: `${limit > 0 ? Math.min(100, Math.max(0, (balance / limit) * 100)) : 100}%` }}
+              />
+            </div>
+            <p className="flex justify-between gap-4">
+              <span>
+                {t("Udhar you can still use")}{" "}
+                <b className="tabular-nums">{formatMoney(Math.max(0, limit - balance))}</b>
+              </span>
+              <span className="text-muted-foreground tabular-nums">
+                {t("Limit")} {formatMoney(limit)}
+              </span>
+            </p>
+          </>
+        )}
+      </CardContent>
+    </Card>
   );
 }

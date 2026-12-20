@@ -144,7 +144,7 @@ Each step can ship alone.
 1. Tokens, fonts, shell, nav groups and the shared components. _Built 2026-12-20._ The normal `Table` turns into cards below 768px: give every `TableCell` except the first and the actions a `label`.
 2. Agent run and delivery steps: used most, and on a phone. _Built 2026-12-20._
 3. Today, Orders and order detail. _Built 2026-12-20._
-4. Customer portal.
+4. Customer portal. _Built 2026-12-20._
 5. Customers, Payments, Stock, Agents, Managers, Reports, Settings and platform.
 6. Landing pages, once Q-1 (name) is answered.
 7. Completing part-delivered orders and the cancel fix (built first, 2026-12-20): small, and it closes a real gap. Then extra cylinders.

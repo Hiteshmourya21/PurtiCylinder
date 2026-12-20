@@ -1,11 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { toast } from "sonner";
-import { ArrowLeft, KeyRound, MapPin, ShieldCheck } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PageHeader } from "@/components/PageHeader";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useUserAgencyConfigurationApi } from "@/hooks/api/agency/useUserAgencyConfigurationApi";
 import {
@@ -14,8 +13,10 @@ import {
   useUserOrderTrackingApi,
   useUserVerifyOrderApi,
 } from "@/hooks/api/orders/useUserOrdersApi";
-import { formatCylinderMap, formatDateTime, formatMoney, formatRelativeTime, refName } from "@/utils/format";
+import { formatCylinderMap, formatDateTime, formatMoney, refName } from "@/utils/format";
 import { OrderStatusBadge, PaymentStatusBadge } from "@/module/orders/component/StatusBadge";
+import { DeliveryMapCard } from "@/module/orders/component/DeliveryMapCard";
+import { OrderStepper } from "@/module/orders/component/OrderStepper";
 import { OrderInvoice } from "@/module/orders/component/OrderInvoice";
 import { totalCylinders } from "@/module/orders/util/partialOrder";
 
@@ -48,27 +49,55 @@ export function UserOrderDetail({ orderId }: { orderId: string }) {
   if (!order) return <p className="text-muted-foreground">{t("Order not found.")}</p>;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <Link
-          href="/user/orders"
-          className="mb-1 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" /> {t("Back to my orders")}
-        </Link>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold">
-              {t("Order")} #{order._id.slice(-6).toUpperCase()}
-            </h1>
-            <p className="text-sm text-muted-foreground">{formatDateTime(order.createdAt)}</p>
-          </div>
-          <div className="flex items-center gap-2">
+    <div className="space-y-4">
+      <PageHeader
+        back={{ href: "/user/orders", label: t("Back to my orders") }}
+        title={`${t("Order")} #${order._id.slice(-6).toUpperCase()}`}
+        description={formatDateTime(order.createdAt)}
+        actions={
+          <>
             <OrderStatusBadge status={order.status} />
             <PaymentStatusBadge status={order.paymentStatus} />
+          </>
+        }
+      />
+
+      <OrderStepper status={order.status} />
+
+      {order.status === "delivered" && !order.customerVerifiedAt && (
+        <section className="space-y-3 rounded-xl border border-warn/30 bg-warn-bg p-4">
+          <div>
+            <h2 className="text-lg font-bold">{t("Did you receive everything?")}</h2>
+            <p className="text-sm">{t("Please confirm you received your cylinders so we can close out this order.")}</p>
           </div>
-        </div>
-      </div>
+          <Button
+            className="h-12 w-full text-base"
+            disabled={verifyDelivery.isPending}
+            onClick={() =>
+              verifyDelivery.mutate(
+                { orderId: order._id },
+                { onSuccess: () => toast.success(t("Thanks for confirming!")) },
+              )
+            }
+          >
+            {t("Yes, I received it")}
+          </Button>
+        </section>
+      )}
+
+      {order.deliveryOtp && ["assigned", "pickedup", "in-transit", "partial-delivery"].includes(order.status) && (
+        <section className="rounded-xl border bg-card p-4 text-center">
+          <h2 className="font-semibold">{t("Delivery OTP")}</h2>
+          <p className="mr-[-0.2em] font-heading text-4xl font-extrabold tracking-[0.2em]">{order.deliveryOtp}</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {t("Tell this to the agent only after you receive the cylinders.")}
+          </p>
+        </section>
+      )}
+
+      {order.status === "pending" && (
+        <p className="rounded-lg bg-muted p-3 text-sm">{t("Waiting for an agent to be assigned.")}</p>
+      )}
 
       {order.closedShort && (
         <p className="rounded-md border bg-muted/50 p-3 text-sm">
@@ -81,6 +110,9 @@ export function UserOrderDetail({ orderId }: { orderId: string }) {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
+          {isActiveDelivery && tracking && (
+            <DeliveryMapCard tracking={tracking} showMap={agencyConfig?.features.liveTracking ?? false} />
+          )}
           <Card>
             <CardHeader>
               <CardTitle>{t("Order details")}</CardTitle>
@@ -134,71 +166,9 @@ export function UserOrderDetail({ orderId }: { orderId: string }) {
             </CardContent>
           </Card>
 
-          {order.status === "delivered" && !order.customerVerifiedAt && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <ShieldCheck className="h-4 w-4" /> {t("Confirm your delivery")}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3 text-sm">
-                <p className="text-muted-foreground">
-                  {t("Please confirm you received your cylinders so we can close out this order.")}
-                </p>
-                <Button
-                  disabled={verifyDelivery.isPending}
-                  onClick={() =>
-                    verifyDelivery.mutate(
-                      { orderId: order._id },
-                      { onSuccess: () => toast.success(t("Thanks for confirming!")) },
-                    )
-                  }
-                >
-                  {t("Confirm Delivery")}
-                </Button>
-              </CardContent>
-            </Card>
-          )}
         </div>
 
         <div className="space-y-6">
-          {order.deliveryOtp && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <KeyRound className="h-4 w-4" /> {t("Delivery OTP")}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-3xl font-bold tracking-widest">{order.deliveryOtp}</p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {t("Read this out to the delivery agent when they arrive to confirm your delivery.")}
-                </p>
-              </CardContent>
-            </Card>
-          )}
-
-          {isActiveDelivery && tracking?.agent && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <MapPin className="h-4 w-4" /> {t("Your delivery")}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2 text-sm">
-                <p className="font-medium">{tracking.agent.name}</p>
-                {tracking.agent.phone && <p className="text-muted-foreground">{tracking.agent.phone}</p>}
-                {tracking.agent.location ? (
-                  <p className="text-xs text-muted-foreground">
-                    {t("Location updated")} {formatRelativeTime(tracking.agent.location.updatedAt)}
-                  </p>
-                ) : (
-                  <p className="text-muted-foreground">{t("Waiting for the agent's location...")}</p>
-                )}
-              </CardContent>
-            </Card>
-          )}
-
           <OrderInvoice order={order} agencyName={agencyConfig?.agency.name} />
         </div>
       </div>

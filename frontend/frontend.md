@@ -221,10 +221,10 @@ A running inventory of what's actually built, kept current as later phases land 
 | Route | What it does |
 |---|---|
 | `/user/login` | Login; rejects (with a friendly error) any account whose role isn't `consumer` |
-| `/user/dashboard` | Active-orders summary, udhar balance, cylinders at home, recent orders, one-tap "Order Cylinders" CTA |
-| `/user/order` | Browse configured cylinder types at the customer's own effective price (their override if set, else the agency default), pick quantities, see an estimated total, place the order |
+| `/user/dashboard` | Pickup requests, the current order with its progress line, "Order Cylinders", udhar balance, cylinders at home, recent orders |
+| `/user/order` | Browse configured cylinder types at the customer's own effective price (their override if set, else the agency default), pick quantities with plus/minus, see an estimated total in a pinned bar, place the order. With `deliveryPro`: ready-made delivery windows (`userPortal/util/customerOrders.ts`) or a custom time |
 | `/user/orders` | Every order the customer has placed, status-filterable, paginated |
-| `/user/orders/[id]` | Order detail: cylinders/amounts, order-status timeline, live tracking of their assigned agent while a delivery is active, and an on-demand invoice/receipt |
+| `/user/orders/[id]` | Order detail: progress line, receipt confirmation, delivery OTP (hidden once delivered), agent name and Call (map only with `liveTracking`), cylinders/amounts, timeline, and an on-demand invoice/receipt |
 | `/user/udhar` | Read-only udhar/credit statement — current balance, limit, full transaction history |
 | `/user/account` | Edit name/phone/address; a "use my current location" button that saves the customer's delivery destination (feeds `getTracking`'s destination and is what a delivery agent's map would show) |
 

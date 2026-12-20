@@ -4,18 +4,19 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ShoppingCart } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/PageHeader";
+import { QuantityStepper } from "@/components/QuantityStepper";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useUserSelfApi } from "@/hooks/api/users/useUserSelfApi";
 import { useUserAgencyConfigurationApi } from "@/hooks/api/agency/useUserAgencyConfigurationApi";
 import { useUserPlaceOrderApi } from "@/hooks/api/orders/useUserOrdersApi";
+import { cn } from "@/lib/utils";
 import { formatMoney } from "@/utils/format";
+import { suggestedWindows } from "../util/customerOrders";
 import { DeliveryLocationNotice } from "./DeliveryLocationNotice";
 
 export function OrderCylindersForm() {
@@ -24,7 +25,9 @@ export function OrderCylindersForm() {
   const { data: self, isLoading: isSelfLoading } = useUserSelfApi();
   const { data: agencyConfig, isLoading: isConfigLoading } = useUserAgencyConfigurationApi();
   const [quantity, setQuantity] = useState<Record<string, number>>({});
-  const [wantsSlot, setWantsSlot] = useState(false);
+  // "any", "custom", or the label of a ready-made window.
+  const [slotChoice, setSlotChoice] = useState("any");
+  const [windows] = useState(() => suggestedWindows(new Date()));
   const [slotDate, setSlotDate] = useState("");
   const [slotStartTime, setSlotStartTime] = useState("");
   const [slotEndTime, setSlotEndTime] = useState("");
@@ -43,7 +46,10 @@ export function OrderCylindersForm() {
       return;
     }
     let requestedSlot: { windowStart: string; windowEnd: string } | undefined;
-    if (wantsSlot) {
+    const window = windows.find((option) => option.label === slotChoice);
+    if (window) {
+      requestedSlot = { windowStart: window.start.toISOString(), windowEnd: window.end.toISOString() };
+    } else if (slotChoice === "custom") {
       if (!slotDate || !slotStartTime || !slotEndTime) {
         toast.error(t("Fill in the date and both times for your preferred delivery window."));
         return;
@@ -70,93 +76,97 @@ export function OrderCylindersForm() {
   const isLoading = isSelfLoading || isConfigLoading;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader title={t("Order Cylinders")} description={t("Choose the cylinders you need and place your order.")} />
-
-      {!isSelfLoading && <DeliveryLocationNotice location={self?.location} />}
 
       {isLoading ? (
         <Skeleton className="h-64 w-full" />
       ) : cylinderTypes.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("No cylinder types are configured yet.")}</p>
       ) : (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">{t("Available cylinders")}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
+        <>
+          <div className="divide-y rounded-xl border bg-card px-4">
             {cylinderTypes.map((type) => (
-              <div key={type} className="flex items-center justify-between gap-4 border-b pb-4 last:border-b-0">
-                <div>
-                  <p className="font-medium">{type}kg</p>
-                  <p className="text-sm text-muted-foreground">{formatMoney(priceFor(type))} / {t("cylinder")}</p>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor={`qty-${type}`} className="sr-only">
-                    {t("Quantity")}
-                  </Label>
-                  <Input
-                    id={`qty-${type}`}
-                    type="number"
-                    min={0}
-                    className="w-24"
-                    value={quantity[type] ?? ""}
-                    onChange={(e) => setQuantity({ ...quantity, [type]: Number(e.target.value) || 0 })}
-                  />
-                </div>
-              </div>
+              <QuantityStepper
+                key={type}
+                type={type}
+                value={quantity[type] ?? 0}
+                hint={`${formatMoney(priceFor(type))} / ${t("cylinder")}`}
+                onChange={(qty) => setQuantity((prev) => ({ ...prev, [type]: qty }))}
+              />
             ))}
+          </div>
 
-            {hasDeliveryPro && (
-              <div className="space-y-3 border-t pt-4">
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="wants-slot" className="cursor-pointer">
-                    {t("Request a preferred delivery window")}
-                  </Label>
-                  <Switch id="wants-slot" checked={wantsSlot} onCheckedChange={setWantsSlot} />
-                </div>
-                {wantsSlot && (
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="slot-date">{t("Date")}</Label>
-                      <Input id="slot-date" type="date" value={slotDate} onChange={(e) => setSlotDate(e.target.value)} />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="slot-start">{t("Earliest")}</Label>
-                      <Input
-                        id="slot-start"
-                        type="time"
-                        value={slotStartTime}
-                        onChange={(e) => setSlotStartTime(e.target.value)}
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="slot-end">{t("Latest")}</Label>
-                      <Input
-                        id="slot-end"
-                        type="time"
-                        value={slotEndTime}
-                        onChange={(e) => setSlotEndTime(e.target.value)}
-                      />
-                    </div>
+          {hasDeliveryPro && (
+            <fieldset className="space-y-3">
+              <legend className="mb-2 font-semibold">{t("When do you need it?")}</legend>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {[
+                  { value: "any", label: "Any time" },
+                  ...windows.map((option) => ({ value: option.label, label: option.label })),
+                  { value: "custom", label: "Choose a time" },
+                ].map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={slotChoice === option.value}
+                    onClick={() => setSlotChoice(option.value)}
+                    className={cn(
+                      "min-h-12 rounded-lg border bg-card px-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                      slotChoice === option.value && "border-primary bg-accent font-semibold text-accent-foreground",
+                    )}
+                  >
+                    {t(option.label)}
+                  </button>
+                ))}
+              </div>
+              {slotChoice === "custom" && (
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  <div className="space-y-1.5 max-sm:col-span-2">
+                    <Label htmlFor="slot-date">{t("Date")}</Label>
+                    <Input id="slot-date" type="date" value={slotDate} onChange={(e) => setSlotDate(e.target.value)} />
                   </div>
-                )}
-                <p className="text-xs text-muted-foreground">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="slot-start">{t("Earliest")}</Label>
+                    <Input
+                      id="slot-start"
+                      type="time"
+                      value={slotStartTime}
+                      onChange={(e) => setSlotStartTime(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="slot-end">{t("Latest")}</Label>
+                    <Input
+                      id="slot-end"
+                      type="time"
+                      value={slotEndTime}
+                      onChange={(e) => setSlotEndTime(e.target.value)}
+                    />
+                  </div>
+                </div>
+              )}
+              {slotChoice !== "any" && (
+                <p className="text-sm text-muted-foreground">
                   {t("The agency will confirm or adjust this window before delivery.")}
                 </p>
-              </div>
-            )}
+              )}
+            </fieldset>
+          )}
 
-            <div className="flex items-center justify-between pt-2">
+          <DeliveryLocationNotice location={self?.location} />
+
+          {/* Stays in view above the bottom tabs while the list scrolls. */}
+          <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] flex items-center justify-between gap-4 rounded-xl border bg-card p-3 shadow-lg md:bottom-4">
+            <div>
               <p className="text-sm text-muted-foreground">{t("Estimated total")}</p>
-              <p className="text-xl font-semibold">{formatMoney(total)}</p>
+              <p className="font-heading text-xl font-bold tabular-nums">{formatMoney(total)}</p>
             </div>
-
-            <Button className="w-full" onClick={handleSubmit} disabled={placeOrder.isPending || totalQty <= 0}>
-              <ShoppingCart className="mr-1 h-4 w-4" /> {t("Place Order")}
+            <Button className="h-12 px-5 text-base" onClick={handleSubmit} disabled={placeOrder.isPending || totalQty <= 0}>
+              <ShoppingCart className="h-5 w-5" /> {t("Place Order")}
             </Button>
-          </CardContent>
-        </Card>
+          </div>
+        </>
       )}
     </div>
   );

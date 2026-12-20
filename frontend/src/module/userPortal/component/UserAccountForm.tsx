@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { MapPin } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,17 +19,11 @@ export function UserAccountForm() {
   const { data: self, isLoading } = useUserSelfApi();
   const updateSelf = useUserUpdateSelfApi();
   const changePassword = useUserChangePasswordApi();
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [address, setAddress] = useState("");
-
-  useEffect(() => {
-    if (self) {
-      setName(self.name);
-      setPhone(self.phone ?? "");
-      setAddress(self.address ?? "");
-    }
-  }, [self]);
+  // Only what the customer has typed; anything untouched shows the saved value.
+  const [draft, setDraft] = useState<{ name?: string; phone?: string; address?: string }>({});
+  const name = draft.name ?? self?.name ?? "";
+  const phone = draft.phone ?? self?.phone ?? "";
+  const address = draft.address ?? self?.address ?? "";
 
   function handleSave() {
     updateSelf.mutate(
@@ -67,7 +61,7 @@ export function UserAccountForm() {
         <CardContent className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="name">{t("Name")}</Label>
-            <Input id="name" value={name} onChange={(e) => setName(e.target.value)} />
+            <Input id="name" value={name} onChange={(e) => setDraft((prev) => ({ ...prev, name: e.target.value }))} />
           </div>
           <div className="space-y-1.5">
             <Label>{t("Email address")}</Label>
@@ -75,11 +69,11 @@ export function UserAccountForm() {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="phone">{t("Phone")}</Label>
-            <Input id="phone" value={phone} onChange={(e) => setPhone(e.target.value)} />
+            <Input id="phone" value={phone} onChange={(e) => setDraft((prev) => ({ ...prev, phone: e.target.value }))} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="address">{t("Address")}</Label>
-            <Input id="address" value={address} onChange={(e) => setAddress(e.target.value)} />
+            <Input id="address" value={address} onChange={(e) => setDraft((prev) => ({ ...prev, address: e.target.value }))} />
           </div>
           <Button onClick={handleSave} disabled={updateSelf.isPending}>
             {t("Save")}
