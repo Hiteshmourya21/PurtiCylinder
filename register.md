@@ -5,7 +5,6 @@ _Prefixes: Q = open question, A = assumption in use, D = decision, C = customer 
 ## Open questions
 - Q-1: Product naming. "CylinderKhata" (app) vs "GasFlow Pro" (platform): which name goes on the landing page and Play listing?
 - Q-2: Should free-text notes (order events, ledger, manager audit summaries, notification text) that may contain names also be encrypted?
-- Q-4: Which database does the deployed backend use? A production-style env pointed at `purticylinder_dev`. Backfilling a DB that old code still uses breaks email login there.
 - Q-6: Still needed for the legal pages: full street address, grievance officer, server company, database region, refund terms, court city, effective date. Also confirm the drafted liability limit, the 18+ rule and the split of responsibility between agency and platform. (Given 2026-12-20: VIZWORLDS, Bhilai, vijay@vizworlds.com.)
 
 ## Assumptions
@@ -32,6 +31,7 @@ _Prefixes: Q = open question, A = assumption in use, D = decision, C = customer 
 - D-17 (2026-12-20, Claude's default, not yet confirmed by the user): deleting an account removes personal data but keeps orders and khata under "Deleted user". It waits while orders, udhar, cylinders or cash are open, unless the agency owner forces it. An owner's request closes the whole agency and is completed by the platform team.
 - D-18 (2026-12-20, Claude's default, not yet confirmed by the user): consent is asked at each person's own first sign-in, because someone else creates most accounts. Existing users are asked too, and everyone again when `LEGAL_VERSION` changes. Platform staff are not asked.
 - D-19 (2026-12-20): The remaining Play Store work (legal page details, lawyer review, Data Safety answers, data-export request) waits for a separate session, when the user decides to publish. Until then the app is tested through Firebase App Distribution.
+- D-20 (2026-12-20, answers Q-4): the live backend (Render) uses the `purticylinder_dev` database. So local testing and the live site share the same data.
 
 ## Customer / marketing asks
 _(none yet: log every request from a pilot agency or the marketing team here)_

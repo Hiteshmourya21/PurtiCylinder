@@ -3,12 +3,12 @@ _Keep this at 40 lines or fewer. Use the Now / Next / Blocked format only, with 
 
 ## Now
 - **Phase 1.1: PII encryption (DPDP).** Merged to `main`; `purticylinder_dev` migrated. Steps for any other database: `manualSetup.md`.
-- **UI revamp:** every step of `ui-spec.md` section 6 is built on `feature/ui-revamp`, not merged. Before merging: try it on the dev database and a real phone (below), then the user decides.
+- **UI revamp:** tested by the user in the browser, merged to `main` and live on Vercel and Render (2026-12-20). Both deploy on a push to `main`.
 
 ## Next (Phase 1: ship-blocking; see `ROADMAP.md`)
-- UI revamp, first check on real data and a real phone: order to delivery with OTP, part delivery, extra cylinders, agent handover and day close, dispatch drag with a mouse, demo request and its email, Call and Navigate in the app
+- UI revamp, check on a real phone: order to delivery with OTP, part delivery, extra cylinders, agent handover and day close, dispatch drag with a mouse, demo request and its email, Call and Navigate in the app
 - DPDP and Play Store compliance (**on hold until the user decides to publish, D-19**; testing goes through Firebase until then):
-  - privacy, terms, account deletion and consent at first sign-in are built on `feature/ui-revamp`; delete one test account of each role on the dev database
+  - privacy, terms, account deletion and consent at first sign-in are on `main`; delete one test account of each role on the dev database
   - Data Safety answers
 - Production hardening:
   - Sentry (backend + frontend)
@@ -23,9 +23,9 @@ _Keep this at 40 lines or fewer. Use the Now / Next / Blocked format only, with 
 
 ## Blocked / waiting on user
 - On hold (D-19): legal pages show as drafts until `frontend/src/constant/legal.ts` is filled and a lawyer has read them (Q-6, `manualSetup.md`).
-- PII rollout: `purticylinder_dev` is encrypted (2026-12-13). Still to do: confirm live login, back up the keys, delete the unencrypted backup, and migrate `purticylinder` if a backend uses it (Q-4).
+- PII rollout: the live backend uses `purticylinder_dev`, which is encrypted. Still to do: back up the keys and delete the unencrypted backup.
 - New app build with `PrintModule.kt` (needs a successful local Gradle build; the last one crashed from low RAM).
-- Backend hosting: move from Netlify to Render (Netlify can't run a Node server). Check Render's GitHub app has access to the repo.
+- Prices: check the live plans and add-ons against `manualSetup.md` (Demo requests and prices).
 
 ## Known follow-ups (not scheduled)
 - No push notification when a manager *submits* an approval request (circular-module cut).
