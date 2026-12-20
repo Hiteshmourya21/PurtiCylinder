@@ -5,7 +5,6 @@ _Prefixes: Q = open question, A = assumption in use, D = decision, C = customer 
 ## Open questions
 - Q-1: Product naming. "CylinderKhata" (app) vs "GasFlow Pro" (platform): which name goes on the landing page and Play listing?
 - Q-2: Should free-text notes (order events, ledger, manager audit summaries, notification text) that may contain names also be encrypted?
-- Q-3: Pricing: what are the plan prices and add-on prices for the pricing page?
 - Q-4: Which database does the deployed backend use? A production-style env pointed at `purticylinder_dev`. Backfilling a DB that old code still uses breaks email login there.
 
 ## Assumptions
@@ -18,6 +17,16 @@ _Prefixes: Q = open question, A = assumption in use, D = decision, C = customer 
 - D-3 (2026-12-13): Search after encryption matches name by regex, and email or phone by exact match only (HMAC blind index).
 - D-4 (2026-12-13): Backend hosting moves to Render (Netlify can't run a long-lived Node/Socket.IO server).
 - D-5 (2026-12-13): The marketing agency needs, first: landing + pricing page, a demo agency with data, and the production app on the Play Store.
+- D-6 (2026-12-20): New visual direction: dark shell, white cards, burnt orange primary, blue links. Reference: `docs/design/prototype/index.html`; build rules: `docs/design/ui-spec.md`. Adds day close, dispatch board and global search; udhar collections and re-order are left out for now.
+- D-7 (2026-12-20): Day close and global search are on every plan; the dispatch board needs `deliveryPro`.
+- D-8 (2026-12-20): An agent may load more than the order only if the agency allows it: exact order only (default), with admin/manager approval, or freely. Extra is truck stock, never billed to the order.
+- D-9 (2026-12-20): An admin (or permitted manager) can complete a part-delivered order, e.g. 8 of 10. The bill covers what was delivered.
+- D-10 (2026-12-20): Add-on prices: Delivery Pro ₹8,000/year with Live Tracking included (not sold separately), Managing Pro ₹5,000/year, Intelligence Pro ₹3,000/year.
+- D-11 (2026-12-20): Admins and managers also use the Android app, so admin screens must work fully at phone size.
+- D-12 (2026-12-20): Growth is the base plan, ₹15,000 paid once. Free is for demos only: 1 godown, 1 agent, 10 customers, 30 orders a month. Add-ons are yearly.
+- D-13 (2026-12-20): In the app the landing is one screen with sideways-sliding content and no scrolling. The web keeps the full page.
+- D-14 (2026-12-20): Growth agencies pay a small yearly maintenance charge, ₹3,000, starting one year after joining.
+- D-15 (2026-12-20): "Request a demo" submissions appear on a new platform Overview page, with a status for each.
 
 ## Customer / marketing asks
 _(none yet: log every request from a pilot agency or the marketing team here)_
