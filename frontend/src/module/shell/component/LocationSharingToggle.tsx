@@ -5,6 +5,7 @@ import { Navigation } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useDeliveryLocationSharing } from "@/hooks/utilities/useDeliveryLocationSharing";
 
@@ -24,17 +25,17 @@ export function LocationSharingToggle({
   if (!allowed) return null;
 
   return (
-    <div className="hidden items-center gap-2 sm:flex">
-      <Navigation className="h-4 w-4 text-muted-foreground" />
+    <div className="flex items-center gap-2">
+      <Navigation className={cn("h-4 w-4", enabled ? "text-good" : "text-muted-foreground")} />
       {hasDeliveryPro ? (
         // Delivery Pro: sharing is mandatory (see useDeliveryLocationSharing)
         // — status only, no way to switch it off from here.
-        <Badge variant={enabled ? "default" : "secondary"} className="text-xs">
+        <Badge variant={enabled ? "default" : "secondary"} className="text-xs max-sm:sr-only">
           {enabled ? t("Sharing location") : t("Location off")}
         </Badge>
       ) : (
         <>
-          <Label htmlFor="location-sharing-toggle" className="text-sm text-muted-foreground">
+          <Label htmlFor="location-sharing-toggle" className="text-sm text-muted-foreground max-sm:sr-only">
             {enabled ? t("Sharing location") : t("Location off")}
           </Label>
           <Switch

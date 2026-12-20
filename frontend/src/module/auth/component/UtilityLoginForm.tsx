@@ -33,7 +33,7 @@ export function UtilityLoginForm() {
           return;
         }
         utilityTokenStorage.save(data.accessToken, data.refreshToken);
-        router.push("/utility/agencies");
+        router.push("/utility/dashboard");
       },
     });
   });

@@ -10,6 +10,20 @@ import { AGENCY_REPOSITORY, AgencyRepository, AgencySearchFilters } from './repo
 
 export type { AgencySearchFilters };
 
+// How early a maintenance payment shows as due.
+const MAINTENANCE_NOTICE_DAYS = 30;
+
+function addYears(date: Date, years: number): Date {
+  const next = new Date(date);
+  next.setFullYear(next.getFullYear() + years);
+  return next;
+}
+
+/** The platform portal stores -1 for "Unlimited"; a missing key means the plan never set it. */
+export function isUnlimited(limit: number | null | undefined): limit is null | undefined {
+  return limit == null || limit === -1;
+}
+
 @Injectable()
 export class AgenciesService {
   constructor(
@@ -45,9 +59,52 @@ export class AgenciesService {
   }
 
   async assignPlan(agencyId: string, planId: string) {
-    await this.plansService.findById(planId); // throws if not found
-    const agency = await this.agencies.assignPlan(agencyId, planId);
+    const plan = await this.plansService.findById(planId); // throws if not found
+    const current = await this.findByIdOrThrow(agencyId);
+    // The first year is included. A date that is already running is kept, so
+    // assigning the plan again doesn't give away another free year.
+    const dueAt = plan.maintenancePrice ? (current.maintenanceDueAt ?? addYears(new Date(), 1)) : null;
+    const agency = await this.agencies.assignPlan(agencyId, planId, dueAt);
     if (!agency) throw new NotFoundAppException('AGENCY_NOT_FOUND', 'Agency not found.');
+    return agency;
+  }
+
+  /** Overdue or due within the next `MAINTENANCE_NOTICE_DAYS`, for the platform overview. */
+  async listMaintenanceDue() {
+    const before = new Date(Date.now() + MAINTENANCE_NOTICE_DAYS * 86_400_000);
+    const agencies = await this.agencies.listMaintenanceDue(before);
+    return agencies.map((agency) => ({
+      id: agency._id,
+      name: agency.name,
+      dueAt: agency.maintenanceDueAt,
+      amount: agency.plan?.maintenancePrice ?? 0,
+    }));
+  }
+
+  /**
+   * One year on from the date that was due, not from today, so paying late
+   * doesn't shift the yearly date. `dueAt` is the date the operator saw: a
+   * second click on an old screen is refused instead of skipping a year.
+   */
+  async markMaintenancePaid(agencyId: string, dueAt: Date) {
+    await this.findByIdOrThrow(agencyId);
+    const agency = await this.agencies.moveMaintenanceDue(agencyId, dueAt, addYears(dueAt, 1));
+    if (!agency) {
+      throw new ConflictAppException(
+        'MAINTENANCE_DATE_CHANGED',
+        'This payment was already recorded. Refresh to see the new date.',
+      );
+    }
+    return agency;
+  }
+
+  /** For an agency that joined before its plan had maintenance, or to correct a date. */
+  async setMaintenanceDue(agencyId: string, dueAt: Date) {
+    const current = await this.findByIdOrThrow(agencyId);
+    const agency = await this.agencies.moveMaintenanceDue(agencyId, current.maintenanceDueAt ?? null, dueAt);
+    if (!agency) {
+      throw new ConflictAppException('MAINTENANCE_DATE_CHANGED', 'The date was just changed. Refresh and try again.');
+    }
     return agency;
   }
 
@@ -97,8 +154,15 @@ export class AgenciesService {
       agency: { id: agency._id, name: agency.name, subscriptionStatus: agency.subscriptionStatus },
       businessConfig: agency.config,
       plan: plan
-        ? { name: plan.name, slug: plan.slug, billingPeriod: plan.billingPeriod, price: plan.price }
+        ? {
+            name: plan.name,
+            slug: plan.slug,
+            billingPeriod: plan.billingPeriod,
+            price: plan.price,
+            maintenancePrice: plan.maintenancePrice ?? 0,
+          }
         : null,
+      maintenanceDueAt: agency.maintenanceDueAt ?? null,
       activeAddOns: activeAddOns
         .filter((entry) => entry.addOn)
         .map((entry) => ({
@@ -133,6 +197,23 @@ export class AgenciesService {
     return features[featureKey] === true;
   }
 
+  /**
+   * Blocks a create once a Plan limit is used up. Existing records above a
+   * lowered limit are never touched; only new ones are refused. The count is
+   * not locked, so two simultaneous creates can pass the limit by one.
+   */
+  async assertWithinLimit(
+    agencyId: string,
+    limitKey: string,
+    countUsed: () => Promise<number>,
+    error: { code: string; message: (limit: number) => string },
+  ): Promise<void> {
+    const { limits } = await this.getResolvedConfiguration(agencyId);
+    const limit = limits[limitKey];
+    if (isUnlimited(limit)) return;
+    if ((await countUsed()) >= limit) throw new ConflictAppException(error.code, error.message(limit));
+  }
+
   /** Every active agency id — for cron jobs sweeping all tenants (SLA/attendance/insight generation), not a paginated listing. */
   listActiveAgencyIds(): Promise<string[]> {
     return this.agencies.listActiveIds();
@@ -158,9 +239,12 @@ export class AgenciesService {
         subscriptionStatus: agency.subscriptionStatus,
         isArchived: agency.isArchived,
         createdAt: agency.createdAt,
+        maintenanceDueAt: agency.maintenanceDueAt ?? null,
       },
       owner: agency.owner,
-      plan: plan ? { id: plan._id, name: plan.name, slug: plan.slug } : null,
+      plan: plan
+        ? { id: plan._id, name: plan.name, slug: plan.slug, maintenancePrice: plan.maintenancePrice ?? 0 }
+        : null,
       businessConfig: agency.config,
       activeAddOns: agency.activeAddOns,
       ...resolved,

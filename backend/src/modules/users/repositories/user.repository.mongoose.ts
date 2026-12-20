@@ -1,11 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
+import { escapeRegex } from '../../../common/utils/regex.util';
 import { TransactionContext } from '../../../common/persistence/transaction.interface';
 import { unwrapSession } from '../../../common/persistence/mongoose/mongoose-transaction-context';
 import { IdGeneratorService } from '../../../common/identifiers/id-generator.service';
 import { ENTITY_CODES } from '../../../common/identifiers/id-format.util';
 import { Role } from '../../../common/enums/role.enum';
+import { DELETED_USER_NAME } from '../../../common/utils/deleted-user.util';
 import { User, UserDocument } from '../schemas/user.schema';
 import { PiiCipher, looksLikeEmail, looksLikePhone } from '../../../common/crypto/pii-cipher';
 import {
@@ -18,11 +20,6 @@ import {
   UserRecordWithPassword,
   UserRepository,
 } from './user.repository';
-
-// Search terms are user input, not regex syntax.
-function escapeRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
 
 @Injectable()
 export class MongooseUserRepository implements UserRepository {
@@ -111,9 +108,13 @@ export class MongooseUserRepository implements UserRepository {
   }
 
   listByAgency(agencyId: string, role?: Role): Promise<UserRecord[]> {
-    const filter: Record<string, unknown> = { agency: agencyId };
+    const filter: Record<string, unknown> = { agency: agencyId, deletedAt: null };
     if (role) filter.role = role;
     return this.userModel.find(filter).select('-passwordHash').lean();
+  }
+
+  countByRole(agencyId: string, role: Role): Promise<number> {
+    return this.userModel.countDocuments({ agency: agencyId, role, deletedAt: null });
   }
 
   async searchByAgency(
@@ -121,7 +122,7 @@ export class MongooseUserRepository implements UserRepository {
     role: Role | undefined,
     filters: ListUsersFilters,
   ): Promise<{ data: UserRecord[]; total: number }> {
-    const filter: Record<string, unknown> = { agency: agencyId };
+    const filter: Record<string, unknown> = { agency: agencyId, deletedAt: null };
     if (role) filter.role = role;
     if (filters.isActive != null) filter.isActive = filters.isActive;
     if (filters.search) {
@@ -221,6 +222,32 @@ export class MongooseUserRepository implements UserRepository {
 
   async setPasswordHash(id: string, passwordHash: string): Promise<void> {
     await this.userModel.updateOne({ _id: id }, { passwordHash });
+  }
+
+  async erasePersonalData(id: string, passwordHash: string): Promise<void> {
+    await this.userModel.updateOne(
+      { _id: id },
+      {
+        $set: {
+          name: DELETED_USER_NAME,
+          // Unique and unusable (.invalid never resolves), so the person can
+          // sign up again with their real address.
+          email: `deleted-${id}@deleted.invalid`,
+          phone: null,
+          address: null,
+          area: null,
+          location: null,
+          currentLocation: null,
+          deviceTokens: [],
+          sessionTokens: { web: null, app: null },
+          passwordHash,
+          managerPermissions: {},
+          isActive: false,
+          isAvailable: false,
+          deletedAt: new Date(),
+        },
+      },
+    );
   }
 
   async addDeviceToken(id: string, token: string): Promise<void> {

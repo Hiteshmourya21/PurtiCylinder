@@ -15,6 +15,7 @@ import {
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useCreatePlanApi, useUpdatePlanApi, type PlanFieldsPayload } from "@/hooks/api/platform/usePlansApi";
 import type { Plan } from "@/types";
+import { planToFields } from "../util/planToFields";
 import { PlanFieldsForm } from "./PlanFieldsForm";
 
 const EMPTY_VALUES: PlanFieldsPayload = {
@@ -24,34 +25,22 @@ const EMPTY_VALUES: PlanFieldsPayload = {
   features: {},
   billingPeriod: "monthly",
   price: 0,
+  maintenancePrice: 0,
   isDefault: false,
   isActive: true,
 };
 
-function fromPlan(plan: Plan): PlanFieldsPayload {
-  return {
-    name: plan.name,
-    slug: plan.slug,
-    limits: plan.limits,
-    features: plan.features,
-    billingPeriod: plan.billingPeriod,
-    price: plan.price,
-    isDefault: plan.isDefault,
-    isActive: plan.isActive,
-  };
-}
-
 export function PlanFormDialog({ plan }: { plan?: Plan }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const [values, setValues] = useState<PlanFieldsPayload>(plan ? fromPlan(plan) : EMPTY_VALUES);
+  const [values, setValues] = useState<PlanFieldsPayload>(plan ? planToFields(plan) : EMPTY_VALUES);
   const createPlan = useCreatePlanApi();
   const updatePlan = useUpdatePlanApi();
   const isPending = createPlan.isPending || updatePlan.isPending;
 
   function handleOpenChange(next: boolean) {
     setOpen(next);
-    if (next) setValues(plan ? fromPlan(plan) : EMPTY_VALUES);
+    if (next) setValues(plan ? planToFields(plan) : EMPTY_VALUES);
   }
 
   function handleSave() {

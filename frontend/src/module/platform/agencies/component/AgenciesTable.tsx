@@ -62,7 +62,7 @@ export function AgenciesTable() {
             setPage(1);
           }}
         >
-          <SelectTrigger className="w-40">
+          <SelectTrigger className="w-40 max-md:min-w-36 max-md:flex-1">
             <SelectValue placeholder={t("Status")} />
           </SelectTrigger>
           <SelectContent>
@@ -82,7 +82,7 @@ export function AgenciesTable() {
           description={t("Try adjusting your search or filters, or register a new agency.")}
         />
       ) : (
-        <div className="rounded-md border">
+        <div className="overflow-hidden rounded-xl border bg-card">
           <Table>
             <TableHeader>
               <TableRow>
@@ -98,16 +98,16 @@ export function AgenciesTable() {
               {data?.data.map((agency) => (
                 <TableRow key={agency._id}>
                   <TableCell className="font-medium">{agency.name}</TableCell>
-                  <TableCell className="text-sm text-muted-foreground">{refName(agency.owner)}</TableCell>
-                  <TableCell>{refName(agency.plan, t("No plan"))}</TableCell>
-                  <TableCell>
+                  <TableCell label={t("Owner")} className="text-sm text-muted-foreground">{refName(agency.owner)}</TableCell>
+                  <TableCell label={t("Plan")}>{refName(agency.plan, t("No plan"))}</TableCell>
+                  <TableCell label={t("Status")}>
                     <Badge variant={agency.subscriptionStatus === "active" ? "default" : "destructive"}>
                       {agency.subscriptionStatus === "active" ? t("Active") : t("Suspended")}
                     </Badge>
                   </TableCell>
-                  <TableCell className="text-sm text-muted-foreground">{formatDate(agency.createdAt)}</TableCell>
+                  <TableCell label={t("Created")} className="text-sm text-muted-foreground">{formatDate(agency.createdAt)}</TableCell>
                   <TableCell className="text-right">
-                    <Link href={`/utility/agencies/${agency._id}`} className="text-sm text-primary hover:underline">
+                    <Link href={`/utility/agencies/${agency._id}`} className="text-sm text-link hover:underline">
                       {t("View")}
                     </Link>
                   </TableCell>

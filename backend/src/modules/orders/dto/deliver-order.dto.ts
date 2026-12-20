@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsEnum,
   IsNotEmpty,
   IsNumber,
@@ -58,4 +59,12 @@ export class DeliverOrderDto {
   @IsString()
   @IsNotEmpty()
   otp?: string;
+
+  @ApiProperty({
+    required: false,
+    description: 'Partial delivery only: the customer does not want the remaining cylinders.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  restNotNeeded?: boolean;
 }

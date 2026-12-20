@@ -24,4 +24,5 @@ export enum FactoryMovementType {
   ORDER_RETURN = 'order_return', // stock returned to warehouse (order cancelled after pickup)
   MANUAL_ADJUSTMENT = 'manual_adjustment', // admin correction (breakage, recount, etc.)
   AGENT_EMPTY_RETURN = 'agent_empty_return', // a delivery agent drops off empties from their truck
+  AGENT_FILLED_RETURN = 'agent_filled_return', // a delivery agent brings back spare filled cylinders
 }

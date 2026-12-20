@@ -28,6 +28,12 @@ export function useRealtimeInvalidation(tokenStorage: TokenStorage, enabled: boo
 
     const socket = createRealtimeSocket(token);
 
+    // A delivery, a handover or a count can each change who holds cash.
+    const refreshCash = () => {
+      queryClient.invalidateQueries({ queryKey: ["admin", "day-close"] });
+      queryClient.invalidateQueries({ queryKey: ["delivery", "day-close"] });
+    };
+
     // Fires on first connect AND every reconnect after a drop — this is the
     // "reconnect is self-healing" resync the architecture doc calls for: no
     // event log/replay needed, just invalidate what might have changed
@@ -35,12 +41,14 @@ export function useRealtimeInvalidation(tokenStorage: TokenStorage, enabled: boo
     // queries, so this is cheap, not a "refetch everything" storm.
     const invalidateAll = () => {
       queryClient.invalidateQueries({ queryKey: ["notifications"] });
+      refreshCash();
       queryClient.invalidateQueries({ queryKey: ["orders"] });
     };
     socket.on("connect", invalidateAll);
 
     socket.on("event", (payload: RealtimeEvent) => {
       queryClient.invalidateQueries({ queryKey: ["notifications"] });
+      refreshCash();
       if (payload.relatedOrder) {
         queryClient.invalidateQueries({ queryKey: ["orders"] });
       }

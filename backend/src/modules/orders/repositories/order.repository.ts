@@ -1,6 +1,6 @@
 import { TransactionContext } from '../../../common/persistence/transaction.interface';
-import { Order } from '../schemas/order.schema';
-import { OrderStatus, PaymentStatus } from '../../../common/enums/order-status.enum';
+import { Order, PaymentHistoryEntry } from '../schemas/order.schema';
+import { OrderStatus, PaymentMethod, PaymentStatus } from '../../../common/enums/order-status.enum';
 
 export type OrderRecord = Order & { _id: string; createdAt?: Date; updatedAt?: Date };
 
@@ -64,15 +64,41 @@ export interface OrderRepository {
   findById(id: string, ctx?: TransactionContext): Promise<OrderRecord | null>;
   /** `consumer`, `deliveryAgent`, `sourceWarehouse` populated — for the order-detail page. */
   findByIdWithFullRelations(id: string): Promise<OrderWithRelations | null>;
-  /** Is this agent already mid-delivery on some other order? (in-transit/partial-delivery, excluding `excludeOrderId`) */
+  /** Is this agent already mid-delivery on some other order? (in-transit/partial-delivery, excluding `excludeOrderId` and orders whose remainder isn't needed) */
   existsActiveForAgent(agencyId: string, agentId: string, excludeOrderId: string): Promise<boolean>;
+  /** Remaining `quantity` of every order loaded on this agent's truck, skipping orders whose remainder isn't needed. */
+  listLoadedQuantities(
+    agencyId: string,
+    agentId: string,
+    ctx?: TransactionContext,
+  ): Promise<Record<string, number>[]>;
   /** Partial field update — caller (OrdersService) computes the new field values and every business-rule check itself. */
   update(id: string, patch: Partial<OrderRecord>, ctx?: TransactionContext): Promise<OrderRecord | null>;
   listPaymentsAggregate(
     agencyId: string,
     filters: PaymentsFilter,
   ): Promise<{ data: Record<string, unknown>[]; total: number }>;
-  getAgentCashInHand(agencyId: string, agentId: string): Promise<number>;
+  /** Atomic push, so it can't undo a handover mark made on an earlier payment at the same moment. */
+  addPayment(id: string, payment: PaymentHistoryEntry, ctx?: TransactionContext): Promise<void>;
+  /** Cash taken by each agent and not yet counted by an admin. */
+  listUncountedCash(
+    agencyId: string,
+    agentId?: string,
+    ctx?: TransactionContext,
+  ): Promise<{ agentId: string; amount: number }[]>;
+  /** Marks all of an agent's uncounted cash as counted in this handover. */
+  markCashCounted(
+    agencyId: string,
+    agentId: string,
+    handoverId: string,
+    ctx?: TransactionContext,
+  ): Promise<void>;
+  /** What each agent took in [from, to), by payment method. */
+  sumCollectedByMethod(
+    agencyId: string,
+    from: Date,
+    to: Date,
+  ): Promise<{ agentId: string | null; method: PaymentMethod; amount: number }[]>;
   /** Not-yet-delivered orders unassigned or assigned to this agent, oldest-first, `consumer` populated — for the "what's nearby" suggestion list. */
   findAvailableForAgent(agencyId: string, agentId: string, limit: number): Promise<OrderWithRelations[]>;
   /**
@@ -92,6 +118,12 @@ export interface OrderRepository {
    * be needless complexity for a target-tracking feature.
    */
   countDeliveredForAgent(agencyId: string, agentId: string, from: Date, to: Date): Promise<number>;
+  /** Orders this customer is still part of: anything not completed or cancelled. */
+  countOpenForCustomer(agencyId: string, customerId: string): Promise<number>;
+  /** Orders this agent still has to deliver. */
+  countActiveForAgent(agencyId: string, agentId: string): Promise<number>;
+  /** Every order placed since `from`, cancelled ones too. Same count as the usage shown on My Plan. */
+  countPlacedSince(agencyId: string, from: Date): Promise<number>;
   /** Sum of amountCollected across this agent's delivered/completed orders whose last status change falls in [from, to) — same "updatedAt approximates delivered-at" caveat as countDeliveredForAgent. Managing Pro's `collectionAmount` target metric. */
   sumCollectedForAgent(agencyId: string, agentId: string, from: Date, to: Date): Promise<number>;
   /** Sum of originQuantity across this agent's delivered/completed orders in [from, to) — Managing Pro's `cylindersDelivered` target metric. */

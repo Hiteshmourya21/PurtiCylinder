@@ -61,8 +61,24 @@ export class MongooseAgencyRepository implements AgencyRepository {
     return agency.toObject();
   }
 
-  assignPlan(id: string, planId: string): Promise<AgencyRecord | null> {
-    return this.agencyModel.findByIdAndUpdate(id, { plan: planId }, { new: true }).lean();
+  assignPlan(id: string, planId: string, maintenanceDueAt: Date | null): Promise<AgencyRecord | null> {
+    return this.agencyModel
+      .findByIdAndUpdate(id, { plan: planId, maintenanceDueAt }, { new: true })
+      .lean();
+  }
+
+  moveMaintenanceDue(id: string, expected: Date | null, next: Date): Promise<AgencyRecord | null> {
+    return this.agencyModel
+      .findOneAndUpdate({ _id: id, maintenanceDueAt: expected }, { maintenanceDueAt: next }, { new: true })
+      .lean();
+  }
+
+  listMaintenanceDue(before: Date): Promise<AgencyWithRelations[]> {
+    return this.agencyModel
+      .find({ isArchived: { $ne: true }, maintenanceDueAt: { $ne: null, $lte: before } })
+      .sort({ maintenanceDueAt: 1 })
+      .populate('plan', 'name slug maintenancePrice')
+      .lean() as unknown as Promise<AgencyWithRelations[]>;
   }
 
   async search(filters: AgencySearchFilters): Promise<{ data: AgencyWithRelations[]; total: number }> {

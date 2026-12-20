@@ -18,6 +18,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { useManagerCan } from "@/hooks/utilities/useManagerCan";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useUsersListApi } from "@/hooks/api/users/useUsersApi";
 import { useAssignDeliveryAgentApi, useAssignmentSuggestionsApi } from "@/hooks/api/orders/useOrdersApi";
@@ -57,7 +58,11 @@ export function AssignAgentDialog({
     open,
   );
   const { data: agencyConfig } = useAgencyConfigurationApi();
+  const can = useManagerCan();
   const hasDeliveryPro = agencyConfig?.features.deliveryPro ?? false;
+  // The backend refuses the whole assignment if it carries a field this manager may not set.
+  const canSetPriority = hasDeliveryPro && can("setPriority");
+  const canSetDate = hasDeliveryPro && can("setExpectedDelivery");
   const assign = useAssignDeliveryAgentApi();
 
   const hasSuggestions = !suggestionsError && (suggestions?.suggestions.length ?? 0) > 0;
@@ -72,8 +77,8 @@ export function AssignAgentDialog({
       {
         orderId,
         deliveryAgentId: id,
-        ...(hasDeliveryPro ? { priority: priority === "none" ? null : priority } : {}),
-        ...(expectedDeliveryBy ? { expectedDeliveryBy: new Date(expectedDeliveryBy).toISOString() } : {}),
+        ...(canSetPriority ? { priority: priority === "none" ? null : priority } : {}),
+        ...(canSetDate && expectedDeliveryBy ? { expectedDeliveryBy: new Date(expectedDeliveryBy).toISOString() } : {}),
         ...(isReassignment ? { reason: reason.trim() } : {}),
       },
       {
@@ -119,7 +124,7 @@ export function AssignAgentDialog({
                 >
                   <div className="min-w-0">
                     <p className="flex items-center gap-1 font-medium">
-                      {agent.recommended && <Star className="h-3.5 w-3.5 shrink-0 fill-amber-400 text-amber-400" />}
+                      {agent.recommended && <Star className="h-3.5 w-3.5 shrink-0 fill-warn text-warn" />}
                       <span className="truncate">{agent.agentName}</span>
                     </p>
                     <p className="text-xs text-muted-foreground">
@@ -148,7 +153,7 @@ export function AssignAgentDialog({
           </div>
         )}
 
-        {hasDeliveryPro && (
+        {canSetPriority && (
           <div className="space-y-1.5">
             <p className="text-xs font-medium text-muted-foreground">{t("Priority")}</p>
             <Select value={priority} onValueChange={(v) => setPriority(v as Priority)}>
@@ -165,7 +170,7 @@ export function AssignAgentDialog({
           </div>
         )}
 
-        {hasDeliveryPro && (
+        {canSetDate && (
           <div className="space-y-1.5">
             <Label htmlFor="expected-delivery-by" className="text-xs font-medium text-muted-foreground">
               {t("Expected delivery date (optional)")}

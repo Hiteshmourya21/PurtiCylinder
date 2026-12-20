@@ -3,6 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { IdGeneratorService } from '../../../common/identifiers/id-generator.service';
 import { ENTITY_CODES } from '../../../common/identifiers/id-format.util';
+import { DELETED_USER_NAME } from '../../../common/utils/deleted-user.util';
 import { AuditLogEntry, AuditLogEntryDocument } from '../schemas/audit-log-entry.schema';
 import {
   AuditLogEntryRecord,
@@ -35,6 +36,21 @@ export class MongooseAuditLogRepository implements AuditLogRepository {
       relatedPendingActionId: data.relatedPendingActionId ?? null,
     });
     return created.toObject();
+  }
+
+  async eraseUser(agencyId: string, userId: string): Promise<void> {
+    await this.model.updateMany(
+      { agency: agencyId, manager: userId },
+      { $set: { managerName: DELETED_USER_NAME } },
+    );
+    await this.model.updateMany(
+      { agency: agencyId, decidedBy: userId },
+      { $set: { decidedByName: DELETED_USER_NAME } },
+    );
+    await this.model.updateMany(
+      { agency: agencyId, targetType: 'user', targetId: userId },
+      { $set: { summary: `Update profile for ${DELETED_USER_NAME}` } },
+    );
   }
 
   async listForAgency(

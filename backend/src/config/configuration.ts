@@ -1,5 +1,8 @@
 export default () => ({
   port: parseInt(process.env.PORT ?? '5000', 10),
+  // Proxies in front of the app. Without it, every visitor behind the host's
+  // proxy has the same IP, so rate limits are shared by everyone.
+  trustProxyHops: parseInt(process.env.TRUST_PROXY_HOPS ?? '0', 10) || 0,
   nodeEnv: process.env.NODE_ENV ?? 'development',
   mongoUrl: process.env.MONGO_URL,
   jwt: {
@@ -15,6 +18,7 @@ export default () => ({
     brevoApiKey: process.env.BREVO_API_KEY,
     fromEmail: process.env.MAIL_FROM_EMAIL,
     fromName: process.env.MAIL_FROM_NAME,
+    demoRequestTo: process.env.DEMO_REQUEST_EMAIL,
   },
   firebase: {
     serviceAccountJson: process.env.FIREBASE_SERVICE_ACCOUNT_JSON,

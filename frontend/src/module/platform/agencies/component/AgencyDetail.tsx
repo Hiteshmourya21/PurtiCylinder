@@ -1,11 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { toast } from "sonner";
-import { ArrowLeft, Ban, CheckCircle2, Trash2 } from "lucide-react";
+import { Ban, CheckCircle2, Archive } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { PageHeader } from "@/components/PageHeader";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import {
   usePlatformAgencyDetailApi,
@@ -16,6 +17,7 @@ import {
 import { formatDate } from "@/utils/format";
 import { PlanAssignmentCard } from "./PlanAssignmentCard";
 import { AddOnsAssignmentCard } from "./AddOnsAssignmentCard";
+import { MaintenanceCard } from "@/module/platform/maintenance/component/MaintenanceCard";
 
 // Suspend/reactivate/delete here are all soft: suspend blocks the agency's
 // users from logging in (see AuthService.login/refresh); delete archives
@@ -38,25 +40,13 @@ export function AgencyDetail({ agencyId }: { agencyId: string }) {
   const isSuspended = detail.agency.subscriptionStatus === "suspended";
 
   return (
-    <div className="space-y-6">
-      <div>
-        <Link
-          href="/utility/agencies"
-          className="mb-1 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" /> {t("Back to agencies")}
-        </Link>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold">{detail.agency.name}</h1>
-            <p className="text-sm text-muted-foreground">
-              {detail.owner.name} · {detail.owner.email}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              {t("Created")} {formatDate(detail.agency.createdAt)}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
+    <div className="space-y-4">
+      <PageHeader
+        back={{ href: "/utility/agencies", label: t("Back to agencies") }}
+        title={detail.agency.name}
+        description={`${detail.owner.name} · ${detail.owner.email} · ${t("Created")} ${formatDate(detail.agency.createdAt)}`}
+        actions={
+          <>
             {detail.agency.isArchived && <Badge variant="secondary">{t("Archived")}</Badge>}
             <Badge variant={isSuspended ? "destructive" : "default"}>
               {isSuspended ? t("Suspended") : t("Active")}
@@ -72,47 +62,74 @@ export function AgencyDetail({ agencyId }: { agencyId: string }) {
                 <CheckCircle2 className="mr-1 h-4 w-4" /> {t("Reactivate")}
               </Button>
             ) : (
-              <Button
-                variant="outline"
-                size="sm"
-                className="text-destructive hover:text-destructive"
-                disabled={suspend.isPending}
-                onClick={() =>
-                  suspend.mutate({ agencyId }, { onSuccess: () => toast.success(t("Agency suspended.")) })
+              <ConfirmDialog
+                trigger={
+                  <Button variant="outline" size="sm" className="text-destructive hover:text-destructive">
+                    <Ban className="mr-1 h-4 w-4" /> {t("Suspend")}
+                  </Button>
                 }
-              >
-                <Ban className="mr-1 h-4 w-4" /> {t("Suspend")}
-              </Button>
+                title={t("Suspend {{name}}?", { name: detail.agency.name })}
+                description={t(
+                  "Nobody at this agency can sign in until you reactivate it. Their data is kept.",
+                )}
+                confirmLabel={t("Suspend")}
+                isPending={suspend.isPending}
+                onConfirm={(close) =>
+                  suspend.mutate(
+                    { agencyId },
+                    {
+                      onSuccess: () => {
+                        toast.success(t("Agency suspended."));
+                        close();
+                      },
+                    },
+                  )
+                }
+              />
             )}
             {!detail.agency.isArchived && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="text-destructive hover:text-destructive"
-                disabled={deleteAgency.isPending}
-                onClick={() => {
-                  if (
-                    !window.confirm(
-                      t(
-                        "Archive this agency? Its data is kept and nothing is deleted, but it's hidden from the default list and its users stay suspended.",
-                      ),
-                    )
-                  ) {
-                    return;
-                  }
-                  deleteAgency.mutate({ agencyId }, { onSuccess: () => toast.success(t("Agency archived.")) });
-                }}
-              >
-                <Trash2 className="mr-1 h-4 w-4" /> {t("Delete")}
-              </Button>
+              <ConfirmDialog
+                trigger={
+                  <Button variant="outline" size="sm" className="text-destructive hover:text-destructive">
+                    <Archive className="mr-1 h-4 w-4" /> {t("Archive")}
+                  </Button>
+                }
+                title={t("Archive {{name}}?", { name: detail.agency.name })}
+                description={t(
+                  "Its data is kept and nothing is deleted, but it's hidden from the default list and its users stay suspended.",
+                )}
+                confirmLabel={t("Archive")}
+                isPending={deleteAgency.isPending}
+                onConfirm={(close) =>
+                  deleteAgency.mutate(
+                    { agencyId },
+                    {
+                      onSuccess: () => {
+                        toast.success(t("Agency archived."));
+                        close();
+                      },
+                    },
+                  )
+                }
+              />
             )}
-          </div>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <PlanAssignmentCard agencyId={agencyId} currentPlanId={detail.plan?.id ?? null} />
-        <AddOnsAssignmentCard agencyId={agencyId} activeAddOns={detail.activeAddOns} />
+        <div className="space-y-4">
+          {!!detail.plan?.maintenancePrice && (
+            <MaintenanceCard
+              agencyId={agencyId}
+              agencyName={detail.agency.name}
+              amount={detail.plan.maintenancePrice}
+              dueAt={detail.agency.maintenanceDueAt ?? null}
+            />
+          )}
+          <AddOnsAssignmentCard agencyId={agencyId} activeAddOns={detail.activeAddOns} />
+        </div>
       </div>
     </div>
   );

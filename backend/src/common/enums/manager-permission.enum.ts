@@ -26,6 +26,8 @@ export enum ManagerPermissionKey {
   // Delivery Pro's delivery slots — confirm or adjust a customer's proposed
   // delivery window. See OrdersService.confirmSlot.
   CONFIRM_DELIVERY_SLOT = 'confirmDeliverySlot',
+  // Approve or reject an agent's request to load more than the order.
+  APPROVE_EXTRA_LOAD = 'approveExtraLoad',
 }
 
 export const MANAGER_PERMISSION_KEYS: ManagerPermissionKey[] = Object.values(ManagerPermissionKey);

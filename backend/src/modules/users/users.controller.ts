@@ -12,6 +12,7 @@ import { AgenciesService } from '../agencies/agencies.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UpdateSelfDto } from './dto/update-self.dto';
+import { LegalConsentDto } from './dto/legal-consent.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { RegisterDeviceTokenDto } from './dto/register-device-token.dto';
 
@@ -96,6 +97,12 @@ export class UsersController {
   async changePassword(@CurrentUser() user: AuthenticatedUser, @Body() dto: ChangePasswordDto) {
     await this.usersService.changePassword(user.userId as string, dto);
     return { success: true };
+  }
+
+  // Every role, for themselves only: nobody can agree for someone else.
+  @Post('me/legal-consent')
+  recordLegalConsent(@CurrentUser() user: AuthenticatedUser, @Body() dto: LegalConsentDto) {
+    return this.usersService.recordLegalConsent(user.userId as string, dto);
   }
 
   // Called by the web app once it receives an FCM token from the native

@@ -20,6 +20,10 @@ export class AuditLogService {
     return this.auditLog.create(data);
   }
 
+  eraseUser(agencyId: string, userId: string) {
+    return this.auditLog.eraseUser(agencyId, userId);
+  }
+
   async listForAgency(agencyId: string, filters: ListAuditLogFilters) {
     const page = filters.page ?? 1;
     const limit = Math.min(filters.limit ?? 50, 200);

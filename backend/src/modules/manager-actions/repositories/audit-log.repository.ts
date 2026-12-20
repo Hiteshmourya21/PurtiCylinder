@@ -26,6 +26,8 @@ export interface ListAuditLogFilters {
 
 export interface AuditLogRepository {
   create(data: CreateAuditLogEntryData): Promise<AuditLogEntryRecord>;
+  /** Replaces this person's name. What was done, and when, stays. */
+  eraseUser(agencyId: string, userId: string): Promise<void>;
   listForAgency(
     agencyId: string,
     filters: ListAuditLogFilters,

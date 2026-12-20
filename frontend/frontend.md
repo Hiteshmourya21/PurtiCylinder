@@ -32,9 +32,9 @@ This isolation is not just architectural tidiness — it's load-bearing for the 
 
 ```
 src/app/
-  layout.tsx              RootLayout: fonts (Poppins + Noto Sans Devanagari), <Providers>
+  layout.tsx              RootLayout: fonts (Inter, Plus Jakarta Sans, Noto Sans Devanagari), <Providers>
   providers.tsx            composition root: Redux, TanStack Query, ThemeProvider, LocaleProvider
-  page.tsx                 "/" — redirects to /admin/login or /admin/dashboard (thin, see below)
+  page.tsx                 "/" — landing page (thin, see below)
   admin/
     login/page.tsx
     (protected)/
@@ -62,12 +62,15 @@ src/app/
     login/page.tsx
     (protected)/
       layout.tsx            DeliveryAuthWrapper (+ RemoteThemeApplier) + DeliveryShell
-      orders/page.tsx, orders/[id]/page.tsx
+      orders/page.tsx, orders/[id]/page.tsx, orders/[id]/deliver/page.tsx
+      truck/page.tsx
       nearby/page.tsx
       account/page.tsx
 ```
 
-`app/page.tsx` is a placeholder redirect, not a real landing page — once a public marketing page exists (see `futureImprovement.md`) it replaces this.
+`app/page.tsx` is the landing page (`module/landing`). A signed-in user is sent to their own portal. The app and phones get `AppIntro`, one fixed screen; a desktop window gets `WebLanding`, which has prices. The app never renders prices at any size. The Tailwind variants `site:` and `short:` (globals.css) decide. Prices on the page are sales copy in `module/landing/constant/landing.ts`: change them when `/utility/plans` changes.
+
+`/utility` opens on Overview (`module/platform/overview`): new demo requests, maintenance due, agency counts.
 
 ## 4. "Routes Are Dumb, `module/` Is Where Logic Lives"
 
@@ -78,9 +81,10 @@ src/module/
   auth/
     util/loginSchema.ts       Zod schema, shared by all three portals
     component/LoginForm.tsx, UserLoginForm.tsx, DeliveryLoginForm.tsx
-  dashboard/
-    component/DashboardOverview.tsx, DashboardCharts.tsx (recharts), DashboardTables.tsx,
-              QuickActions.tsx, RecentOrdersCard.tsx
+  today/                       /admin/dashboard: one queue of everything waiting (was Action Center)
+    component/TodayPage.tsx, QueueRow.tsx, ManagerApprovalRow.tsx, NewMenu.tsx, RestockDialog.tsx
+  reports/                     /admin/reports: key figures and charts over time
+    component/ReportsOverview.tsx, ReportCharts.tsx (recharts), ReportTables.tsx
   customers/
     component/CustomersTable.tsx, CustomerDetail.tsx (Customer 360: KPIs, cylinders at
               home, udhar statement, full order history), LedgerStatementCard.tsx,
@@ -119,7 +123,7 @@ src/module/
     component/UserDashboard.tsx, OrderCylindersForm.tsx, UserOrdersList.tsx,
               UserOrderDetail.tsx, UdharStatement.tsx, UserAccountForm.tsx
   deliveryPortal/               delivery-agent-facing screens
-    component/DeliveryOrdersList.tsx, DeliveryOrderDetail.tsx, CompleteDeliveryDialog.tsx,
+    component/DeliveryRun.tsx, DeliveryOrderDetail.tsx, DeliverySteps.tsx, TruckPage.tsx,
               DeliveryNearbyOrders.tsx, DeliveryAccountForm.tsx
 
 src/components/                 generic, cross-feature, cross-portal (not entity-specific)
@@ -167,7 +171,7 @@ Copied directly from the reference project's approach: **no i18n library**, a fl
 - `src/hooks/utilities/useTranslation.ts` — `t("English text")` → Hindi if locale is `hi` and a translation exists, else the literal. Supports `{{param}}` interpolation. **No raw/missing-key string can ever render.**
 - `src/hooks/utilities/useLocale.ts` — `changeLocale()` writes to `localStorage` (works pre-login) and Redux. Once a "persist locale to my profile" endpoint exists, call it here too (mirrors the reference's localStorage-first, server-confirmed-once-logged-in layering) — not wired yet.
 - `src/providers/LocaleProvider.tsx` — hydrates Redux from `localStorage` on mount, keeps `document.documentElement.lang` in sync.
-- **Font strategy**: `next/font/google` loads both Poppins (Latin) and Noto Sans Devanagari as CSS variables in `app/layout.tsx`; `globals.css` sets `--font-sans` to the combined stack — the browser substitutes per-glyph, so a label can mix English and Hindi text with zero per-locale font-switching logic.
+- **Font strategy**: `next/font/google` loads Inter (body), Plus Jakarta Sans (headings) and Noto Sans Devanagari as CSS variables in `app/layout.tsx`; `globals.css` sets `--font-sans` to the combined stack — the browser substitutes per-glyph, so a label can mix English and Hindi text with zero per-locale font-switching logic.
 
 ## 8. Theming — Remote, Per-Agency Branding
 
@@ -201,14 +205,16 @@ A running inventory of what's actually built, kept current as later phases land 
 | Auth | `/admin/login` | Login (email/password), Zod-validated, error-toasted on failure |
 | Dashboard | `/admin/dashboard` | BI-style view, not stat cards: KPI row (orders, pending, active/completed deliveries, revenue, udhar outstanding, cylinders in stock), a date-range filter (Today/7d/30d/custom), Quick Actions panel, orders+revenue-over-time / orders-by-status / cylinder-demand / payment-method charts (recharts), recent orders, low-stock + udhar alerts, top customers, agent performance — all real aggregated data from `GET /analytics/dashboard` |
 | Customers | `/admin/customers` | Search (name/phone/id) + active/inactive filter, paginated, CSV export, create dialog |
-| Customer detail (Customer 360) | `/admin/customers/[id]` | Profile, KPI summary (order count, total spent, udhar balance, last order), home cylinder inventory, **udhar statement** (running balance + full entry history), **give udhar** / **record repayment** dialogs, per-customer **cylinder price overrides**, full order history table |
+| Customer detail | `/admin/customers/[id]` | Key figures, then tabs: Orders, Khata (statement, give udhar, record repayment, limit), Cylinders (adjust with `deliveryPro`), Pricing, Profile, Trends. Call and Disable Login (asks first) in the header |
 | Delivery agents | `/admin/delivery-agents` | Search + active/inactive filter, paginated, availability (online/off-duty) column, create dialog |
-| Delivery agent detail | `/admin/delivery-agents/[id]` | Profile, availability badge, truck (filled/empty) inventory, table of orders currently assigned to them |
+| Delivery agent detail | `/admin/delivery-agents/[id]` | Cash and truck figures, then tabs: Overview (orders, activity), Performance, Attendance & Targets (`managingPro`), Truck, Profile |
 | Orders | `/admin/orders` | Search (customer name/phone/order id — server-side aggregation pipeline), status/payment-status filters, date range, pagination, CSV export; **place an order on behalf of a customer**; **assign a delivery agent** inline for pending orders; **cancel** any non-terminal order; supports `?status=` from Quick Actions deep-links |
 | Order detail | `/admin/orders/[id]` | Full order info, payment history, **activity timeline** (append-only event log: created/assigned/picked-up/in-transit/delivered/cancelled/payment-recorded), **live delivery tracking** (agent's last-known location + freshness, polled every 60s, only while pickedup/in-transit), **on-demand invoice** (preview dialog + browser print/Save-as-PDF — never stored on the backend) |
-| Warehouses | `/admin/warehouses` | Tab 1: card grid per warehouse with filled/empty stock table; **create warehouse** (plan-gated), **factory in/out**, **transfer to another warehouse**, **manual adjustment** (signed deltas + required reason) actions per card. Tab 2 (**Movements**): full inventory audit trail — every stock change ever recorded, filterable by type/warehouse, paginated, CSV export |
-| Transactions | `/admin/transactions` | Agency-wide ledger view (all udhar/repayment/credit-charge/adjustment entries), filterable by type + date range, paginated, CSV export |
-| Live Tracking | `/admin/tracking` | Map (react-leaflet) of every delivery agent currently sharing a location, paired with their active order/destination via a client-side join against `/delivery/active-agents` + `/orders`; side list shows each agent's status and location freshness |
+| Stock | `/admin/warehouses` | Tab 1: card grid per warehouse with filled/empty stock table; **create warehouse** (plan-gated), **factory in/out**, **transfer to another warehouse**, **manual adjustment** (signed deltas + required reason) actions per card. Tab 2 (**Movements**): full inventory audit trail — every stock change ever recorded, filterable by type/warehouse, paginated, CSV export |
+| Payments | `/admin/transactions` | Agency-wide ledger view (all udhar/repayment/credit-charge/adjustment entries), filterable by type + date range, paginated, CSV export |
+| Dispatch | `/admin/dispatch` | `deliveryPro` or `liveTracking`. Board: waiting orders beside one lane per agent (loaded against needed, stops), assign by button or by dragging with a mouse. Owner also gets Live map, Problems and By area. `/admin/tracking` and `/admin/delivery-ops` redirect here |
+| Day close | `/admin/day-close` | Owner only. Cash per agent, count notes, reason for a difference, empties back to a warehouse, close the day, earlier days |
+| Search | header, Ctrl+K | Orders, customers, agents, pages and new-record forms. Full screen on a phone (`module/search`) |
 | Settings → General | `/admin/settings` | Edit agency-wide config: cylinder types (comma-separated), default price per cylinder type, default udhar limit for new customers |
 | Settings → Branding | `/admin/settings` | Pick a brand color for light and dark mode (auto-computes readable button text); applies instantly, agency-wide, for every user — see §8 |
 
@@ -219,10 +225,10 @@ A running inventory of what's actually built, kept current as later phases land 
 | Route | What it does |
 |---|---|
 | `/user/login` | Login; rejects (with a friendly error) any account whose role isn't `consumer` |
-| `/user/dashboard` | Active-orders summary, udhar balance, cylinders at home, recent orders, one-tap "Order Cylinders" CTA |
-| `/user/order` | Browse configured cylinder types at the customer's own effective price (their override if set, else the agency default), pick quantities, see an estimated total, place the order |
+| `/user/dashboard` | Pickup requests, the current order with its progress line, "Order Cylinders", udhar balance, cylinders at home, recent orders |
+| `/user/order` | Browse configured cylinder types at the customer's own effective price (their override if set, else the agency default), pick quantities with plus/minus, see an estimated total in a pinned bar, place the order. With `deliveryPro`: ready-made delivery windows (`userPortal/util/customerOrders.ts`) or a custom time |
 | `/user/orders` | Every order the customer has placed, status-filterable, paginated |
-| `/user/orders/[id]` | Order detail: cylinders/amounts, order-status timeline, live tracking of their assigned agent while a delivery is active, and an on-demand invoice/receipt |
+| `/user/orders/[id]` | Order detail: progress line, receipt confirmation, delivery OTP (hidden once delivered), agent name and Call (map only with `liveTracking`), cylinders/amounts, timeline, and an on-demand invoice/receipt |
 | `/user/udhar` | Read-only udhar/credit statement — current balance, limit, full transaction history |
 | `/user/account` | Edit name/phone/address; a "use my current location" button that saves the customer's delivery destination (feeds `getTracking`'s destination and is what a delivery agent's map would show) |
 
@@ -233,12 +239,13 @@ A running inventory of what's actually built, kept current as later phases land 
 | `/delivery/login` | Login; rejects any account whose role isn't `delivery_agent` |
 | `/delivery/orders` | Orders assigned to this agent (backend auto-scopes — no client-side filtering needed), a "My Truck" card (own filled/empty inventory), active/all/delivered/completed view; inline **Start Pickup** / **Start Delivery** / **Complete Delivery** actions per row — the last shown for both `in-transit` and `partial-delivery` (see §10a) |
 | `/delivery/orders/[id]` | Customer contact + address, order detail, the same status actions, activity timeline, a status note once `delivered`/`completed` (no more agent actions at that point) |
+| `/delivery/handover` | End of day: cash to hand over, count notes, send, earlier handovers. Opened from the cash line on My Deliveries and My Truck, or the menu |
 | `/delivery/nearby` | Suggested nearby unassigned orders (`GET /delivery/nearby-orders`, haversine-sorted server-side) — informational only; assignment stays an admin action |
 | `/delivery/account` | Edit name/phone/address |
 
 **Cross-cutting, present on every `/delivery` page**: an **availability toggle** (online/off-duty, `PATCH /delivery/availability`) and a **location-sharing toggle** (§10a) in the header alongside the notifications bell and language/theme toggles.
 
-**Not yet built** (tracked in `futureImprovement.md`): a real public landing page (root `/` is a placeholder auth-check redirect), the `/utility` portal (agency/plan management), warehouse edit/deactivate, delivery-agent/customer edit forms beyond price overrides and self-service profile fields, and a dedicated Settings revamp (explicitly deprioritized for the demo — existing Settings stays functional as-is).
+**Not yet built** (tracked in `futureImprovement.md`): warehouse edit/deactivate, delivery-agent/customer edit forms beyond price overrides and self-service profile fields, and a dedicated Settings revamp (explicitly deprioritized for the demo — existing Settings stays functional as-is).
 
 ## 10a. Phase 4f: Order Verification, Payment Rework, Location Sharing (2026-09-13)
 
@@ -247,7 +254,7 @@ Live-testing feedback on the Phase 4b–4e build surfaced real gaps in the deliv
 - **Order status gained a `completed` state**, distinct from `delivered`. `delivered` now means "fully handed over, awaiting verification" (amber badge); `completed` (green badge) only happens after both verification steps below pass. `module/orders/util/statusStyles.ts` reflects this.
 - **Customer confirmation** — `UserOrderDetail.tsx` shows a "Confirm Delivery" card whenever `status === 'delivered' && !customerVerifiedAt`, calling `useUserVerifyOrderApi()` (`PATCH /orders/:id/verify-customer`).
 - **Admin verification** — the admin `OrderDetail.tsx` shows a Verification card whenever `status` is `delivered` or `completed`: whether the customer has confirmed (informational, not a gate), the agent's unreconciled cash (`useAgentCashInHandApi`), any `pendingRepaymentAmount` awaiting reconciliation, an inline udhar-over-limit warning (via `useLedgerStatementApi` on the consumer) with a link to their profile, and a "Verify & Complete Order" button (`useVerifyAdminOrderApi`, `PATCH /orders/:id/verify-admin`) that's replaced by a "fully completed" message once done. A `UDHAR_LIMIT_EXCEEDED_BLOCKS_COMPLETION` error surfaces as a toast (the generic `useApiMutation` error path) — no special-case handling needed.
-- **`CompleteDeliveryDialog.tsx`** (delivery portal) now: defaults the payment-method `Select` to `credit` (matching the backend's own default when a method is omitted); shows each cylinder type's current truck stock as a hint (`CylinderQuantityFields`' new `hintFor` prop) and blocks submission client-side with a toast if the requested delivered quantity exceeds it (the backend's `INSUFFICIENT_TRUCK_INVENTORY` is the real enforcement; this is just a faster, friendlier first check); success toast is now status-aware ("waiting on verification" vs. "partial delivery recorded") instead of a blanket "Delivery completed." Its trigger now appears for both `in-transit` **and** `partial-delivery` orders (`DeliveryOrdersList.tsx` / `DeliveryOrderDetail.tsx`) — previously an agent had no way to finish a partial delivery at all.
+- **`DeliverySteps.tsx`** (delivery portal, replaced `CompleteDeliveryDialog.tsx`; the step is in the URL so the phone's back button goes back one step): defaults the payment-method `Select` to `credit` (matching the backend's own default when a method is omitted); shows each cylinder type's current truck stock as a hint (`CylinderQuantityFields`' new `hintFor` prop) and blocks submission client-side with a toast if the requested delivered quantity exceeds it (the backend's `INSUFFICIENT_TRUCK_INVENTORY` is the real enforcement; this is just a faster, friendlier first check); success toast is now status-aware ("waiting on verification" vs. "partial delivery recorded") instead of a blanket "Delivery completed." Its trigger now appears for both `in-transit` **and** `partial-delivery` orders (`DeliveryOrdersList.tsx` / `DeliveryOrderDetail.tsx`) — previously an agent had no way to finish a partial delivery at all.
 - **Location sharing got an explicit on/off control** — `LocationSharingToggle.tsx` in the delivery shell header, backed by `useDeliveryLocationSharing()` (persists the toggle in `localStorage`, drives a single `useShareLocation` geolocation watch). The old approach silently started a passive `watchPosition` whenever an order was in an active-delivery status, with no user gesture and no visible state — browsers can decline that outright, and there was no way to tell it wasn't working. `useShareLocation` also gained an `onError` callback so a denied/unavailable permission now surfaces a toast instead of failing silently.
 - **Admin's agent-status views now poll** (`useUsersListApi`/`useUserDetailApi` gained an `options.refetchInterval` passthrough; `DeliveryAgentsTable`/`DeliveryAgentDetail` pass `15_000`) so an agent flipping their own availability shows up without a manual refresh.
 - **`DeliveryAgentDetail.tsx`** (admin) gained: an "Unreconciled Cash" KPI, a date-range filter applied to both their assigned-orders list and a new "Recent Activity" feed (`useAgentActivityApi`, `GET /orders/agent/:agentId/activity`), and a "Verify" quick-link per `delivered` order (routes to the order detail page's verification panel rather than duplicating it here).
@@ -257,7 +264,7 @@ Live-testing feedback on the Phase 4b–4e build surfaced real gaps in the deliv
 ## 11. Known Gaps / Deliberately Deferred
 
 - The `/utility` portal (agency/plan management) is not built — see `futureImprovement.md`.
-- `app/page.tsx` is a placeholder redirect, not a real public landing page.
+- No privacy policy, terms or account deletion pages yet, so the landing page does not link them.
 - No locale persisted server-side yet (needs a `PATCH /auth/me/locale`-equivalent backend endpoint, not built yet) — locale is `localStorage`-only today, per-browser rather than per-account.
 - Hindi translation coverage is complete for the customer portal (a hard requirement) and broad-but-not-exhaustive for admin/delivery — `useTranslation`'s literal-fallback design means an untranslated string just renders in English rather than breaking, so gaps are safe to fill in incrementally (see `constant/translations/hi.ts`'s own note).
 - ~~A delivery agent's `getDetailForUser`/`getActivity`/`getTracking` ownership check only restricts the `consumer` role~~ — **FIXED 2026-09-21**: a matching delivery-agent ownership check was added backend-side (`orders.service.ts`), plus a related `listForUser` fix (an agent passing `?deliveryAgent=unassigned` previously saw every order in the agency). See `backend/backend.md` §14 and `superpower/`.
@@ -270,3 +277,11 @@ Live-testing feedback on the Phase 4b–4e build surfaced real gaps in the deliv
 ## 12. Environment Variables
 
 `NEXT_PUBLIC_API_BASE_URL` — the backend's base URL (see `.env.example`), used by all three portals' axios clients. Defaults to `http://localhost:5000/api` for local dev against the NestJS backend.
+
+## 13. Legal Pages and Account Deletion
+- `/privacy`, `/terms` and `/delete-account` are public. Text lives in `module/legal/content/` (English and Hindi side by side); operator details live in `constant/legal.ts`.
+- `module/accountDeletion` holds the delete card for each portal, plus `DeletionNotice` and `DeletePersonCard` for the owner's customer, agent and manager pages.
+- `/admin/account` ("My account") is open to managers; it replaced the Account tab in Settings.
+- If stored data or its use changes, update the privacy page in both languages.
+- **Consent:** each auth wrapper shows `ConsentScreen` instead of the portal until `user.legalConsent.version` equals `LEGAL_VERSION`. Nothing inside the portal mounts before that, so location, attendance and push registration wait too. The short notice per role is in `module/legal/content/consent.ts`; keep it in step with the privacy page.
+- **Signing out:** use `hooks/utilities/useSignOut.ts`. It ends the server session, then clears the tokens, the user and all cached queries.

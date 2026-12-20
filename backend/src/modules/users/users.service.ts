@@ -1,7 +1,9 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
+import { randomUUID } from 'node:crypto';
 import { TransactionContext } from '../../common/persistence/transaction.interface';
 import {
+  AppException,
   ConflictAppException,
   ForbiddenAppException,
   NotFoundAppException,
@@ -13,6 +15,7 @@ import { ManagerPermissionKey } from '../../common/enums/manager-permission.enum
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UpdateSelfDto } from './dto/update-self.dto';
+import { LegalConsentDto } from './dto/legal-consent.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { InventoryUpdate, USER_REPOSITORY, UserRepository } from './repositories/user.repository';
 import { MailService } from '../../common/mail/mail.service';
@@ -28,6 +31,21 @@ export interface ListUsersFilters {
   page?: number;
   limit?: number;
 }
+
+// Plan limits per role. Managers have their own per-warehouse check below.
+const ROLE_LIMITS: Partial<Record<Role, { key: string; code: string; message: (limit: number) => string }>> =
+  {
+    [Role.DELIVERY_AGENT]: {
+      key: 'maxDeliveryAgents',
+      code: 'DELIVERY_AGENT_LIMIT_REACHED',
+      message: (limit) => `Your plan allows up to ${limit} delivery agent(s). Upgrade to add more.`,
+    },
+    [Role.CONSUMER]: {
+      key: 'maxConsumers',
+      code: 'CUSTOMER_LIMIT_REACHED',
+      message: (limit) => `Your plan allows up to ${limit} customer(s). Upgrade to add more.`,
+    },
+  };
 
 @Injectable()
 export class UsersService {
@@ -76,6 +94,15 @@ export class UsersService {
       }
       if (dto.warehouseId) await this.assertManagerLimitNotReached(agencyId, dto.warehouseId);
     }
+    const limit = ROLE_LIMITS[dto.role];
+    if (limit) {
+      await this.agenciesService.assertWithinLimit(
+        agencyId,
+        limit.key,
+        () => this.users.countByRole(agencyId, dto.role),
+        limit,
+      );
+    }
     const passwordHash = await bcrypt.hash(dto.password, 10);
     const created = await this.users.createTenantUser({
       name: dto.name,
@@ -122,7 +149,8 @@ export class UsersService {
     ]);
     const maxPerWarehouse = limits.maxManagersPerWarehouse ?? 1;
     const currentCount = existingManagers.filter((m) => m.warehouse === warehouseId).length;
-    if (currentCount >= maxPerWarehouse) {
+    // -1 is "Unlimited".
+    if (maxPerWarehouse !== -1 && currentCount >= maxPerWarehouse) {
       throw new ConflictAppException(
         'MANAGER_LIMIT_REACHED',
         `This plan allows up to ${maxPerWarehouse} manager(s) per warehouse.`,
@@ -266,6 +294,19 @@ export class UsersService {
     await this.users.setPasswordHash(userId, passwordHash);
   }
 
+  /** For an action that must be confirmed by the person, not just by an open session. 400, not 401, so the app doesn't take it for an expired session. */
+  async assertPassword(userId: string, password: string): Promise<void> {
+    const user = await this.users.findByIdWithPassword(userId);
+    if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+      throw new AppException('INVALID_CURRENT_PASSWORD', 'Current password is incorrect.');
+    }
+  }
+
+  /** Only the account-deletion module may call this: it checks first that nothing is left to settle. */
+  async erasePersonalData(userId: string): Promise<void> {
+    await this.users.erasePersonalData(userId, await bcrypt.hash(randomUUID(), 10));
+  }
+
   async registerDeviceToken(userId: string, token: string, previousToken?: string) {
     // A device's FCM token rotates (reinstall, data clear, Firebase
     // Installation reset) — without swapping out the previous value, stale
@@ -343,6 +384,12 @@ export class UsersService {
     bypassApprovalGate = false,
   ) {
     const existing = await this.findByIdScopedOrThrow(id, agencyId);
+    if (existing.deletedAt) {
+      throw new ConflictAppException(
+        'ACCOUNT_DELETED',
+        'This account was deleted and can no longer be changed.',
+      );
+    }
 
     let primaryPermission: ManagerPermissionKey | null = null;
     if (actor?.role === Role.MANAGER) {
@@ -430,6 +477,13 @@ export class UsersService {
       }
     }
     return this.users.update(userId, { ...dto });
+  }
+
+  /** Agreeing again to the same version keeps the first date. */
+  async recordLegalConsent(userId: string, { version, locale }: LegalConsentDto) {
+    const user = await this.findByIdOrThrow(userId);
+    if (user.legalConsent?.version === version) return user;
+    return this.users.update(userId, { legalConsent: { version, locale, acceptedAt: new Date() } });
   }
 
   async updateOwnLocation(userId: string, location: { lat: number; lng: number }) {

@@ -73,9 +73,9 @@ export function AgentReportView({ report }: { report: AgentReport }) {
                 {report.targets.map((target, i) => (
                   <TableRow key={i}>
                     <TableCell>{target.metricKey}</TableCell>
-                    <TableCell className="text-right">{target.targetValue}</TableCell>
-                    <TableCell className="text-right">{target.actualValue}</TableCell>
-                    <TableCell className="text-right">{target.achievementPercent}%</TableCell>
+                    <TableCell label={t("Target")} className="text-right">{target.targetValue}</TableCell>
+                    <TableCell label={t("Achieved")} className="text-right">{target.actualValue}</TableCell>
+                    <TableCell label={t("Achievement %")} className="text-right">{target.achievementPercent}%</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

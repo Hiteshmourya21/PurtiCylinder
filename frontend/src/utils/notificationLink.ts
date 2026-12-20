@@ -4,6 +4,7 @@
 // NOTIFICATION_TAPPED message, whose `data` shape intentionally mirrors
 // AppNotification's relatedOrder/relatedCustomer fields.
 export interface NotificationLinkData {
+  type?: string;
   relatedOrder?: string | null;
   relatedCustomer?: string | null;
 }
@@ -16,6 +17,12 @@ export interface NotificationLinkData {
  * exist there.
  */
 export function resolveNotificationLink(basePath: string, notification: NotificationLinkData): string | null {
+  if (notification.type === "handover_submitted" && basePath === "/admin") return "/admin/day-close";
+  if (notification.type === "handover_settled" && basePath === "/delivery") return "/delivery/handover";
+  // `relatedCustomer` holds any person, not only a customer.
+  if (notification.type === "agent_deletion_requested") {
+    return basePath === "/admin" ? `/admin/delivery-agents/${notification.relatedCustomer}` : null;
+  }
   if (notification.relatedOrder) return `${basePath}/orders/${notification.relatedOrder}`;
   if (notification.relatedCustomer) {
     if (basePath === "/admin") return `${basePath}/customers/${notification.relatedCustomer}`;

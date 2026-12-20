@@ -33,6 +33,10 @@ export const ENTITY_CODES = {
   // Managing Pro — manager 2-step-verification approval workflow + audit trail.
   MANAGER_ACTION: 'mpa',
   AUDIT_LOG_ENTRY: 'ale',
+  AGENT_HANDOVER: 'ah',
+  // Platform-level: a "request a demo" form submission.
+  DEMO_REQUEST: 'dr',
+  ACCOUNT_DELETION_REQUEST: 'adr',
 } as const;
 
 export type EntityCode = (typeof ENTITY_CODES)[keyof typeof ENTITY_CODES];

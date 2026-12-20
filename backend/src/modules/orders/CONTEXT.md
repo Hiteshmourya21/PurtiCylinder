@@ -1,0 +1,43 @@
+# orders module: CONTEXT
+_Keep this to 80 lines or fewer. Update it before a task counts as done._
+
+## Purpose
+Owns the order lifecycle from placement to completion: assignment, pickup, delivery with OTP, payment on the order, verification, and the order event log.
+
+## Key files
+- `orders.service.ts`: business rules
+- `repositories/order.repository.mongoose.ts`: persistence (the only place Mongoose is used)
+- `orders.controller.ts`: routes and role guards
+- `schemas/order-event.schema.ts`: timeline event types. Labels live in the frontend, one map per portal.
+
+## Invariants and gotchas
+- Every by-id read goes through `findByIdScopedOrThrow` (agency check).
+- `quantity` is what is **still to deliver**; `originQuantity` is the order's billed quantity. Reports, targets, invoices and exports read `originQuantity`.
+- On a short completion (`completePartial`), `originQuantity` and `totalAmount` become what was delivered. The original order is kept in `closedShort`.
+- A part-delivered order can't be cancelled (`ORDER_PARTLY_DELIVERED`); it is closed with `completePartial`.
+- Empties collected on delivery: at most what the customer held before that visit, or one for one with what is delivered (a new customer's old cylinders may not be on record). The agent's screen uses the same rule.
+- `restNotNeeded` is the agent's report only. It closes nothing, but frees the agent to start the next delivery.
+- The truck (`filledInventory`) is a shared pool, so a return to the godown never takes more than the truck holds.
+- Payment above what the order owes waits in `pendingRepaymentAmount` until the order is completed, then goes to the customer's ledger.
+- Completing (either way) is refused while the customer is over their udhar limit.
+- Manager actions may return `{ pending: true }`. The replay is in `manager-approvals.service.ts`, so a new argument must be added to the payload **and** the replay.
+- Extra cylinders (`extraLoad`) are truck stock only: never added to `quantity`, `originQuantity` or the bill. Loading the order alone is always allowed, whatever the setting or request says.
+- An agent can return only spare filled cylinders: on the truck, minus what loaded orders still need.
+- Extra-load events are hidden from customers (`INTERNAL_EVENT_TYPES`).
+- Never send `deliveryOtp` to an agent, to a manager without `viewDeliveryOtp`, or on the dispatch board.
+- Payments carry `collectedBy` (who took the money, even if the order moves to another agent) and `handover` (null until counted). Append them with the repository's `addPayment`, never by saving the whole array: two payments at once would lose one.
+- `AgentCashService` is the only reader of uncounted cash. `DispatchBoardService` builds the board in one request.
+
+## Gates
+- Orders, completing a part delivery, cancelling and extra cylinders: every plan. Extra loading also follows the agency setting `extraLoadMode` (`off` by default). Slots and priority: `deliveryPro`. Manager approval: `managingPro`.
+
+## Open items
+- Extra-load requests notify admins only, not managers who hold `approveExtraLoad`.
+
+## Change history
+| Date | Change | Ref |
+|---|---|---|
+| 2026-12-20 | Complete a part-delivered order; cancel takes a reason and refuses part-delivered orders | D-9 |
+| 2026-12-20 | Extra cylinders: setting, request and approval, return of spare filled stock | D-8 |
+| 2026-12-20 | Cylinders just delivered no longer count as empties to collect; delivery counts must be whole and not negative | user test |
+| 2026-12-20 | Cash is tracked per collector until counted; dispatch board; manager order filters; search by order number | D-7 |

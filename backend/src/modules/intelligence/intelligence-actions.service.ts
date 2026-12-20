@@ -27,6 +27,11 @@ export class IntelligenceActionsService {
     private readonly agenciesService: AgenciesService,
   ) {}
 
+  /** Account deletion. Not gated: old rows exist even if the add-on has ended. */
+  deleteForEntity(agencyId: string, entityId: string) {
+    return this.insightActions.deleteForEntity(agencyId, entityId);
+  }
+
   async assertIntelligenceProEnabled(agencyId: string): Promise<void> {
     const enabled = await this.agenciesService.hasFeature(agencyId, 'intelligencePro');
     if (!enabled) {

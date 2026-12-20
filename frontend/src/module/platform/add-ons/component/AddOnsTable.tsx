@@ -36,7 +36,7 @@ export function AddOnsTable() {
           description={t("Create your first add-on to get started.")}
         />
       ) : (
-        <div className="rounded-md border">
+        <div className="overflow-hidden rounded-xl border bg-card">
           <Table>
             <TableHeader>
               <TableRow>
@@ -52,7 +52,7 @@ export function AddOnsTable() {
               {addOns.map((addOn) => (
                 <TableRow key={addOn._id}>
                   <TableCell className="font-medium">{addOn.name}</TableCell>
-                  <TableCell>
+                  <TableCell label={t("Features Unlocked")}>
                     <div className="flex flex-wrap gap-1">
                       {addOn.features.map((feature) => (
                         <Badge key={feature} variant="outline">
@@ -61,9 +61,9 @@ export function AddOnsTable() {
                       ))}
                     </div>
                   </TableCell>
-                  <TableCell className="capitalize">{t(addOn.billingPeriod)}</TableCell>
-                  <TableCell className="text-right">{formatMoney(addOn.price)}</TableCell>
-                  <TableCell>
+                  <TableCell label={t("Billing Period")} className="capitalize">{t(addOn.billingPeriod)}</TableCell>
+                  <TableCell label={t("Price")} className="text-right">{formatMoney(addOn.price)}</TableCell>
+                  <TableCell label={t("Status")}>
                     <Badge variant={addOn.isActive ? "default" : "secondary"}>
                       {addOn.isActive ? t("Active") : t("Deactivated")}
                     </Badge>

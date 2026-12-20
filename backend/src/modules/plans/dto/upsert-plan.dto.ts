@@ -40,12 +40,18 @@ export class UpsertPlanDto {
   @IsBoolean()
   isActive?: boolean;
 
-  @ApiProperty({ enum: ['monthly', 'quarterly', 'annual'], example: 'monthly' })
-  @IsEnum(['monthly', 'quarterly', 'annual'])
-  billingPeriod: 'monthly' | 'quarterly' | 'annual';
+  @ApiProperty({ enum: ['monthly', 'quarterly', 'annual', 'one-time'], example: 'monthly' })
+  @IsEnum(['monthly', 'quarterly', 'annual', 'one-time'])
+  billingPeriod: 'monthly' | 'quarterly' | 'annual' | 'one-time';
 
   @ApiProperty({ example: 999 })
   @IsNumber()
   @Min(0)
   price: number;
+
+  @ApiProperty({ required: false, example: 3000, description: 'Yearly, from the second year' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  maintenancePrice?: number;
 }

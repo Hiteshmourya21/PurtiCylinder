@@ -12,6 +12,10 @@ import { AgenciesService } from '../agencies/agencies.service';
 import { PlaceOrderDto } from './dto/place-order.dto';
 import { DeliverOrderDto } from './dto/deliver-order.dto';
 import { ConfirmSlotDto } from './dto/confirm-slot.dto';
+import { CancelOrderDto } from './dto/cancel-order.dto';
+import { DecideExtraLoadDto, RequestExtraLoadDto } from './dto/extra-load.dto';
+import { PickupOrderDto } from './dto/pickup-order.dto';
+import { CompletePartialDto } from './dto/complete-partial.dto';
 
 @ApiTags('orders')
 @ApiBearerAuth()
@@ -35,6 +39,8 @@ export class OrdersController {
     @Query('page') page?: string,
     @Query('limit') limit?: string,
     @Query('needsSlotConfirmation') needsSlotConfirmation?: string,
+    @Query('restNotNeeded') restNotNeeded?: string,
+    @Query('extraLoadPending') extraLoadPending?: string,
   ) {
     return this.ordersService.listForUser(user.agencyId as string, user, {
       status,
@@ -47,6 +53,8 @@ export class OrdersController {
       page: page ? Number(page) : undefined,
       limit: limit ? Number(limit) : undefined,
       needsSlotConfirmation: needsSlotConfirmation === 'true',
+      restNotNeeded: restNotNeeded === 'true',
+      extraLoadPending: extraLoadPending === 'true',
     });
   }
 
@@ -249,8 +257,39 @@ export class OrdersController {
 
   @Patch(':id/pickup')
   @Roles(Role.DELIVERY_AGENT)
-  pickup(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
-    return this.ordersService.markPickedUp(user.agencyId as string, id, user.userId as string);
+  pickup(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: PickupOrderDto) {
+    return this.ordersService.markPickedUp(
+      user.agencyId as string,
+      id,
+      user.userId as string,
+      dto.extraQuantity,
+    );
+  }
+
+  @Post(':id/extra-load')
+  @Roles(Role.DELIVERY_AGENT)
+  requestExtraLoad(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() dto: RequestExtraLoadDto,
+  ) {
+    return this.ordersService.requestExtraLoad(
+      user.agencyId as string,
+      id,
+      user.userId as string,
+      dto.quantity,
+      dto.note,
+    );
+  }
+
+  @Patch(':id/extra-load')
+  @Roles(Role.ADMIN, Role.MANAGER)
+  decideExtraLoad(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() dto: DecideExtraLoadDto,
+  ) {
+    return this.ordersService.decideExtraLoad(user.agencyId as string, id, user, dto);
   }
 
   @Patch(':id/in-transit')
@@ -286,8 +325,15 @@ export class OrdersController {
 
   @Patch(':id/cancel')
   @Roles(Role.ADMIN, Role.MANAGER)
-  cancel(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
-    return this.ordersService.cancel(user.agencyId as string, id, user.userId as string, user);
+  cancel(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: CancelOrderDto) {
+    return this.ordersService.cancel(
+      user.agencyId as string,
+      id,
+      user.userId as string,
+      user,
+      false,
+      dto.reason,
+    );
   }
 
   @Patch(':id/verify-customer')
@@ -300,6 +346,17 @@ export class OrdersController {
   @Roles(Role.ADMIN, Role.MANAGER)
   verifyAdmin(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
     return this.ordersService.verifyAdmin(user.agencyId as string, id, user.userId as string, user);
+  }
+
+  // Close a part-delivered order with what was delivered (e.g. 8 of 10).
+  @Patch(':id/complete-partial')
+  @Roles(Role.ADMIN, Role.MANAGER)
+  completePartial(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() dto: CompletePartialDto,
+  ) {
+    return this.ordersService.completePartial(user.agencyId as string, id, user, dto);
   }
 
   // Real (not just UI-hidden) gate — see UsersController's identical helper.

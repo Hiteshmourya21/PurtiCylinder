@@ -28,6 +28,10 @@ import { IntelligenceModule } from './modules/intelligence/intelligence.module';
 import { DeliverySlaModule } from './modules/delivery-sla/delivery-sla.module';
 import { InventoryAdjustmentsModule } from './modules/inventory-adjustments/inventory-adjustments.module';
 import { ManagerActionsModule } from './modules/manager-actions/manager-actions.module';
+import { DayCloseModule } from './modules/day-close/day-close.module';
+import { SearchModule } from './modules/search/search.module';
+import { AccountDeletionModule } from './modules/account-deletion/account-deletion.module';
+import { DemoRequestsModule } from './modules/demo-requests/demo-requests.module';
 import { ManagerApprovalsModule } from './modules/manager-approvals/manager-approvals.module';
 
 @Module({
@@ -63,6 +67,10 @@ import { ManagerApprovalsModule } from './modules/manager-approvals/manager-appr
     InventoryAdjustmentsModule,
     ManagerActionsModule,
     ManagerApprovalsModule,
+    DemoRequestsModule,
+    DayCloseModule,
+    SearchModule,
+    AccountDeletionModule,
   ],
   controllers: [HealthController],
   providers: [

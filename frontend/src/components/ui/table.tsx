@@ -3,6 +3,10 @@
 import * as React from "react"
 import { cn } from "cn"
 
+// Below md every row is a card: the header row is hidden and each cell shows
+// its `label` on the left and its value on the right. A cell without a label
+// (the first one, actions, colSpan messages) uses the full width. The roles
+// are explicit because `display: block` drops the built-in table semantics.
 function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
     <div
@@ -11,7 +15,11 @@ function Table({ className, ...props }: React.ComponentProps<"table">) {
     >
       <table
         data-slot="table"
-        className={cn("w-full caption-bottom text-sm", className)}
+        role="table"
+        className={cn(
+          "w-full caption-bottom text-sm tabular-nums max-md:block",
+          className
+        )}
         {...props}
       />
     </div>
@@ -22,7 +30,8 @@ function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
   return (
     <thead
       data-slot="table-header"
-      className={cn("[&_tr]:border-b", className)}
+      role="rowgroup"
+      className={cn("max-md:sr-only [&_tr]:border-b", className)}
       {...props}
     />
   )
@@ -32,7 +41,8 @@ function TableBody({ className, ...props }: React.ComponentProps<"tbody">) {
   return (
     <tbody
       data-slot="table-body"
-      className={cn("[&_tr:last-child]:border-0", className)}
+      role="rowgroup"
+      className={cn("max-md:block [&_tr:last-child]:border-0", className)}
       {...props}
     />
   )
@@ -55,8 +65,9 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
   return (
     <tr
       data-slot="table-row"
+      role="row"
       className={cn(
-        "border-b transition-colors hover:bg-muted/50 has-aria-expanded:bg-muted/50 data-[state=selected]:bg-muted",
+        "max-md:block max-md:px-4 max-md:py-3 max-md:in-data-[slot=card-content]:px-0 border-b transition-colors hover:bg-muted/50 has-aria-expanded:bg-muted/50 data-[state=selected]:bg-muted",
         className
       )}
       {...props}
@@ -68,8 +79,9 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
   return (
     <th
       data-slot="table-head"
+      role="columnheader"
       className={cn(
-        "h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0",
+        "h-10 px-3 text-left align-middle text-xs font-medium whitespace-nowrap text-muted-foreground [&:has([role=checkbox])]:pr-0",
         className
       )}
       {...props}
@@ -77,12 +89,21 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
   )
 }
 
-function TableCell({ className, ...props }: React.ComponentProps<"td">) {
+function TableCell({
+  className,
+  label,
+  ...props
+}: React.ComponentProps<"td"> & { label?: string }) {
   return (
     <td
       data-slot="table-cell"
+      role="cell"
+      data-label={label}
       className={cn(
-        "p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0",
+        "px-3 py-2.5 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0",
+        "max-md:flow-root max-md:px-0 max-md:py-1 max-md:whitespace-normal",
+        label &&
+          "max-md:text-right max-md:before:float-left max-md:before:mr-4 max-md:before:text-sm max-md:before:font-normal max-md:before:text-muted-foreground max-md:before:content-[attr(data-label)]",
         className
       )}
       {...props}

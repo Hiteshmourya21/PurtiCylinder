@@ -16,6 +16,12 @@ export interface AgentLocation extends GeoPoint {
 // the `refName`/`refId` helpers in utils/format.ts rather than assuming one shape.
 export type PopulatedRef<T> = string | (T & { _id: string });
 
+export interface LegalConsent {
+  version: string;
+  locale: Locale;
+  acceptedAt: string;
+}
+
 export interface User {
   _id: string;
   name: string;
@@ -46,6 +52,33 @@ export interface User {
   warehouse?: string | null;
   // Manager role only — see ManagerPermissionKey/ManagerPermissions below.
   managerPermissions?: ManagerPermissions;
+  // The terms and privacy version this person agreed to, set only by them.
+  legalConsent?: LegalConsent | null;
+  // Set when the person's data was erased. Nothing about them can change any more.
+  deletedAt?: string | null;
+}
+
+export interface DeletionBlocker {
+  type: "open_orders" | "udhar" | "cylinders" | "cash";
+  // Negative udhar: the agency owes the customer.
+  amount: number;
+}
+
+export interface DeletionState {
+  deleted: boolean;
+  requestedAt: string | null;
+  // The agency's owner: the platform finishes it, and it closes the agency.
+  closesAgency: boolean;
+  blockers: DeletionBlocker[];
+}
+
+export interface PlatformDeletionRequest {
+  _id: string;
+  requestedAt: string;
+  role: Role;
+  user: { _id: string; name: string };
+  agency: { _id: string; name: string };
+  closesAgency: boolean;
 }
 
 export type ManagerPermissionKey =
@@ -62,7 +95,8 @@ export type ManagerPermissionKey =
   | "adjustWarehouseInventory"
   | "createOrder"
   | "confirmPickup"
-  | "confirmDeliverySlot";
+  | "confirmDeliverySlot"
+  | "approveExtraLoad";
 
 export const MANAGER_PERMISSION_KEYS: ManagerPermissionKey[] = [
   "assignOrder",
@@ -79,6 +113,7 @@ export const MANAGER_PERMISSION_KEYS: ManagerPermissionKey[] = [
   "createOrder",
   "confirmPickup",
   "confirmDeliverySlot",
+  "approveExtraLoad",
 ];
 
 export interface ManagerPermissionSetting {
@@ -155,6 +190,8 @@ export interface PaginatedResult<T> {
   limit: number;
 }
 
+export type ExtraLoadMode = "off" | "approval" | "allowed";
+
 export interface AgencyConfiguration {
   agency: { id: string; name: string; subscriptionStatus: "active" | "suspended" };
   businessConfig: {
@@ -165,10 +202,20 @@ export interface AgencyConfiguration {
     currency: string;
     defaultLocale: Locale;
     lowStockThreshold: number;
+    // May an agent load more than the order? Absent on older cached responses.
+    extraLoadMode?: ExtraLoadMode;
     // Delivery Pro SLA — minutes from assignment to promised delivery, per priority.
     defaultSlaMinutes: { enabled: boolean; normal: number; high: number; urgent: number };
   };
-  plan: { name: string; slug: string; billingPeriod: BillingPeriod; price: number } | null;
+  plan: {
+    name: string;
+    slug: string;
+    billingPeriod: PlanBillingPeriod;
+    price: number;
+    // Yearly charge after the first year. 0 when the plan has none.
+    maintenancePrice?: number;
+  } | null;
+  maintenanceDueAt?: string | null;
   activeAddOns: {
     id: string;
     name: string;
@@ -188,6 +235,8 @@ export interface AgencyConfiguration {
 export type AgencyUsage = Record<string, number>;
 
 export type BillingPeriod = "monthly" | "quarterly" | "annual";
+// Only a plan can be bought once; add-ons always renew.
+export type PlanBillingPeriod = BillingPeriod | "one-time";
 
 // Billing metadata only — price/billingPeriod are stored data, no payment
 // gateway wired up.
@@ -199,8 +248,9 @@ export interface Plan {
   features: Record<string, boolean>;
   isDefault: boolean;
   isActive: boolean;
-  billingPeriod: BillingPeriod;
+  billingPeriod: PlanBillingPeriod;
   price: number;
+  maintenancePrice?: number;
   createdAt: string;
 }
 
@@ -242,13 +292,38 @@ export interface AgencyPlatformDetail {
     subscriptionStatus: "active" | "suspended";
     isArchived: boolean;
     createdAt: string;
+    maintenanceDueAt?: string | null;
   };
   owner: { _id: string; name: string; email: string };
-  plan: { id: string; name: string; slug: string } | null;
+  plan: { id: string; name: string; slug: string; maintenancePrice?: number } | null;
   businessConfig: AgencyConfiguration["businessConfig"];
   activeAddOns: AgencyActiveAddOn[];
   limits: Record<string, number>;
   features: Record<string, boolean>;
+}
+
+// GET /platform/maintenance-due: overdue, or due within 30 days.
+export interface MaintenanceDue {
+  id: string;
+  name: string;
+  dueAt: string;
+  amount: number;
+}
+
+export type DemoRequestStatus = "new" | "called" | "demo_given" | "joined" | "not_interested";
+export type DemoOrdersPerDay = "under_20" | "20_to_100" | "over_100";
+
+export interface DemoRequest {
+  _id: string;
+  name: string;
+  agencyName: string;
+  phone: string;
+  ordersPerDay: DemoOrdersPerDay;
+  source: "web" | "app";
+  locale: Locale;
+  status: DemoRequestStatus;
+  note: string | null;
+  requestedAt: string;
 }
 
 export interface Warehouse {
@@ -269,7 +344,9 @@ export type InventoryMovementType =
   | "transfer_out"
   | "order_dispatch"
   | "order_return"
-  | "manual_adjustment";
+  | "manual_adjustment"
+  | "agent_empty_return"
+  | "agent_filled_return";
 
 export interface InventoryMovement {
   _id: string;
@@ -322,10 +399,33 @@ export interface PaymentRecord {
   collectedAt: string;
 }
 
+export type ClosedShortReason =
+  | "customer_does_not_need"
+  | "not_enough_stock"
+  | "customer_will_reorder"
+  | "wrong_quantity";
+
+// The agent's request to carry more than the order. `quantity` is what was
+// asked while pending, allowed once approved, loaded once loaded.
+export interface ExtraLoad {
+  status: "pending" | "approved" | "rejected" | "loaded";
+  quantity: Record<string, number>;
+  note: string | null;
+  decidedBy: string | null;
+}
+
 export interface Order {
   _id: string;
   agency: string;
-  consumer: PopulatedRef<{ name: string; phone?: string; address?: string; location?: GeoPoint | null }>;
+  consumer: PopulatedRef<{
+    name: string;
+    phone?: string;
+    address?: string;
+    location?: GeoPoint | null;
+    // On the order's own page only, not in lists.
+    emptyInventory?: Record<string, number>;
+    filledInventory?: Record<string, number>;
+  }>;
   deliveryAgent: PopulatedRef<{ name: string; phone?: string; currentLocation?: AgentLocation | null }> | null;
   sourceWarehouse: PopulatedRef<{ name: string; address?: string }>;
   // Snapshot of the consumer's area at placement time (Delivery Pro's
@@ -376,6 +476,23 @@ export interface Order {
   // OrdersService.confirmSlot.
   requestedSlot: { windowStart: string; windowEnd: string } | null;
   slotConfirmedAt: string | null;
+  // The agent reported at the door that the customer doesn't want the rest
+  // of a part-delivered order — waiting for admin/manager to complete it.
+  // Absent on orders placed before these two fields existed.
+  restNotNeeded?: boolean;
+  extraLoad?: ExtraLoad | null;
+  // Set when an order was completed with fewer cylinders than ordered.
+  // originQuantity/totalAmount then hold what was delivered and billed; the
+  // original figures live here.
+  closedShort?: {
+    orderedQuantity: Record<string, number>;
+    orderedTotal: number;
+    undeliveredQuantity: Record<string, number>;
+    reason: ClosedShortReason;
+    note: string | null;
+    closedBy: string;
+    closedAt: string;
+  } | null;
 }
 
 export type PickupRequestStatus = "pending" | "approved" | "rejected";
@@ -549,6 +666,10 @@ export type OrderEventType =
   | "in_transit"
   | "delivered"
   | "partial_delivery"
+  | "completed_partial"
+  | "extra_load_requested"
+  | "extra_load_approved"
+  | "extra_load_rejected"
   | "cancelled"
   | "payment_recorded"
   | "customer_verified"
@@ -602,6 +723,8 @@ export type NotificationType =
   | "pickup_requested"
   | "pickup_approved"
   | "pickup_rejected"
+  | "handover_submitted"
+  | "handover_settled"
   | "general";
 
 export interface AppNotification {
@@ -615,6 +738,103 @@ export interface AppNotification {
   relatedCustomer: string | null;
   isRead: boolean;
   createdAt: string;
+}
+
+// Money an agent took, by how it was paid. `credit` is udhar, not money.
+export type CollectedByMethod = Record<"cash" | "upi" | "card" | "credit", number>;
+
+// Number of notes per note value, e.g. { "500": 12 }.
+export type NoteCount = Record<string, number>;
+
+// Cash an agent brings back: what they declared, then what the agency counted.
+export interface AgentHandover {
+  _id: string;
+  agent: PopulatedRef<{ name: string }> | null;
+  status: "submitted" | "settled";
+  declaredNotes: NoteCount | null;
+  declaredCash: number | null;
+  submittedAt: string | null;
+  // From recorded payments, never from what the agent declared.
+  expectedCash: number;
+  countedNotes: NoteCount | null;
+  countedCash: number | null;
+  reason: string | null;
+  empties: Record<string, number>;
+  warehouse: string | null;
+  settledBy: PopulatedRef<{ name: string }> | null;
+  settledAt: string | null;
+  date: string | null;
+}
+
+export interface DayCloseAgent {
+  agent: { _id: string; name: string };
+  cash: number;
+  collectedToday: CollectedByMethod;
+  filledInventory: Record<string, number>;
+  emptyInventory: Record<string, number>;
+  waiting: AgentHandover | null;
+}
+
+export interface DayCloseToday {
+  // "YYYY-MM-DD", in Indian time.
+  date: string;
+  closedAt: string | null;
+  collected: CollectedByMethod;
+  cashWithAgents: number;
+  agents: DayCloseAgent[];
+  settled: AgentHandover[];
+}
+
+export interface MyDayClose {
+  date: string;
+  cash: number;
+  collectedToday: CollectedByMethod;
+  waiting: AgentHandover | null;
+  recent: AgentHandover[];
+}
+
+export interface BusinessDay {
+  _id: string;
+  date: string;
+  handovers: number;
+  expectedCash: number;
+  countedCash: number;
+  closedAt: string | null;
+}
+
+export interface DispatchLane {
+  agent: { _id: string; name: string; phone: string };
+  isAvailable: boolean;
+  // null when the plan has no attendance.
+  clockedIn: boolean | null;
+  filledInventory: Record<string, number>;
+  needed: Record<string, number>;
+  stops: Order[];
+}
+
+export interface DispatchBoard {
+  waiting: Order[];
+  waitingTotal: number;
+  lanes: DispatchLane[];
+}
+
+export interface SearchPerson {
+  _id: string;
+  name: string;
+  phone: string | null;
+}
+
+export interface SearchResults {
+  orders: {
+    _id: string;
+    status: OrderStatus;
+    customerName: string | null;
+    quantity: Record<string, number>;
+    totalAmount: number;
+    createdAt: string | null;
+  }[];
+  customers: SearchPerson[];
+  agents: SearchPerson[];
 }
 
 export interface AnalyticsDashboard {

@@ -55,4 +55,42 @@ export class MailService {
       this.logger.warn(`Failed to send onboarding email (role=${input.role}): ${(error as Error).message}`);
     }
   }
+
+  /**
+   * Tells the platform owner there is a new demo request. Carries no personal
+   * data: the details stay in the platform portal. Never throws, because the
+   * request is already saved.
+   */
+  sendDemoRequestAlert(): Promise<void> {
+    return this.alertPlatformOwner(
+      'New demo request on CylinderKhata',
+      'Someone asked for a demo.',
+      '/utility/demo-requests',
+    );
+  }
+
+  /** An agency owner asked to delete their account, which only the platform can finish. */
+  sendOwnerDeletionAlert(): Promise<void> {
+    return this.alertPlatformOwner(
+      'An agency owner asked to delete their account',
+      'An agency owner asked to delete their account. Finishing it closes the agency.',
+      '/utility/dashboard',
+    );
+  }
+
+  private async alertPlatformOwner(subject: string, message: string, path: string): Promise<void> {
+    const to = this.configService.get<string>('mail.demoRequestTo');
+    if (!to) return;
+    try {
+      const url = `${this.configService.getOrThrow<string>('frontendBaseUrl')}${path}`;
+      await this.provider.send({
+        to: { email: to },
+        subject,
+        text: `${message} See the details: ${url}`,
+        html: `<p>${message}</p><p><a href="${url}">See the details</a></p>`,
+      });
+    } catch (error) {
+      this.logger.warn(`Failed to send "${subject}": ${(error as Error).message}`);
+    }
+  }
 }

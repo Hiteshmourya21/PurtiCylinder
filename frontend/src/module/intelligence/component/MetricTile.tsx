@@ -40,7 +40,7 @@ export function MetricTile({
           <p
             className={cn(
               "mt-1 flex items-center gap-1 text-xs font-medium",
-              isGood && "text-green-600 dark:text-green-500",
+              isGood && "text-good",
               isBad && "text-destructive",
               !isGood && !isBad && "text-muted-foreground",
             )}

@@ -1,0 +1,32 @@
+import { ApiProperty } from '@nestjs/swagger';
+import { IsBoolean, IsEnum, IsOptional, IsString, MaxLength } from 'class-validator';
+
+// Stable codes, not free text: the frontend translates them.
+export enum ClosedShortReason {
+  CUSTOMER_DOES_NOT_NEED = 'customer_does_not_need',
+  NOT_ENOUGH_STOCK = 'not_enough_stock',
+  CUSTOMER_WILL_REORDER = 'customer_will_reorder',
+  WRONG_QUANTITY = 'wrong_quantity',
+}
+
+// See OrdersService.completePartial.
+export class CompletePartialDto {
+  @ApiProperty({ enum: ClosedShortReason })
+  @IsEnum(ClosedShortReason)
+  reason: ClosedShortReason;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  note?: string;
+
+  @ApiProperty({
+    required: false,
+    description:
+      'true = the undelivered cylinders are back in the warehouse; otherwise they stay on the agent truck.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  returnToWarehouse?: boolean;
+}

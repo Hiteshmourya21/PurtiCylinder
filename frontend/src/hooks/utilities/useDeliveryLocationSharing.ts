@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { useTranslation } from "./useTranslation";
 import { useShareLocation } from "./useShareLocation";
 
 const STORAGE_KEY = "pc_delivery_sharing_location";
@@ -17,6 +18,7 @@ const STORAGE_KEY = "pc_delivery_sharing_location";
 // the agent an "off" option to begin with. Plain Live Tracking (not
 // Delivery Pro) keeps the original opt-in behavior.
 export function useDeliveryLocationSharing(allowed: boolean = true, mandatory: boolean = false) {
+  const { t } = useTranslation();
   const [enabled, setEnabledState] = useState(false);
 
   useEffect(() => {
@@ -32,11 +34,11 @@ export function useDeliveryLocationSharing(allowed: boolean = true, mandatory: b
 
   function setEnabled(next: boolean) {
     if (!next && mandatory) {
-      toast.error("Location sharing is required while Delivery Pro is enabled for your agency.");
+      toast.error(t("Location sharing is required while Delivery Pro is enabled for your agency."));
       return;
     }
     if (next && !allowed) {
-      toast.error("Live tracking isn't enabled for your agency. Ask your admin to add the Live Tracking add-on.");
+      toast.error(t("Live tracking isn't enabled for your agency. Ask your admin to add the Live Tracking add-on."));
       return;
     }
     if (next && typeof window !== "undefined" && !window.isSecureContext) {
@@ -47,7 +49,7 @@ export function useDeliveryLocationSharing(allowed: boolean = true, mandatory: b
       // identical to "not working" otherwise, with no permission prompt ever
       // appearing.
       toast.error(
-        "Location sharing needs a secure connection (HTTPS). A plain http:// address (e.g. a LAN IP) won't work — use localhost or an HTTPS URL.",
+        t("Location sharing needs a secure connection (HTTPS). A plain http:// address (e.g. a LAN IP) won't work — use localhost or an HTTPS URL."),
       );
       return;
     }
@@ -57,9 +59,9 @@ export function useDeliveryLocationSharing(allowed: boolean = true, mandatory: b
 
   useShareLocation(allowed && enabled, (error) => {
     if (error.code === error.PERMISSION_DENIED) {
-      toast.error("Location permission denied — allow location access in your browser settings.");
+      toast.error(t("Location permission denied — allow location access in your browser settings."));
     } else {
-      toast.error("Could not get your location.");
+      toast.error(t("Could not get your location."));
     }
     // Mandatory mode never turns itself off on a failed attempt — intent
     // stays "on" (that's the whole point), only the toast tells the agent

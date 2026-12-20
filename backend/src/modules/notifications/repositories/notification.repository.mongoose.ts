@@ -54,6 +54,13 @@ export class MongooseNotificationRepository implements NotificationRepository {
     await this.model.deleteMany({ _id: { $in: ids } });
   }
 
+  async deleteForUser(agencyId: string, userId: string): Promise<void> {
+    await this.model.deleteMany({
+      agency: agencyId,
+      $or: [{ recipient: userId }, { relatedCustomer: userId }],
+    });
+  }
+
   async listForRecipient(
     recipientId: string,
     params: { page: number; limit: number; unreadOnly?: boolean },

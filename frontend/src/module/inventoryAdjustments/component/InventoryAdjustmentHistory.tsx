@@ -35,7 +35,7 @@ export function InventoryAdjustmentHistory({ targetUserId }: { targetUserId: str
               {adjustments.map((adj) => (
                 <TableRow key={adj._id}>
                   <TableCell className="text-sm whitespace-nowrap">{formatDateTime(adj.createdAt)}</TableCell>
-                  <TableCell className="text-sm">
+                  <TableCell label={t("Changes")} className="text-sm">
                     {adj.changes.map((c, i) => (
                       <div key={i}>
                         {c.cylinderType}kg ({t(c.stockType)}): {c.quantityBefore} → {c.quantityAfter} (
@@ -43,15 +43,15 @@ export function InventoryAdjustmentHistory({ targetUserId }: { targetUserId: str
                       </div>
                     ))}
                   </TableCell>
-                  <TableCell className="max-w-48 text-sm text-muted-foreground">{adj.reason}</TableCell>
-                  <TableCell>
+                  <TableCell label={t("Reason")} className="max-w-48 text-sm text-muted-foreground">{adj.reason}</TableCell>
+                  <TableCell label={t("Warehouse Offset")}>
                     {adj.adjustWarehouse ? (
                       <Badge variant="outline">{refName(adj.warehouse)}</Badge>
                     ) : (
                       <span className="text-xs text-muted-foreground">{t("None")}</span>
                     )}
                   </TableCell>
-                  <TableCell className="text-sm">{refName(adj.performedBy)}</TableCell>
+                  <TableCell label={t("By")} className="text-sm">{refName(adj.performedBy)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

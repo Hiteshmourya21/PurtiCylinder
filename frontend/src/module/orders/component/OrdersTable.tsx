@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { toast } from "sonner";
 import { PackageSearch } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
@@ -16,16 +15,19 @@ import { DataTablePagination } from "@/components/DataTablePagination";
 import { ExportCsvButton } from "@/components/ExportCsvButton";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useDebounce } from "@/hooks/utilities/useDebounce";
-import { useOrdersListApi, useCancelOrderApi } from "@/hooks/api/orders/useOrdersApi";
+import { useOrdersListApi } from "@/hooks/api/orders/useOrdersApi";
 import { useUsersListApi } from "@/hooks/api/users/useUsersApi";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { API_URLS, buildQuery } from "@/config/apiUrls";
-import { formatCylinderMap, formatDate, formatMoney, isPendingManagerAction, refId, refName } from "@/utils/format";
+import { formatCylinderMap, formatDate, formatMoney, refId, refName } from "@/utils/format";
 import type { OrderStatus, PaymentStatus } from "@/types";
 import { ORDER_STATUS_STYLES, PAYMENT_STATUS_STYLES } from "../util/statusStyles";
 import { OrderStatusBadge, PaymentStatusBadge } from "./StatusBadge";
 import { AssignAgentDialog } from "./AssignAgentDialog";
+import { CancelOrderDialog } from "./CancelOrderDialog";
+import { canCancelOrder } from "../util/partialOrder";
 import { PlaceOrderDialog } from "./PlaceOrderDialog";
+import { VerifyOrderButton } from "./VerifyOrderButton";
 
 export function OrdersTable({
   initialStatus,
@@ -65,7 +67,6 @@ export function OrdersTable({
 
   const { data: orders, isLoading } = useOrdersListApi(filters);
   const { data: agents } = useUsersListApi("delivery_agent", { limit: 200 });
-  const cancelOrder = useCancelOrderApi();
   const { data: agencyConfig } = useAgencyConfigurationApi();
   const hasAnalyticsExport = agencyConfig?.features.analyticsExport ?? false;
 
@@ -107,7 +108,7 @@ export function OrdersTable({
             setPage(1);
           }}
         >
-          <SelectTrigger className="w-40">
+          <SelectTrigger className="w-40 max-md:min-w-36 max-md:flex-1">
             <SelectValue placeholder={t("Status")} />
           </SelectTrigger>
           <SelectContent>
@@ -126,7 +127,7 @@ export function OrdersTable({
             setPage(1);
           }}
         >
-          <SelectTrigger className="w-40">
+          <SelectTrigger className="w-40 max-md:min-w-36 max-md:flex-1">
             <SelectValue placeholder={t("Payment")} />
           </SelectTrigger>
           <SelectContent>
@@ -145,7 +146,7 @@ export function OrdersTable({
             setPage(1);
           }}
         >
-          <SelectTrigger className="w-44">
+          <SelectTrigger className="w-44 max-md:min-w-36 max-md:flex-1">
             <SelectValue placeholder={t("Agent")} />
           </SelectTrigger>
           <SelectContent>
@@ -175,12 +176,11 @@ export function OrdersTable({
           description={t("Try adjusting your search or filters, or place a new order.")}
         />
       ) : (
-        <div className="rounded-md border">
+        <div className="overflow-hidden rounded-xl border bg-card">
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>{t("Order")}</TableHead>
-                <TableHead>{t("Customer")}</TableHead>
                 <TableHead>{t("Cylinders")}</TableHead>
                 <TableHead>{t("Agent")}</TableHead>
                 <TableHead>{t("Status")}</TableHead>
@@ -194,22 +194,18 @@ export function OrdersTable({
               {orders?.data.map((order) => (
                 <TableRow key={order._id}>
                   <TableCell>
-                    <Link
-                      href={`/admin/orders/${order._id}`}
-                      className="font-mono text-xs text-primary hover:underline"
-                    >
-                      #{order._id.slice(-6).toUpperCase()}
+                    <Link href={`/admin/orders/${order._id}`} className="group/link block">
+                      <span className="font-semibold group-hover/link:underline">{refName(order.consumer)}</span>
+                      <span className="block text-xs text-link">
+                        #{order._id.slice(-6).toUpperCase()}
+                        {order.area && <span className="text-muted-foreground"> · {order.area}</span>}
+                      </span>
                     </Link>
                   </TableCell>
-                  <TableCell className="font-medium">
-                    <Link href={`/admin/orders/${order._id}`} className="hover:underline">
-                      {refName(order.consumer)}
-                    </Link>
-                  </TableCell>
-                  <TableCell className="text-sm text-muted-foreground">
+                  <TableCell label={t("Cylinders")} className="text-sm text-muted-foreground">
                     {formatCylinderMap(order.originQuantity)}
                   </TableCell>
-                  <TableCell>
+                  <TableCell label={t("Agent")}>
                     {order.deliveryAgent ? (
                       <div className="flex items-center gap-2">
                         <span className="truncate">{refName(order.deliveryAgent)}</span>
@@ -223,40 +219,21 @@ export function OrdersTable({
                       "—"
                     )}
                   </TableCell>
-                  <TableCell>
+                  <TableCell label={t("Status")}>
                     <OrderStatusBadge status={order.status} />
                   </TableCell>
-                  <TableCell>
+                  <TableCell label={t("Payment")}>
                     <PaymentStatusBadge status={order.paymentStatus} />
                   </TableCell>
-                  <TableCell className="text-right">{formatMoney(order.totalAmount)}</TableCell>
-                  <TableCell className="text-sm text-muted-foreground">{formatDate(order.createdAt)}</TableCell>
+                  <TableCell label={t("Amount")} className="text-right">{formatMoney(order.totalAmount)}</TableCell>
+                  <TableCell label={t("Placed")} className="text-sm text-muted-foreground">{formatDate(order.createdAt)}</TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-1">
                       <Button variant="ghost" size="sm" asChild>
                         <Link href={`/admin/orders/${order._id}`}>{t("View")}</Link>
                       </Button>
-                      {!["delivered", "completed", "cancelled"].includes(order.status) && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="text-destructive hover:text-destructive"
-                          disabled={cancelOrder.isPending}
-                          onClick={() =>
-                            cancelOrder.mutate(
-                              { orderId: order._id },
-                              {
-                                onSuccess: (result) =>
-                                  isPendingManagerAction(result)
-                                    ? toast.info(t("Submitted for admin approval."))
-                                    : toast.success(t("Order cancelled.")),
-                              },
-                            )
-                          }
-                        >
-                          {t("Cancel")}
-                        </Button>
-                      )}
+                      {order.status === "delivered" && <VerifyOrderButton orderId={order._id} size="sm" label="Complete" />}
+                      {canCancelOrder(order) && <CancelOrderDialog order={order} label="Cancel" variant="ghost" />}
                     </div>
                   </TableCell>
                 </TableRow>

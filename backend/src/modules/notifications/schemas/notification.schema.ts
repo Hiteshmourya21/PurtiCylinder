@@ -19,11 +19,17 @@ export enum NotificationType {
   PICKUP_REQUESTED = 'pickup_requested',
   PICKUP_APPROVED = 'pickup_approved',
   PICKUP_REJECTED = 'pickup_rejected',
+  // Day close: an agent sent their cash count, or an admin counted it.
+  HANDOVER_SUBMITTED = 'handover_submitted',
+  HANDOVER_SETTLED = 'handover_settled',
   GENERAL = 'general',
   // Managing Pro — a manager's 2-step-verification-gated action is awaiting
   // admin sign-off, or that decision has now been made.
   MANAGER_APPROVAL_REQUESTED = 'manager_approval_requested',
   MANAGER_ACTION_DECIDED = 'manager_action_decided',
+  // Someone asked to delete their account but still has something to settle.
+  CUSTOMER_DELETION_REQUESTED = 'customer_deletion_requested',
+  AGENT_DELETION_REQUESTED = 'agent_deletion_requested',
 }
 
 // The single choke point for every in-app notification — this is also

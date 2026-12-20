@@ -30,6 +30,41 @@ export class PaymentHistoryEntry {
 
   @Prop({ default: () => new Date() })
   collectedAt: Date;
+
+  // The agent who took the money. Kept on the payment because the order can
+  // be given to another agent later. Missing on payments from before day close.
+  @Prop({ type: String })
+  collectedBy?: string;
+
+  // Day close: the handover in which an admin counted this cash. Null or
+  // missing means the agent still has it.
+  @Prop({ type: String })
+  handover?: string | null;
+}
+
+// Set when an admin closes a part-delivered order without the rest (see
+// OrdersService.completePartial). From then on the order's own
+// originQuantity/totalAmount describe what was really delivered, so
+// invoices, reports and targets need no special case; what the customer
+// first asked for survives only here.
+export interface ClosedShort {
+  orderedQuantity: Record<string, number>;
+  orderedTotal: number;
+  undeliveredQuantity: Record<string, number>;
+  reason: string;
+  note: string | null;
+  closedBy: string;
+  closedAt: Date;
+}
+
+// The agent's request to carry more than the order, and what came of it.
+// `quantity` is what was asked while pending, what was allowed once approved,
+// and what was really loaded once loaded.
+export interface ExtraLoad {
+  status: 'pending' | 'approved' | 'rejected' | 'loaded';
+  quantity: Record<string, number>;
+  note: string | null;
+  decidedBy: string | null;
 }
 
 @Schema({ timestamps: true })
@@ -173,6 +208,18 @@ export class Order {
   // deadline always has.
   @Prop({ type: Date, default: null })
   slotConfirmedAt: Date | null;
+
+  // The agent's report, on a partial delivery, that the customer doesn't
+  // want the remaining cylinders. Doesn't close anything: it asks an admin
+  // to, and frees the agent to start their next delivery.
+  @Prop({ type: Boolean, default: false })
+  restNotNeeded: boolean;
+
+  @Prop({ type: Object, default: null })
+  closedShort: ClosedShort | null;
+
+  @Prop({ type: Object, default: null })
+  extraLoad: ExtraLoad | null;
 }
 
 export const OrderSchema = SchemaFactory.createForClass(Order);

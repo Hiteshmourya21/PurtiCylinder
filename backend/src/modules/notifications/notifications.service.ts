@@ -52,7 +52,7 @@ export class NotificationsService {
     // PushService.sendToUser already catches internally, this is covered
     // for every notification type for free (confirmed scope with the user
     // rather than wiring push into just the two originally-named triggers).
-    // relatedOrder/relatedCustomer travel in the data payload so a tapped
+    // type and relatedOrder/relatedCustomer travel in the data payload so a tapped
     // notification (background/killed — see App/src/push/registerPush.ts)
     // can resolve to the exact same in-portal route the in-app bell uses
     // (frontend's resolveNotificationLink) — must stay in sync with what
@@ -62,6 +62,7 @@ export class NotificationsService {
       body: doc.message,
       data: {
         notificationId: doc._id,
+        type: doc.type,
         ...(doc.relatedOrder ? { relatedOrder: doc.relatedOrder } : {}),
         ...(doc.relatedCustomer ? { relatedCustomer: doc.relatedCustomer } : {}),
       },
@@ -89,6 +90,11 @@ export class NotificationsService {
       unreadOnly: params.unreadOnly,
     });
     return { data, total, page, limit };
+  }
+
+  /** Account deletion: messages carry names. */
+  deleteForUser(agencyId: string, userId: string) {
+    return this.notifications.deleteForUser(agencyId, userId);
   }
 
   getUnreadCount(recipientId: string) {

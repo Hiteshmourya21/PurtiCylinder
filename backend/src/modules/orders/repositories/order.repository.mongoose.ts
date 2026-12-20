@@ -7,7 +7,8 @@ import { IdGeneratorService } from '../../../common/identifiers/id-generator.ser
 import { ENTITY_CODES } from '../../../common/identifiers/id-format.util';
 import { OrderStatus, PaymentMethod } from '../../../common/enums/order-status.enum';
 import { normalizeDateRange } from '../../../common/utils/date-range.util';
-import { Order, OrderDocument } from '../schemas/order.schema';
+import { escapeRegex } from '../../../common/utils/regex.util';
+import { Order, OrderDocument, PaymentHistoryEntry } from '../schemas/order.schema';
 import { PiiCipher, looksLikePhone } from '../../../common/crypto/pii-cipher';
 import { decryptUserPii } from '../../users/schemas/user-pii.plugin';
 import {
@@ -71,7 +72,9 @@ export class MongooseOrderRepository implements OrderRepository {
     searchTerm: string,
     opts: ListOptions,
   ): Promise<{ data: OrderWithRelations[]; total: number }> {
-    const re = new RegExp(searchTerm, 'i');
+    const re = new RegExp(escapeRegex(searchTerm), 'i');
+    // "1042" or "#001042", the number people see and read out.
+    const orderNumber = /^#?0*(\d{1,9})$/.exec(searchTerm)?.[1];
     const pipeline: any[] = [
       { $match: filter },
       {
@@ -108,6 +111,7 @@ export class MongooseOrderRepository implements OrderRepository {
               ? [{ 'consumer.phoneHash': this.cipher.blindIndex('phone', searchTerm) }]
               : []),
             { _id: searchTerm },
+            ...(orderNumber ? [{ _id: new RegExp(`-o-0*${orderNumber}$`) }] : []),
           ],
         },
       },
@@ -139,7 +143,8 @@ export class MongooseOrderRepository implements OrderRepository {
   findByIdWithFullRelations(id: string): Promise<OrderWithRelations | null> {
     return this.orderModel
       .findById(id)
-      .populate('consumer', 'name phone address location')
+      // The inventories tell the agent how many empties can be collected.
+      .populate('consumer', 'name phone address location emptyInventory filledInventory')
       .populate('deliveryAgent', 'name phone currentLocation')
       .populate('sourceWarehouse', 'name address')
       .lean() as unknown as Promise<OrderWithRelations | null>;
@@ -151,8 +156,28 @@ export class MongooseOrderRepository implements OrderRepository {
       deliveryAgent: agentId,
       _id: { $ne: excludeOrderId },
       status: { $in: [OrderStatus.IN_TRANSIT, OrderStatus.PARTIAL_DELIVERY] },
+      // The agent has nothing left to do on these — they wait for an admin.
+      restNotNeeded: { $ne: true },
     });
     return !!found;
+  }
+
+  async listLoadedQuantities(
+    agencyId: string,
+    agentId: string,
+    ctx?: TransactionContext,
+  ): Promise<Record<string, number>[]> {
+    const rows = await this.orderModel
+      .find({
+        agency: agencyId,
+        deliveryAgent: agentId,
+        status: { $in: [OrderStatus.PICKED_UP, OrderStatus.IN_TRANSIT, OrderStatus.PARTIAL_DELIVERY] },
+        restNotNeeded: { $ne: true },
+      })
+      .select('quantity')
+      .session(unwrapSession(ctx) ?? null)
+      .lean();
+    return rows.map((row) => row.quantity);
   }
 
   update(id: string, patch: Partial<OrderRecord>, ctx?: TransactionContext): Promise<OrderRecord | null> {
@@ -221,14 +246,104 @@ export class MongooseOrderRepository implements OrderRepository {
     return { data, total: result?.totalCount?.[0]?.count ?? 0 };
   }
 
-  async getAgentCashInHand(agencyId: string, agentId: string): Promise<number> {
-    const result = await this.orderModel.aggregate([
-      { $match: { agency: agencyId, deliveryAgent: agentId, adminVerifiedAt: null } },
+  async addPayment(id: string, payment: PaymentHistoryEntry, ctx?: TransactionContext): Promise<void> {
+    await this.orderModel.updateOne(
+      { _id: id },
+      { $push: { paymentHistory: payment } },
+      { session: unwrapSession(ctx) },
+    );
+  }
+
+  async listUncountedCash(
+    agencyId: string,
+    agentId?: string,
+    ctx?: TransactionContext,
+  ): Promise<{ agentId: string; amount: number }[]> {
+    const rows = await this.orderModel
+      .aggregate([
+        {
+          $match: {
+            agency: agencyId,
+            paymentHistory: { $elemMatch: { method: PaymentMethod.CASH, handover: null } },
+            ...(agentId && { $or: [{ deliveryAgent: agentId }, { 'paymentHistory.collectedBy': agentId }] }),
+          },
+        },
+        { $unwind: '$paymentHistory' },
+        {
+          $match: {
+            'paymentHistory.method': PaymentMethod.CASH,
+            'paymentHistory.handover': null,
+            // Payments from before day close have no collector. Verifying the
+            // order was then the only sign that the cash had arrived.
+            $or: [{ 'paymentHistory.collectedBy': { $exists: true } }, { adminVerifiedAt: null }],
+          },
+        },
+        {
+          $group: {
+            _id: { $ifNull: ['$paymentHistory.collectedBy', '$deliveryAgent'] },
+            amount: { $sum: '$paymentHistory.amount' },
+          },
+        },
+        ...(agentId ? [{ $match: { _id: agentId } }] : []),
+      ])
+      .session(unwrapSession(ctx) ?? null);
+    return rows.filter((row) => row._id).map((row) => ({ agentId: row._id, amount: row.amount }));
+  }
+
+  // Must cover exactly the payments listUncountedCash adds up.
+  async markCashCounted(
+    agencyId: string,
+    agentId: string,
+    handoverId: string,
+    ctx?: TransactionContext,
+  ): Promise<void> {
+    const set = { $set: { 'paymentHistory.$[payment].handover': handoverId } };
+    const uncounted = { method: PaymentMethod.CASH, handover: null };
+    const filter = { 'payment.method': PaymentMethod.CASH, 'payment.handover': null };
+    const session = unwrapSession(ctx);
+
+    await this.orderModel.updateMany(
+      { agency: agencyId, paymentHistory: { $elemMatch: { ...uncounted, collectedBy: agentId } } },
+      set,
+      { session, arrayFilters: [{ ...filter, 'payment.collectedBy': agentId }] },
+    );
+    await this.orderModel.updateMany(
+      {
+        agency: agencyId,
+        deliveryAgent: agentId,
+        adminVerifiedAt: null,
+        paymentHistory: { $elemMatch: { ...uncounted, collectedBy: { $exists: false } } },
+      },
+      set,
+      { session, arrayFilters: [{ ...filter, 'payment.collectedBy': { $exists: false } }] },
+    );
+  }
+
+  async sumCollectedByMethod(
+    agencyId: string,
+    from: Date,
+    to: Date,
+  ): Promise<{ agentId: string | null; method: PaymentMethod; amount: number }[]> {
+    const inRange = { $gte: from, $lt: to };
+    const rows = await this.orderModel.aggregate([
+      { $match: { agency: agencyId, paymentHistory: { $elemMatch: { collectedAt: inRange } } } },
       { $unwind: '$paymentHistory' },
-      { $match: { 'paymentHistory.method': PaymentMethod.CASH } },
-      { $group: { _id: null, total: { $sum: '$paymentHistory.amount' } } },
+      { $match: { 'paymentHistory.collectedAt': inRange } },
+      {
+        $group: {
+          _id: {
+            agent: { $ifNull: ['$paymentHistory.collectedBy', '$deliveryAgent'] },
+            method: '$paymentHistory.method',
+          },
+          amount: { $sum: '$paymentHistory.amount' },
+        },
+      },
     ]);
-    return result[0]?.total ?? 0;
+    return rows.map((row) => ({
+      agentId: row._id.agent ?? null,
+      method: row._id.method,
+      amount: row.amount,
+    }));
   }
 
   findAvailableForAgent(agencyId: string, agentId: string, limit: number): Promise<OrderWithRelations[]> {
@@ -270,6 +385,34 @@ export class MongooseOrderRepository implements OrderRepository {
       status: { $in: [OrderStatus.DELIVERED, OrderStatus.COMPLETED] },
       updatedAt: { $gte: from, $lt: to },
     });
+  }
+
+  countOpenForCustomer(agencyId: string, customerId: string): Promise<number> {
+    return this.orderModel.countDocuments({
+      agency: agencyId,
+      consumer: customerId,
+      status: { $nin: [OrderStatus.COMPLETED, OrderStatus.CANCELLED] },
+    });
+  }
+
+  countActiveForAgent(agencyId: string, agentId: string): Promise<number> {
+    return this.orderModel.countDocuments({
+      agency: agencyId,
+      deliveryAgent: agentId,
+      status: {
+        $in: [
+          OrderStatus.ASSIGNED,
+          OrderStatus.PICKED_UP,
+          OrderStatus.IN_TRANSIT,
+          OrderStatus.PARTIAL_DELIVERY,
+        ],
+      },
+      restNotNeeded: { $ne: true },
+    });
+  }
+
+  countPlacedSince(agencyId: string, from: Date): Promise<number> {
+    return this.orderModel.countDocuments({ agency: agencyId, createdAt: { $gte: from } });
   }
 
   async sumCollectedForAgent(agencyId: string, agentId: string, from: Date, to: Date): Promise<number> {

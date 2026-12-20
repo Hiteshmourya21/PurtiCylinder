@@ -27,6 +27,12 @@ export enum OrderEventType {
   PAYMENT_RECORDED = 'payment_recorded',
   CUSTOMER_VERIFIED = 'customer_verified',
   ADMIN_VERIFIED = 'admin_verified',
+  // Closed with fewer cylinders than ordered — OrdersService.completePartial.
+  COMPLETED_PARTIAL = 'completed_partial',
+  // Agent wants to carry more than the order. Internal: hidden from customers.
+  EXTRA_LOAD_REQUESTED = 'extra_load_requested',
+  EXTRA_LOAD_APPROVED = 'extra_load_approved',
+  EXTRA_LOAD_REJECTED = 'extra_load_rejected',
 }
 
 // minimize: false — most events (assigned, picked up, cancelled...) never

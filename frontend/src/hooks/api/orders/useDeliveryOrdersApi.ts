@@ -34,21 +34,32 @@ export function useDeliveryNearbyOrdersApi() {
 // by distance from their current location (distinct from nearby-orders
 // above, which is unassigned/pull-based). Same response shape (NearbyOrder)
 // as nearby-orders since both are "order + distanceKm".
-export function useDeliveryActiveByProximityApi() {
+export function useDeliveryActiveByProximityApi(enabled: boolean) {
   return useApiQuery<NearbyOrder[]>(["delivery", "active-by-proximity"], API_URLS.delivery.activeByProximity(), {
+    enabled,
     refetchInterval: 30_000,
   });
 }
 
+export function useDeliveryRequestExtraLoadApi() {
+  return useApiMutation<Order, { orderId: string; quantity: Record<string, number>; note?: string }>({
+    method: "POST",
+    url: (variables) => API_URLS.orders.extraLoad(variables.orderId),
+    body: ({ quantity, note }) => ({ quantity, note }),
+    invalidateKeys: [["delivery", "orders"]],
+  });
+}
+
 export function useDeliveryPickupOrderApi() {
-  return useApiMutation<Order, { orderId: string }>({
+  return useApiMutation<Order, { orderId: string; extraQuantity?: Record<string, number> }>({
     method: "PATCH",
     url: (variables) => API_URLS.orders.pickup(variables.orderId),
+    body: ({ extraQuantity }) => ({ extraQuantity }),
     // Pickup loads the order's cylinders onto the agent's truck
     // (User.filledInventory) — without invalidating "me" too, the truck
-    // stock shown in the UI (and the CompleteDeliveryDialog's client-side
+    // stock shown in the UI (and the delivery steps' client-side
     // "enough in truck?" check) stays stale until a full page reload, which
-    // wipes any in-progress delivery-dialog state (amount typed, payment
+    // wipes any in-progress delivery state (amount typed, payment
     // checkbox, etc.) — a real incident traced back to exactly this.
     invalidateKeys: [["delivery", "orders"], ["delivery", "me"]],
   });
@@ -68,6 +79,8 @@ interface DeliverPayload {
   collectedEmpties?: Record<string, number>;
   payment?: { amount: number; method: string; receiptNumber?: string };
   otp?: string;
+  // The customer said they don't want the undelivered cylinders.
+  restNotNeeded?: boolean;
 }
 
 export function useDeliveryDeliverOrderApi() {

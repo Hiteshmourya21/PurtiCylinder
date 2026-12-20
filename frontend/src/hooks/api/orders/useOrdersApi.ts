@@ -3,6 +3,7 @@ import { useApiMutation } from "@/hooks/utilities/useApiMutation";
 import { API_URLS, buildQuery } from "@/config/apiUrls";
 import type {
   AssignmentSuggestions,
+  ClosedShortReason,
   Order,
   OrderEvent,
   OrderTracking,
@@ -30,6 +31,10 @@ export interface OrderFilters {
   // Delivery Pro delivery slots — orders with a customer-proposed window
   // still awaiting confirmation. The Action Center card is the only consumer.
   needsSlotConfirmation?: boolean;
+  // Part-delivered orders where the customer doesn't need the rest.
+  restNotNeeded?: boolean;
+  // Orders whose agent is waiting for permission to load extra cylinders.
+  extraLoadPending?: boolean;
 }
 
 export function useOrdersListApi(filters: OrderFilters = {}) {
@@ -94,9 +99,33 @@ export function useAssignDeliveryAgentApi() {
 }
 
 export function useCancelOrderApi() {
-  return useApiMutation<OrderOrPending, { orderId: string }>({
+  return useApiMutation<OrderOrPending, { orderId: string; reason?: string }>({
     method: "PATCH",
     url: (variables) => API_URLS.orders.cancel(variables.orderId),
+    body: ({ reason }) => ({ reason }),
+    invalidateKeys: [["orders"]],
+  });
+}
+
+// Closes a part-delivered order with what was handed over. Re-bills the order
+// and can credit the customer's ledger, so both are refreshed.
+export function useCompletePartialOrderApi() {
+  return useApiMutation<
+    OrderOrPending,
+    { orderId: string; reason: ClosedShortReason; note?: string; returnToWarehouse?: boolean }
+  >({
+    method: "PATCH",
+    url: (variables) => API_URLS.orders.completePartial(variables.orderId),
+    body: ({ orderId: _orderId, ...rest }) => rest,
+    invalidateKeys: [["orders"], ["admin"]],
+  });
+}
+
+export function useDecideExtraLoadApi() {
+  return useApiMutation<OrderOrPending, { orderId: string; approve: boolean; quantity?: Record<string, number> }>({
+    method: "PATCH",
+    url: (variables) => API_URLS.orders.extraLoad(variables.orderId),
+    body: ({ approve, quantity }) => ({ approve, quantity }),
     invalidateKeys: [["orders"]],
   });
 }

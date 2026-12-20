@@ -4,6 +4,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { User as UserIcon } from "lucide-react";
+import { LegalLinks } from "@/components/LegalLinks";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -69,6 +70,7 @@ export function UserLoginForm() {
           </Button>
         </form>
         <PortalSwitchLinks current="user" />
+        <LegalLinks className="mt-4" />
       </CardContent>
     </Card>
   );

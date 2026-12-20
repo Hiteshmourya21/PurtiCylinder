@@ -33,7 +33,7 @@ export function InsightsList({ insights }: { insights: GeneratedInsight[] }) {
               <AlertDescription className="flex flex-wrap items-center gap-2 text-xs">
                 {insight.recommendedAction && <span>{t(insight.recommendedAction)}</span>}
                 {drillDownUrl && (
-                  <Link href={drillDownUrl} className="text-primary hover:underline">
+                  <Link href={drillDownUrl} className="text-link hover:underline">
                     {t("View details")}
                   </Link>
                 )}

@@ -15,20 +15,7 @@ import {
 } from "@/hooks/api/platform/usePlansApi";
 import { useAssignPlanApi } from "@/hooks/api/platform/usePlatformAgenciesApi";
 import { PlanFieldsForm } from "@/module/platform/plans/component/PlanFieldsForm";
-import type { Plan } from "@/types";
-
-function fromPlan(plan: Plan): PlanFieldsPayload {
-  return {
-    name: plan.name,
-    slug: plan.slug,
-    limits: plan.limits,
-    features: plan.features,
-    billingPeriod: plan.billingPeriod,
-    price: plan.price,
-    isDefault: plan.isDefault,
-    isActive: plan.isActive,
-  };
-}
+import { planToFields } from "@/module/platform/plans/util/planToFields";
 
 // Keyed by planId in the parent so switching which plan is assigned remounts
 // this with fresh local state instead of needing an effect to resync it.
@@ -38,7 +25,7 @@ function PlanEditPanel({ planId }: { planId: string }) {
   const [values, setValues] = useState<PlanFieldsPayload | null>(null);
   const updatePlan = useUpdatePlanApi();
 
-  const current = values ?? (plan ? fromPlan(plan) : null);
+  const current = values ?? (plan ? planToFields(plan) : null);
   if (isLoading || !current) {
     return <p className="text-sm text-muted-foreground">{t("Loading...")}</p>;
   }

@@ -6,6 +6,8 @@ import { OrderEvent, OrderEventSchema } from './schemas/order-event.schema';
 import { OrdersService } from './orders.service';
 import { OrdersController } from './orders.controller';
 import { AgentSuggestionService } from './services/agent-suggestion.service';
+import { AgentCashService } from './services/agent-cash.service';
+import { DispatchBoardService } from './services/dispatch-board.service';
 import { AgenciesModule } from '../agencies/agencies.module';
 import { UsersModule } from '../users/users.module';
 import { WarehousesModule } from '../warehouses/warehouses.module';
@@ -41,10 +43,12 @@ import { MongooseOrderEventRepository } from './repositories/order-event.reposit
   providers: [
     OrdersService,
     AgentSuggestionService,
+    AgentCashService,
+    DispatchBoardService,
     { provide: ORDER_REPOSITORY, useClass: MongooseOrderRepository },
     { provide: CYLINDER_TRANSACTION_REPOSITORY, useClass: MongooseCylinderTransactionRepository },
     { provide: ORDER_EVENT_REPOSITORY, useClass: MongooseOrderEventRepository },
   ],
-  exports: [OrdersService],
+  exports: [OrdersService, AgentCashService, DispatchBoardService],
 })
 export class OrdersModule {}

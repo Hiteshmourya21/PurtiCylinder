@@ -41,6 +41,11 @@ export class AgencyConfig {
   @Prop({ default: 10 })
   lowStockThreshold: number;
 
+  // May an agent load more cylinders than the order says? Extra ones are
+  // truck stock, never billed to the order. See OrdersService.markPickedUp.
+  @Prop({ type: String, enum: ['off', 'approval', 'allowed'], default: 'off' })
+  extraLoadMode: 'off' | 'approval' | 'allowed';
+
   // Delivery Pro SLA — whether a promisedDeliveryBy deadline gets computed
   // at all for a priority-only order (an explicit expectedDeliveryBy on the
   // order always takes precedence regardless of this flag — see
@@ -104,6 +109,11 @@ export class Agency {
 
   @Prop({ enum: ['active', 'suspended'], default: 'active' })
   subscriptionStatus: 'active' | 'suspended';
+
+  // Next yearly maintenance payment (Plan.maintenancePrice). Null when the
+  // plan has none. Moved by the platform team; nothing is suspended on it.
+  @Prop({ type: Date, default: null })
+  maintenanceDueAt: Date | null;
 
   // Distinct from subscriptionStatus: archiving always implies suspended,
   // but an operator can suspend (e.g. for non-payment) without archiving.

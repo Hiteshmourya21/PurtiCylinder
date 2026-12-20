@@ -60,7 +60,7 @@ export function ManagersTable() {
           description={t("Add a warehouse manager and choose which actions they're allowed to take.")}
         />
       ) : (
-        <div className="rounded-md border">
+        <div className="overflow-hidden rounded-xl border bg-card">
           <Table>
             <TableHeader>
               <TableRow>
@@ -80,16 +80,16 @@ export function ManagersTable() {
                       {manager.name}
                     </Link>
                   </TableCell>
-                  <TableCell>{manager.phone ?? "—"}</TableCell>
-                  <TableCell className="text-sm text-muted-foreground">
+                  <TableCell label={t("Phone")}>{manager.phone ?? "—"}</TableCell>
+                  <TableCell label={t("Warehouse")} className="text-sm text-muted-foreground">
                     {manager.warehouse ? (warehouseNames.get(manager.warehouse) ?? manager.warehouse) : "—"}
                   </TableCell>
-                  <TableCell>
+                  <TableCell label={t("Permissions Granted")}>
                     <Badge variant="secondary">
                       {t("{{count}} of {{total}}", { count: permissionCount(manager), total: MANAGER_PERMISSION_KEYS.length })}
                     </Badge>
                   </TableCell>
-                  <TableCell>
+                  <TableCell label={t("Status")}>
                     <Badge variant={manager.isActive ? "default" : "secondary"}>
                       {manager.isActive ? t("Active") : t("Inactive")}
                     </Badge>
@@ -97,7 +97,7 @@ export function ManagersTable() {
                   <TableCell className="text-right">
                     <button
                       type="button"
-                      className="text-sm text-primary hover:underline"
+                      className="text-sm text-link hover:underline"
                       onClick={() => setEditing(manager)}
                     >
                       {t("Edit")}

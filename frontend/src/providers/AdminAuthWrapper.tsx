@@ -11,6 +11,8 @@ import { useRealtimeInvalidation } from "@/hooks/realtime/useRealtimeInvalidatio
 import { useDeviceTokenRegistration } from "@/hooks/push/useDeviceTokenRegistration";
 import { useNotificationTapNavigation } from "@/hooks/push/useNotificationTapNavigation";
 import { useRegisterDeviceTokenApi } from "@/hooks/api/users/useRegisterDeviceTokenApi";
+import { AdminConsent } from "@/module/legal/component/AdminConsent";
+import { hasAgreedToLegal } from "@/module/legal/util/consent";
 import { RemoteThemeApplier } from "./RemoteThemeApplier";
 
 // Session bootstrap for the admin portal: calls GET /auth/me and blocks
@@ -28,9 +30,12 @@ export function AdminAuthWrapper({ children }: { children: ReactNode }) {
   const { data, error, isError, isSuccess } = useMeApi(hasToken);
   const { data: theme } = useThemeApi(!!user);
   useRealtimeInvalidation(adminTokenStorage, !!user);
+  // Until this person agrees, the portal stays closed: no alerts are set up and
+  // nothing inside it (location, attendance) starts.
+  const hasAgreed = hasAgreedToLegal(user);
   const registerDeviceToken = useRegisterDeviceTokenApi();
-  useDeviceTokenRegistration(registerDeviceToken.mutate, !!user);
-  useNotificationTapNavigation("/admin", !!user);
+  useDeviceTokenRegistration(registerDeviceToken.mutate, hasAgreed);
+  useNotificationTapNavigation("/admin", hasAgreed);
 
   useEffect(() => {
     if (!hasToken) {
@@ -67,7 +72,7 @@ export function AdminAuthWrapper({ children }: { children: ReactNode }) {
   return (
     <>
       <RemoteThemeApplier data={theme} />
-      {children}
+      {hasAgreed ? children : <AdminConsent user={user} />}
     </>
   );
 }

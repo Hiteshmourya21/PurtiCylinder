@@ -11,6 +11,20 @@ All gating reads the resolved `features`/`limits` from `GET /agency/configuratio
 
 **Convention**: gating is frontend-only (hide the affordance) except where explicitly noted as backend-enforced too. A client-side hide is UX, not security — anyone hitting the raw API can still call a "hidden" endpoint; add a real backend check before treating any of these as an access-control boundary.
 
+## Plan limits (all backend-enforced since 2026-12-20)
+
+`-1` or a missing value means unlimited. An agency above a limit keeps what it has and can't add more.
+
+| Limit | Checked in | Error code |
+|---|---|---|
+| `maxWarehouses` | `WarehousesService.create` | `WAREHOUSE_LIMIT_REACHED` |
+| `maxDeliveryAgents` | `UsersService.createTenantUser` | `DELIVERY_AGENT_LIMIT_REACHED` |
+| `maxConsumers` | `UsersService.createTenantUser` | `CUSTOMER_LIMIT_REACHED` |
+| `maxOrdersPerMonth` | `OrdersService.placeOrder` (calendar month) | `ORDER_LIMIT_REACHED` |
+| `maxManagersPerWarehouse` | `UsersService` (manager assignment) | see there |
+
+Use `AgenciesService.assertWithinLimit()` for a new limit.
+
 ## Plan features
 
 ### `multiWarehouse`
@@ -31,13 +45,13 @@ All gating reads the resolved `features`/`limits` from `GET /agency/configuratio
 ### `udharManagement`
 - **What it should do**: hide everything related to udhar/credit tracking.
 - **Enforced** (frontend only), by surface:
-  - Admin dashboard: "Udhar Outstanding" KPI (`module/dashboard/component/DashboardOverview.tsx`) and the "Customers with outstanding udhar" alert (`AlertsCard` in `DashboardTables.tsx`, via a `showUdhar` prop).
+  - Today and Reports: "Udhar Outstanding" KPI (`module/today/component/TodayPage.tsx`, `module/reports/component/ReportsOverview.tsx`).
   - Admin nav: "Transactions" (`/admin/transactions`) is **no longer gated by `udharManagement`** — it was repurposed from a udhar-only ledger view into a general payments feed (`GET /orders/payments`, sourced from `Order.paymentHistory` across every method: cash/UPI/card/credit) so agencies without credit management still see their actual cash/UPI/card collections. It defaults to payments on admin-verified/completed orders, with a filter to also see agent-collected-but-not-yet-admin-verified ones. Credit-method rows simply never occur for a `udharManagement`-off agency, since `CompleteDeliveryDialog` already hides that payment option.
   - Customer detail (`CustomerDetail.tsx`): "Udhar Balance" KPI, `LedgerStatementCard`, `UdharLimitForm` all hidden.
   - Customers list (`CustomersTable.tsx`): "Udhar Balance" column hidden.
   - Settings (`AgencyConfigForm.tsx`): "Default udhar limit for new customers" field hidden.
   - Order detail (`OrderDetail.tsx`): the "over udhar limit, can't complete" warning is suppressed (the backend's actual completion-block check is untouched — see below).
-  - Delivery portal (`CompleteDeliveryDialog.tsx`): "Credit (Udhar)" payment-method option hidden; the method defaults to `cash` instead of `credit` once the agency's config resolves.
+  - Delivery portal (`DeliverySteps.tsx`): "Credit (Udhar)" payment-method option hidden; the method defaults to `cash` instead of `credit` once the agency's config resolves.
   - User portal: "Udhar Balance" KPI (`UserDashboard.tsx`) hidden; "Udhar & Payments" nav item hidden (`module/shell/constant/userNavigation.ts`); the `/user/udhar` page (`UdharStatement.tsx`) shows a locked-feature notice if reached directly.
 - **Not enforced / deliberately left alone**: the backend's ledger/credit machinery (`LedgerService`, `OrdersService.chargeOrderToCredit`, the udhar-limit check in `OrdersService.verifyAdmin`) keeps working exactly as before. If an agent picks "Cash"/"UPI"/"Card" (the only options left once this feature is off), no credit ever gets charged, so the dormant backend logic never actually fires in practice — but it has NOT been touched, and nothing prevents a raw API call from still using `method: "credit"`. If a future request wants udhar to be truly unavailable (not just hidden), that check needs to move server-side too.
 - **Payment-method breakdown chart** (`PaymentBreakdownChart` on the dashboard) is deliberately **not** gated — it reports on payment methods actually used historically, which is a different concern from whether the agency currently has udhar management turned on.
@@ -57,20 +71,21 @@ All gating reads the resolved `features`/`limits` from `GET /agency/configuratio
 ### `liveTracking` (feature key unlocked: `liveTracking`)
 - **What it should do**: hide the admin's live-tracking map and stop delivery agents from being able to share their location, when the agency doesn't have this add-on.
 - **Enforced, frontend**:
-  - Admin nav: "Live Tracking" item hidden (`module/shell/constant/navigation.ts`, `requiresFeature: "liveTracking"`, `featureDefault: false` — this one defaults to hidden while loading, unlike `udharManagement`'s default-shown, since it's an opt-in paid add-on almost no agency starts with). The page itself (`module/deliveryTracking/component/LiveTrackingMap.tsx`) also shows a locked-feature notice if reached directly.
+  - Admin: the "Live map" tab of Dispatch (`module/dispatch/component/DispatchPage.tsx`) is hidden. `/admin/tracking` redirects to it.
+  - Order detail map (admin and customer): `DeliveryMapCard` shows the agent's name and Call on every plan, and the map only with `liveTracking`.
   - Delivery portal: the location-sharing toggle (`module/shell/component/LocationSharingToggle.tsx`, driven from `DeliveryShell.tsx`) is hidden entirely when the add-on is off, and `useDeliveryLocationSharing` refuses to turn sharing on (and ignores a stale "was on" from localStorage) when not allowed — so it can't get stuck retrying into the backend's rejection below.
 - **Enforced, backend** (this one has a real server-side check, not just a hidden button): `DeliveryController.updateLocation` (`PATCH /delivery/location`) calls `AgenciesService.hasFeature(agencyId, 'liveTracking')` first and throws `LIVE_TRACKING_NOT_ON_PLAN` if it's off — mirrors the existing `WHITE_LABEL_NOT_ON_PLAN` pattern on `updateTheme`. Since this blocks the only place `User.currentLocation` ever gets written, every *read* path (the admin map's `GET /delivery/active-agents`, an order's `GET /orders/:id/tracking` used by both the admin order detail and the customer's own order page) naturally shows "no location available" without needing its own separate check — deliberately left alone rather than duplicating the gate on every consumer.
 - **`AgenciesService.hasFeature(agencyId, featureKey)`** is the new general-purpose helper for this kind of real backend gate — reuse it (not a fresh ad hoc check) for the next feature/add-on that needs one.
 
 ### `deliveryPro` (feature key unlocked: `deliveryPro`)
-- **What it should do**: unlock Delivery Pro's assisted assignment (ranked agent suggestions in `AssignAgentDialog`) and nearest-drop (`NearestDropCard` in the delivery portal), and make agent location sharing mandatory instead of opt-in while active. See `superpower/2026-09-15-0500-delivery-pro-mvp.md` for the full feature writeup — this row is gating only.
+- **What it should do**: unlock Delivery Pro's assisted assignment (ranked agent suggestions in `AssignAgentDialog`) and nearest-drop (distances and nearest-first order in `DeliveryRun`, delivery portal), and make agent location sharing mandatory instead of opt-in while active. See `superpower/2026-09-15-0500-delivery-pro-mvp.md` for the full feature writeup — this row is gating only.
 - **Bundled with `liveTracking`**: add-ons can now unlock more than one feature key at once (`AddOn.features: string[]`, see §"Add-ons can now bundle multiple features" below) — the agency's actual "Delivery Pro" add-on row has `features: ["deliveryPro", "liveTracking"]`, so buying it also turns on the live-tracking map/location-sharing UI without a separate purchase. Don't assume `deliveryPro` and `liveTracking` are independent for a real agency just because they're independent *feature keys* — check what a given add-on's `features` array actually contains.
 - **Enforced, backend** (real server-side checks, not just hidden UI):
   - `OrdersService.getAssignmentSuggestions` and `getActiveOrdersByProximity` (`GET /orders/:id/assignment-suggestions`, `GET /delivery/active-by-proximity`) both call a private `assertDeliveryProEnabled()` helper (same `AgenciesService.hasFeature()` pattern as `liveTracking`), throwing `DELIVERY_PRO_NOT_ON_PLAN` if the add-on is off.
   - `DeliveryController.updateLocation` (`PATCH /delivery/location`) now accepts **either** `liveTracking` **or** `deliveryPro` — an agency that only bought Delivery Pro (never the standalone live-map add-on) still needs agents to be able to write their location, since Delivery Pro's own features depend on that same write path.
 - **Enforced, frontend**:
   - `AssignAgentDialog.tsx` fetches suggestions whenever the dialog is open; if the query errors (add-on off) it silently falls back to the original plain agent picker — no separate "not enabled" message needed since the picker was always there.
-  - `DeliveryOrdersList.tsx` only renders `NearestDropCard` when `features.deliveryPro` is on (avoids firing a request that would just 409 otherwise).
+  - `DeliveryRun.tsx` only asks for distances when `features.deliveryPro` is on (avoids firing a request that would just 409 otherwise).
   - `LocationSharingToggle.tsx` + `useDeliveryLocationSharing`: when `deliveryPro` is on, sharing auto-enables on login and the UI shows a status badge instead of a switch — the agent can't turn it off from here (see the hook's own comment for why a failed geolocation attempt still doesn't flip it back off). Plain `liveTracking` (without `deliveryPro`) keeps the original opt-in switch.
 - **Customer/admin coordinate entry** (not the add-on gate itself, but load-bearing for it to be useful): `User.location` is set via the existing `PATCH /users/me` (customer self-service, `DeliveryLocationNotice.tsx` on the order page) or `PATCH /users/:id` / `POST /users` (admin, `CreateTenantUserDialog.tsx`'s consumer-role location picker) — both now use the shared `LocationPickerMap` (Leaflet/OpenStreetMap, no paid geocoding API). Admin editing an *existing* customer's location has no dedicated UI yet (only set-at-creation or customer self-service) — a known gap, not built since there's no general "edit customer profile" admin form at all yet, for any field.
 
@@ -81,20 +96,20 @@ All gating reads the resolved `features`/`limits` from `GET /agency/configuratio
 - **Not bundled with anything by default** — unlike `deliveryPro` (which bundles `liveTracking`), `managingPro` is independent; an agency can have any combination of the three delivery/agent-related add-ons.
 
 ### `intelligencePro` (feature key unlocked: `intelligencePro`)
-- **What it should do**: unlock the Intelligence Pro dashboard/report-generator admin section and the Action Center's persisted-insights card. See `superpower/` (latest Intelligence Pro entry) for the full feature writeup — this row is gating only.
+- **What it should do**: unlock the Intelligence Pro dashboard/report-generator admin section and the Insights tab on Today. See `superpower/` (latest Intelligence Pro entry) for the full feature writeup — this row is gating only.
 - **Enforced, backend** (real server-side checks): `IntelligenceReportService.assertIntelligenceProEnabled()` and `IntelligenceActionsService.assertIntelligenceProEnabled()` (same `hasFeature()` pattern as `deliveryPro`/`managingPro`) gate every method — `GET/PATCH /intelligence/*` all throw `INTELLIGENCE_PRO_NOT_ON_PLAN` if the add-on is off.
-- **Enforced, frontend**: the admin nav's "Intelligence" item and `/admin/intelligence` page are gated on `features.intelligencePro`; the Action Center's "Insights" card only renders (and only fetches `/intelligence/actions`) when the feature is on.
+- **Enforced, frontend**: the admin nav's "Intelligence" item and `/admin/intelligence` page are gated on `features.intelligencePro`; the Today queue's "Insights" rows only renders (and only fetches `/intelligence/actions`) when the feature is on.
 - **Not bundled with anything by default** — independent of `deliveryPro`/`managingPro`/`liveTracking`, though its business/agent reports read Managing Pro's attendance/target data (and gracefully omit that section) when the agency also has `managingPro`.
 
 ### `deliveryPro` SLA / priority (extension, 2026-09-16)
-- **What it should do**: unlock the Delivery Ops dashboard, priority selection at assignment, and SLA delay detection. Bundled into the existing `deliveryPro` gate — no new feature key.
-- **Enforced, backend**: `DeliverySlaService`'s own `assertDeliveryProEnabled()` gates `GET /delivery/ops-summary`; the 10-minute delay-detection cron (`DeliverySlaService.sweepAllAgencies`) skips any agency without the add-on.
-- **Enforced, frontend**: the "Delivery Ops" nav item and `AssignAgentDialog`'s priority selector are both gated on `features.deliveryPro`.
+- **What it should do**: unlock the Dispatch page (board, problems, figures by area), priority selection at assignment, and SLA delay detection. Bundled into the existing `deliveryPro` gate — no new feature key.
+- **Enforced, backend**: `DeliverySlaService`'s own `assertDeliveryProEnabled()` gates `GET /delivery/ops-summary`, `exceptions` and `area-performance`; `DispatchBoardService` gates `GET /delivery/dispatch-board` and needs the `assignOrder` permission from a manager; the 10-minute delay-detection cron (`DeliverySlaService.sweepAllAgencies`) skips any agency without the add-on.
+- **Enforced, frontend**: the "Dispatch" nav item shows with `deliveryPro` or `liveTracking`; each tab checks its own feature. `AssignAgentDialog`'s priority and date fields need `deliveryPro`, and for a manager the `setPriority` / `setExpectedDelivery` permission.
 
 ### `deliveryPro` delivery slots (extension, Increment 3, 2026-09-22)
 - **What it should do**: let a customer propose a delivery window at placement, admin/manager confirm or adjust it. Bundled into the existing `deliveryPro` gate — no new feature key. See `superpower/2026-09-22-2034-delivery-pro-delivery-slots-increment-3.md` for the full writeup.
 - **Enforced, backend**: `OrdersService.placeOrder` calls the same `assertDeliveryProEnabled()` every other Delivery Pro method uses, but only when `dto.requestedSlot` is actually present — an agency without the add-on can still place a plain order. Confirming/adjusting (`OrdersService.confirmSlot`) doesn't need its own gate: it's already behind the manager-permission system (a manager requires `managingPro`, and a slot can only exist on an order placed under `deliveryPro` in the first place).
-- **Enforced, frontend**: the consumer-side "Request a preferred delivery window" toggle on `OrderCylindersForm.tsx` and the admin Action Center's "Needs Slot Confirmation" card are both gated on `features.deliveryPro`.
+- **Enforced, frontend**: the consumer-side "Request a preferred delivery window" toggle on `OrderCylindersForm.tsx` and the admin Today queue's "Delivery times" rows are both gated on `features.deliveryPro`.
 
 ### `managingPro` shifts / leave / absent (extension, 2026-09-16)
 - **What it should do**: unlock shift definitions, shift assignment, late/absent/leave classification, and the daily auto-absent cron. Bundled into the existing `managingPro` gate — no new feature key.
@@ -110,7 +125,7 @@ All gating reads the resolved `features`/`limits` from `GET /agency/configuratio
 ### `managingPro` 2-step-verification approval workflow + audit trail (extension, Increment 2, 2026-09-22)
 - **What it should do**: the `requiresApproval` flag on each of a manager's granted permissions actually does something — defers the action to a `PendingManagerAction` instead of running it, replayed once an admin approves. Also the append-only manager audit trail. Bundled into the same `managingPro` gate as the role itself (no separate check needed — a manager account can't exist without `managingPro` already on, per the row above, so every gated call site's existing `hasManagerPermission` re-check already covers this). See `superpower/2026-09-22-1948-warehouse-manager-role-increment-2.md` for the full writeup.
 - **Enforced, backend**: every one of the ~10 gated service methods (`OrdersService.placeOrder/assignDeliveryAgent/confirmPickup/verifyAdmin/cancel`, `WarehousesService.transferStock/recordFactoryMovement/manualAdjustment`, `InventoryAdjustmentsService.adjust`, `UsersService.update`) checks `UsersService.managerActionRequiresApproval()` after its existing `assertManagerAllowed()` passes — real, not UI-only: a manager cannot bypass a `requiresApproval` flag by calling the API directly, and replay re-runs `assertManagerAllowed` against the actual manager (not the approving admin), so a permission revoked between submission and approval fails the approval too.
-- **Enforced, frontend**: the Action Center's "Manager Approvals" card and `/admin/managers/[id]`'s Audit Trail tab are both admin-only (`showManagerApprovals = isAdmin && hasManagingPro`); the "My Requests" card is manager-only. `GET /manager-actions`, `PATCH /manager-actions/:id/approve|reject`, and `GET /audit-log` are all `@Roles(Role.ADMIN)` server-side — not just hidden nav.
+- **Enforced, frontend**: the Today queue's "Approvals" rows and `/admin/managers/[id]`'s Audit Trail tab are both admin-only (`showManagerApprovals = isAdmin && hasManagingPro`); the "My Requests" card is manager-only. `GET /manager-actions`, `PATCH /manager-actions/:id/approve|reject`, and `GET /audit-log` are all `@Roles(Role.ADMIN)` server-side — not just hidden nav.
 
 ### `intelligencePro` stock-out prediction / proactive insights (extension, 2026-09-16)
 - Folded into the existing business report's insights/inventory section — no new gate needed, already behind `IntelligenceReportService.assertIntelligenceProEnabled()`.
@@ -135,3 +150,6 @@ Once every add-on has been re-saved through the utility portal at least once (wh
 2. If it's a plan feature, add it to `DEFAULT_PLAN_SEED` in `backend/src/modules/plans/plans.service.ts` too, so the Free plan has an explicit value for it (missing keys resolve as falsy, which is usually fine, but explicit is clearer).
 3. Find every place the feature should hide/restrict something, gate each with `agencyConfig.features.<key>` (or `?? true`/`?? false` matching whatever the sane default is while the config is still loading — mirror an existing gate above for the pattern).
 4. Add a row to this file describing what's gated and where, in the same "What it should do / Enforced / Not enforced" shape as above — especially call out anywhere the gate is frontend-only vs. also backend-enforced, since that distinction matters for anyone reasoning about whether this is real access control or just UI polish.
+
+### Day close and search: every plan (D-7, 2026-12-20)
+- No plan gate. `/day-close` is for the admin only, apart from `/day-close/mine` for the agent. `/search` is for admin and manager and follows the same access rules as the lists.

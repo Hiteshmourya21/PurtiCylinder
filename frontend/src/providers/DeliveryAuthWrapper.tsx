@@ -11,6 +11,8 @@ import { useRealtimeInvalidation } from "@/hooks/realtime/useRealtimeInvalidatio
 import { useDeviceTokenRegistration } from "@/hooks/push/useDeviceTokenRegistration";
 import { useNotificationTapNavigation } from "@/hooks/push/useNotificationTapNavigation";
 import { useDeliveryRegisterDeviceTokenApi } from "@/hooks/api/users/useDeliveryRegisterDeviceTokenApi";
+import { DeliveryConsent } from "@/module/legal/component/DeliveryConsent";
+import { hasAgreedToLegal } from "@/module/legal/util/consent";
 import { RemoteThemeApplier } from "./RemoteThemeApplier";
 
 // Session bootstrap for the delivery-agent (/delivery) portal — mirrors
@@ -25,9 +27,12 @@ export function DeliveryAuthWrapper({ children }: { children: ReactNode }) {
   const { data, error, isError, isSuccess } = useDeliveryMeApi(hasToken);
   const { data: theme } = useDeliveryThemeApi(!!user);
   useRealtimeInvalidation(deliveryTokenStorage, !!user);
+  // Until this person agrees, the portal stays closed: no alerts are set up and
+  // nothing inside it (location, attendance) starts.
+  const hasAgreed = hasAgreedToLegal(user);
   const registerDeviceToken = useDeliveryRegisterDeviceTokenApi();
-  useDeviceTokenRegistration(registerDeviceToken.mutate, !!user);
-  useNotificationTapNavigation("/delivery", !!user);
+  useDeviceTokenRegistration(registerDeviceToken.mutate, hasAgreed);
+  useNotificationTapNavigation("/delivery", hasAgreed);
 
   useEffect(() => {
     if (!hasToken) {
@@ -55,7 +60,7 @@ export function DeliveryAuthWrapper({ children }: { children: ReactNode }) {
   return (
     <>
       <RemoteThemeApplier data={theme} />
-      {children}
+      {hasAgreed ? children : <DeliveryConsent user={user} />}
     </>
   );
 }

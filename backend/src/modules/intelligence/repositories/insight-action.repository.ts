@@ -36,6 +36,8 @@ export interface InsightActionRepository {
    */
   upsert(data: UpsertInsightActionData): Promise<InsightActionRecord>;
   findById(id: string): Promise<InsightActionRecord | null>;
+  /** Insights about one customer or agent: their text names the person. */
+  deleteForEntity(agencyId: string, entityId: string): Promise<void>;
   listForAgency(
     agencyId: string,
     filters: ListInsightActionFilters,

@@ -19,6 +19,7 @@ import { TransactionContext, UNIT_OF_WORK, UnitOfWork } from '../../common/persi
 import { OrderEventType } from './schemas/order-event.schema';
 import { PlaceOrderDto } from './dto/place-order.dto';
 import { DeliverOrderDto } from './dto/deliver-order.dto';
+import { CompletePartialDto } from './dto/complete-partial.dto';
 import { Role } from '../../common/enums/role.enum';
 import { ManagerPermissionKey } from '../../common/enums/manager-permission.enum';
 import { AuthenticatedUser } from '../../common/interfaces/authenticated-user.interface';
@@ -45,7 +46,23 @@ export interface OrderListFilters {
   // still awaiting admin/manager confirmation. The Action Center's "Needs
   // Slot Confirmation" card is the only consumer.
   needsSlotConfirmation?: boolean;
+  // Part-delivered orders an agent reported as "customer doesn't need the
+  // rest" — waiting for completePartial.
+  restNotNeeded?: boolean;
+  // Orders whose agent is waiting for permission to load extra cylinders.
+  extraLoadPending?: boolean;
 }
+
+const INTERNAL_EVENT_TYPES = [
+  OrderEventType.EXTRA_LOAD_REQUESTED,
+  OrderEventType.EXTRA_LOAD_APPROVED,
+  OrderEventType.EXTRA_LOAD_REJECTED,
+];
+
+const describeCylinders = (quantity: Record<string, number>) =>
+  Object.entries(quantity)
+    .map(([type, qty]) => `${qty} × ${type}kg`)
+    .join(', ');
 
 @Injectable()
 export class OrdersService {
@@ -126,6 +143,15 @@ export class OrdersService {
     );
   }
 
+  /** For account deletion: what must be finished first. */
+  countOpenForCustomer(agencyId: string, customerId: string) {
+    return this.orders.countOpenForCustomer(agencyId, customerId);
+  }
+
+  countActiveForAgent(agencyId: string, agentId: string) {
+    return this.orders.countActiveForAgent(agencyId, agentId);
+  }
+
   private async notifyAdmins(
     agencyId: string,
     input: Omit<Parameters<NotificationsService['create']>[0], 'agencyId' | 'recipientId'>,
@@ -167,6 +193,27 @@ export class OrdersService {
     // Enforced here (not just in the controller) so this can never regress
     // into a cross-tenant hole regardless of who calls it.
     const consumer = await this.usersService.findByIdScopedOrThrow(consumerId, agencyId);
+    if (consumer.deletedAt) {
+      throw new ConflictAppException(
+        'ACCOUNT_DELETED',
+        'This account was deleted and can no longer be changed.',
+      );
+    }
+
+    // Same month start as AnalyticsService.getUsage.
+    const startOfMonth = new Date();
+    startOfMonth.setDate(1);
+    startOfMonth.setHours(0, 0, 0, 0);
+    await this.agenciesService.assertWithinLimit(
+      agencyId,
+      'maxOrdersPerMonth',
+      () => this.orders.countPlacedSince(agencyId, startOfMonth),
+      {
+        code: 'ORDER_LIMIT_REACHED',
+        message: () =>
+          'The agency has reached its number of orders for this month. No new orders can be placed.',
+      },
+    );
 
     let requestedSlot: { windowStart: Date; windowEnd: Date } | null = null;
     if (dto.requestedSlot) {
@@ -252,7 +299,8 @@ export class OrdersService {
     // at all for that combination (the two 'unassigned'/explicit-id branches
     // below are both admin-only) and returned every order in the agency to
     // any delivery agent who asked for it. 'unassigned' stays meaningful
-    // only for Role.ADMIN.
+    // only for admins and managers.
+    const isStaff = user.role === Role.ADMIN || user.role === Role.MANAGER;
     if (user.role === Role.DELIVERY_AGENT) {
       filter.deliveryAgent = user.userId as string;
     }
@@ -260,15 +308,23 @@ export class OrdersService {
     if (filters.status) filter.status = filters.status;
     if (filters.paymentStatus) filter.paymentStatus = filters.paymentStatus;
     if (filters.consumer && user.role !== Role.CONSUMER) filter.consumer = filters.consumer;
-    if (filters.deliveryAgent && filters.deliveryAgent !== 'unassigned' && user.role === Role.ADMIN) {
+    if (filters.deliveryAgent && filters.deliveryAgent !== 'unassigned' && isStaff) {
       filter.deliveryAgent = filters.deliveryAgent;
     }
-    if (filters.deliveryAgent === 'unassigned' && user.role === Role.ADMIN) {
+    if (filters.deliveryAgent === 'unassigned' && isStaff) {
       filter.deliveryAgent = null;
     }
     if (filters.needsSlotConfirmation) {
       filter.requestedSlot = { $ne: null };
       filter.slotConfirmedAt = null;
+    }
+    if (filters.restNotNeeded) {
+      filter.status = OrderStatus.PARTIAL_DELIVERY;
+      filter.restNotNeeded = true;
+    }
+    if (filters.extraLoadPending) {
+      filter.status = OrderStatus.ASSIGNED;
+      filter['extraLoad.status'] = 'pending';
     }
     const dateRange = normalizeDateRange(filters.from, filters.to);
     if (dateRange) filter.createdAt = dateRange;
@@ -284,8 +340,12 @@ export class OrdersService {
       ? await this.orders.searchWithLookup(filter, searchTerm, { page, limit })
       : await this.orders.list(filter, { page, limit });
 
+    const hideOtp =
+      user.role === Role.DELIVERY_AGENT ||
+      (user.role === Role.MANAGER &&
+        !(await this.usersService.hasManagerPermission(user, ManagerPermissionKey.VIEW_DELIVERY_OTP)));
     return {
-      data: user.role === Role.DELIVERY_AGENT ? data.map((o) => this.stripOtpForAgent(o)) : data,
+      data: hideOtp ? data.map((o) => this.stripOtpForAgent(o)) : data,
       total,
       page,
       limit,
@@ -331,7 +391,10 @@ export class OrdersService {
     // getDetailForUser enforces the consumer-owns-this-order check — reuse it
     // purely for that guard before returning the event log.
     await this.getDetailForUser(orderId, agencyId, user);
-    return this.orderEvents.listForOrder(agencyId, orderId);
+    const events = await this.orderEvents.listForOrder(agencyId, orderId);
+    if (user.role !== Role.CONSUMER) return events;
+    // How the agent loads their truck is internal to the agency.
+    return events.filter((event) => !INTERNAL_EVENT_TYPES.includes(event.type));
   }
 
   /** Live tracking snippet for an active delivery — current/last-known agent location + destination. */
@@ -450,6 +513,8 @@ export class OrdersService {
       // A reassignment or a changed deadline gets a fresh delay window —
       // never carries over a flag raised against the previous agent/deadline.
       delayFlaggedAt: null,
+      // The request belonged to whoever was going to load the truck.
+      extraLoad: null,
     }))!;
 
     if (isReassignment) {
@@ -547,7 +612,12 @@ export class OrdersService {
     return new Date(Date.now() + minutes * 60_000);
   }
 
-  async markPickedUp(agencyId: string, orderId: string, deliveryAgentUserId: string) {
+  async markPickedUp(
+    agencyId: string,
+    orderId: string,
+    deliveryAgentUserId: string,
+    extraQuantity?: Record<string, number>,
+  ) {
     const order = await this.findByIdScopedOrThrow(orderId, agencyId);
     if (!order.deliveryAgent || order.deliveryAgent.toString() !== deliveryAgentUserId) {
       throw new ConflictAppException('NOT_ASSIGNED_TO_YOU', 'This order is not assigned to you.');
@@ -555,6 +625,8 @@ export class OrdersService {
     if (order.status !== OrderStatus.ASSIGNED) {
       throw new ConflictAppException('ORDER_NOT_ASSIGNED', 'Order must be in "assigned" status to pick up.');
     }
+    const extra = await this.resolveExtraLoad(agencyId, order, extraQuantity);
+    const hasExtra = Object.keys(extra).length > 0;
 
     const updated = await this.unitOfWork.runInTransaction(async (ctx) => {
       const negatedOrigin = Object.fromEntries(Object.entries(order.originQuantity).map(([k, v]) => [k, -v]));
@@ -569,21 +641,245 @@ export class OrdersService {
         ctx,
       });
 
+      if (hasExtra) {
+        // Its own movement, so the stock history shows the extra apart from the order.
+        await this.warehousesService.recordMovement({
+          agencyId,
+          warehouseId: order.sourceWarehouse.toString(),
+          type: FactoryMovementType.ORDER_DISPATCH,
+          changes: { filled: Object.fromEntries(Object.entries(extra).map(([k, v]) => [k, -v])) },
+          recordedBy: deliveryAgentUserId,
+          relatedOrder: order._id.toString(),
+          relatedAgent: deliveryAgentUserId,
+          note: 'Extra cylinders loaded with the order',
+          ctx,
+        });
+      }
+
       const agent = await this.usersService.findByIdOrThrow(deliveryAgentUserId, ctx);
       const filledInventory = { ...agent.filledInventory };
-      for (const [type, qty] of Object.entries(order.originQuantity)) {
+      for (const [type, qty] of [...Object.entries(order.originQuantity), ...Object.entries(extra)]) {
         filledInventory[type] = (filledInventory[type] ?? 0) + qty;
       }
       await this.usersService.setInventory(deliveryAgentUserId, { filledInventory }, ctx);
-      const result = (await this.orders.update(orderId, { status: OrderStatus.PICKED_UP }, ctx))!;
+      const result = (await this.orders.update(
+        orderId,
+        {
+          status: OrderStatus.PICKED_UP,
+          extraLoad: hasExtra
+            ? {
+                status: 'loaded',
+                quantity: extra,
+                note: order.extraLoad?.note ?? null,
+                decidedBy: order.extraLoad?.decidedBy ?? null,
+              }
+            : null,
+        },
+        ctx,
+      ))!;
 
       await this.logEvent(
-        { agencyId, orderId: order._id, type: OrderEventType.PICKED_UP, actorId: deliveryAgentUserId },
+        {
+          agencyId,
+          orderId: order._id,
+          type: OrderEventType.PICKED_UP,
+          actorId: deliveryAgentUserId,
+          metadata: hasExtra ? { extraQuantity: extra } : {},
+        },
         ctx,
       );
       return result;
     });
     return this.stripOtpForAgent(updated);
+  }
+
+  /** Keeps positive whole counts of sizes this agency sells; rejects anything else. */
+  private async cleanQuantity(
+    agencyId: string,
+    quantity: Record<string, number> | undefined,
+  ): Promise<Record<string, number>> {
+    const entries = Object.entries(quantity ?? {}).filter(([, qty]) => qty !== 0);
+    if (entries.length === 0) return {};
+    const agency = await this.agenciesService.findByIdOrThrow(agencyId);
+    for (const [type, qty] of entries) {
+      if (!agency.config.cylinderTypes.includes(type) || !Number.isInteger(qty) || qty < 0) {
+        throw new ConflictAppException(
+          'INVALID_CYLINDER_QUANTITY',
+          'Enter whole numbers for the cylinder sizes your agency sells.',
+        );
+      }
+    }
+    return Object.fromEntries(entries);
+  }
+
+  private async getExtraLoadMode(agencyId: string) {
+    const agency = await this.agenciesService.findByIdOrThrow(agencyId);
+    return agency.config?.extraLoadMode ?? 'off';
+  }
+
+  /** What the agent may load on top of this order. Loading the order alone is always allowed. */
+  private async resolveExtraLoad(
+    agencyId: string,
+    order: OrderRecord,
+    requested?: Record<string, number>,
+  ): Promise<Record<string, number>> {
+    const extra = await this.cleanQuantity(agencyId, requested);
+    if (Object.keys(extra).length === 0) return extra;
+
+    const mode = await this.getExtraLoadMode(agencyId);
+    if (mode === 'off') {
+      throw new ConflictAppException(
+        'EXTRA_LOAD_NOT_ALLOWED',
+        'Your agency does not allow loading more than the order.',
+      );
+    }
+    if (mode === 'approval') {
+      const approved = order.extraLoad?.status === 'approved' ? order.extraLoad.quantity : null;
+      const withinApproval =
+        approved && Object.entries(extra).every(([type, qty]) => qty <= (approved[type] ?? 0));
+      if (!withinApproval) {
+        throw new ConflictAppException(
+          'EXTRA_LOAD_NEEDS_APPROVAL',
+          'Extra cylinders need approval from your agency first.',
+        );
+      }
+    }
+    return extra;
+  }
+
+  /** Agent asks to carry more than the order. Moves no stock; markPickedUp does, once approved. */
+  async requestExtraLoad(
+    agencyId: string,
+    orderId: string,
+    agentId: string,
+    quantity: Record<string, number>,
+    note?: string,
+  ) {
+    const order = await this.findByIdScopedOrThrow(orderId, agencyId);
+    if (!order.deliveryAgent || order.deliveryAgent.toString() !== agentId) {
+      throw new ConflictAppException('NOT_ASSIGNED_TO_YOU', 'This order is not assigned to you.');
+    }
+    if (order.status !== OrderStatus.ASSIGNED) {
+      throw new ConflictAppException('ORDER_NOT_ASSIGNED', 'This order is already loaded.');
+    }
+    const mode = await this.getExtraLoadMode(agencyId);
+    if (mode !== 'approval') {
+      throw new ConflictAppException(
+        mode === 'off' ? 'EXTRA_LOAD_NOT_ALLOWED' : 'EXTRA_LOAD_NO_APPROVAL_NEEDED',
+        mode === 'off'
+          ? 'Your agency does not allow loading more than the order.'
+          : 'You can load extra cylinders without asking.',
+      );
+    }
+    const extra = await this.cleanQuantity(agencyId, quantity);
+    if (Object.keys(extra).length === 0) {
+      throw new ConflictAppException('INVALID_CYLINDER_QUANTITY', 'Enter how many extra cylinders you need.');
+    }
+
+    const updated = (await this.orders.update(orderId, {
+      extraLoad: { status: 'pending', quantity: extra, note: note?.trim() || null, decidedBy: null },
+    }))!;
+    await this.logEvent({
+      agencyId,
+      orderId,
+      type: OrderEventType.EXTRA_LOAD_REQUESTED,
+      actorId: agentId,
+      note: note?.trim() || undefined,
+      metadata: { quantity: extra },
+    });
+    const agent = await this.usersService.findByIdOrThrow(agentId);
+    await this.notifyAdmins(agencyId, {
+      type: NotificationType.GENERAL,
+      title: 'Extra cylinders requested',
+      message: `${agent.name} wants to load ${describeCylinders(extra)} extra.`,
+      relatedOrderId: orderId,
+    });
+    return this.stripOtpForAgent(updated);
+  }
+
+  /** Admin, or a manager with APPROVE_EXTRA_LOAD, answers requestExtraLoad. May allow fewer than asked. */
+  async decideExtraLoad(
+    agencyId: string,
+    orderId: string,
+    actor: AuthenticatedUser,
+    decision: { approve: boolean; quantity?: Record<string, number> },
+    bypassApprovalGate = false,
+  ) {
+    await this.usersService.assertManagerAllowed(actor, ManagerPermissionKey.APPROVE_EXTRA_LOAD);
+    const order = await this.findByIdScopedOrThrow(orderId, agencyId);
+    if (order.status !== OrderStatus.ASSIGNED || order.extraLoad?.status !== 'pending') {
+      throw new ConflictAppException('EXTRA_LOAD_REQUEST_CLOSED', 'This request is no longer open.');
+    }
+    const asked = order.extraLoad.quantity;
+    const allowed =
+      decision.approve && decision.quantity ? await this.cleanQuantity(agencyId, decision.quantity) : asked;
+    if (decision.approve) {
+      const tooMany = Object.entries(allowed).some(([type, qty]) => qty > (asked[type] ?? 0));
+      if (tooMany || Object.keys(allowed).length === 0) {
+        throw new ConflictAppException(
+          'INVALID_CYLINDER_QUANTITY',
+          'Approve at least one cylinder, and no more than the agent asked for.',
+        );
+      }
+    }
+
+    const shortId = orderId.slice(-6).toUpperCase();
+    const verb = decision.approve ? 'Approve' : 'Reject';
+    if (actor.role === Role.MANAGER && !bypassApprovalGate) {
+      const requiresApproval = await this.usersService.managerActionRequiresApproval(
+        actor,
+        ManagerPermissionKey.APPROVE_EXTRA_LOAD,
+      );
+      if (requiresApproval) {
+        const pending = await this.usersService.enqueueManagerAction({
+          agencyId,
+          manager: actor,
+          permission: ManagerPermissionKey.APPROVE_EXTRA_LOAD,
+          targetType: 'order',
+          targetId: orderId,
+          summary: `${verb} extra cylinders for order #${shortId} (${describeCylinders(allowed)})`,
+          payload: { orderId, approve: decision.approve, quantity: decision.approve ? allowed : null },
+        });
+        return { pending: true as const, pendingActionId: pending._id };
+      }
+    }
+
+    const updated = (await this.orders.update(orderId, {
+      extraLoad: {
+        ...order.extraLoad,
+        status: decision.approve ? 'approved' : 'rejected',
+        quantity: allowed,
+        decidedBy: actor.userId as string,
+      },
+    }))!;
+    await this.logEvent({
+      agencyId,
+      orderId,
+      type: decision.approve ? OrderEventType.EXTRA_LOAD_APPROVED : OrderEventType.EXTRA_LOAD_REJECTED,
+      actorId: actor.userId as string,
+      metadata: { quantity: allowed },
+    });
+    await this.notificationsService.create({
+      agencyId,
+      recipientId: order.deliveryAgent!.toString(),
+      type: NotificationType.GENERAL,
+      title: decision.approve ? 'Extra cylinders approved' : 'Extra cylinders not approved',
+      message: decision.approve
+        ? `You can load ${describeCylinders(allowed)} extra with order #${shortId}.`
+        : `Load only what order #${shortId} needs.`,
+      relatedOrderId: orderId,
+    });
+    if (actor.role === Role.MANAGER) {
+      await this.usersService.recordManagerAudit({
+        agencyId,
+        actor,
+        permission: ManagerPermissionKey.APPROVE_EXTRA_LOAD,
+        targetType: 'order',
+        targetId: orderId,
+        summary: `${decision.approve ? 'Approved' : 'Rejected'} extra cylinders for order #${shortId}`,
+      });
+    }
+    return updated;
   }
 
   /**
@@ -788,6 +1084,14 @@ export class OrdersService {
       );
     }
 
+    const counts = [...Object.values(dto.deliveredQuantity), ...Object.values(dto.collectedEmpties ?? {})];
+    if (counts.some((qty) => !Number.isInteger(qty) || qty < 0)) {
+      throw new ConflictAppException(
+        'INVALID_CYLINDER_QUANTITY',
+        'Enter whole numbers for the cylinder sizes your agency sells.',
+      );
+    }
+
     for (const [type, qty] of Object.entries(dto.deliveredQuantity)) {
       const remaining = order.quantity[type] ?? 0;
       if (qty > remaining) {
@@ -806,6 +1110,7 @@ export class OrdersService {
       const agentFilled = { ...agent.filledInventory };
       const agentEmpty = { ...agent.emptyInventory };
       const consumerEmpty = { ...consumer.emptyInventory };
+      const consumerFilled = { ...consumer.filledInventory };
 
       // The agent's truck inventory is a shared pool across every order
       // they're carrying stock for — this is the only place that actually
@@ -841,14 +1146,20 @@ export class OrdersService {
       }
       for (const [type, qty] of Object.entries(dto.collectedEmpties ?? {})) {
         if (qty <= 0) continue;
-        const consumerHas = consumerEmpty[type] ?? 0;
-        if (qty > consumerHas) {
+        // What they held before this visit: the cylinders just handed over
+        // are full. A one-for-one swap always passes, because a new
+        // customer's old cylinders may not be on record yet.
+        const heldBefore = (consumer.emptyInventory?.[type] ?? 0) + (consumer.filledInventory?.[type] ?? 0);
+        const limit = Math.max(heldBefore, dto.deliveredQuantity[type] ?? 0);
+        if (qty > limit) {
           throw new ConflictAppException(
             'INSUFFICIENT_CUSTOMER_EMPTIES',
-            `This customer only has ${consumerHas} × ${type}kg empties on record — can't collect ${qty}.`,
+            `You can collect at most ${limit} × ${type}kg empties from this customer.`,
           );
         }
-        consumerEmpty[type] = consumerHas - qty;
+        const fromEmpty = Math.min(qty, consumerEmpty[type] ?? 0);
+        consumerEmpty[type] = (consumerEmpty[type] ?? 0) - fromEmpty;
+        if (qty > fromEmpty) consumerFilled[type] = (consumerFilled[type] ?? 0) - (qty - fromEmpty);
         agentEmpty[type] = (agentEmpty[type] ?? 0) + qty;
       }
       await this.usersService.setInventory(
@@ -856,7 +1167,11 @@ export class OrdersService {
         { filledInventory: agentFilled, emptyInventory: agentEmpty },
         ctx,
       );
-      await this.usersService.setInventory(order.consumer, { emptyInventory: consumerEmpty }, ctx);
+      await this.usersService.setInventory(
+        order.consumer,
+        { emptyInventory: consumerEmpty, filledInventory: consumerFilled },
+        ctx,
+      );
 
       await this.cylinderTransactions.create(
         {
@@ -896,10 +1211,18 @@ export class OrdersService {
         const appliedToOrder = Math.min(rawAmount, remainingBeforePayment);
         const excess = method === PaymentMethod.CREDIT ? 0 : rawAmount - appliedToOrder;
 
-        patch.paymentHistory = [
-          ...order.paymentHistory,
-          { amount: rawAmount, method, receiptNumber: dto.payment?.receiptNumber, collectedAt: new Date() },
-        ];
+        await this.orders.addPayment(
+          order._id,
+          {
+            amount: rawAmount,
+            method,
+            receiptNumber: dto.payment?.receiptNumber,
+            collectedAt: new Date(),
+            collectedBy: deliveryAgentUserId,
+            handover: null,
+          },
+          ctx,
+        );
         patch.amountCollected = order.amountCollected + appliedToOrder;
         patch.amountRemaining = Math.max(0, order.totalAmount - patch.amountCollected);
         patch.paymentStatus =
@@ -944,6 +1267,7 @@ export class OrdersService {
       // that needs its own fresh OTP so the one just used can't be reused.
       // Nothing left to protect once the order is fully delivered.
       patch.deliveryOtp = fullyDelivered ? null : this.generateOtp();
+      patch.restNotNeeded = !fullyDelivered && dto.restNotNeeded === true;
       const result = (await this.orders.update(orderId, patch, ctx))!;
 
       await this.logEvent(
@@ -955,6 +1279,7 @@ export class OrdersService {
           metadata: {
             deliveredQuantity: dto.deliveredQuantity,
             collectedEmpties: dto.collectedEmpties ?? {},
+            ...(patch.restNotNeeded ? { restNotNeeded: true } : {}),
           },
         },
         ctx,
@@ -987,6 +1312,15 @@ export class OrdersService {
         : 'Part of your order was delivered — the rest is still pending.',
       relatedOrderId: order._id,
     });
+    if (updated.restNotNeeded) {
+      await this.notifyAdmins(agencyId, {
+        type: NotificationType.GENERAL,
+        title: 'Order can be completed',
+        message: `The customer does not need the rest of order #${order._id.toString().slice(-6).toUpperCase()}. Complete it with what was delivered.`,
+        relatedOrderId: order._id,
+        relatedCustomerId: order.consumer.toString(),
+      });
+    }
     if (dto.payment) {
       await this.notifyAdmins(agencyId, {
         type: NotificationType.PAYMENT_RECEIVED,
@@ -1155,6 +1489,234 @@ export class OrdersService {
     return updated;
   }
 
+  private hasDeliveredAny(order: Pick<OrderRecord, 'originQuantity' | 'quantity'>): boolean {
+    return Object.entries(order.originQuantity).some(([type, qty]) => qty > (order.quantity[type] ?? 0));
+  }
+
+  /** The bill for a subset of an order, at the prices the customer was quoted. */
+  private priceDelivered(order: OrderRecord, delivered: Record<string, number>): number {
+    const orderedTypes = Object.entries(order.originQuantity).filter(([, qty]) => qty > 0);
+    return Object.entries(delivered).reduce((sum, [type, qty]) => {
+      let price = order.unitPrices?.[type];
+      // Orders placed before unitPrices existed: still exact if only one
+      // size was ordered, otherwise there's no honest way to split the total.
+      if (price == null && orderedTypes.length === 1) price = order.totalAmount / orderedTypes[0][1];
+      if (price == null) {
+        throw new ConflictAppException(
+          'ORDER_HAS_NO_UNIT_PRICES',
+          'This older order has no price per cylinder, so its bill cannot be recalculated.',
+        );
+      }
+      return sum + price * qty;
+    }, 0);
+  }
+
+  /**
+   * Admin (or a manager with COMPLETE_DELIVERY) closes a part-delivered
+   * order with what was actually handed over, e.g. 8 of 10. The bill drops
+   * to the delivered cylinders, and anything collected or charged beyond
+   * that goes back to the customer's udhar balance. The undelivered
+   * cylinders stay in the agent's truck pool unless `returnToWarehouse`.
+   * Same udhar-limit rule as verifyAdmin.
+   */
+  async completePartial(
+    agencyId: string,
+    orderId: string,
+    actor: AuthenticatedUser,
+    dto: CompletePartialDto,
+    bypassApprovalGate = false,
+  ) {
+    await this.usersService.assertManagerAllowed(actor, ManagerPermissionKey.COMPLETE_DELIVERY);
+    const assertClosable = (o: OrderRecord) => {
+      if (o.status !== OrderStatus.PARTIAL_DELIVERY) {
+        throw new ConflictAppException(
+          'ORDER_NOT_PARTLY_DELIVERED',
+          'Only a part-delivered order can be completed this way.',
+        );
+      }
+      if (!this.hasDeliveredAny(o)) {
+        throw new ConflictAppException(
+          'NOTHING_DELIVERED',
+          'No cylinders were delivered on this order. Cancel it instead.',
+        );
+      }
+    };
+    const found = await this.findByIdScopedOrThrow(orderId, agencyId);
+    assertClosable(found);
+    const shortId = orderId.slice(-6).toUpperCase();
+
+    if (actor.role === Role.MANAGER && !bypassApprovalGate) {
+      const requiresApproval = await this.usersService.managerActionRequiresApproval(
+        actor,
+        ManagerPermissionKey.COMPLETE_DELIVERY,
+      );
+      if (requiresApproval) {
+        const pending = await this.usersService.enqueueManagerAction({
+          agencyId,
+          manager: actor,
+          permission: ManagerPermissionKey.COMPLETE_DELIVERY,
+          targetType: 'order',
+          targetId: orderId,
+          summary: `Complete part-delivered order #${shortId}`,
+          payload: {
+            orderId,
+            completePartial: {
+              reason: dto.reason,
+              note: dto.note ?? null,
+              returnToWarehouse: dto.returnToWarehouse ?? false,
+            },
+          },
+        });
+        return { pending: true as const, pendingActionId: pending._id };
+      }
+    }
+
+    const updated = await this.unitOfWork.runInTransaction(async (ctx) => {
+      // Re-read inside the transaction: money and stock are computed from
+      // these fields, and the agent may have delivered more meanwhile.
+      const order = await this.orders.findById(orderId, ctx);
+      if (!order) throw new NotFoundAppException('ORDER_NOT_FOUND', 'Order not found.');
+      assertClosable(order);
+
+      const undelivered: Record<string, number> = {};
+      const delivered: Record<string, number> = {};
+      for (const [type, ordered] of Object.entries(order.originQuantity)) {
+        const left = order.quantity[type] ?? 0;
+        if (left > 0) undelivered[type] = left;
+        if (ordered - left > 0) delivered[type] = ordered - left;
+      }
+
+      const totalAmount = this.priceDelivered(order, delivered);
+      const amountCollected = Math.min(order.amountCollected, totalAmount);
+      const amountRemaining = totalAmount - amountCollected;
+      const creditBack = order.amountCollected - amountCollected + order.pendingRepaymentAmount;
+      if (creditBack > 0) {
+        await this.ledgerService.recordRepayment(
+          {
+            agencyId,
+            customerId: order.consumer.toString(),
+            amount: creditBack,
+            note: `Order #${shortId} completed with fewer cylinders`,
+            createdBy: actor.userId as string,
+          },
+          ctx,
+        );
+      }
+
+      const consumer = await this.usersService.findByIdOrThrow(order.consumer, ctx);
+      if (consumer.udharLimit != null && (consumer.udharBalanceCache ?? 0) > consumer.udharLimit) {
+        throw new ConflictAppException(
+          'UDHAR_LIMIT_EXCEEDED_BLOCKS_COMPLETION',
+          `This customer's udhar balance (${consumer.udharBalanceCache}) is over their limit (${consumer.udharLimit}). Raise the limit or have them repay before completing this order.`,
+        );
+      }
+
+      if (dto.returnToWarehouse && order.deliveryAgent) {
+        const agentId = order.deliveryAgent.toString();
+        const agent = await this.usersService.findByIdOrThrow(agentId, ctx);
+        const filledInventory = { ...agent.filledInventory };
+        const returned: Record<string, number> = {};
+        for (const [type, left] of Object.entries(undelivered)) {
+          // The truck is a shared pool — the rest may already have gone to
+          // another customer, so never return more than is really on it.
+          const qty = Math.min(left, filledInventory[type] ?? 0);
+          if (qty <= 0) continue;
+          returned[type] = qty;
+          filledInventory[type] -= qty;
+        }
+        if (Object.keys(returned).length > 0) {
+          await this.warehousesService.recordMovement({
+            agencyId,
+            warehouseId: order.sourceWarehouse.toString(),
+            type: FactoryMovementType.ORDER_RETURN,
+            changes: { filled: returned },
+            recordedBy: actor.userId as string,
+            relatedOrder: order._id.toString(),
+            relatedAgent: agentId,
+            ctx,
+          });
+          await this.usersService.setInventory(agentId, { filledInventory }, ctx);
+        }
+      }
+
+      const now = new Date();
+      const result = (await this.orders.update(
+        orderId,
+        {
+          originQuantity: delivered,
+          quantity: Object.fromEntries(Object.keys(delivered).map((type) => [type, 0])),
+          totalAmount,
+          amountCollected,
+          amountRemaining,
+          paymentStatus:
+            amountRemaining === 0
+              ? PaymentStatus.PAID
+              : amountCollected > 0
+                ? PaymentStatus.PARTIAL_PAID
+                : PaymentStatus.UNPAID,
+          pendingRepaymentAmount: 0,
+          status: OrderStatus.COMPLETED,
+          isDone: true,
+          adminVerifiedAt: now,
+          deliveryOtp: null,
+          restNotNeeded: false,
+          closedShort: {
+            orderedQuantity: order.originQuantity,
+            orderedTotal: order.totalAmount,
+            undeliveredQuantity: undelivered,
+            reason: dto.reason,
+            note: dto.note?.trim() || null,
+            closedBy: actor.userId as string,
+            closedAt: now,
+          },
+        },
+        ctx,
+      ))!;
+
+      await this.logEvent(
+        {
+          agencyId,
+          orderId: order._id,
+          type: OrderEventType.COMPLETED_PARTIAL,
+          actorId: actor.userId as string,
+          metadata: { deliveredQuantity: delivered, undeliveredQuantity: undelivered, reason: dto.reason },
+        },
+        ctx,
+      );
+      return result;
+    });
+
+    await this.notificationsService.create({
+      agencyId,
+      recipientId: updated.consumer.toString(),
+      type: NotificationType.ORDER_COMPLETED,
+      title: 'Order completed',
+      message: 'Your order was completed with the cylinders you received. You are billed only for those.',
+      relatedOrderId: updated._id,
+    });
+    if (updated.deliveryAgent) {
+      await this.notificationsService.create({
+        agencyId,
+        recipientId: updated.deliveryAgent.toString(),
+        type: NotificationType.GENERAL,
+        title: 'Order completed',
+        message: `Order #${shortId} is complete. The rest does not need to be delivered.`,
+        relatedOrderId: updated._id,
+      });
+    }
+    if (actor.role === Role.MANAGER) {
+      await this.usersService.recordManagerAudit({
+        agencyId,
+        actor,
+        permission: ManagerPermissionKey.COMPLETE_DELIVERY,
+        targetType: 'order',
+        targetId: orderId,
+        summary: `Completed part-delivered order #${shortId}`,
+      });
+    }
+    return updated;
+  }
+
   /**
    * Flattened, paginated feed of every payment ever collected on an order —
    * any method (cash/UPI/card/credit) — for the admin Transactions page.
@@ -1184,9 +1746,10 @@ export class OrdersService {
     return { data, total, page, limit };
   }
 
-  /** Sum of cash this agent is currently holding — orders they delivered that admin hasn't verified/reconciled yet. */
+  /** Cash this agent holds: collected, and not yet counted in a day-close handover. */
   async getAgentCashInHand(agencyId: string, agentId: string) {
-    return { cashInHand: await this.orders.getAgentCashInHand(agencyId, agentId) };
+    const [held] = await this.orders.listUncountedCash(agencyId, agentId);
+    return { cashInHand: held?.amount ?? 0 };
   }
 
   /**
@@ -1264,11 +1827,20 @@ export class OrdersService {
     actorId: string,
     actor?: AuthenticatedUser,
     bypassApprovalGate = false,
+    reason?: string,
   ) {
     if (actor) await this.usersService.assertManagerAllowed(actor, ManagerPermissionKey.CANCEL_ORDER);
     const order = await this.findByIdScopedOrThrow(orderId, agencyId);
     if ([OrderStatus.DELIVERED, OrderStatus.COMPLETED, OrderStatus.CANCELLED].includes(order.status)) {
       throw new ConflictAppException('ORDER_ALREADY_CLOSED', 'This order is already closed.');
+    }
+    // Cancelling would write off cylinders the customer already has (and may
+    // have paid for). Those orders close through completePartial instead.
+    if (order.status === OrderStatus.PARTIAL_DELIVERY && this.hasDeliveredAny(order)) {
+      throw new ConflictAppException(
+        'ORDER_PARTLY_DELIVERED',
+        'Part of this order was already delivered. Complete it with the delivered quantity instead of cancelling.',
+      );
     }
 
     if (actor?.role === Role.MANAGER && !bypassApprovalGate) {
@@ -1284,7 +1856,7 @@ export class OrdersService {
           targetType: 'order',
           targetId: orderId,
           summary: `Cancel order #${orderId.slice(-6).toUpperCase()}`,
-          payload: { orderId, actorId },
+          payload: { orderId, actorId, reason: reason ?? null },
         });
         return { pending: true as const, pendingActionId: pending._id };
       }
@@ -1320,7 +1892,13 @@ export class OrdersService {
       await this.orders.update(orderId, { status: OrderStatus.CANCELLED });
     }
 
-    await this.logEvent({ agencyId, orderId: order._id, type: OrderEventType.CANCELLED, actorId });
+    await this.logEvent({
+      agencyId,
+      orderId: order._id,
+      type: OrderEventType.CANCELLED,
+      actorId,
+      note: reason?.trim() || undefined,
+    });
 
     if (actor?.role === Role.MANAGER) {
       await this.usersService.recordManagerAudit({
@@ -1543,34 +2121,91 @@ export class OrdersService {
     warehouseId: string,
     quantities: Record<string, number>,
   ) {
+    await this.unitOfWork.runInTransaction((ctx) =>
+      this.moveEmptiesToWarehouse(agencyId, agentId, warehouseId, quantities, agentId, ctx),
+    );
+    return this.usersService.findByIdOrThrow(agentId);
+  }
+
+  /** The one place empties go from a truck to a godown: the agent's own return, and day close. */
+  async moveEmptiesToWarehouse(
+    agencyId: string,
+    agentId: string,
+    warehouseId: string,
+    quantities: Record<string, number>,
+    recordedBy: string,
+    ctx: TransactionContext,
+  ) {
+    const agent = await this.usersService.findByIdOrThrow(agentId, ctx);
+    const emptyInventory = { ...agent.emptyInventory };
+
+    for (const [type, qty] of Object.entries(quantities)) {
+      if (qty <= 0) continue;
+      const onTruck = emptyInventory[type] ?? 0;
+      if (qty > onTruck) {
+        throw new ConflictAppException(
+          'INSUFFICIENT_TRUCK_INVENTORY',
+          `Only ${onTruck} × ${type}kg empties are on this truck — can't return ${qty}.`,
+        );
+      }
+      emptyInventory[type] = onTruck - qty;
+    }
+    await this.usersService.setInventory(agentId, { emptyInventory }, ctx);
+
+    await this.warehousesService.recordMovement({
+      agencyId,
+      warehouseId,
+      type: FactoryMovementType.AGENT_EMPTY_RETURN,
+      changes: { empty: quantities },
+      recordedBy,
+      relatedAgent: agentId,
+      ctx,
+    });
+  }
+
+  /**
+   * Spare filled cylinders going back to a warehouse. Only what is on the
+   * truck beyond what its loaded orders still need can be returned.
+   */
+  async returnFilledToWarehouse(
+    agencyId: string,
+    agentId: string,
+    warehouseId: string,
+    quantities: Record<string, number>,
+  ) {
+    const returning = await this.cleanQuantity(agencyId, quantities);
+    if (Object.keys(returning).length === 0) {
+      throw new ConflictAppException(
+        'INVALID_CYLINDER_QUANTITY',
+        'Enter how many cylinders you are returning.',
+      );
+    }
     await this.unitOfWork.runInTransaction(async (ctx) => {
       const agent = await this.usersService.findByIdOrThrow(agentId, ctx);
-      const emptyInventory = { ...agent.emptyInventory };
-
-      for (const [type, qty] of Object.entries(quantities)) {
-        if (qty <= 0) continue;
-        const agentHas = emptyInventory[type] ?? 0;
-        if (qty > agentHas) {
+      const loaded = await this.orders.listLoadedQuantities(agencyId, agentId, ctx);
+      const filledInventory = { ...agent.filledInventory };
+      for (const [type, qty] of Object.entries(returning)) {
+        const needed = loaded.reduce((sum, quantity) => sum + (quantity[type] ?? 0), 0);
+        const spare = Math.max(0, (filledInventory[type] ?? 0) - needed);
+        if (qty > spare) {
           throw new ConflictAppException(
             'INSUFFICIENT_TRUCK_INVENTORY',
-            `You only have ${agentHas} × ${type}kg empties in your truck — can't return ${qty}.`,
+            `You have ${spare} spare × ${type}kg. The rest is for your loaded orders.`,
           );
         }
-        emptyInventory[type] = agentHas - qty;
+        filledInventory[type] -= qty;
       }
-      await this.usersService.setInventory(agentId, { emptyInventory }, ctx);
-
+      await this.usersService.setInventory(agentId, { filledInventory }, ctx);
       await this.warehousesService.recordMovement({
         agencyId,
         warehouseId,
-        type: FactoryMovementType.AGENT_EMPTY_RETURN,
-        changes: { empty: quantities },
+        type: FactoryMovementType.AGENT_FILLED_RETURN,
+        changes: { filled: returning },
         recordedBy: agentId,
         relatedAgent: agentId,
         ctx,
       });
     });
-
     return this.usersService.findByIdOrThrow(agentId);
   }
 

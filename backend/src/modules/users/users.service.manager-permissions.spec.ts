@@ -15,6 +15,7 @@ function fakeAgencies(overrides: { limits?: Record<string, number>; hasManagingP
       limits: { maxManagersPerWarehouse: 1, ...overrides.limits },
     })),
     hasFeature: jest.fn(async () => overrides.hasManagingPro ?? true),
+    assertWithinLimit: jest.fn(async () => undefined),
   };
 }
 

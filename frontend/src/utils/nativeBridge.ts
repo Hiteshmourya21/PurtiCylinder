@@ -61,7 +61,7 @@ type NativeToWebMessage =
   | { type: "FCM_TOKEN"; token: string; previousToken?: string }
   | {
       type: "NOTIFICATION_TAPPED";
-      data: { notificationId?: string; relatedOrder?: string; relatedCustomer?: string };
+      data: { notificationId?: string; type?: string; relatedOrder?: string; relatedCustomer?: string };
     }
   // RN AppState transitions, relayed from WebViewShell.tsx — evidence for
   // Managing Pro's app-active-time tracking, not attendance itself (see

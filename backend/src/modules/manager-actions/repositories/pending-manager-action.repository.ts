@@ -43,6 +43,8 @@ export interface PendingManagerActionRepository {
     decidedByName: string,
     rejectionReason: string | null,
   ): Promise<PendingManagerActionRecord | null>;
+  /** Removes this person's name and any profile edit about them. An edit still waiting is rejected. */
+  eraseUser(agencyId: string, userId: string): Promise<void>;
 }
 
 export const PENDING_MANAGER_ACTION_REPOSITORY = Symbol('PENDING_MANAGER_ACTION_REPOSITORY');

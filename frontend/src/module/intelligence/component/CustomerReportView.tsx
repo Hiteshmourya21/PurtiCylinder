@@ -9,7 +9,7 @@ import type { CustomerReport } from "@/types";
 import { MetricTile } from "./MetricTile";
 import { InsightsList } from "./InsightsList";
 import { IntelligenceTrendChart } from "./IntelligenceTrendChart";
-import { CylinderDemandChart } from "@/module/dashboard/component/DashboardCharts";
+import { CylinderDemandChart } from "@/module/reports/component/ReportCharts";
 
 export function CustomerReportView({ report }: { report: CustomerReport }) {
   const { t } = useTranslation();

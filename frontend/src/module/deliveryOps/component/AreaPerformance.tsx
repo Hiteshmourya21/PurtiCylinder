@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/EmptyState";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAreaPerformanceApi } from "@/hooks/api/delivery/useDeliveryOpsApi";
 
@@ -20,7 +21,15 @@ export function AreaPerformance() {
   const { data, isLoading } = useAreaPerformanceApi();
 
   if (isLoading) return <Skeleton className="h-48 w-full" />;
-  if (!data || data.length === 0) return null;
+  if (!data || data.length === 0) {
+    return (
+      <EmptyState
+        icon={MapPin}
+        title={t("No area figures yet")}
+        description={t("Set an area on each customer to compare areas here.")}
+      />
+    );
+  }
 
   return (
     <Card>
@@ -49,17 +58,17 @@ export function AreaPerformance() {
                   <TableCell>
                     {row.area ?? <Badge variant="outline">{t("Unspecified")}</Badge>}
                   </TableCell>
-                  <TableCell className="text-right">{row.ordersAssigned}</TableCell>
-                  <TableCell className="text-right">{row.delivered}</TableCell>
-                  <TableCell className="text-right">
+                  <TableCell label={t("Orders")} className="text-right">{row.ordersAssigned}</TableCell>
+                  <TableCell label={t("Delivered")} className="text-right">{row.delivered}</TableCell>
+                  <TableCell label={t("Delayed Rate")} className="text-right">
                     <span className={row.delayedRate > 20 ? "text-destructive font-medium" : undefined}>
                       {row.delayedRate}%
                     </span>
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell label={t("On-Time Rate")} className="text-right">
                     {row.onTimeDeliveryRate != null ? `${row.onTimeDeliveryRate}%` : t("N/A")}
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell label={t("Avg. Completion")} className="text-right">
                     {row.avgCompletionMinutes != null
                       ? t("{{minutes}} min", { minutes: row.avgCompletionMinutes })
                       : t("N/A")}

@@ -3,11 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { CallButton } from "@/components/CallButton";
+import { PageHeader } from "@/components/PageHeader";
 import { KpiCard } from "@/components/KpiCard";
 import { DateRangeFilter, type DateRange } from "@/components/DateRangeFilter";
 import { DisableLoginToggle } from "@/components/DisableLoginToggle";
@@ -17,10 +17,11 @@ import { useUserDetailApi } from "@/hooks/api/users/useUsersApi";
 import { useOrdersListApi, useAgentActivityApi, useAgentCashInHandApi } from "@/hooks/api/orders/useOrdersApi";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { formatCylinderMap, formatDateTime, formatMoney } from "@/utils/format";
-import { OrderStatusBadge } from "@/module/orders/component/StatusBadge";
+import { OrderHistoryTable } from "@/module/orders/component/OrderHistoryTable";
 import { ProfileEditForm } from "@/module/users/component/ProfileEditForm";
 import { InventoryAdjustmentDialog } from "@/module/inventoryAdjustments/component/InventoryAdjustmentDialog";
 import { InventoryAdjustmentHistory } from "@/module/inventoryAdjustments/component/InventoryAdjustmentHistory";
+import { DeletePersonCard, DeletionNotice } from "@/module/accountDeletion/component/PersonDeletion";
 import { AgentPerformance } from "./AgentPerformance";
 import { AttendanceHistoryCard } from "./AttendanceHistoryCard";
 import { AgentTargetsCard } from "./AgentTargetsCard";
@@ -32,6 +33,10 @@ const EVENT_LABELS: Record<string, string> = {
   in_transit: "Out for delivery",
   delivered: "Delivered",
   partial_delivery: "Partially delivered",
+  completed_partial: "Completed with fewer cylinders",
+  extra_load_requested: "Extra cylinders requested",
+  extra_load_approved: "Extra cylinders approved",
+  extra_load_rejected: "Extra cylinders not approved",
   cancelled: "Cancelled",
   payment_recorded: "Payment recorded",
   customer_verified: "Customer confirmed delivery",
@@ -40,6 +45,7 @@ const EVENT_LABELS: Record<string, string> = {
 
 export function DeliveryAgentDetail({ agentId }: { agentId: string }) {
   const { t } = useTranslation();
+  const [tab, setTab] = useState("overview");
   const [dateRange, setDateRange] = useState<DateRange | null>(null);
   const { data: agent, isLoading } = useUserDetailApi(agentId, { refetchInterval: 15_000 });
   const { data: orders } = useOrdersListApi({
@@ -58,28 +64,32 @@ export function DeliveryAgentDetail({ agentId }: { agentId: string }) {
   if (!agent) return <p className="text-muted-foreground">{t("Delivery agent not found.")}</p>;
 
   const assignedOrders = orders?.data ?? [];
+  const isDeleted = !!agent.deletedAt;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">{agent.name}</h1>
-          <p className="text-sm text-muted-foreground">
-            {agent.email} {agent.phone ? `· ${agent.phone}` : ""}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Badge variant={agent.isAvailable === false ? "secondary" : "outline"}>
-            {agent.isAvailable === false ? t("On delivery") : t("Available")}
-          </Badge>
-          <DisableLoginToggle user={agent} role="delivery_agent" />
-          <DateRangeFilter onChange={setDateRange} />
-        </div>
-      </div>
+    <div className="space-y-4">
+      <PageHeader
+        back={{ href: "/admin/delivery-agents", label: t("Back to agents") }}
+        title={agent.name}
+        description={isDeleted ? undefined : [agent.phone, agent.email].filter(Boolean).join(" · ")}
+        actions={
+          <>
+            {!isDeleted && (
+              <Badge variant={agent.isAvailable === false ? "secondary" : "outline"}>
+                {agent.isAvailable === false ? t("On delivery") : t("Available")}
+              </Badge>
+            )}
+            {agent.phone && <CallButton phone={agent.phone} />}
+            {!isDeleted && <DisableLoginToggle user={agent} role="delivery_agent" />}
+          </>
+        }
+      />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <DeletionNotice user={agent} />
+
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2">
         <KpiCard
-          label={t("Unreconciled Cash")}
+          label={t("Cash not counted yet")}
           value={formatMoney(cashInHand?.cashInHand ?? 0)}
           icon={Wallet}
           tone={cashInHand && cashInHand.cashInHand > 0 ? "warning" : "default"}
@@ -87,90 +97,28 @@ export function DeliveryAgentDetail({ agentId }: { agentId: string }) {
         <KpiCard label={t("Filled Cylinders in Truck")} value={formatCylinderMap(agent.filledInventory)} icon={Flame} />
       </div>
 
-      <Tabs defaultValue="overview">
-        <TabsList>
-          <TabsTrigger value="overview">{t("Overview")}</TabsTrigger>
-          <TabsTrigger value="performance">{t("Performance")}</TabsTrigger>
-          {hasManagingPro && <TabsTrigger value="attendance">{t("Attendance & Targets")}</TabsTrigger>}
-        </TabsList>
+      <Tabs value={isDeleted && tab === "profile" ? "overview" : tab} onValueChange={setTab}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <TabsList>
+            <TabsTrigger value="overview">{t("Overview")}</TabsTrigger>
+            <TabsTrigger value="performance">{t("Performance")}</TabsTrigger>
+            {hasManagingPro && <TabsTrigger value="attendance">{t("Attendance & Targets")}</TabsTrigger>}
+            <TabsTrigger value="truck">{t("Truck")}</TabsTrigger>
+            {!isDeleted && <TabsTrigger value="profile">{t("Profile")}</TabsTrigger>}
+          </TabsList>
+          {/* Hidden, not removed, on other tabs so it keeps the chosen dates. */}
+          <div className={tab === "overview" || tab === "performance" ? "max-sm:w-full" : "hidden"}>
+            <DateRangeFilter onChange={setDateRange} />
+          </div>
+        </div>
 
-        <TabsContent value="overview" className="space-y-6 pt-4">
-          <ProfileEditForm user={agent} role="delivery_agent" />
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle>{t("Truck Inventory")}</CardTitle>
-              {hasDeliveryPro && (
-                <InventoryAdjustmentDialog
-                  targetUserId={agentId}
-                  targetType="agent"
-                  currentFilled={agent.filledInventory ?? {}}
-                  currentEmpty={agent.emptyInventory ?? {}}
-                />
-              )}
-            </CardHeader>
-            <CardContent className="flex gap-8 text-sm">
-              <div>
-                <p className="text-muted-foreground">{t("Filled")}</p>
-                <p className="font-medium">{formatCylinderMap(agent.filledInventory)}</p>
-              </div>
-              <div>
-                <p className="text-muted-foreground">{t("Empty")}</p>
-                <p className="font-medium">{formatCylinderMap(agent.emptyInventory)}</p>
-              </div>
-            </CardContent>
-          </Card>
-
-          {hasDeliveryPro && <InventoryAdjustmentHistory targetUserId={agentId} />}
-
+        <TabsContent value="overview" className="space-y-4 pt-2">
           <Card>
             <CardHeader>
               <CardTitle>{t("Assigned Orders")}</CardTitle>
             </CardHeader>
             <CardContent>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{t("Order")}</TableHead>
-                    <TableHead>{t("Status")}</TableHead>
-                    <TableHead className="text-right">{t("Amount")}</TableHead>
-                    <TableHead className="text-right">{t("Actions")}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {assignedOrders.length === 0 && (
-                    <TableRow>
-                      <TableCell colSpan={4} className="text-center text-muted-foreground">
-                        {t("No orders assigned.")}
-                      </TableCell>
-                    </TableRow>
-                  )}
-                  {assignedOrders.map((order) => (
-                    <TableRow key={order._id}>
-                      <TableCell className="font-mono text-xs">
-                        <Link href={`/admin/orders/${order._id}`} className="text-primary hover:underline">
-                          #{order._id.slice(-6).toUpperCase()}
-                        </Link>
-                      </TableCell>
-                      <TableCell>
-                        <OrderStatusBadge status={order.status} />
-                      </TableCell>
-                      <TableCell className="text-right">{formatMoney(order.totalAmount)}</TableCell>
-                      <TableCell className="text-right">
-                        {order.status === "delivered" ? (
-                          <Button variant="outline" size="sm" asChild>
-                            <Link href={`/admin/orders/${order._id}`}>{t("Verify")}</Link>
-                          </Button>
-                        ) : (
-                          <Button variant="ghost" size="sm" asChild>
-                            <Link href={`/admin/orders/${order._id}`}>{t("View")}</Link>
-                          </Button>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+              <OrderHistoryTable orders={assignedOrders} emptyText={t("No orders assigned.")} />
             </CardContent>
           </Card>
 
@@ -206,7 +154,7 @@ export function DeliveryAgentDetail({ agentId }: { agentId: string }) {
           </Card>
         </TabsContent>
 
-        <TabsContent value="performance" className="pt-4">
+        <TabsContent value="performance" className="pt-2">
           <AgentPerformance
             agentId={agentId}
             filters={{ from: dateRange?.from, to: dateRange?.to }}
@@ -215,11 +163,43 @@ export function DeliveryAgentDetail({ agentId }: { agentId: string }) {
         </TabsContent>
 
         {hasManagingPro && (
-          <TabsContent value="attendance" className="space-y-6 pt-4">
+          <TabsContent value="attendance" className="space-y-4 pt-2">
             <AgentTargetsCard agentId={agentId} />
             <AttendanceHistoryCard agentId={agentId} />
           </TabsContent>
         )}
+
+        <TabsContent value="truck" className="space-y-4 pt-2">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <CardTitle>{t("Truck Inventory")}</CardTitle>
+              {hasDeliveryPro && (
+                <InventoryAdjustmentDialog
+                  targetUserId={agentId}
+                  targetType="agent"
+                  currentFilled={agent.filledInventory ?? {}}
+                  currentEmpty={agent.emptyInventory ?? {}}
+                />
+              )}
+            </CardHeader>
+            <CardContent className="grid grid-cols-2 gap-4">
+              <div>
+                <p className="text-muted-foreground">{t("Filled")}</p>
+                <p className="font-heading text-xl font-bold">{formatCylinderMap(agent.filledInventory)}</p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">{t("Empty")}</p>
+                <p className="font-heading text-xl font-bold">{formatCylinderMap(agent.emptyInventory)}</p>
+              </div>
+            </CardContent>
+          </Card>
+          {hasDeliveryPro && <InventoryAdjustmentHistory targetUserId={agentId} />}
+        </TabsContent>
+
+        <TabsContent value="profile" className="space-y-4 pt-2">
+          <ProfileEditForm user={agent} role="delivery_agent" />
+          <DeletePersonCard user={agent} />
+        </TabsContent>
       </Tabs>
     </div>
   );

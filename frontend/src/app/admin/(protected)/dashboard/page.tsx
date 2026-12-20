@@ -1,5 +1,5 @@
-import { DashboardOverview } from "@/module/dashboard/component/DashboardOverview";
+import { TodayPage } from "@/module/today/component/TodayPage";
 
-export default function AdminDashboardPage() {
-  return <DashboardOverview />;
+export default function AdminTodayPage() {
+  return <TodayPage />;
 }

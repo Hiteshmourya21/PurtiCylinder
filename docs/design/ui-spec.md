@@ -27,7 +27,7 @@ Change `frontend/src/app/globals.css` and `backend/src/common/theme/default-them
 | `--muted-foreground` | `#5a6170` | `#a7adb9` |
 | `--accent` (prototype: `--soft`) | `#fff3ed` | `#3a1f12` |
 | `--accent-foreground` (prototype: `--on-soft`) | `#a63a08` | `#ffb08a` |
-| `--destructive` | `#c81e1e` | `#c81e1e` as a fill; `#ff9c9c` as text |
+| `--destructive` | `#c81e1e` | `#ff9c9c` (there is one token for text and fill; text needs the lighter one) |
 | `--border` | `#e5e7eb` | `#2b303a` |
 | `--input` (field outline, darker than card borders) | `#8b919d` | `#6b7280` |
 | `--ring`, `--chart-1` | `#3d5afe` | `#7d90ff` |
@@ -63,25 +63,25 @@ Restyle these; don't rebuild them.
 | `shell/constant/navigation.ts` | New groups (section 4); keep `requiresFeature` and `managerVisible` |
 | `components/ui/dialog` | Bottom sheet below 768px |
 
-New: `ResponsiveTable` (one column definition, table or cards), `OrderStepper`, `StepFlow` (agent delivery), `QueueRow` (Today).
+New: `OrderStepper`, `StepFlow` (agent delivery), `QueueRow` (Today).
 
 ## 4. Screens and where they come from
 Routes stay the same unless noted, so old links and push notifications keep working.
 
 | Screen | Built from | Main change |
 |---|---|---|
-| Today (`/admin/dashboard`) | `dashboard`, `actionCenter` | One queue with filters. `/admin/actions` redirects here; charts move to Reports |
+| Today (`/admin/dashboard`) | `dashboard`, `actionCenter` | One queue with filters. `/admin/actions` redirects here; charts moved to `/admin/reports`. Key figures include what was collected today and the cash agents hold |
 | Orders, order detail | `orders` | Stepper on top, log below; cancelling asks for a reason |
-| **Dispatch** (`/admin/dispatch`, new) | `deliveryOps`, `deliveryTracking`, `AssignAgentDialog` | Absorbs Delivery Ops and Live Tracking; redirect both |
+| **Dispatch** (`/admin/dispatch`, new) | `deliveryOps`, `deliveryTracking`, `AssignAgentDialog` | Absorbs Delivery Ops and Live Tracking; both old links redirect. _Built 2026-12-20_ |
 | Stock | `warehouses`, `inventoryAdjustments` | One page per godown, with movements |
-| **Day close** (`/admin/day-close`, new) | cash-in-hand query | Section 5 |
+| **Day close** (`/admin/day-close`, new) | cash-in-hand query | Section 5. _Built 2026-12-20_ |
 | Customers, detail | `customers` | Tabs: Overview, Khata, Orders, Cylinders, Pricing |
 | Payments | `transactions` | Renamed from Transactions |
 | Agents, detail | `deliveryAgents` | Performance, attendance, targets, truck, cash |
 | Managers, detail | `users`, `actionCenter` approvals | Permissions, approval, audit trail |
 | Reports | `intelligence`, dashboard charts | Charts each have a table view |
 | Settings, Plan | `settings`, `plan` | Grouped sections |
-| Agent: run, stop, truck, nearby, account | `deliveryPortal` | "Next stop" card; delivery is 5 full-screen steps in place of `CompleteDeliveryDialog` |
+| Agent: run, stop, truck, nearby, account | `deliveryPortal` | "Next stop" card; delivery is 4 full-screen steps and a "saved" screen. _Built 2026-12-20_; cash and the end-of-day count are at `/delivery/handover` |
 | Customer: home, order, orders, khata, account | `userPortal` | Pinned order total; OTP on the tracking screen |
 | Platform: agencies, plans, add-ons | `platform` | Same shell and components |
 | **Platform overview** (`/utility/dashboard`, new) | none, today it opens on Agencies | Demo requests and maintenance due |
@@ -100,18 +100,18 @@ Nav groups: Workspace (Today) · Operations (Orders, Dispatch, Stock, Day close)
 ## 5. Backend work for the new features
 Gates are decided: D-7 in `register.md`.
 
-**Day close** (every plan). Today there is only the read-only `GET /orders/agent/:id/cash-in-hand`.
-- New collection `agent_handovers`: agency, agent, date, expected and counted cash, notes by denomination, UPI total, empties, difference, reason, status (`submitted`, `settled`), who settled it and when.
-- Endpoints: agent submits; admin settles; admin closes the day. Settling needs a reason when counted and expected differ.
-- Payments need a settled marker, set in the same transaction. Without it, cash-in-hand keeps counting money already handed over.
-- A closed day refuses new or edited payments for that date. Decide what happens when an offline delivery arrives late.
-- The empties count should reuse `/delivery/return-empties`, not become a second source of truth.
+**Day close** (every plan). _Built 2026-12-20_, module `day-close`; see its `CONTEXT.md`. Two choices differ from the first plan:
+- Expected cash always comes from recorded payments, never from what the agent sends.
+- Settling needs a reason when counted and expected differ, and marks the payments counted in the same transaction.
+- Closing a day never blocks a delivery. Cash taken or counted after closing belongs to the next day, so an offline delivery that arrives late is safe.
+- Cash stays with the agent who took it until it is counted, even if the order is completed or given to someone else.
+- Empties given back use the same stock movement as `/delivery/return-empties`.
 
-**Dispatch** (existing `deliveryPro`). Reuses `assignment-suggestions`, `ops-summary`, `exceptions`, `area-performance` and `active-agents`. Needs one combined board endpoint to avoid a request per agent. Without the add-on, keep the plain agent picker. There is no truck capacity in the data model: the board compares what is loaded with what the stops need, by size. Drag always has a button alternative.
+**Dispatch** (existing `deliveryPro`). _Built 2026-12-20._ Reuses `assignment-suggestions`, `ops-summary`, `exceptions`, `area-performance` and `active-agents`. `GET /delivery/dispatch-board` returns the whole board, to avoid a request per agent. Without the add-on, keep the plain agent picker. There is no truck capacity in the data model: the board compares what is loaded with what the stops need, by size. Drag always has a button alternative.
 
-**Global search** (every plan). One endpoint over orders, customers and agents, limited to the agency and, for managers, to their warehouse. Per D-3: names by text, phone and email by exact match only.
+**Global search** (every plan). _Built 2026-12-20_, `GET /search`. One endpoint over orders, customers and agents, limited to the agency and, for managers, to their warehouse. Per D-3: names by text, phone and email by exact match only.
 
-**Extra cylinders on the truck** (D-8, every plan). Today `markPickedUp` always moves exactly `originQuantity`.
+**Extra cylinders on the truck** (D-8, every plan). _Built 2026-12-20._ Before this, `markPickedUp` always moved exactly `originQuantity`.
 - New `AgencyConfig.extraLoadMode`: `off` (default, as today), `approval`, `allowed`.
 - Pickup accepts an optional `extraQuantity`. The backend checks the mode and the godown stock, whatever the screen shows.
 - In `approval` mode the agent's request is stored on the order (`pending`, `approved`, `rejected`) and no stock moves until the agent loads. The approver can lower the number. The agent can always drop the request and load the order only.
@@ -119,20 +119,20 @@ Gates are decided: D-7 in `register.md`.
 - Extra goes into the agent's `filledInventory`, never into the order or the bill. Record it on the stock movement and the order event.
 - Agents need a way to return **filled** cylinders. Today `returnEmptiesToWarehouse` takes empties only. Limit the return to spare stock: on the truck, minus what loaded orders still need.
 
-**Complete a part-delivered order** (D-9, every plan). Today `verifyAdmin` refuses anything that isn't `delivered`, so an order with 8 of 10 delivered stays open.
+**Complete a part-delivered order** (D-9, every plan). _Built 2026-12-20._ Before this, `verifyAdmin` refuses anything that isn't `delivered`, so an order with 8 of 10 delivered stays open.
 - New endpoint, for admins and managers with `completeDelivery` (including its approval step). Allowed only from `partial-delivery`. A reason is required.
-- Keep `originQuantity` as ordered. Store the undelivered quantity, reason, person and time; set `quantity` to zero and the status to `completed`; clear the OTP.
+- Set `originQuantity` and `totalAmount` to what was delivered, so invoices, reports, targets and exports stay correct unchanged. Keep the original quantity and total, the undelivered quantity, reason, person and time in `closedShort`. Set `quantity` to zero and the status to `completed`; clear the OTP.
 - Recalculate `totalAmount` from `unitPrices` for what was delivered. Older orders have no `unitPrices`: refuse or ask for the amount.
 - If more was paid or put on khata than the new total, credit the difference to the khata in the same transaction. The udhar limit check still applies, after that credit.
 - Undelivered cylinders stay on the truck, or move back to the godown if the admin says so.
-- The customer sees "You ordered 10 and received 8", and the invoice shows 8. Check reports and targets that read `originQuantity`.
+- The customer sees "You ordered 10 and received 8", and the invoice shows 8.
 - The agent can mark "customer does not need it" during the delivery. That puts the order in the Today queue; it does not close it.
-- **Fix with this:** `cancel` accepts a `partial-delivery` order and marks the whole order cancelled, although part was delivered and may be paid. Refuse it, and point to this action instead.
+- **Fixed with this:** `cancel` accepted a `partial-delivery` order and marks the whole order cancelled, although part was delivered and may be paid. Refuse it, and point to this action instead.
 
-**Plans and prices** (D-10, D-12). `Plan.billingPeriod` allows only `monthly`, `quarterly` and `annual`: add `one-time` for Growth (₹15,000). Add-ons use `annual`. Lower the limits of the default `Free` plan (`plans.service.ts`) and of the existing database row. Check `seed.ts`, which starts from that plan, and decide what happens to agencies already above the new limits.
+**Plans and prices** (D-10, D-12). _Built 2026-12-20._ `Plan.billingPeriod` allows only `monthly`, `quarterly` and `annual`: add `one-time` for Growth (₹15,000). Add-ons use `annual`. Lower the limits of the default `Free` plan (`plans.service.ts`) and of the existing database row. Check `seed.ts`, which starts from that plan, and decide what happens to agencies already above the new limits.
 - **Yearly maintenance** (D-14): starts one year after the agency joins Growth. Store the amount on the plan and the next due date on the agency. There is no payment gateway, so the platform team marks it paid, which moves the date one year on. Show it as due from 30 days before. Nothing is suspended automatically.
 
-**Demo requests** (D-15).
+**Demo requests** (D-15). _Built 2026-12-20._
 - New collection `demo_requests`: name, agency name, phone, orders a day, source (web or app), language, status (`new`, `called`, `demo_given`, `joined`, `not_interested`), note, created time. It belongs to the platform, not to an agency, so `assertSameAgency` doesn't apply; only the platform role may read it.
 - The create endpoint is public: strict rate limit per IP, a hidden trap field against bots, length limits, and phone validation. Return the same answer for a repeated phone number, and update the existing open request instead of adding another.
 - The phone number is personal data: encrypt it like user phones, never log it, link the privacy policy on the form, and delete closed requests after a set time (proposed: 12 months).
@@ -141,14 +141,14 @@ Gates are decided: D-7 in `register.md`.
 
 ## 6. Suggested build order
 Each step can ship alone.
-1. Tokens, fonts, shell, nav groups and the shared components. Every page improves at once.
-2. Agent run and delivery steps: used most, and on a phone.
-3. Today, Orders and order detail.
-4. Customer portal.
-5. Customers, Payments, Stock, Agents, Managers, Reports, Settings and platform.
-6. Landing pages, once Q-1 (name) is answered.
-7. Completing part-delivered orders and the cancel fix: small, and it closes a real gap. Then extra cylinders.
-8. Day close, then Dispatch, then search. These need backend work.
+1. Tokens, fonts, shell, nav groups and the shared components. _Built 2026-12-20._ The normal `Table` turns into cards below 768px: give every `TableCell` except the first and the actions a `label`.
+2. Agent run and delivery steps: used most, and on a phone. _Built 2026-12-20._
+3. Today, Orders and order detail. _Built 2026-12-20._
+4. Customer portal. _Built 2026-12-20._
+5. Customers, Payments, Stock, Agents, Managers, Reports, Settings and platform. _Built 2026-12-20._ Hard-to-undo actions use `components/ConfirmDialog`.
+6. Landing pages, platform overview, demo requests, maintenance and plan prices. _Built 2026-12-20_ with the name CylinderKhata; if Q-1 changes it, search the frontend for that word. The landing must link a privacy policy before launch (Phase 1).
+7. Completing part-delivered orders and the cancel fix (built first, 2026-12-20): small, and it closes a real gap. Then extra cylinders.
+8. Day close, Dispatch and search. _Built 2026-12-20._
 
 Phase 1 of `ROADMAP.md` (compliance, hardening) still comes first; this is Phase 2.4 plus the features in section 5.
 

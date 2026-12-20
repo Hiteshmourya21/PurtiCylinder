@@ -4,6 +4,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { Building2 } from "lucide-react";
+import { LegalLinks } from "@/components/LegalLinks";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -38,10 +39,7 @@ export function LoginForm() {
           }
           adminTokenStorage.save(data.accessToken, data.refreshToken);
           notifyNative({ type: "AUTH_STATE", userId: data.user._id, role: data.user.role, agencyId: data.user.agency });
-          // A manager has no use for the KPI/chart-heavy dashboard (no
-          // interest in analytics, per the role's own design) — land them
-          // on the operational Action Center instead.
-          router.push(data.user.role === "manager" ? "/admin/actions" : "/admin/dashboard");
+          router.push("/admin/dashboard");
         },
       },
     );
@@ -72,6 +70,7 @@ export function LoginForm() {
           </Button>
         </form>
         <PortalSwitchLinks current="admin" />
+        <LegalLinks className="mt-4" />
       </CardContent>
     </Card>
   );

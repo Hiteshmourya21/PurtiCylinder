@@ -68,7 +68,10 @@ Tokens: short-lived access token + longer-lived refresh token, both returned in 
 
 - **Agency-level business config** (`Agency.config`): cylinder types, pricing mode, default cylinder prices, default udhar limit, currency, default locale — editable by the agency admin via `PATCH /agency/config`. No more hardcoded cylinder-size/pricing constants.
 - **Plan & feature flags** (`modules/plans`): a `Plan` has open-ended `limits` (e.g. `maxWarehouses`) and `features` (e.g. `multiWarehouse`, `udharManagement`) JSON objects. `Agency.plan` + `Agency.planOverrides` resolve into an effective config via `GET /agency/configuration`. Services re-check limits/features on every gated write (e.g. `WarehousesService.create` checks the `multiWarehouse` feature and `maxWarehouses` limit) — client-side gating is UX only.
-- Plan CRUD lives under `/platform/plans`, gated to `platform_admin` — this is the API surface the future utility portal (Phase 6) will call.
+- Plan CRUD lives under `/platform/plans`, gated to `platform_admin`, and is used by the `/utility` portal.
+- **Limits** are checked with `AgenciesService.assertWithinLimit()`; the list is in `featureGating.md`.
+- **Prices:** `Plan.billingPeriod` can be `one-time`. `Plan.maintenancePrice` is a yearly charge; `Agency.maintenanceDueAt` starts one year after the plan is assigned. `POST /platform/agencies/:id/maintenance/paid` takes the date on screen and is refused if it has moved, so a double press cannot skip a year. Nothing is suspended automatically.
+- **Demo requests** (`modules/demo-requests`) belong to the platform, not an agency. The public create endpoint is limited to 20 an hour per IP (needs `TRUST_PROXY_HOPS` behind a host), answers the same for a repeated phone number, and encrypts name, phone and note. Closed requests are deleted after 12 months by a TTL index.
 
 ## 7. Multi-Warehouse Support
 
@@ -94,7 +97,7 @@ Tokens: short-lived access token + longer-lived refresh token, both returned in 
 1. `PATCH /orders/:id/verify-customer` (consumer, own order only) — sets `customerVerifiedAt`. Requires `status === 'delivered'`. Idempotent.
 2. `PATCH /orders/:id/verify-admin` (admin) — does **not** require step 1 to have happened first (customer confirmation is informational context for admin, not a gate — a decision made explicitly to avoid an unresponsive customer blocking an order forever). Inside one transaction: applies any `pendingRepaymentAmount` as a real ledger repayment, **then** checks the customer's `udharBalanceCache` against their `udharLimit` — if still over, the whole transaction (repayment included) rolls back and `UDHAR_LIMIT_EXCEEDED_BLOCKS_COMPLETION` is thrown, so admin sees exactly what's blocking it. If under limit, sets `adminVerifiedAt`, flips `status` to `completed`, and `isDone = true` (isDone is **only** ever true at this point now — not merely "fully delivered", which was its old meaning).
 
-`GET /orders/agent/:agentId/cash-in-hand` (admin) sums cash payments across that agent's orders where `adminVerifiedAt` is still null — "how much cash is this agent currently holding that I haven't reconciled yet." `GET /orders/agent/:agentId/activity` (admin) is that agent's own event-log slice (`actor === agentId`), date-filterable, for their profile page.
+`GET /orders/agent/:agentId/cash-in-hand` (admin) is the cash that agent collected and nobody has counted yet (`AgentCashService`). Counting happens in the `day-close` module; completing an order no longer clears it. Payments from before 2026-12-20 have no counted marker and still clear when their order is verified. See `modules/day-close/CONTEXT.md`.
 
 A `CylinderTransaction` DROP is recorded for **every** delivery including partial ones — the old backend silently skipped this for partial deliveries — plus a PICKUP transaction if empties were collected. `cancel` returns any already-picked-up stock to the source warehouse and is blocked once an order reaches `delivered`, `completed`, or `cancelled`. Pricing is resolved per cylinder type as: customer's `cylinderPrices` override → agency's `config.defaultCylinderPrices` → `0` (no more guessed `type * 100` formula — an agency must explicitly configure its prices).
 
@@ -224,3 +227,13 @@ _2026-12-13._ AES-256-GCM field encryption plus HMAC blind indexes. Core: `commo
 - **Search:** name is partial; phone and email match full values only (`phoneHash` / `emailHash`).
 - **Not encrypted:** names (register D-2), and free text such as notes and notification messages (register Q-2).
 - Keys, rollout order and rotation: `manualSetup.md`. Migration: `npm run pii:migrate`.
+
+## 21. Account Deletion
+`modules/account-deletion` erases a person's personal data and keeps the business records. Rules and gotchas are in its `CONTEXT.md`.
+- `GET/POST/DELETE /account-deletion/mine`: a signed-in user's own request (password needed to ask).
+- `GET/POST /account-deletion/users/:id`: the agency admin, for a customer, agent or manager (`force` skips the open items).
+- `GET /platform/account-deletions` and `POST …/:id/complete`: owner requests; completing one closes the agency.
+- A daily job at 3 AM finishes requests whose open items are settled.
+
+## 22. Consent
+`POST /users/me/legal-consent` (`{version, locale}`) saves `User.legalConsent` with the server's time. Sending the same version again keeps the first date. No other route can set it. The frontend holds the portal closed until it is saved; the API itself doesn't refuse calls from someone who hasn't agreed.
