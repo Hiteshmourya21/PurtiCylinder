@@ -70,7 +70,7 @@ export function DeliveryAgentsTable() {
             setPage(1);
           }}
         >
-          <SelectTrigger className="w-36">
+          <SelectTrigger className="w-36 max-md:min-w-36 max-md:flex-1">
             <SelectValue placeholder={t("Status")} />
           </SelectTrigger>
           <SelectContent>
@@ -90,7 +90,7 @@ export function DeliveryAgentsTable() {
           description={t("Try adjusting your search or filters, or add a new agent.")}
         />
       ) : (
-        <div className="rounded-md border">
+        <div className="overflow-hidden rounded-xl border bg-card">
           <Table>
             <TableHeader>
               <TableRow>
@@ -106,16 +106,16 @@ export function DeliveryAgentsTable() {
               {data?.data.map((agent) => (
                 <TableRow key={agent._id}>
                   <TableCell className="font-medium">{agent.name}</TableCell>
-                  <TableCell>{agent.phone ?? "—"}</TableCell>
-                  <TableCell className="text-sm text-muted-foreground">
+                  <TableCell label={t("Phone")}>{agent.phone ?? "—"}</TableCell>
+                  <TableCell label={t("Truck Inventory")} className="text-sm text-muted-foreground">
                     {formatCylinderMap(agent.filledInventory)}
                   </TableCell>
-                  <TableCell>
+                  <TableCell label={t("Availability")}>
                     <Badge variant={agent.isAvailable === false ? "secondary" : "outline"}>
                       {agent.isAvailable === false ? t("On delivery") : t("Available")}
                     </Badge>
                   </TableCell>
-                  <TableCell>
+                  <TableCell label={t("Status")}>
                     <Badge variant={agent.isActive ? "default" : "secondary"}>
                       {agent.isActive ? t("Active") : t("Inactive")}
                     </Badge>
@@ -123,7 +123,7 @@ export function DeliveryAgentsTable() {
                   <TableCell className="text-right">
                     <Link
                       href={`/admin/delivery-agents/${agent._id}`}
-                      className="text-sm text-primary hover:underline"
+                      className="text-sm text-link hover:underline"
                     >
                       {t("View")}
                     </Link>

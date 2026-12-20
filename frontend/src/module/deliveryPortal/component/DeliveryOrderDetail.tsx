@@ -155,7 +155,7 @@ export function DeliveryOrderDetail({ orderId }: { orderId: string }) {
           </p>
         )}
         {order.status === "completed" && (
-          <p className="text-sm text-green-600 dark:text-green-500">{t("This order is fully completed.")}</p>
+          <p className="text-sm text-good">{t("This order is fully completed.")}</p>
         )}
       </div>
 

@@ -57,7 +57,7 @@ export function UserOrdersList() {
       ) : data?.data.length === 0 ? (
         <EmptyState icon={PackageSearch} title={t("No orders found")} description={t("Try a different filter.")} />
       ) : (
-        <div className="rounded-md border">
+        <div className="overflow-hidden rounded-xl border bg-card">
           <Table>
             <TableHeader>
               <TableRow>
@@ -77,17 +77,17 @@ export function UserOrdersList() {
                       {formatCylinderMap(order.originQuantity)}
                     </Link>
                   </TableCell>
-                  <TableCell>
+                  <TableCell label={t("Status")}>
                     <OrderStatusBadge status={order.status} />
                   </TableCell>
-                  <TableCell>
+                  <TableCell label={t("Payment")}>
                     <PaymentStatusBadge status={order.paymentStatus} />
                   </TableCell>
-                  <TableCell className="text-right">{formatMoney(order.totalAmount)}</TableCell>
-                  <TableCell className="text-sm text-muted-foreground">
+                  <TableCell label={t("Amount")} className="text-right">{formatMoney(order.totalAmount)}</TableCell>
+                  <TableCell label={t("Agent")} className="text-sm text-muted-foreground">
                     {order.deliveryAgent ? refName(order.deliveryAgent) : "—"}
                   </TableCell>
-                  <TableCell className="text-sm text-muted-foreground">{formatDate(order.createdAt)}</TableCell>
+                  <TableCell label={t("Placed")} className="text-sm text-muted-foreground">{formatDate(order.createdAt)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

@@ -49,17 +49,17 @@ export function AreaPerformance() {
                   <TableCell>
                     {row.area ?? <Badge variant="outline">{t("Unspecified")}</Badge>}
                   </TableCell>
-                  <TableCell className="text-right">{row.ordersAssigned}</TableCell>
-                  <TableCell className="text-right">{row.delivered}</TableCell>
-                  <TableCell className="text-right">
+                  <TableCell label={t("Orders")} className="text-right">{row.ordersAssigned}</TableCell>
+                  <TableCell label={t("Delivered")} className="text-right">{row.delivered}</TableCell>
+                  <TableCell label={t("Delayed Rate")} className="text-right">
                     <span className={row.delayedRate > 20 ? "text-destructive font-medium" : undefined}>
                       {row.delayedRate}%
                     </span>
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell label={t("On-Time Rate")} className="text-right">
                     {row.onTimeDeliveryRate != null ? `${row.onTimeDeliveryRate}%` : t("N/A")}
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell label={t("Avg. Completion")} className="text-right">
                     {row.avgCompletionMinutes != null
                       ? t("{{minutes}} min", { minutes: row.avgCompletionMinutes })
                       : t("N/A")}

@@ -34,7 +34,7 @@ export function IntelligenceTrendChart({
                 labelFormatter={(v) => formatDate(v as string)}
                 formatter={(value, name) => (name === "amount" ? formatMoney(Number(value)) : value)}
               />
-              <Area yAxisId="left" type="monotone" dataKey="orders" name={t("Orders")} stroke="#6366f1" fill="#6366f1" fillOpacity={0.15} />
+              <Area yAxisId="left" type="monotone" dataKey="orders" name={t("Orders")} stroke="var(--chart-1)" fill="var(--chart-1)" fillOpacity={0.15} />
               <Area yAxisId="right" type="monotone" dataKey="amount" name={t("Amount")} stroke="#22c55e" fill="#22c55e" fillOpacity={0.15} />
             </AreaChart>
           </ResponsiveContainer>

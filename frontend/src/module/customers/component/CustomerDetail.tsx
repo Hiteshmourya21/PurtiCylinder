@@ -69,7 +69,7 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <KpiCard label={t("Total Orders")} value={allOrders.length} icon={ClipboardList} />
         <KpiCard label={t("Total Spent")} value={formatMoney(totalSpent)} icon={IndianRupee} tone="success" />
         {hasUdhar && (
@@ -146,18 +146,18 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
                     {allOrders.slice(0, 10).map((order) => (
                       <TableRow key={order._id}>
                         <TableCell>
-                          <Link href={`/admin/orders/${order._id}`} className="font-mono text-xs text-primary hover:underline">
+                          <Link href={`/admin/orders/${order._id}`} className="font-mono text-xs text-link hover:underline">
                             #{order._id.slice(-6).toUpperCase()}
                           </Link>
                         </TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
+                        <TableCell label={t("Cylinders")} className="text-sm text-muted-foreground">
                           {formatCylinderMap(order.originQuantity)}
                         </TableCell>
-                        <TableCell>
+                        <TableCell label={t("Status")}>
                           <OrderStatusBadge status={order.status} />
                         </TableCell>
-                        <TableCell className="text-right">{formatMoney(order.totalAmount)}</TableCell>
-                        <TableCell className="text-sm text-muted-foreground">{formatDate(order.createdAt)}</TableCell>
+                        <TableCell label={t("Amount")} className="text-right">{formatMoney(order.totalAmount)}</TableCell>
+                        <TableCell label={t("Placed")} className="text-sm text-muted-foreground">{formatDate(order.createdAt)}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

@@ -58,7 +58,7 @@ export function BusinessReportView({ report }: { report: BusinessReport }) {
                 {report.customers.inactiveCustomers.map((c) => (
                   <TableRow key={c.customerId}>
                     <TableCell>{c.name}</TableCell>
-                    <TableCell className="text-right">{c.daysSinceLastOrder}</TableCell>
+                    <TableCell label={t("Days Since Last Order")} className="text-right">{c.daysSinceLastOrder}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -111,7 +111,7 @@ export function BusinessReportView({ report }: { report: BusinessReport }) {
                   {report.inventory.adjustments.frequentTargets.map((target) => (
                     <TableRow key={target.targetId}>
                       <TableCell>{target.name}</TableCell>
-                      <TableCell className="text-right">{target.adjustmentCount}</TableCell>
+                      <TableCell label={t("Adjustment Count")} className="text-right">{target.adjustmentCount}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -139,8 +139,8 @@ export function BusinessReportView({ report }: { report: BusinessReport }) {
                 {report.inventory.lowStock.map((item) => (
                   <TableRow key={item.cylinderType}>
                     <TableCell>{item.cylinderType}kg</TableCell>
-                    <TableCell className="text-right">{item.filledStock}</TableCell>
-                    <TableCell className="text-right">{item.threshold}</TableCell>
+                    <TableCell label={t("Filled Stock")} className="text-right">{item.filledStock}</TableCell>
+                    <TableCell label={t("Threshold")} className="text-right">{item.threshold}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -168,9 +168,9 @@ export function BusinessReportView({ report }: { report: BusinessReport }) {
                 {report.management.agents.map((agent) => (
                   <TableRow key={agent.agentId}>
                     <TableCell>{agent.name}</TableCell>
-                    <TableCell className="text-right">{agent.daysPresent}</TableCell>
-                    <TableCell className="text-right">{agent.attendanceRate}%</TableCell>
-                    <TableCell>
+                    <TableCell label={t("Days Present")} className="text-right">{agent.daysPresent}</TableCell>
+                    <TableCell label={t("Attendance Rate")} className="text-right">{agent.attendanceRate}%</TableCell>
+                    <TableCell label={t("Targets")}>
                       {agent.targets.length === 0
                         ? "—"
                         : agent.targets.map((tg) => `${tg.metricKey}: ${tg.achievementPercent}%`).join(", ")}

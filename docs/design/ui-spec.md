@@ -27,7 +27,7 @@ Change `frontend/src/app/globals.css` and `backend/src/common/theme/default-them
 | `--muted-foreground` | `#5a6170` | `#a7adb9` |
 | `--accent` (prototype: `--soft`) | `#fff3ed` | `#3a1f12` |
 | `--accent-foreground` (prototype: `--on-soft`) | `#a63a08` | `#ffb08a` |
-| `--destructive` | `#c81e1e` | `#c81e1e` as a fill; `#ff9c9c` as text |
+| `--destructive` | `#c81e1e` | `#ff9c9c` (there is one token for text and fill; text needs the lighter one) |
 | `--border` | `#e5e7eb` | `#2b303a` |
 | `--input` (field outline, darker than card borders) | `#8b919d` | `#6b7280` |
 | `--ring`, `--chart-1` | `#3d5afe` | `#7d90ff` |
@@ -63,7 +63,7 @@ Restyle these; don't rebuild them.
 | `shell/constant/navigation.ts` | New groups (section 4); keep `requiresFeature` and `managerVisible` |
 | `components/ui/dialog` | Bottom sheet below 768px |
 
-New: `ResponsiveTable` (one column definition, table or cards), `OrderStepper`, `StepFlow` (agent delivery), `QueueRow` (Today).
+New: `OrderStepper`, `StepFlow` (agent delivery), `QueueRow` (Today).
 
 ## 4. Screens and where they come from
 Routes stay the same unless noted, so old links and push notifications keep working.
@@ -141,7 +141,7 @@ Gates are decided: D-7 in `register.md`.
 
 ## 6. Suggested build order
 Each step can ship alone.
-1. Tokens, fonts, shell, nav groups and the shared components. Every page improves at once.
+1. Tokens, fonts, shell, nav groups and the shared components. _Built 2026-12-20._ The normal `Table` turns into cards below 768px: give every `TableCell` except the first and the actions a `label`.
 2. Agent run and delivery steps: used most, and on a phone.
 3. Today, Orders and order detail.
 4. Customer portal.

@@ -37,8 +37,8 @@ export function TopCustomersCard({ data }: { data: AnalyticsDashboard["topCustom
                     </Link>
                     {c.phone && <p className="text-xs text-muted-foreground">{c.phone}</p>}
                   </TableCell>
-                  <TableCell className="text-right">{c.orderCount}</TableCell>
-                  <TableCell className="text-right">{formatMoney(c.totalSpent)}</TableCell>
+                  <TableCell label={t("Orders")} className="text-right">{c.orderCount}</TableCell>
+                  <TableCell label={t("Spent")} className="text-right">{formatMoney(c.totalSpent)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -76,8 +76,8 @@ export function AgentPerformanceCard({ data }: { data: AnalyticsDashboard["agent
                       {a.name}
                     </Link>
                   </TableCell>
-                  <TableCell className="text-right">{a.deliveredCount}</TableCell>
-                  <TableCell className="text-right">{formatMoney(a.totalCollected)}</TableCell>
+                  <TableCell label={t("Delivered")} className="text-right">{a.deliveredCount}</TableCell>
+                  <TableCell label={t("Collected")} className="text-right">{formatMoney(a.totalCollected)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -106,7 +106,7 @@ export function AlertsCard({
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
-          <AlertTriangle className="h-4 w-4 text-amber-500" /> {t("Alerts")}
+          <AlertTriangle className="h-4 w-4 text-warn" /> {t("Alerts")}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">

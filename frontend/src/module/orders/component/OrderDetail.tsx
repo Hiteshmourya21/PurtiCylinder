@@ -112,7 +112,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
       </div>
 
       {order.status === "assigned" && order.extraLoad?.status === "pending" && (
-        <div className="flex items-center justify-between gap-3 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+        <div className="flex items-center justify-between gap-3 rounded-md border border-warn/30 bg-warn-bg text-warn p-3 text-sm">
           <p>
             {t("The agent wants to load {{quantity}} extra with this order.", {
               quantity: formatCylinderMap(order.extraLoad.quantity),
@@ -122,7 +122,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
         </div>
       )}
       {order.restNotNeeded && canCompletePartial(order) && (
-        <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+        <p className="rounded-md border border-warn/30 bg-warn-bg text-warn p-3 text-sm">
           {t("The agent says the customer does not need the rest. Complete the order to bill only what was delivered.")}
         </p>
       )}
@@ -381,7 +381,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                   </p>
                 )}
                 {order.status === "completed" ? (
-                  <p className="text-sm font-medium text-green-600 dark:text-green-500">
+                  <p className="text-sm font-medium text-good">
                     {t("This order is fully completed.")}
                   </p>
                 ) : (

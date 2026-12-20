@@ -56,13 +56,13 @@ export function LedgerStatementCard({ customerId }: { customerId: string }) {
             {data.entries.map((entry) => (
               <TableRow key={entry._id}>
                 <TableCell>{formatDate(entry.createdAt)}</TableCell>
-                <TableCell>{t(ENTRY_TYPE_LABEL[entry.type] ?? entry.type)}</TableCell>
-                <TableCell className="text-muted-foreground">{entry.note ?? "—"}</TableCell>
-                <TableCell className={`text-right ${entry.amount > 0 ? "text-destructive" : "text-green-600"}`}>
+                <TableCell label={t("Type")}>{t(ENTRY_TYPE_LABEL[entry.type] ?? entry.type)}</TableCell>
+                <TableCell label={t("Note")} className="text-muted-foreground">{entry.note ?? "—"}</TableCell>
+                <TableCell label={t("Amount")} className={`text-right ${entry.amount > 0 ? "text-destructive" : "text-good"}`}>
                   {entry.amount > 0 ? "+" : ""}
                   {formatMoney(entry.amount)}
                 </TableCell>
-                <TableCell className="text-right">{formatMoney(entry.balanceAfter)}</TableCell>
+                <TableCell label={t("Balance")} className="text-right">{formatMoney(entry.balanceAfter)}</TableCell>
               </TableRow>
             ))}
           </TableBody>

@@ -79,7 +79,7 @@ export function TransactionsTable({
             setPage(1);
           }}
         >
-          <SelectTrigger className="w-64">
+          <SelectTrigger className="w-64 max-md:min-w-36 max-md:flex-1">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -95,7 +95,7 @@ export function TransactionsTable({
             setPage(1);
           }}
         >
-          <SelectTrigger className="w-48">
+          <SelectTrigger className="w-48 max-md:min-w-36 max-md:flex-1">
             <SelectValue placeholder={t("Method")} />
           </SelectTrigger>
           <SelectContent>
@@ -124,7 +124,7 @@ export function TransactionsTable({
           description={t("Try a different filter or date range.")}
         />
       ) : (
-        <div className="rounded-md border">
+        <div className="overflow-hidden rounded-xl border bg-card">
           <Table>
             <TableHeader>
               <TableRow>
@@ -141,22 +141,22 @@ export function TransactionsTable({
               {data?.data.map((entry) => (
                 <TableRow key={entry._id}>
                   <TableCell className="text-sm text-muted-foreground">{formatDateTime(entry.collectedAt)}</TableCell>
-                  <TableCell>
+                  <TableCell label={t("Customer")}>
                     <Link href={`/admin/customers/${entry.consumer._id}`} className="font-medium hover:underline">
                       {entry.consumer.name}
                     </Link>
                   </TableCell>
-                  <TableCell>
+                  <TableCell label={t("Method")}>
                     <Badge variant="secondary">{t(METHOD_LABELS[entry.method] ?? entry.method)}</Badge>
                   </TableCell>
-                  <TableCell className="text-right">{formatMoney(entry.amount)}</TableCell>
-                  <TableCell>
+                  <TableCell label={t("Amount")} className="text-right">{formatMoney(entry.amount)}</TableCell>
+                  <TableCell label={t("Status")}>
                     <Badge variant={entry.verified ? "default" : "outline"}>
                       {entry.verified ? t("Verified") : t("Pending verification")}
                     </Badge>
                   </TableCell>
-                  <TableCell className="text-sm text-muted-foreground">{entry.deliveryAgent?.name ?? "—"}</TableCell>
-                  <TableCell>
+                  <TableCell label={t("Collected by")} className="text-sm text-muted-foreground">{entry.deliveryAgent?.name ?? "—"}</TableCell>
+                  <TableCell label={t("Order")}>
                     <Link href={`/admin/orders/${entry.order}`} className="text-sm hover:underline">
                       {t("View")}
                     </Link>

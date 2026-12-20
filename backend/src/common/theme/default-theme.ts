@@ -29,62 +29,49 @@ export interface ThemeTokens {
   ring: string;
 }
 
+// Keep in step with `:root` and `.dark` in frontend/src/app/globals.css.
+// `accent` follows `primary`, so an agency that only sets its brand colour
+// doesn't end up with orange tints.
 export const DEFAULT_THEME: { light: ThemeTokens; dark: ThemeTokens } = {
   light: {
-    background: '#f8fafc',
-    foreground: '#0f172a',
-
+    background: '#f7f7f8',
+    foreground: '#111318',
     card: '#ffffff',
-    cardForeground: '#0f172a',
-
+    cardForeground: '#111318',
     popover: '#ffffff',
-    popoverForeground: '#0f172a',
-
-    primary: '#6366f1',
+    popoverForeground: '#111318',
+    primary: '#c8460c',
     primaryForeground: '#ffffff',
-
-    secondary: '#eef2ff',
-    secondaryForeground: '#4338ca',
-
-    muted: '#f1f5f9',
-    mutedForeground: '#64748b',
-
-    accent: '#eef2ff',
-    accentForeground: '#4f46e5',
-
-    destructive: '#ef4444',
-
-    border: '#e2e8f0',
-    input: '#e2e8f0',
-    ring: '#6366f1',
+    secondary: '#f7f7f8',
+    secondaryForeground: '#111318',
+    muted: '#f7f7f8',
+    mutedForeground: '#5a6170',
+    accent: 'color-mix(in srgb, var(--primary) 8%, #ffffff)',
+    accentForeground: 'color-mix(in srgb, var(--primary) 80%, #000000)',
+    destructive: '#c81e1e',
+    border: '#e5e7eb',
+    input: '#8b919d',
+    ring: '#3d5afe',
   },
 
   dark: {
-    background: '#0b1120',
-    foreground: '#f8fafc',
-
-    card: '#111827',
-    cardForeground: '#f8fafc',
-
-    popover: '#111827',
-    popoverForeground: '#f8fafc',
-
-    primary: '#818cf8',
-    primaryForeground: '#0f172a',
-
-    secondary: '#1e293b',
-    secondaryForeground: '#c7d2fe',
-
-    muted: '#1e293b',
-    mutedForeground: '#94a3b8',
-
-    accent: '#1e1b4b',
-    accentForeground: '#c7d2fe',
-
-    destructive: '#f87171',
-
-    border: 'rgba(148, 163, 184, 0.16)',
-    input: 'rgba(148, 163, 184, 0.2)',
-    ring: '#818cf8',
+    background: '#0c0e12',
+    foreground: '#f1f2f4',
+    card: '#16191f',
+    cardForeground: '#f1f2f4',
+    popover: '#16191f',
+    popoverForeground: '#f1f2f4',
+    primary: '#c8460c',
+    primaryForeground: '#ffffff',
+    secondary: '#1d2129',
+    secondaryForeground: '#f1f2f4',
+    muted: '#1d2129',
+    mutedForeground: '#a7adb9',
+    accent: 'color-mix(in srgb, var(--primary) 22%, #16191f)',
+    accentForeground: 'color-mix(in srgb, var(--primary) 45%, #ffffff)',
+    destructive: '#ff9c9c',
+    border: '#2b303a',
+    input: '#6b7280',
+    ring: '#7d90ff',
   },
 };

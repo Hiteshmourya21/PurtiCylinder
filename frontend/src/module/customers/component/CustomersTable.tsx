@@ -74,7 +74,7 @@ export function CustomersTable() {
             setPage(1);
           }}
         >
-          <SelectTrigger className="w-36">
+          <SelectTrigger className="w-36 max-md:min-w-36 max-md:flex-1">
             <SelectValue placeholder={t("Status")} />
           </SelectTrigger>
           <SelectContent>
@@ -94,7 +94,7 @@ export function CustomersTable() {
           description={t("Try adjusting your search or filters, or add a new customer.")}
         />
       ) : (
-        <div className="rounded-md border">
+        <div className="overflow-hidden rounded-xl border bg-card">
           <Table>
             <TableHeader>
               <TableRow>
@@ -109,9 +109,9 @@ export function CustomersTable() {
               {data?.data.map((customer) => (
                 <TableRow key={customer._id}>
                   <TableCell className="font-medium">{customer.name}</TableCell>
-                  <TableCell>{customer.phone ?? "—"}</TableCell>
+                  <TableCell label={t("Phone")}>{customer.phone ?? "—"}</TableCell>
                   {hasUdhar && (
-                    <TableCell>
+                    <TableCell label={t("Udhar Balance")}>
                       {customer.udharBalanceCache ? (
                         <span className="text-destructive">{formatMoney(customer.udharBalanceCache)}</span>
                       ) : (
@@ -119,13 +119,13 @@ export function CustomersTable() {
                       )}
                     </TableCell>
                   )}
-                  <TableCell>
+                  <TableCell label={t("Status")}>
                     <Badge variant={customer.isActive ? "default" : "secondary"}>
                       {customer.isActive ? t("Active") : t("Inactive")}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-right">
-                    <Link href={`/admin/customers/${customer._id}`} className="text-sm text-primary hover:underline">
+                    <Link href={`/admin/customers/${customer._id}`} className="text-sm text-link hover:underline">
                       {t("View")}
                     </Link>
                   </TableCell>

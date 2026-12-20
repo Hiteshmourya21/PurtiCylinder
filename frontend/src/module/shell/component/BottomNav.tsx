@@ -20,7 +20,7 @@ export function BottomNav({ items, onMenuClick }: { items: NavItem[]; onMenuClic
   return (
     <nav
       aria-label={t("Primary")}
-      className="fixed inset-x-0 bottom-0 z-40 flex h-16 items-stretch border-t bg-background md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 flex h-[calc(4rem+env(safe-area-inset-bottom))] items-stretch border-t bg-card md:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
       {items.map((item) => {
@@ -30,8 +30,8 @@ export function BottomNav({ items, onMenuClick }: { items: NavItem[]; onMenuClic
             <Link key={item.label} href={item.href} className="relative flex min-w-0 flex-1 items-center justify-center">
               <span
                 className={cn(
-                  "flex h-12 w-12 -translate-y-3 items-center justify-center rounded-full shadow-md ring-4 ring-background transition-colors",
-                  active ? "bg-primary text-primary-foreground" : "bg-primary/85 text-primary-foreground",
+                  "flex h-12 w-12 -translate-y-3 items-center justify-center rounded-full shadow-md ring-4 ring-card transition-colors",
+                  "bg-primary text-primary-foreground",
                 )}
               >
                 <item.icon className="h-5 w-5" />
@@ -45,12 +45,12 @@ export function BottomNav({ items, onMenuClick }: { items: NavItem[]; onMenuClic
             key={item.label}
             href={item.href}
             className={cn(
-              "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-[10px]",
-              active ? "text-primary" : "text-muted-foreground",
+              "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-[11px]",
+              active ? "font-semibold text-primary dark:text-accent-foreground" : "text-muted-foreground",
             )}
           >
             <item.icon className="h-5 w-5 shrink-0" />
-            <span className="w-full truncate text-center">{t(item.label)}</span>
+            <span className="w-full truncate text-center">{t(item.shortLabel ?? item.label)}</span>
           </Link>
         );
       })}
@@ -58,7 +58,7 @@ export function BottomNav({ items, onMenuClick }: { items: NavItem[]; onMenuClic
         type="button"
         onClick={onMenuClick}
         aria-label={t("Menu")}
-        className="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-[10px] text-muted-foreground"
+        className="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-[11px] text-muted-foreground"
       >
         <MenuIcon className="h-5 w-5 shrink-0" />
         <span className="w-full truncate text-center">{t("Menu")}</span>

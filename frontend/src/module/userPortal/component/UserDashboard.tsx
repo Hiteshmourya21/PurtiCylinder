@@ -45,7 +45,7 @@ export function UserDashboard() {
 
       <PickupRequestsCard />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2 sm:grid-cols-3 sm:gap-4">
         <KpiCard label={t("Active Orders")} value={activeOrders.length} icon={Package} />
         {hasUdhar && (
           <KpiCard
@@ -84,7 +84,7 @@ export function UserDashboard() {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle className="text-base">{t("Recent Orders")}</CardTitle>
-          <Link href="/user/orders" className="text-sm text-primary hover:underline">
+          <Link href="/user/orders" className="text-sm text-link hover:underline">
             {t("View all")}
           </Link>
         </CardHeader>
@@ -112,14 +112,14 @@ export function UserDashboard() {
                         {formatCylinderMap(order.originQuantity)}
                       </Link>
                     </TableCell>
-                    <TableCell>
+                    <TableCell label={t("Status")}>
                       <OrderStatusBadge status={order.status} />
                     </TableCell>
-                    <TableCell className="text-right">{formatMoney(order.totalAmount)}</TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
+                    <TableCell label={t("Amount")} className="text-right">{formatMoney(order.totalAmount)}</TableCell>
+                    <TableCell label={t("Agent")} className="text-sm text-muted-foreground">
                       {order.deliveryAgent ? refName(order.deliveryAgent) : "—"}
                     </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">{formatDate(order.createdAt)}</TableCell>
+                    <TableCell label={t("Placed")} className="text-sm text-muted-foreground">{formatDate(order.createdAt)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

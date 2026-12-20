@@ -122,11 +122,11 @@ export function AttendanceHistoryCard({ agentId }: { agentId: string }) {
                   {records.map((record) => (
                     <TableRow key={record._id}>
                       <TableCell className="text-sm">{formatDate(record.date)}</TableCell>
-                      <TableCell className="text-sm text-muted-foreground">{record.sessions.length}</TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
+                      <TableCell label={t("Sessions")} className="text-sm text-muted-foreground">{record.sessions.length}</TableCell>
+                      <TableCell label={t("Duration")} className="text-sm text-muted-foreground">
                         {Math.floor(record.totalWorkingMinutes / 60)}h {record.totalWorkingMinutes % 60}m
                       </TableCell>
-                      <TableCell>
+                      <TableCell label={t("Status")}>
                         <Badge variant={STATUS_VARIANT[record.status]}>{t(record.status)}</Badge>
                         {record.corrections?.length > 0 && (
                           <span className="ml-1.5 text-xs text-muted-foreground">

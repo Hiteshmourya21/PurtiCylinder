@@ -206,7 +206,7 @@ export function LiveTrackingMap() {
                   )}
                   <Link
                     href={`/admin/delivery-agents/${selectedRow.agent._id}`}
-                    className="block text-center text-xs text-primary hover:underline"
+                    className="block text-center text-xs text-link hover:underline"
                   >
                     {t("View agent profile")}
                   </Link>

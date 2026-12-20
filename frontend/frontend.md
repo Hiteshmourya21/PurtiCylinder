@@ -32,7 +32,7 @@ This isolation is not just architectural tidiness — it's load-bearing for the 
 
 ```
 src/app/
-  layout.tsx              RootLayout: fonts (Poppins + Noto Sans Devanagari), <Providers>
+  layout.tsx              RootLayout: fonts (Inter, Plus Jakarta Sans, Noto Sans Devanagari), <Providers>
   providers.tsx            composition root: Redux, TanStack Query, ThemeProvider, LocaleProvider
   page.tsx                 "/" — redirects to /admin/login or /admin/dashboard (thin, see below)
   admin/
@@ -167,7 +167,7 @@ Copied directly from the reference project's approach: **no i18n library**, a fl
 - `src/hooks/utilities/useTranslation.ts` — `t("English text")` → Hindi if locale is `hi` and a translation exists, else the literal. Supports `{{param}}` interpolation. **No raw/missing-key string can ever render.**
 - `src/hooks/utilities/useLocale.ts` — `changeLocale()` writes to `localStorage` (works pre-login) and Redux. Once a "persist locale to my profile" endpoint exists, call it here too (mirrors the reference's localStorage-first, server-confirmed-once-logged-in layering) — not wired yet.
 - `src/providers/LocaleProvider.tsx` — hydrates Redux from `localStorage` on mount, keeps `document.documentElement.lang` in sync.
-- **Font strategy**: `next/font/google` loads both Poppins (Latin) and Noto Sans Devanagari as CSS variables in `app/layout.tsx`; `globals.css` sets `--font-sans` to the combined stack — the browser substitutes per-glyph, so a label can mix English and Hindi text with zero per-locale font-switching logic.
+- **Font strategy**: `next/font/google` loads Inter (body), Plus Jakarta Sans (headings) and Noto Sans Devanagari as CSS variables in `app/layout.tsx`; `globals.css` sets `--font-sans` to the combined stack — the browser substitutes per-glyph, so a label can mix English and Hindi text with zero per-locale font-switching logic.
 
 ## 8. Theming — Remote, Per-Agency Branding
 

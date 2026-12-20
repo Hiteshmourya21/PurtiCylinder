@@ -41,14 +41,14 @@ export function DeliveryOpsDashboard() {
       />
 
       {isLoading || !summary ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <Skeleton key={i} className="h-28 w-full" />
           ))}
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <KpiCard label={t("Pending")} value={summary.pendingCount} icon={Package} />
             <KpiCard label={t("Assigned")} value={summary.assignedCount} icon={Truck} />
             <KpiCard label={t("Active")} value={summary.activeCount} icon={Clock} />

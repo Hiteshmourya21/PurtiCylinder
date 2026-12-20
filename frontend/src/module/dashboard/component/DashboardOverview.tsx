@@ -37,7 +37,7 @@ export function DashboardOverview() {
       />
 
       {isLoading ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <Skeleton key={i} className="h-28 w-full" />
           ))}
@@ -46,7 +46,7 @@ export function DashboardOverview() {
         <p className="text-sm text-destructive">{t("Something went wrong. Please try again.")}</p>
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <KpiCard label={t("Total Orders")} value={data.kpis.totalOrders} icon={ClipboardList} />
             <KpiCard
               label={t("Pending Orders")}
@@ -57,7 +57,7 @@ export function DashboardOverview() {
             <KpiCard label={t("Active Deliveries")} value={data.kpis.activeDeliveries} icon={Truck} />
             <KpiCard label={t("Completed Deliveries")} value={data.kpis.completedDeliveries} icon={CheckCircle2} tone="success" />
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <KpiCard
               label={t("Awaiting Verification")}
               value={data.kpis.pendingVerification}

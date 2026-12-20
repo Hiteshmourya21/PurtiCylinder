@@ -99,16 +99,6 @@ export function ActionCenter() {
     managerApprovals.length +
     unconfirmedSlots.length;
 
-  const extraCardCount = [hasIntelligencePro, showManagerApprovals, showMyRequests, hasDeliveryPro].filter(
-    Boolean,
-  ).length;
-  const gridClass =
-    extraCardCount === 0
-      ? "grid gap-6 lg:grid-cols-3"
-      : extraCardCount === 1
-        ? "grid gap-6 lg:grid-cols-4"
-        : "grid gap-6 lg:grid-cols-3 xl:grid-cols-5";
-
   return (
     <div className="space-y-6">
       <PageHeader
@@ -117,7 +107,7 @@ export function ActionCenter() {
         actions={
           <Badge
             variant={totalActions > 0 ? "destructive" : "outline"}
-            className={totalActions > 0 ? "animate-pulse text-sm" : "text-sm"}
+            className={totalActions > 0 ? "text-sm" : "text-sm"}
           >
             {t("{{count}} pending", { count: totalActions })}
           </Badge>
@@ -158,7 +148,7 @@ export function ActionCenter() {
         </Card>
       )}
 
-      <div className={gridClass}>
+      <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
         <Card className="animate-in fade-in slide-in-from-bottom-2 duration-500">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
@@ -342,7 +332,7 @@ export function ActionCenter() {
                       </div>
                       <div className="flex items-center justify-between gap-2">
                         {link ? (
-                          <Link href={link} className="text-xs text-primary hover:underline">
+                          <Link href={link} className="text-xs text-link hover:underline">
                             {t("View")}
                           </Link>
                         ) : (

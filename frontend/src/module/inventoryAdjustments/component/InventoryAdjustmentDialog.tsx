@@ -153,17 +153,17 @@ export function InventoryAdjustmentDialog({
                 {Object.entries(nonZero(filledDelta)).map(([type, d]) => (
                   <TableRow key={`filled-${type}`}>
                     <TableCell>{type}kg ({t("filled")})</TableCell>
-                    <TableCell className="text-right">{currentFilled[type] ?? 0}</TableCell>
-                    <TableCell className="text-right">{d > 0 ? `+${d}` : d}</TableCell>
-                    <TableCell className="text-right font-medium">{(currentFilled[type] ?? 0) + d}</TableCell>
+                    <TableCell label={t("Current")} className="text-right">{currentFilled[type] ?? 0}</TableCell>
+                    <TableCell label={t("Adjustment")} className="text-right">{d > 0 ? `+${d}` : d}</TableCell>
+                    <TableCell label={t("Result")} className="text-right font-medium">{(currentFilled[type] ?? 0) + d}</TableCell>
                   </TableRow>
                 ))}
                 {Object.entries(nonZero(emptyDelta)).map(([type, d]) => (
                   <TableRow key={`empty-${type}`}>
                     <TableCell>{type}kg ({t("empty")})</TableCell>
-                    <TableCell className="text-right">{currentEmpty[type] ?? 0}</TableCell>
-                    <TableCell className="text-right">{d > 0 ? `+${d}` : d}</TableCell>
-                    <TableCell className="text-right font-medium">{(currentEmpty[type] ?? 0) + d}</TableCell>
+                    <TableCell label={t("Current")} className="text-right">{currentEmpty[type] ?? 0}</TableCell>
+                    <TableCell label={t("Adjustment")} className="text-right">{d > 0 ? `+${d}` : d}</TableCell>
+                    <TableCell label={t("Result")} className="text-right font-medium">{(currentEmpty[type] ?? 0) + d}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

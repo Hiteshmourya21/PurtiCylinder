@@ -81,7 +81,7 @@ export function DeliveryAgentDetail({ agentId }: { agentId: string }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2">
         <KpiCard
           label={t("Unreconciled Cash")}
           value={formatMoney(cashInHand?.cashInHand ?? 0)}
@@ -152,14 +152,14 @@ export function DeliveryAgentDetail({ agentId }: { agentId: string }) {
                   {assignedOrders.map((order) => (
                     <TableRow key={order._id}>
                       <TableCell className="font-mono text-xs">
-                        <Link href={`/admin/orders/${order._id}`} className="text-primary hover:underline">
+                        <Link href={`/admin/orders/${order._id}`} className="text-link hover:underline">
                           #{order._id.slice(-6).toUpperCase()}
                         </Link>
                       </TableCell>
-                      <TableCell>
+                      <TableCell label={t("Status")}>
                         <OrderStatusBadge status={order.status} />
                       </TableCell>
-                      <TableCell className="text-right">{formatMoney(order.totalAmount)}</TableCell>
+                      <TableCell label={t("Amount")} className="text-right">{formatMoney(order.totalAmount)}</TableCell>
                       <TableCell className="text-right">
                         {order.status === "delivered" ? (
                           <Button variant="outline" size="sm" asChild>

@@ -122,10 +122,10 @@ export function ManagerDetail({ managerId }: { managerId: string }) {
                             t(entry.summary)
                           )}
                         </TableCell>
-                        <TableCell>
+                        <TableCell label={t("Status")}>
                           <Badge variant={AUDIT_STATUS_VARIANT[entry.status]}>{t(entry.status)}</Badge>
                         </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
+                        <TableCell label={t("Decided By")} className="text-xs text-muted-foreground">
                           {entry.decidedByName ?? "—"}
                         </TableCell>
                       </TableRow>

@@ -20,7 +20,7 @@ import { formatDate, formatMoney } from "@/utils/format";
 import type { AnalyticsDashboard } from "@/types";
 import { ORDER_STATUS_STYLES } from "@/module/orders/util/statusStyles";
 
-const PIE_COLORS = ["#6366f1", "#22c55e", "#f59e0b", "#ef4444", "#06b6d4", "#a855f7", "#84cc16"];
+const PIE_COLORS = ["var(--chart-1)", "#22c55e", "#f59e0b", "#ef4444", "#06b6d4", "#a855f7", "#84cc16"];
 
 export function OrdersOverTimeChart({ data }: { data: AnalyticsDashboard["ordersOverTime"] }) {
   const { t } = useTranslation();
@@ -48,8 +48,8 @@ export function OrdersOverTimeChart({ data }: { data: AnalyticsDashboard["orders
                 type="monotone"
                 dataKey="orders"
                 name={t("Orders")}
-                stroke="#6366f1"
-                fill="#6366f1"
+                stroke="var(--chart-1)"
+                fill="var(--chart-1)"
                 fillOpacity={0.15}
               />
               <Area
@@ -120,7 +120,7 @@ export function CylinderDemandChart({ data }: { data: AnalyticsDashboard["cylind
               <XAxis dataKey="cylinderType" tickFormatter={(v) => `${v}kg`} fontSize={12} />
               <YAxis fontSize={12} />
               <Tooltip />
-              <Bar dataKey="quantity" name={t("Quantity")} fill="#6366f1" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="quantity" name={t("Quantity")} fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         )}

@@ -17,14 +17,14 @@ export function KpiCard({
 }) {
   return (
     <Card>
-      <CardContent className="flex items-start justify-between gap-3 py-5">
+      <CardContent className="flex items-start justify-between gap-3 sm:py-1">
         <div className="min-w-0">
-          <p className="truncate text-sm text-muted-foreground">{label}</p>
+          <p className="text-sm leading-tight text-muted-foreground">{label}</p>
           <p
             className={cn(
-              "mt-1.5 text-2xl font-semibold tracking-tight",
-              tone === "success" && "text-green-600 dark:text-green-500",
-              tone === "warning" && "text-amber-600 dark:text-amber-500",
+              "mt-1.5 font-heading text-xl sm:text-2xl font-bold tracking-tight tabular-nums",
+              tone === "success" && "text-good",
+              tone === "warning" && "text-warn",
               tone === "destructive" && "text-destructive",
             )}
           >
@@ -33,7 +33,7 @@ export function KpiCard({
           {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
         </div>
         {Icon && (
-          <div className="shrink-0 rounded-lg bg-primary/10 p-2.5 text-primary">
+          <div className="shrink-0 rounded-lg max-sm:hidden bg-accent p-2.5 text-accent-foreground">
             <Icon className="h-5 w-5" />
           </div>
         )}

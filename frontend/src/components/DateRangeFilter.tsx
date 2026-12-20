@@ -47,9 +47,9 @@ export function DateRangeFilter({ onChange }: { onChange: (range: DateRange) => 
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2 max-md:min-w-36 max-md:flex-1">
       <Select value={preset} onValueChange={(v) => handlePresetChange(v as DateRangePreset)}>
-        <SelectTrigger className="w-40">
+        <SelectTrigger className="w-40 max-md:min-w-36 max-md:flex-1">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

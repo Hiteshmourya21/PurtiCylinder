@@ -9,7 +9,15 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
-  --font-heading: var(--font-sans);
+  --font-heading: var(--font-display);
+  --color-link: var(--link);
+  --color-link-bg: var(--link-bg);
+  --color-good: var(--good);
+  --color-good-bg: var(--good-bg);
+  --color-warn: var(--warn);
+  --color-warn-bg: var(--warn-bg);
+  --color-bad: var(--bad);
+  --color-bad-bg: var(--bad-bg);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -49,78 +57,90 @@
 }
 
 :root {
-  /* Dual font strategy: Latin (Poppins) + Devanagari (Noto Sans Devanagari)
-     stacked so the browser substitutes per-glyph — a label can mix English
-     and Hindi text with no per-locale switching logic. Set by next/font in
-     app/layout.tsx via the --font-poppins / --font-noto-devanagari vars. */
-  --font-sans: var(--font-poppins), var(--font-noto-devanagari), system-ui, sans-serif;
+  /* Dual font strategy: a Latin font and Noto Sans Devanagari stacked, so the
+     browser substitutes per glyph and a label can mix English and Hindi with
+     no per-locale switching. Set by next/font in app/layout.tsx. */
+  --font-sans: var(--font-inter), var(--font-noto-devanagari), system-ui, sans-serif;
+  --font-display: var(--font-jakarta), var(--font-noto-devanagari), system-ui, sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", monospace;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
+  /* These mirror backend/src/common/theme/default-theme.ts, which overrides
+     them after login. Change both in the same release. */
+  --background: #f7f7f8;
+  --foreground: #111318;
+  --card: #ffffff;
+  --card-foreground: #111318;
+  --popover: #ffffff;
+  --popover-foreground: #111318;
+  --primary: #c8460c;
+  --primary-foreground: #ffffff;
+  --secondary: #f7f7f8;
+  --secondary-foreground: #111318;
+  --muted: #f7f7f8;
+  --muted-foreground: #5a6170;
+  --accent: color-mix(in srgb, var(--primary) 8%, #ffffff);
+  --accent-foreground: color-mix(in srgb, var(--primary) 80%, #000000);
+  --destructive: #c81e1e;
+  --border: #e5e7eb;
+  --input: #8b919d;
+  --ring: #3d5afe;
+  --chart-1: #3d5afe;
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --radius: 0.75rem;
+  /* Not customisable per agency. Links, and status colours with their tint. */
+  --link: #2f49d1;
+  --link-bg: #eef2ff;
+  --good: #067a4d;
+  --good-bg: #e9f8f1;
+  --warn: #8a5300;
+  --warn-bg: #fff8e1;
+  --bad: #b91c1c;
+  --bad-bg: #fdecec;
+  /* The shell stays dark in both themes. */
+  --sidebar: #111318;
+  --sidebar-foreground: #e7e9ee;
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: #1e222b;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #2a2f39;
+  --sidebar-ring: #7d90ff;
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
+  --background: #0c0e12;
+  --foreground: #f1f2f4;
+  --card: #16191f;
+  --card-foreground: #f1f2f4;
+  --popover: #16191f;
+  --popover-foreground: #f1f2f4;
+  --primary: #c8460c;
+  --primary-foreground: #ffffff;
+  --secondary: #1d2129;
+  --secondary-foreground: #f1f2f4;
+  --muted: #1d2129;
+  --muted-foreground: #a7adb9;
+  --accent: color-mix(in srgb, var(--primary) 22%, #16191f);
+  --accent-foreground: color-mix(in srgb, var(--primary) 45%, #ffffff);
+  --destructive: #ff9c9c;
+  --border: #2b303a;
+  --input: #6b7280;
+  --ring: #7d90ff;
+  --chart-1: #7d90ff;
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --link: #9dacff;
+  --link-bg: #1f2647;
+  --good: #5fd6a4;
+  --good-bg: #12322a;
+  --warn: #ffcf66;
+  --warn-bg: #38290c;
+  --bad: #ff9c9c;
+  --bad-bg: #421a1c;
 }
 
 @layer base {
@@ -132,6 +152,16 @@
   }
   html {
     @apply font-sans;
+    scrollbar-width: thin;
+  }
+  aside {
+    scrollbar-width: thin;
+    scrollbar-color: var(--sidebar-border) transparent;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-heading;
   }
 }
 

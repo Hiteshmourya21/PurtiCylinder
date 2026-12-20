@@ -25,8 +25,7 @@ import { ORDER_STATUS_STYLES, PAYMENT_STATUS_STYLES } from "../util/statusStyles
 import { OrderStatusBadge, PaymentStatusBadge } from "./StatusBadge";
 import { AssignAgentDialog } from "./AssignAgentDialog";
 import { CancelOrderDialog } from "./CancelOrderDialog";
-import { CompletePartialDialog } from "./CompletePartialDialog";
-import { canCancelOrder, canCompletePartial } from "../util/partialOrder";
+import { canCancelOrder } from "../util/partialOrder";
 import { PlaceOrderDialog } from "./PlaceOrderDialog";
 
 export function OrdersTable({
@@ -108,7 +107,7 @@ export function OrdersTable({
             setPage(1);
           }}
         >
-          <SelectTrigger className="w-40">
+          <SelectTrigger className="w-40 max-md:min-w-36 max-md:flex-1">
             <SelectValue placeholder={t("Status")} />
           </SelectTrigger>
           <SelectContent>
@@ -127,7 +126,7 @@ export function OrdersTable({
             setPage(1);
           }}
         >
-          <SelectTrigger className="w-40">
+          <SelectTrigger className="w-40 max-md:min-w-36 max-md:flex-1">
             <SelectValue placeholder={t("Payment")} />
           </SelectTrigger>
           <SelectContent>
@@ -146,7 +145,7 @@ export function OrdersTable({
             setPage(1);
           }}
         >
-          <SelectTrigger className="w-44">
+          <SelectTrigger className="w-44 max-md:min-w-36 max-md:flex-1">
             <SelectValue placeholder={t("Agent")} />
           </SelectTrigger>
           <SelectContent>
@@ -176,7 +175,7 @@ export function OrdersTable({
           description={t("Try adjusting your search or filters, or place a new order.")}
         />
       ) : (
-        <div className="rounded-md border">
+        <div className="overflow-hidden rounded-xl border bg-card">
           <Table>
             <TableHeader>
               <TableRow>
@@ -197,20 +196,20 @@ export function OrdersTable({
                   <TableCell>
                     <Link
                       href={`/admin/orders/${order._id}`}
-                      className="font-mono text-xs text-primary hover:underline"
+                      className="font-mono text-xs text-link hover:underline"
                     >
                       #{order._id.slice(-6).toUpperCase()}
                     </Link>
                   </TableCell>
-                  <TableCell className="font-medium">
+                  <TableCell label={t("Customer")} className="font-medium">
                     <Link href={`/admin/orders/${order._id}`} className="hover:underline">
                       {refName(order.consumer)}
                     </Link>
                   </TableCell>
-                  <TableCell className="text-sm text-muted-foreground">
+                  <TableCell label={t("Cylinders")} className="text-sm text-muted-foreground">
                     {formatCylinderMap(order.originQuantity)}
                   </TableCell>
-                  <TableCell>
+                  <TableCell label={t("Agent")}>
                     {order.deliveryAgent ? (
                       <div className="flex items-center gap-2">
                         <span className="truncate">{refName(order.deliveryAgent)}</span>
@@ -224,20 +223,19 @@ export function OrdersTable({
                       "—"
                     )}
                   </TableCell>
-                  <TableCell>
+                  <TableCell label={t("Status")}>
                     <OrderStatusBadge status={order.status} />
                   </TableCell>
-                  <TableCell>
+                  <TableCell label={t("Payment")}>
                     <PaymentStatusBadge status={order.paymentStatus} />
                   </TableCell>
-                  <TableCell className="text-right">{formatMoney(order.totalAmount)}</TableCell>
-                  <TableCell className="text-sm text-muted-foreground">{formatDate(order.createdAt)}</TableCell>
+                  <TableCell label={t("Amount")} className="text-right">{formatMoney(order.totalAmount)}</TableCell>
+                  <TableCell label={t("Placed")} className="text-sm text-muted-foreground">{formatDate(order.createdAt)}</TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-1">
                       <Button variant="ghost" size="sm" asChild>
                         <Link href={`/admin/orders/${order._id}`}>{t("View")}</Link>
                       </Button>
-                      {canCompletePartial(order) && <CompletePartialDialog order={order} />}
                       {canCancelOrder(order) && <CancelOrderDialog order={order} label="Cancel" variant="ghost" />}
                     </div>
                   </TableCell>

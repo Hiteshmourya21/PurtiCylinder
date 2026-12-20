@@ -32,7 +32,7 @@ export function GrowthCard({
           <p
             className={cn(
               "mt-1 flex items-center gap-1 text-xs font-medium",
-              isUp && "text-green-600 dark:text-green-500",
+              isUp && "text-good",
               isDown && "text-destructive",
               !isUp && !isDown && "text-muted-foreground",
             )}

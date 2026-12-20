@@ -117,7 +117,7 @@ export function AgentPerformance({
                 <XAxis dataKey="date" tickFormatter={(v) => formatDate(v)} fontSize={12} />
                 <YAxis fontSize={12} allowDecimals={false} />
                 <Tooltip labelFormatter={(v) => formatDate(v as string)} />
-                <Bar dataKey="deliveries" name={t("Deliveries")} fill="#6366f1" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="deliveries" name={t("Deliveries")} fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           )}
@@ -143,8 +143,8 @@ export function AgentPerformance({
                   type="monotone"
                   dataKey="delivered"
                   name={t("Delivered")}
-                  stroke="#6366f1"
-                  fill="#6366f1"
+                  stroke="var(--chart-1)"
+                  fill="var(--chart-1)"
                   fillOpacity={0.15}
                 />
                 <Area
@@ -175,7 +175,7 @@ export function AgentPerformance({
                 <XAxis dataKey="cylinderType" tickFormatter={(v) => `${v}kg`} fontSize={12} />
                 <YAxis fontSize={12} allowDecimals={false} />
                 <Tooltip />
-                <Bar dataKey="quantity" name={t("Quantity")} fill="#6366f1" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="quantity" name={t("Quantity")} fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           )}

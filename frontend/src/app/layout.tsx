@@ -1,16 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { Poppins, Noto_Sans_Devanagari } from "next/font/google";
+import { Inter, Noto_Sans_Devanagari, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { Providers } from "./providers";
 
 // Dual font strategy: the browser substitutes per-glyph between the Latin
 // and Devanagari fonts, so a single label can mix English and Hindi text
 // correctly with zero per-locale font-switching logic.
-const poppins = Poppins({
-  variable: "--font-poppins",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-});
+const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
+
+const jakarta = Plus_Jakarta_Sans({ variable: "--font-jakarta", subsets: ["latin"] });
 
 const notoSansDevanagari = Noto_Sans_Devanagari({
   variable: "--font-noto-devanagari",
@@ -50,7 +48,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${poppins.variable} ${notoSansDevanagari.variable} h-full antialiased`}
+      className={`${inter.variable} ${jakarta.variable} ${notoSansDevanagari.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col font-sans">
         <Providers>{children}</Providers>

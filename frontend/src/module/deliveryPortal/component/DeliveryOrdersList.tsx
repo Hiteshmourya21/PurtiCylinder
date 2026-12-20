@@ -88,7 +88,7 @@ export function DeliveryOrdersList() {
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
           <CardTitle className="text-base">{t("My Truck")}</CardTitle>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex gap-2 max-sm:w-full max-sm:flex-col">
             <RequestPickupDialog />
             <ReturnStockDialog kind="empty" available={self?.emptyInventory ?? {}} />
             {totalCylinders(spareFilled) > 0 && <ReturnStockDialog kind="filled" available={spareFilled} />}
@@ -147,7 +147,7 @@ export function DeliveryOrdersList() {
       ) : orders.length === 0 ? (
         <EmptyState icon={Package} title={t("No deliveries")} description={t("You have no orders in this view.")} />
       ) : (
-        <div className="rounded-md border">
+        <div className="overflow-hidden rounded-xl border bg-card">
           <Table>
             <TableHeader>
               <TableRow>
@@ -169,13 +169,13 @@ export function DeliveryOrdersList() {
                       {typeof order.consumer !== "string" ? order.consumer.address : ""}
                     </p>
                   </TableCell>
-                  <TableCell className="text-sm text-muted-foreground">
+                  <TableCell label={t("Cylinders")} className="text-sm text-muted-foreground">
                     {formatCylinderMap(order.originQuantity)}
                   </TableCell>
-                  <TableCell>
+                  <TableCell label={t("Status")}>
                     <OrderStatusBadge status={order.status} />
                   </TableCell>
-                  <TableCell className="text-right">{formatMoney(order.totalAmount)}</TableCell>
+                  <TableCell label={t("Amount")} className="text-right">{formatMoney(order.totalAmount)}</TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-1">
                       {order.status === "assigned" && <StartPickupButton order={order} size="sm" />}

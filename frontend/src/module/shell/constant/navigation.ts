@@ -3,6 +3,10 @@ import { LayoutDashboard, Users, Truck, Warehouse, Package, Receipt, MapPinned, 
 
 export interface NavItem {
   label: string; // English literal — passed through t()
+  // BottomNav-only: one short word, because a phone tab is about 60px wide.
+  shortLabel?: string;
+  // Sidebar heading. Items of one group must sit next to each other.
+  group?: string;
   href: string;
   icon: LucideIcon;
   // Plan feature key gating this item — hidden when the resolved agency
@@ -25,25 +29,11 @@ export interface NavItem {
 }
 
 export const ADMIN_NAV_ITEMS: NavItem[] = [
-  { label: "Dashboard", href: "/admin/dashboard", icon: LayoutDashboard },
-  { label: "Action Center", href: "/admin/actions", icon: Zap, managerVisible: true },
-  { label: "Orders", href: "/admin/orders", icon: Package, managerVisible: true },
-  { label: "Customers", href: "/admin/customers", icon: Users, managerVisible: true },
-  { label: "Delivery Agents", href: "/admin/delivery-agents", icon: Truck, managerVisible: true },
-  { label: "Warehouses", href: "/admin/warehouses", icon: Warehouse, managerVisible: true },
-  // Admin-only, deliberately not managerVisible — a manager never manages
-  // other managers, regardless of any permission granted. Gated on
-  // managingPro since the whole role is that add-on's — see featureGating.md.
-  { label: "Managers", href: "/admin/managers", icon: UserCog, requiresFeature: "managingPro" },
-  { label: "Transactions", href: "/admin/transactions", icon: Receipt },
+  { group: "Workspace", label: "Dashboard", href: "/admin/dashboard", icon: LayoutDashboard },
+  { group: "Workspace", label: "Action Center", href: "/admin/actions", icon: Zap, managerVisible: true },
+  { group: "Operations", label: "Orders", href: "/admin/orders", icon: Package, managerVisible: true },
   {
-    label: "Live Tracking",
-    href: "/admin/tracking",
-    icon: MapPinned,
-    requiresFeature: "liveTracking",
-    featureDefault: false,
-  },
-  {
+    group: "Operations",
     label: "Delivery Ops",
     href: "/admin/delivery-ops",
     icon: ListChecks,
@@ -51,22 +41,45 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
     featureDefault: false,
   },
   {
+    group: "Operations",
+    label: "Live Tracking",
+    href: "/admin/tracking",
+    icon: MapPinned,
+    requiresFeature: "liveTracking",
+    featureDefault: false,
+  },
+  { group: "Operations", label: "Warehouses", href: "/admin/warehouses", icon: Warehouse, managerVisible: true },
+  {
+    group: "Customers and money",
+    label: "Customers",
+    href: "/admin/customers",
+    icon: Users,
+    managerVisible: true,
+  },
+  { group: "Customers and money", label: "Transactions", href: "/admin/transactions", icon: Receipt },
+  { group: "Team", label: "Delivery Agents", href: "/admin/delivery-agents", icon: Truck, managerVisible: true },
+  // Admin-only, deliberately not managerVisible — a manager never manages
+  // other managers, regardless of any permission granted. Gated on
+  // managingPro since the whole role is that add-on's — see featureGating.md.
+  { group: "Team", label: "Managers", href: "/admin/managers", icon: UserCog, requiresFeature: "managingPro" },
+  {
+    group: "Insight",
     label: "Intelligence",
     href: "/admin/intelligence",
     icon: BrainCircuit,
     requiresFeature: "intelligencePro",
     featureDefault: false,
   },
-  { label: "Settings", href: "/admin/settings", icon: Settings },
-  { label: "My Plan", href: "/admin/plan", icon: CreditCard },
+  { group: "Setup", label: "Settings", href: "/admin/settings", icon: Settings },
+  { group: "Setup", label: "My Plan", href: "/admin/plan", icon: CreditCard },
 ];
 
 // The 4 highest-frequency admin actions, shown as the mobile bottom tab bar
 // (+ a 5th "Menu" tab, added by BottomNav itself, opening the full sidebar
 // above for everything else) — Action Center in the center slot, raised.
 export const ADMIN_BOTTOM_NAV_ITEMS: NavItem[] = [
-  { label: "Delivery Agents", href: "/admin/delivery-agents", icon: Truck },
+  { label: "Orders", href: "/admin/orders", icon: Package },
   { label: "Customers", href: "/admin/customers", icon: Users },
   { label: "Action Center", href: "/admin/actions", icon: Zap, emphasize: true },
-  { label: "Orders", href: "/admin/orders", icon: Package },
+  { label: "Delivery Agents", shortLabel: "Agents", href: "/admin/delivery-agents", icon: Truck },
 ];

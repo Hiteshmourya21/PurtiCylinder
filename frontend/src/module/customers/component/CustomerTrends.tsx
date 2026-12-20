@@ -74,8 +74,8 @@ export function CustomerTrends({ orders }: { orders: Order[] }) {
                 type="monotone"
                 dataKey="orders"
                 name={t("Orders")}
-                stroke="#6366f1"
-                fill="#6366f1"
+                stroke="var(--chart-1)"
+                fill="var(--chart-1)"
                 fillOpacity={0.15}
               />
             </AreaChart>
@@ -118,7 +118,7 @@ export function CustomerTrends({ orders }: { orders: Order[] }) {
               <XAxis dataKey="cylinderType" tickFormatter={(v) => `${v}kg`} fontSize={12} />
               <YAxis fontSize={12} allowDecimals={false} />
               <Tooltip />
-              <Bar dataKey="quantity" name={t("Quantity")} fill="#6366f1" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="quantity" name={t("Quantity")} fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </CardContent>

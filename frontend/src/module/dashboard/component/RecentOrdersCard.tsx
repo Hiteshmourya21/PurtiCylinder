@@ -17,7 +17,7 @@ export function RecentOrdersCard() {
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle className="text-base">{t("Recent Orders")}</CardTitle>
-        <Link href="/admin/orders" className="text-sm text-primary hover:underline">
+        <Link href="/admin/orders" className="text-sm text-link hover:underline">
           {t("View all")}
         </Link>
       </CardHeader>
@@ -44,11 +44,11 @@ export function RecentOrdersCard() {
                       {refName(order.consumer)}
                     </Link>
                   </TableCell>
-                  <TableCell>
+                  <TableCell label={t("Status")}>
                     <OrderStatusBadge status={order.status} />
                   </TableCell>
-                  <TableCell className="text-right">{formatMoney(order.totalAmount)}</TableCell>
-                  <TableCell className="text-sm text-muted-foreground">{formatDate(order.createdAt)}</TableCell>
+                  <TableCell label={t("Amount")} className="text-right">{formatMoney(order.totalAmount)}</TableCell>
+                  <TableCell label={t("Placed")} className="text-sm text-muted-foreground">{formatDate(order.createdAt)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

@@ -119,7 +119,7 @@ export function AssignAgentDialog({
                 >
                   <div className="min-w-0">
                     <p className="flex items-center gap-1 font-medium">
-                      {agent.recommended && <Star className="h-3.5 w-3.5 shrink-0 fill-amber-400 text-amber-400" />}
+                      {agent.recommended && <Star className="h-3.5 w-3.5 shrink-0 fill-warn text-warn" />}
                       <span className="truncate">{agent.agentName}</span>
                     </p>
                     <p className="text-xs text-muted-foreground">

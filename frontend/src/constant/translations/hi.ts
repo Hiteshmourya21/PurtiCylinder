@@ -486,6 +486,11 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   "Collected (empty)": "इकट्ठा किए गए (खाली)",
   "Cylinders Delivered by Type": "टाइप के अनुसार डिलीवर सिलेंडर",
   "Empty Cylinders Collected by Type": "टाइप के अनुसार इकट्ठा किए गए खाली सिलेंडर",
+  Home: "होम",
+  Book: "बुक करें",
+  Udhar: "उधार",
+  Nearby: "आस-पास",
+  Agents: "एजेंट",
   Deliveries: "डिलीवरी",
 
   // Advanced analytics (period-over-period growth)
@@ -702,4 +707,14 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   "Spare filled returned by agent": "एजेंट ने बचे हुए भरे लौटाए",
   "Review": "देखें",
   "Reject": "अस्वीकार करें",
+
+  // App frame
+  "Workspace": "कार्यक्षेत्र",
+  "Operations": "संचालन",
+  "Customers and money": "ग्राहक और पैसे",
+  "Team": "टीम",
+  "Insight": "रिपोर्ट",
+  "Setup": "सेटअप",
+  "All pages": "सभी पेज",
+  "Log out": "लॉग आउट",
 };

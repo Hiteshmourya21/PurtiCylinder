@@ -76,6 +76,7 @@ export function MovementsTable() {
   return (
     <div className="space-y-4">
       <PageHeader
+        inline
         title={t("Inventory Movements")}
         description={t("A complete audit trail of every stock change across your warehouses.")}
         actions={hasAnalyticsExport && <ExportCsvButton url={exportUrl} filename="inventory-movements.csv" />}
@@ -89,7 +90,7 @@ export function MovementsTable() {
             setPage(1);
           }}
         >
-          <SelectTrigger className="w-56">
+          <SelectTrigger className="w-56 max-md:min-w-36 max-md:flex-1">
             <SelectValue placeholder={t("Movement type")} />
           </SelectTrigger>
           <SelectContent>
@@ -108,7 +109,7 @@ export function MovementsTable() {
             setPage(1);
           }}
         >
-          <SelectTrigger className="w-56">
+          <SelectTrigger className="w-56 max-md:min-w-36 max-md:flex-1">
             <SelectValue placeholder={t("Warehouse")} />
           </SelectTrigger>
           <SelectContent>
@@ -137,7 +138,7 @@ export function MovementsTable() {
           description={t("Try a different filter, or come back after some inventory activity.")}
         />
       ) : (
-        <div className="rounded-md border">
+        <div className="overflow-hidden rounded-xl border bg-card">
           <Table>
             <TableHeader>
               <TableRow>
@@ -156,13 +157,13 @@ export function MovementsTable() {
                   <TableCell className="text-sm text-muted-foreground">
                     {formatDateTime(movement.orderedAt)}
                   </TableCell>
-                  <TableCell>
+                  <TableCell label={t("Type")}>
                     <Badge variant="outline">{t(MOVEMENT_LABELS[movement.type] ?? movement.type)}</Badge>
                   </TableCell>
-                  <TableCell>{refName(movement.warehouse)}</TableCell>
-                  <TableCell className="text-sm">{signed(movement.filledChange)}</TableCell>
-                  <TableCell className="text-sm">{signed(movement.emptyChange)}</TableCell>
-                  <TableCell className="text-sm text-muted-foreground">
+                  <TableCell label={t("Warehouse")}>{refName(movement.warehouse)}</TableCell>
+                  <TableCell label={t("Filled change")} className="text-sm">{signed(movement.filledChange)}</TableCell>
+                  <TableCell label={t("Empty change")} className="text-sm">{signed(movement.emptyChange)}</TableCell>
+                  <TableCell label={t("Related")} className="text-sm text-muted-foreground">
                     {movement.relatedWarehouse
                       ? refName(movement.relatedWarehouse)
                       : movement.relatedAgent
@@ -171,7 +172,7 @@ export function MovementsTable() {
                           ? movement.note
                           : "—"}
                   </TableCell>
-                  <TableCell className="text-sm text-muted-foreground">{refName(movement.recordedBy)}</TableCell>
+                  <TableCell label={t("Recorded by")} className="text-sm text-muted-foreground">{refName(movement.recordedBy)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
