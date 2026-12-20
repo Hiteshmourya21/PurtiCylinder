@@ -6,6 +6,7 @@ _Prefixes: Q = open question, A = assumption in use, D = decision, C = customer 
 - Q-1: Product naming. "CylinderKhata" (app) vs "GasFlow Pro" (platform): which name goes on the landing page and Play listing?
 - Q-2: Should free-text notes (order events, ledger, manager audit summaries, notification text) that may contain names also be encrypted?
 - Q-4: Which database does the deployed backend use? A production-style env pointed at `purticylinder_dev`. Backfilling a DB that old code still uses breaks email login there.
+- Q-6: Details for the legal pages: legal name, address, support email, grievance officer, server company, database region, refund terms, court city, effective date. Also confirm the drafted liability limit, the 18+ rule and the split of responsibility between agency and platform.
 
 ## Assumptions
 - A-1: The production DB holds test/demo data only, so the PII backfill needs no zero-downtime migration (user, 2026-12-13).
@@ -28,6 +29,7 @@ _Prefixes: Q = open question, A = assumption in use, D = decision, C = customer 
 - D-14 (2026-12-20): Growth agencies pay a small yearly maintenance charge, ₹3,000, starting one year after joining.
 - D-15 (2026-12-20): "Request a demo" submissions appear on a new platform Overview page, with a status for each.
 - D-16 (2026-12-20, Claude's default, not yet confirmed by the user): closed demo requests are deleted after 12 months. Plan limits on agents, customers and monthly orders are now checked by the backend; an agency already above a limit keeps its records and can't add more.
+- D-17 (2026-12-20, Claude's default, not yet confirmed by the user): deleting an account removes personal data but keeps orders and khata under "Deleted user". It waits while orders, udhar, cylinders or cash are open, unless the agency owner forces it. An owner's request closes the whole agency and is completed by the platform team.
 
 ## Customer / marketing asks
 _(none yet: log every request from a pilot agency or the marketing team here)_

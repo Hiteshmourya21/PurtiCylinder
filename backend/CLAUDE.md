@@ -22,6 +22,7 @@ Deep reference: `backend.md` (read only the section you need). Module context: `
   - Format: `enc:v1:<keyId>:…`, AES-256-GCM.
 - **Email and phone lookup uses only `emailHash` / `phoneHash`** (HMAC blind index). Never put a raw email or phone in a filter.
 - **`find` and `.populate()` decrypt automatically** (`users/schemas/user-pii.plugin.ts`). **A raw `$lookup` does not:** call `decryptUserPii()` on the result. Don't use `insertMany`/`bulkWrite` on User (backend.md §20). Aggregations can't regex-match or sort on encrypted fields.
+- **New personal data must also be erased:** if you store a name, contact, location or free text about a user, add it to `modules/account-deletion` and to the `/privacy` page.
 - **Never log PII**: no email, phone, address, location or message bodies. Log ids instead.
 
 ## Mongoose landmines (§12; read the full text before writing a schema)

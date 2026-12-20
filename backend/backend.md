@@ -227,3 +227,10 @@ _2026-12-13._ AES-256-GCM field encryption plus HMAC blind indexes. Core: `commo
 - **Search:** name is partial; phone and email match full values only (`phoneHash` / `emailHash`).
 - **Not encrypted:** names (register D-2), and free text such as notes and notification messages (register Q-2).
 - Keys, rollout order and rotation: `manualSetup.md`. Migration: `npm run pii:migrate`.
+
+## 21. Account Deletion
+`modules/account-deletion` erases a person's personal data and keeps the business records. Rules and gotchas are in its `CONTEXT.md`.
+- `GET/POST/DELETE /account-deletion/mine`: a signed-in user's own request (password needed to ask).
+- `GET/POST /account-deletion/users/:id`: the agency admin, for a customer, agent or manager (`force` skips the open items).
+- `GET /platform/account-deletions` and `POST …/:id/complete`: owner requests; completing one closes the agency.
+- A daily job at 3 AM finishes requests whose open items are settled.

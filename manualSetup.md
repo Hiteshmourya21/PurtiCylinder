@@ -95,3 +95,11 @@ Per `CLAUDE.md` §6 item 2 and `todo.md`: confirm whether "CylinderKhata" applie
 - [ ] In `/utility/plans`: Growth = one time, ₹15,000, yearly maintenance ₹3,000. Free = 1 godown, 1 agent, 10 customers, 30 orders a month.
 - [ ] In `/utility/add-ons`: Delivery Pro ₹8,000, Managing Pro ₹5,000, Intelligence Pro ₹3,000, all annual. Turn off a separate Live Tracking add-on.
 - [ ] For each agency already on Growth, set the maintenance date on its page in `/utility/agencies`.
+
+## Legal pages and account deletion (before the Play Store release)
+1. Fill every value in `frontend/src/constant/legal.ts`. An empty one shows as "to be added" and keeps the Draft banner on the page.
+2. Have a lawyer read `/privacy` and `/terms`. Claude drafted them; nobody has reviewed them.
+3. In Play Console, use `https://<site>/privacy` as the privacy policy and `https://<site>/delete-account` as the account deletion link.
+4. The support email in `legal.ts` receives deletion requests from people who can't sign in. Someone must read it.
+5. Owner deletion requests appear on the platform Overview. The alert email goes to `DEMO_REQUEST_EMAIL`.
+6. Database backups still hold deleted people until they expire. `/delete-account` says so without naming a period, so set a backup expiry and don't keep copies forever.

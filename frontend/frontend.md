@@ -277,3 +277,9 @@ Live-testing feedback on the Phase 4b–4e build surfaced real gaps in the deliv
 ## 12. Environment Variables
 
 `NEXT_PUBLIC_API_BASE_URL` — the backend's base URL (see `.env.example`), used by all three portals' axios clients. Defaults to `http://localhost:5000/api` for local dev against the NestJS backend.
+
+## 13. Legal Pages and Account Deletion
+- `/privacy`, `/terms` and `/delete-account` are public. Text lives in `module/legal/content/` (English and Hindi side by side); operator details live in `constant/legal.ts`.
+- `module/accountDeletion` holds the delete card for each portal, plus `DeletionNotice` and `DeletePersonCard` for the owner's customer, agent and manager pages.
+- `/admin/account` ("My account") is open to managers; it replaced the Account tab in Settings.
+- If stored data or its use changes, update the privacy page in both languages.
