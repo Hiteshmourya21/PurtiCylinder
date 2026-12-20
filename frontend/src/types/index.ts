@@ -417,7 +417,15 @@ export interface ExtraLoad {
 export interface Order {
   _id: string;
   agency: string;
-  consumer: PopulatedRef<{ name: string; phone?: string; address?: string; location?: GeoPoint | null }>;
+  consumer: PopulatedRef<{
+    name: string;
+    phone?: string;
+    address?: string;
+    location?: GeoPoint | null;
+    // On the order's own page only, not in lists.
+    emptyInventory?: Record<string, number>;
+    filledInventory?: Record<string, number>;
+  }>;
   deliveryAgent: PopulatedRef<{ name: string; phone?: string; currentLocation?: AgentLocation | null }> | null;
   sourceWarehouse: PopulatedRef<{ name: string; address?: string }>;
   // Snapshot of the consumer's area at placement time (Delivery Pro's

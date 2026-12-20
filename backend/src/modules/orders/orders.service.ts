@@ -1084,6 +1084,14 @@ export class OrdersService {
       );
     }
 
+    const counts = [...Object.values(dto.deliveredQuantity), ...Object.values(dto.collectedEmpties ?? {})];
+    if (counts.some((qty) => !Number.isInteger(qty) || qty < 0)) {
+      throw new ConflictAppException(
+        'INVALID_CYLINDER_QUANTITY',
+        'Enter whole numbers for the cylinder sizes your agency sells.',
+      );
+    }
+
     for (const [type, qty] of Object.entries(dto.deliveredQuantity)) {
       const remaining = order.quantity[type] ?? 0;
       if (qty > remaining) {
@@ -1102,6 +1110,7 @@ export class OrdersService {
       const agentFilled = { ...agent.filledInventory };
       const agentEmpty = { ...agent.emptyInventory };
       const consumerEmpty = { ...consumer.emptyInventory };
+      const consumerFilled = { ...consumer.filledInventory };
 
       // The agent's truck inventory is a shared pool across every order
       // they're carrying stock for — this is the only place that actually
@@ -1137,14 +1146,20 @@ export class OrdersService {
       }
       for (const [type, qty] of Object.entries(dto.collectedEmpties ?? {})) {
         if (qty <= 0) continue;
-        const consumerHas = consumerEmpty[type] ?? 0;
-        if (qty > consumerHas) {
+        // What they held before this visit: the cylinders just handed over
+        // are full. A one-for-one swap always passes, because a new
+        // customer's old cylinders may not be on record yet.
+        const heldBefore = (consumer.emptyInventory?.[type] ?? 0) + (consumer.filledInventory?.[type] ?? 0);
+        const limit = Math.max(heldBefore, dto.deliveredQuantity[type] ?? 0);
+        if (qty > limit) {
           throw new ConflictAppException(
             'INSUFFICIENT_CUSTOMER_EMPTIES',
-            `This customer only has ${consumerHas} × ${type}kg empties on record — can't collect ${qty}.`,
+            `You can collect at most ${limit} × ${type}kg empties from this customer.`,
           );
         }
-        consumerEmpty[type] = consumerHas - qty;
+        const fromEmpty = Math.min(qty, consumerEmpty[type] ?? 0);
+        consumerEmpty[type] = (consumerEmpty[type] ?? 0) - fromEmpty;
+        if (qty > fromEmpty) consumerFilled[type] = (consumerFilled[type] ?? 0) - (qty - fromEmpty);
         agentEmpty[type] = (agentEmpty[type] ?? 0) + qty;
       }
       await this.usersService.setInventory(
@@ -1152,7 +1167,11 @@ export class OrdersService {
         { filledInventory: agentFilled, emptyInventory: agentEmpty },
         ctx,
       );
-      await this.usersService.setInventory(order.consumer, { emptyInventory: consumerEmpty }, ctx);
+      await this.usersService.setInventory(
+        order.consumer,
+        { emptyInventory: consumerEmpty, filledInventory: consumerFilled },
+        ctx,
+      );
 
       await this.cylinderTransactions.create(
         {

@@ -15,6 +15,7 @@ Owns the order lifecycle from placement to completion: assignment, pickup, deliv
 - `quantity` is what is **still to deliver**; `originQuantity` is the order's billed quantity. Reports, targets, invoices and exports read `originQuantity`.
 - On a short completion (`completePartial`), `originQuantity` and `totalAmount` become what was delivered. The original order is kept in `closedShort`.
 - A part-delivered order can't be cancelled (`ORDER_PARTLY_DELIVERED`); it is closed with `completePartial`.
+- Empties collected on delivery: at most what the customer held before that visit, or one for one with what is delivered (a new customer's old cylinders may not be on record). The agent's screen uses the same rule.
 - `restNotNeeded` is the agent's report only. It closes nothing, but frees the agent to start the next delivery.
 - The truck (`filledInventory`) is a shared pool, so a return to the godown never takes more than the truck holds.
 - Payment above what the order owes waits in `pendingRepaymentAmount` until the order is completed, then goes to the customer's ledger.
@@ -38,4 +39,5 @@ Owns the order lifecycle from placement to completion: assignment, pickup, deliv
 |---|---|---|
 | 2026-12-20 | Complete a part-delivered order; cancel takes a reason and refuses part-delivered orders | D-9 |
 | 2026-12-20 | Extra cylinders: setting, request and approval, return of spare filled stock | D-8 |
+| 2026-12-20 | Cylinders just delivered no longer count as empties to collect; delivery counts must be whole and not negative | user test |
 | 2026-12-20 | Cash is tracked per collector until counted; dispatch board; manager order filters; search by order number | D-7 |

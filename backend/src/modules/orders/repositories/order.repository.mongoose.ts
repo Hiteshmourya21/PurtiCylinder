@@ -143,7 +143,8 @@ export class MongooseOrderRepository implements OrderRepository {
   findByIdWithFullRelations(id: string): Promise<OrderWithRelations | null> {
     return this.orderModel
       .findById(id)
-      .populate('consumer', 'name phone address location')
+      // The inventories tell the agent how many empties can be collected.
+      .populate('consumer', 'name phone address location emptyInventory filledInventory')
       .populate('deliveryAgent', 'name phone currentLocation')
       .populate('sourceWarehouse', 'name address')
       .lean() as unknown as Promise<OrderWithRelations | null>;

@@ -752,6 +752,7 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   "Enter at least one cylinder to continue.": "आगे बढ़ने के लिए कम से कम एक सिलेंडर भरें।",
   "Count what you put on your truck. Leave 0 if there are none.": "जितने ट्रक में रखे, उतने गिनें। कोई न हो तो 0 रहने दें।",
   "Empties collected": "लिए गए खाली सिलेंडर",
+  "{{held}} with the customer, {{max}} at most": "ग्राहक के पास {{held}}, ज़्यादा से ज़्यादा {{max}}",
   "How did they pay?": "पेमेंट कैसे किया?",
   "This order is already paid.": "इस ऑर्डर का भुगतान हो चुका है।",
   "Saving...": "सेव हो रहा है...",

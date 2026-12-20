@@ -110,13 +110,24 @@ function StepForm({
     Object.fromEntries(types.map((type) => [type, canGive(type)])),
   );
   const [restPlan, setRestPlan] = useState<"later" | "not_needed">("later");
-  const [empties, setEmpties] = useState<Record<string, number>>({});
+  const [typedEmpties, setTypedEmpties] = useState<Record<string, number>>({});
   // Null until the agent chooses, so the suggestion follows the cylinders.
   const [typedAmount, setTypedAmount] = useState<string | null>(null);
   // Starts on udhar, like the backend's own default: an agent who skips past
   // this step records the amount as owed instead of losing it.
   const [chosenMethod, setChosenMethod] = useState<PaymentMethod | "none" | null>(null);
   const [receiptNumber, setReceiptNumber] = useState("");
+
+  const customer = typeof order.consumer === "string" ? null : order.consumer;
+  const heldBefore = (type: string) =>
+    (customer?.emptyInventory?.[type] ?? 0) + (customer?.filledInventory?.[type] ?? 0);
+  // Same rule as the backend: what they had before this visit, or a
+  // one-for-one swap. Never the full ones just handed over.
+  const canCollect = (type: string) => Math.max(heldBefore(type), delivered[type] ?? 0);
+  // Cut down again here, in case the agent went back and delivered fewer.
+  const empties = Object.fromEntries(
+    types.map((type) => [type, Math.min(typedEmpties[type] ?? 0, canCollect(type))]),
+  );
 
   const method = chosenMethod ?? (hasUdhar ? "credit" : "cash");
   const amount = typedAmount === null ? suggestAmount(order, delivered) : Number(typedAmount) || 0;
@@ -281,8 +292,13 @@ function StepForm({
                   <QuantityStepper
                     key={type}
                     type={type}
-                    value={empties[type] ?? 0}
-                    onChange={(qty) => setEmpties({ ...empties, [type]: qty })}
+                    value={empties[type]}
+                    max={canCollect(type)}
+                    hint={t("{{held}} with the customer, {{max}} at most", {
+                      held: heldBefore(type),
+                      max: canCollect(type),
+                    })}
+                    onChange={(qty) => setTypedEmpties({ ...typedEmpties, [type]: qty })}
                   />
                 ))}
               </div>
