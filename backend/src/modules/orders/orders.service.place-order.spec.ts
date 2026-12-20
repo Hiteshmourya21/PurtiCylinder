@@ -5,6 +5,7 @@ function buildService(consumerOverrides: Record<string, any> = {}) {
   const ordersRepo = { create: jest.fn(async () => createdOrder) };
   const orderEvents = { create: jest.fn(async () => ({})) };
   const agenciesService = {
+    assertWithinLimit: jest.fn(async () => undefined),
     findByIdOrThrow: jest.fn(async () => ({ config: { defaultCylinderPrices: { '14.2': 900 } } })),
   };
   const usersService = {
@@ -31,7 +32,7 @@ function buildService(consumerOverrides: Record<string, any> = {}) {
     {} as any, // attendanceService
     {} as any, // unitOfWork
   );
-  return { service, ordersRepo };
+  return { service, ordersRepo, agenciesService };
 }
 
 describe('OrdersService.placeOrder — area snapshot', () => {
@@ -45,5 +46,14 @@ describe('OrdersService.placeOrder — area snapshot', () => {
     const { service, ordersRepo } = buildService({ area: null });
     await service.placeOrder('agency-1', 'consumer-1', { quantity: { '14.2': 1 } } as any);
     expect(ordersRepo.create).toHaveBeenCalledWith(expect.objectContaining({ area: null }));
+  });
+
+  it('creates nothing once the monthly order limit is reached', async () => {
+    const { service, ordersRepo, agenciesService } = buildService();
+    agenciesService.assertWithinLimit.mockRejectedValue(new Error('limit'));
+    await expect(
+      service.placeOrder('agency-1', 'consumer-1', { quantity: { '14.2': 1 } } as any),
+    ).rejects.toThrow('limit');
+    expect(ordersRepo.create).not.toHaveBeenCalled();
   });
 });

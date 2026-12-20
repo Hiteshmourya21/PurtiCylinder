@@ -49,7 +49,8 @@ export class WarehousesService {
           'Your current plan does not include multiple warehouses. Upgrade to add more.',
         );
       }
-      if (existingCount >= (limits.maxWarehouses ?? 1)) {
+      // -1 is "Unlimited".
+      if (limits.maxWarehouses !== -1 && existingCount >= (limits.maxWarehouses ?? 1)) {
         throw new ConflictAppException(
           'WAREHOUSE_LIMIT_REACHED',
           `Your plan allows up to ${limits.maxWarehouses} warehouse(s).`,

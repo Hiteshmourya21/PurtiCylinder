@@ -110,6 +110,11 @@ export class Agency {
   @Prop({ enum: ['active', 'suspended'], default: 'active' })
   subscriptionStatus: 'active' | 'suspended';
 
+  // Next yearly maintenance payment (Plan.maintenancePrice). Null when the
+  // plan has none. Moved by the platform team; nothing is suspended on it.
+  @Prop({ type: Date, default: null })
+  maintenanceDueAt: Date | null;
+
   // Distinct from subscriptionStatus: archiving always implies suspended,
   // but an operator can suspend (e.g. for non-payment) without archiving.
   // Set only by AgenciesService.archive(); cleared only by reactivate().

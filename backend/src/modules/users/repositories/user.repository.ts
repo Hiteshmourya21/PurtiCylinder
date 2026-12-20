@@ -66,6 +66,8 @@ export interface UserRepository {
   findById(id: string, ctx?: TransactionContext): Promise<UserRecord | null>;
   /** Plain array, no pagination — internal callers (notification fan-out, etc.) that need "all of them". */
   listByAgency(agencyId: string, role?: Role): Promise<UserRecord[]>;
+  /** Active and inactive: what the plan's agent and customer limits count. */
+  countByRole(agencyId: string, role: Role): Promise<number>;
   searchByAgency(
     agencyId: string,
     role: Role | undefined,

@@ -23,6 +23,7 @@ export interface ResolvedPlanRef {
   features: Record<string, boolean>;
   billingPeriod: string;
   price: number;
+  maintenancePrice?: number;
 }
 export interface ResolvedAddOnRef {
   addOn: {
@@ -60,7 +61,11 @@ export interface AgencyRepository {
   getSubscriptionStatus(id: string): Promise<'active' | 'suspended' | null>;
   /** Merges the partial into the existing config subdocument (not a full replace). */
   mergeConfig(id: string, patch: UpdateAgencyConfigDto): Promise<AgencyRecord | null>;
-  assignPlan(id: string, planId: string): Promise<AgencyRecord | null>;
+  assignPlan(id: string, planId: string, maintenanceDueAt: Date | null): Promise<AgencyRecord | null>;
+  /** Sets the next due date, only if it is still `expected`. Null = not found or already changed. */
+  moveMaintenanceDue(id: string, expected: Date | null, next: Date): Promise<AgencyRecord | null>;
+  /** Not archived and due on or before `before`, earliest first, with `plan` populated. */
+  listMaintenanceDue(before: Date): Promise<AgencyWithRelations[]>;
   search(filters: AgencySearchFilters): Promise<{ data: AgencyWithRelations[]; total: number }>;
   /** Every non-archived, non-suspended agency id — for cron jobs that need to sweep all tenants (SLA delay checks, absent-marking, proactive insight generation), not the paginated utility-portal listing. */
   listActiveIds(): Promise<string[]>;

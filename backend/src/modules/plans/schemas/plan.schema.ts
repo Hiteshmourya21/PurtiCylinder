@@ -35,11 +35,16 @@ export class Plan {
   isActive: boolean;
 
   // Billing metadata only — no payment gateway/invoicing wired up yet.
-  @Prop({ enum: ['monthly', 'quarterly', 'annual'], default: 'monthly' })
-  billingPeriod: 'monthly' | 'quarterly' | 'annual';
+  @Prop({ enum: ['monthly', 'quarterly', 'annual', 'one-time'], default: 'monthly' })
+  billingPeriod: 'monthly' | 'quarterly' | 'annual' | 'one-time';
 
   @Prop({ default: 0 })
   price: number;
+
+  // Charged once a year, starting a year after an agency joins. 0 = none.
+  // The agency's own due date is Agency.maintenanceDueAt.
+  @Prop({ default: 0 })
+  maintenancePrice: number;
 }
 
 export const PlanSchema = SchemaFactory.createForClass(Plan);

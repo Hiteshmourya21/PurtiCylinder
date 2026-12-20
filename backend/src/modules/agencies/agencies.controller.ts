@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -6,6 +6,7 @@ import { Role } from '../../common/enums/role.enum';
 import { AuthenticatedUser } from '../../common/interfaces/authenticated-user.interface';
 import { AgenciesService } from './agencies.service';
 import { UpdateAgencyConfigDto } from './dto/update-agency-config.dto';
+import { MaintenanceDateDto } from './dto/maintenance-date.dto';
 import { UpdateThemeDto } from './dto/update-theme.dto';
 
 @ApiTags('agency')
@@ -64,6 +65,24 @@ export class AgenciesController {
   @Roles(Role.PLATFORM_ADMIN)
   assignPlan(@Param('id') id: string, @Body('planId') planId: string) {
     return this.agenciesService.assignPlan(id, planId);
+  }
+
+  @Get('platform/maintenance-due')
+  @Roles(Role.PLATFORM_ADMIN)
+  listMaintenanceDue() {
+    return this.agenciesService.listMaintenanceDue();
+  }
+
+  @Post('platform/agencies/:id/maintenance/paid')
+  @Roles(Role.PLATFORM_ADMIN)
+  markMaintenancePaid(@Param('id') id: string, @Body() dto: MaintenanceDateDto) {
+    return this.agenciesService.markMaintenancePaid(id, dto.dueAt);
+  }
+
+  @Patch('platform/agencies/:id/maintenance')
+  @Roles(Role.PLATFORM_ADMIN)
+  setMaintenanceDue(@Param('id') id: string, @Body() dto: MaintenanceDateDto) {
+    return this.agenciesService.setMaintenanceDue(id, dto.dueAt);
   }
 
   @Patch('platform/agencies/:id/suspend')

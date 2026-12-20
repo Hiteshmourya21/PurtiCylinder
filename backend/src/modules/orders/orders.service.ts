@@ -185,6 +185,20 @@ export class OrdersService {
     // into a cross-tenant hole regardless of who calls it.
     const consumer = await this.usersService.findByIdScopedOrThrow(consumerId, agencyId);
 
+    // Same month start as AnalyticsService.getUsage.
+    const startOfMonth = new Date();
+    startOfMonth.setDate(1);
+    startOfMonth.setHours(0, 0, 0, 0);
+    await this.agenciesService.assertWithinLimit(
+      agencyId,
+      'maxOrdersPerMonth',
+      () => this.orders.countPlacedSince(agencyId, startOfMonth),
+      {
+        code: 'ORDER_LIMIT_REACHED',
+        message: () => 'The agency has reached its number of orders for this month. No new orders can be placed.',
+      },
+    );
+
     let requestedSlot: { windowStart: Date; windowEnd: Date } | null = null;
     if (dto.requestedSlot) {
       await this.assertDeliveryProEnabled(agencyId);

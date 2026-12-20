@@ -98,6 +98,8 @@ export interface OrderRepository {
    * be needless complexity for a target-tracking feature.
    */
   countDeliveredForAgent(agencyId: string, agentId: string, from: Date, to: Date): Promise<number>;
+  /** Every order placed since `from`, cancelled ones too. Same count as the usage shown on My Plan. */
+  countPlacedSince(agencyId: string, from: Date): Promise<number>;
   /** Sum of amountCollected across this agent's delivered/completed orders whose last status change falls in [from, to) — same "updatedAt approximates delivered-at" caveat as countDeliveredForAgent. Managing Pro's `collectionAmount` target metric. */
   sumCollectedForAgent(agencyId: string, agentId: string, from: Date, to: Date): Promise<number>;
   /** Sum of originQuantity across this agent's delivered/completed orders in [from, to) — Managing Pro's `cylindersDelivered` target metric. */

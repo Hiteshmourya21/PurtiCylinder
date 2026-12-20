@@ -292,6 +292,10 @@ export class MongooseOrderRepository implements OrderRepository {
     });
   }
 
+  countPlacedSince(agencyId: string, from: Date): Promise<number> {
+    return this.orderModel.countDocuments({ agency: agencyId, createdAt: { $gte: from } });
+  }
+
   async sumCollectedForAgent(agencyId: string, agentId: string, from: Date, to: Date): Promise<number> {
     const [result] = await this.orderModel.aggregate([
       {

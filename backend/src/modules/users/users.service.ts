@@ -29,6 +29,20 @@ export interface ListUsersFilters {
   limit?: number;
 }
 
+// Plan limits per role. Managers have their own per-warehouse check below.
+const ROLE_LIMITS: Partial<Record<Role, { key: string; code: string; message: (limit: number) => string }>> = {
+  [Role.DELIVERY_AGENT]: {
+    key: 'maxDeliveryAgents',
+    code: 'DELIVERY_AGENT_LIMIT_REACHED',
+    message: (limit) => `Your plan allows up to ${limit} delivery agent(s). Upgrade to add more.`,
+  },
+  [Role.CONSUMER]: {
+    key: 'maxConsumers',
+    code: 'CUSTOMER_LIMIT_REACHED',
+    message: (limit) => `Your plan allows up to ${limit} customer(s). Upgrade to add more.`,
+  },
+};
+
 @Injectable()
 export class UsersService {
   private readonly logger = new Logger(UsersService.name);
@@ -76,6 +90,15 @@ export class UsersService {
       }
       if (dto.warehouseId) await this.assertManagerLimitNotReached(agencyId, dto.warehouseId);
     }
+    const limit = ROLE_LIMITS[dto.role];
+    if (limit) {
+      await this.agenciesService.assertWithinLimit(
+        agencyId,
+        limit.key,
+        () => this.users.countByRole(agencyId, dto.role),
+        limit,
+      );
+    }
     const passwordHash = await bcrypt.hash(dto.password, 10);
     const created = await this.users.createTenantUser({
       name: dto.name,
@@ -122,7 +145,8 @@ export class UsersService {
     ]);
     const maxPerWarehouse = limits.maxManagersPerWarehouse ?? 1;
     const currentCount = existingManagers.filter((m) => m.warehouse === warehouseId).length;
-    if (currentCount >= maxPerWarehouse) {
+    // -1 is "Unlimited".
+    if (maxPerWarehouse !== -1 && currentCount >= maxPerWarehouse) {
       throw new ConflictAppException(
         'MANAGER_LIMIT_REACHED',
         `This plan allows up to ${maxPerWarehouse} manager(s) per warehouse.`,

@@ -4,16 +4,17 @@ import { Plan } from './schemas/plan.schema';
 import { UpsertPlanDto } from './dto/upsert-plan.dto';
 import { PLAN_REPOSITORY, PlanRepository } from './repositories/plan.repository';
 
-// The "free" default plan every new agency starts on — deliberately modest
-// so upgrading unlocks visible value once billing exists.
+// The "free" default plan every new agency starts on. It is for demos only
+// (register.md D-12). Only used when the database has no default plan yet:
+// lowering an existing row is done in the platform portal.
 export const DEFAULT_PLAN_SEED: UpsertPlanDto = {
   name: 'Free',
   slug: 'free',
   limits: {
     maxWarehouses: 1,
-    maxDeliveryAgents: 3,
-    maxConsumers: 100,
-    maxOrdersPerMonth: 500,
+    maxDeliveryAgents: 1,
+    maxConsumers: 10,
+    maxOrdersPerMonth: 30,
     // Warehouse-manager role (2026-09-21) — default 1 manager per warehouse,
     // utility-portal-editable per-agency for one that genuinely needs more.
     maxManagersPerWarehouse: 1,

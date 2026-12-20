@@ -116,6 +116,10 @@ export class MongooseUserRepository implements UserRepository {
     return this.userModel.find(filter).select('-passwordHash').lean();
   }
 
+  countByRole(agencyId: string, role: Role): Promise<number> {
+    return this.userModel.countDocuments({ agency: agencyId, role });
+  }
+
   async searchByAgency(
     agencyId: string,
     role: Role | undefined,
