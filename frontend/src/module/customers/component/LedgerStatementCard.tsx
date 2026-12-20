@@ -24,10 +24,10 @@ export function LedgerStatementCard({ customerId }: { customerId: string }) {
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
+      <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <CardTitle>{t("Udhar Statement")}</CardTitle>
-          <p className="mt-1 text-2xl font-semibold text-destructive">{formatMoney(data.currentBalance)}</p>
+          <p className="mt-1 font-heading text-2xl font-bold tabular-nums text-destructive">{formatMoney(data.currentBalance)}</p>
           <p className="text-sm text-muted-foreground">
             {t("Limit")}: {data.udharLimit != null ? formatMoney(data.udharLimit) : t("Not set")}
           </p>

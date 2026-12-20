@@ -7,6 +7,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CallButton } from "@/components/CallButton";
+import { PageHeader } from "@/components/PageHeader";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useUserDetailApi } from "@/hooks/api/users/useUsersApi";
 import { useWarehousesListApi } from "@/hooks/api/warehouses/useWarehousesApi";
@@ -21,6 +23,13 @@ const AUDIT_STATUS_VARIANT: Record<AuditLogEntryStatus, "default" | "secondary" 
   pending_approval: "secondary",
   approved: "default",
   rejected: "destructive",
+};
+
+const AUDIT_STATUS_LABEL: Record<AuditLogEntryStatus, string> = {
+  completed: "Done",
+  pending_approval: "Waiting for approval",
+  approved: "Approved",
+  rejected: "Rejected",
 };
 
 const TARGET_LINK: Record<string, (id: string) => string> = {
@@ -42,24 +51,23 @@ export function ManagerDetail({ managerId }: { managerId: string }) {
   const grantedPermissions = Object.entries(manager.managerPermissions ?? {}).filter(([, v]) => v?.enabled);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">{manager.name}</h1>
-          <p className="text-sm text-muted-foreground">
-            {manager.email} {manager.phone ? `· ${manager.phone}` : ""}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Badge variant="outline">{t("Warehouse")}: {warehouseName}</Badge>
-          <Badge variant={manager.isActive ? "default" : "secondary"}>
-            {manager.isActive ? t("Active") : t("Inactive")}
-          </Badge>
-          <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
-            {t("Edit")}
-          </Button>
-        </div>
-      </div>
+    <div className="space-y-4">
+      <PageHeader
+        back={{ href: "/admin/managers", label: t("Back to managers") }}
+        title={manager.name}
+        description={[warehouseName, manager.phone, manager.email].filter(Boolean).join(" · ")}
+        actions={
+          <>
+            <Badge variant={manager.isActive ? "default" : "secondary"}>
+              {manager.isActive ? t("Active") : t("Inactive")}
+            </Badge>
+            {manager.phone && <CallButton phone={manager.phone} />}
+            <Button variant="outline" onClick={() => setEditing(true)}>
+              {t("Edit")}
+            </Button>
+          </>
+        }
+      />
 
       <Card>
         <CardHeader>
@@ -69,14 +77,16 @@ export function ManagerDetail({ managerId }: { managerId: string }) {
           {grantedPermissions.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t("No permissions granted yet.")}</p>
           ) : (
-            <div className="flex flex-wrap gap-2">
+            <ul className="grid gap-x-8 md:grid-cols-2">
               {grantedPermissions.map(([key, setting]) => (
-                <Badge key={key} variant={setting?.requiresApproval ? "secondary" : "outline"}>
-                  {t(MANAGER_PERMISSION_LABELS[key as keyof typeof MANAGER_PERMISSION_LABELS]?.label ?? key)}
-                  {setting?.requiresApproval ? ` (${t("needs approval")})` : ""}
-                </Badge>
+                <li key={key} className="flex items-center justify-between gap-3 border-b py-3">
+                  <span>{t(MANAGER_PERMISSION_LABELS[key as keyof typeof MANAGER_PERMISSION_LABELS]?.label ?? key)}</span>
+                  <Badge variant={setting?.requiresApproval ? "secondary" : "outline"}>
+                    {setting?.requiresApproval ? t("Needs your approval") : t("No approval needed")}
+                  </Badge>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
         </CardContent>
       </Card>
@@ -123,7 +133,7 @@ export function ManagerDetail({ managerId }: { managerId: string }) {
                           )}
                         </TableCell>
                         <TableCell label={t("Status")}>
-                          <Badge variant={AUDIT_STATUS_VARIANT[entry.status]}>{t(entry.status)}</Badge>
+                          <Badge variant={AUDIT_STATUS_VARIANT[entry.status]}>{t(AUDIT_STATUS_LABEL[entry.status])}</Badge>
                         </TableCell>
                         <TableCell label={t("Decided By")} className="text-xs text-muted-foreground">
                           {entry.decidedByName ?? "—"}

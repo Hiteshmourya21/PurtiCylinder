@@ -3,6 +3,7 @@
 import { toast } from "sonner";
 import { Ban, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useUpdateUserApi } from "@/hooks/api/users/useUsersApi";
 import type { User } from "@/types";
@@ -14,33 +15,43 @@ import type { User } from "@/types";
 export function DisableLoginToggle({ user, role }: { user: User; role: "consumer" | "delivery_agent" }) {
   const { t } = useTranslation();
   const updateUser = useUpdateUserApi(role);
-  const isActive = user.isActive !== false;
+
+  if (user.isActive === false) {
+    return (
+      <Button
+        size="sm"
+        disabled={updateUser.isPending}
+        onClick={() =>
+          updateUser.mutate({ id: user._id, isActive: true }, { onSuccess: () => toast.success(t("Login enabled.")) })
+        }
+      >
+        <CheckCircle2 className="mr-1 h-4 w-4" /> {t("Enable Login")}
+      </Button>
+    );
+  }
 
   return (
-    <Button
-      variant={isActive ? "outline" : "default"}
-      size="sm"
-      className={isActive ? "text-destructive hover:text-destructive" : ""}
-      disabled={updateUser.isPending}
-      onClick={() =>
+    <ConfirmDialog
+      trigger={
+        <Button variant="outline" size="sm" className="text-destructive hover:text-destructive">
+          <Ban className="mr-1 h-4 w-4" /> {t("Disable Login")}
+        </Button>
+      }
+      title={t("Disable login for {{name}}?", { name: user.name })}
+      description={t("They can't sign in until you enable it again. Their orders and records are kept.")}
+      confirmLabel={t("Disable Login")}
+      isPending={updateUser.isPending}
+      onConfirm={(close) =>
         updateUser.mutate(
-          { id: user._id, isActive: !isActive },
+          { id: user._id, isActive: false },
           {
-            onSuccess: () =>
-              toast.success(isActive ? t("Login disabled.") : t("Login enabled.")),
+            onSuccess: () => {
+              toast.success(t("Login disabled."));
+              close();
+            },
           },
         )
       }
-    >
-      {isActive ? (
-        <>
-          <Ban className="mr-1 h-4 w-4" /> {t("Disable Login")}
-        </>
-      ) : (
-        <>
-          <CheckCircle2 className="mr-1 h-4 w-4" /> {t("Enable Login")}
-        </>
-      )}
-    </Button>
+    />
   );
 }

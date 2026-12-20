@@ -145,7 +145,7 @@ Each step can ship alone.
 2. Agent run and delivery steps: used most, and on a phone. _Built 2026-12-20._
 3. Today, Orders and order detail. _Built 2026-12-20._
 4. Customer portal. _Built 2026-12-20._
-5. Customers, Payments, Stock, Agents, Managers, Reports, Settings and platform.
+5. Customers, Payments, Stock, Agents, Managers, Reports, Settings and platform. _Built 2026-12-20._ Hard-to-undo actions use `components/ConfirmDialog`.
 6. Landing pages, once Q-1 (name) is answered.
 7. Completing part-delivered orders and the cancel fix (built first, 2026-12-20): small, and it closes a real gap. Then extra cylinders.
 8. Day close, then Dispatch, then search. These need backend work.

@@ -1,20 +1,20 @@
 "use client";
 
-import Link from "next/link";
-import { ArrowLeft, ClipboardList, IndianRupee, Wallet, Calendar } from "lucide-react";
+import { Calendar, ClipboardList, IndianRupee, Wallet } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { KpiCard } from "@/components/KpiCard";
+import { CallButton } from "@/components/CallButton";
 import { DisableLoginToggle } from "@/components/DisableLoginToggle";
+import { KpiCard } from "@/components/KpiCard";
+import { PageHeader } from "@/components/PageHeader";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useUserDetailApi } from "@/hooks/api/users/useUsersApi";
 import { useOrdersListApi } from "@/hooks/api/orders/useOrdersApi";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { formatCylinderMap, formatDate, formatMoney, sumCylinderMaps } from "@/utils/format";
-import { OrderStatusBadge } from "@/module/orders/component/StatusBadge";
+import { OrderHistoryTable } from "@/module/orders/component/OrderHistoryTable";
 import { ProfileEditForm } from "@/module/users/component/ProfileEditForm";
 import { InventoryAdjustmentDialog } from "@/module/inventoryAdjustments/component/InventoryAdjustmentDialog";
 import { InventoryAdjustmentHistory } from "@/module/inventoryAdjustments/component/InventoryAdjustmentHistory";
@@ -23,10 +23,12 @@ import { PriceOverridesForm } from "./PriceOverridesForm";
 import { UdharLimitForm } from "./UdharLimitForm";
 import { CustomerTrends } from "./CustomerTrends";
 
+const ORDERS_LOADED = 100;
+
 export function CustomerDetail({ customerId }: { customerId: string }) {
   const { t } = useTranslation();
   const { data: customer, isLoading } = useUserDetailApi(customerId);
-  const { data: orders } = useOrdersListApi({ consumer: customerId, limit: 100 });
+  const { data: orders } = useOrdersListApi({ consumer: customerId, limit: ORDERS_LOADED });
   const { data: agencyConfig } = useAgencyConfigurationApi();
   const hasUdhar = agencyConfig?.features.udharManagement ?? true;
   const hasDeliveryPro = agencyConfig?.features.deliveryPro ?? false;
@@ -34,44 +36,31 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
   if (isLoading) return <Skeleton className="h-96 w-full" />;
   if (!customer) return <p className="text-muted-foreground">{t("Customer not found.")}</p>;
 
-  const allOrders = orders?.data ?? [];
+  const recentOrders = orders?.data ?? [];
+  const totalOrders = orders?.total ?? 0;
   // amountCollected reflects real money already taken, regardless of
   // whether the order has finished the two-step verification yet — only a
   // cancelled order's collected amount shouldn't count as "spent".
-  const totalSpent = allOrders
-    .filter((o) => o.status !== "cancelled")
-    .reduce((sum, o) => sum + o.amountCollected, 0);
-  const lastOrder = allOrders[0];
+  const spent = recentOrders.filter((o) => o.status !== "cancelled").reduce((sum, o) => sum + o.amountCollected, 0);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <Link
-          href="/admin/customers"
-          className="mb-1 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" /> {t("Back to customers")}
-        </Link>
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold">{customer.name}</h1>
-            <p className="text-sm text-muted-foreground">
-              {customer.email} {customer.phone ? `· ${customer.phone}` : ""}
-            </p>
-            {customer.address && <p className="text-sm text-muted-foreground">{customer.address}</p>}
-          </div>
-          <div className="flex items-center gap-2">
+    <div className="space-y-4">
+      <PageHeader
+        back={{ href: "/admin/customers", label: t("Back to customers") }}
+        title={customer.name}
+        description={[customer.phone, customer.address, customer.email].filter(Boolean).join(" · ")}
+        actions={
+          <>
             <Badge variant={customer.isActive ? "default" : "secondary"}>
               {customer.isActive ? t("Active") : t("Inactive")}
             </Badge>
+            {customer.phone && <CallButton phone={customer.phone} />}
             <DisableLoginToggle user={customer} role="consumer" />
-          </div>
-        </div>
-      </div>
+          </>
+        }
+      />
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <KpiCard label={t("Total Orders")} value={allOrders.length} icon={ClipboardList} />
-        <KpiCard label={t("Total Spent")} value={formatMoney(totalSpent)} icon={IndianRupee} tone="success" />
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {hasUdhar && (
           <KpiCard
             label={t("Udhar Balance")}
@@ -80,22 +69,52 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
             tone={customer.udharBalanceCache ? "destructive" : "default"}
           />
         )}
+        <KpiCard label={t("Total Orders")} value={totalOrders} icon={ClipboardList} />
+        <KpiCard
+          label={
+            totalOrders > ORDERS_LOADED
+              ? t("Spent, last {{count}} orders", { count: ORDERS_LOADED })
+              : t("Total Spent")
+          }
+          value={formatMoney(spent)}
+          icon={IndianRupee}
+        />
         <KpiCard
           label={t("Last Order")}
-          value={lastOrder ? formatDate(lastOrder.createdAt) : t("Never")}
+          value={recentOrders[0] ? formatDate(recentOrders[0].createdAt) : t("Never")}
           icon={Calendar}
         />
       </div>
 
-      <Tabs defaultValue="overview">
+      <Tabs defaultValue="orders">
         <TabsList>
-          <TabsTrigger value="overview">{t("Overview")}</TabsTrigger>
+          <TabsTrigger value="orders">{t("Orders")}</TabsTrigger>
+          {hasUdhar && <TabsTrigger value="khata">{t("Khata")}</TabsTrigger>}
+          <TabsTrigger value="cylinders">{t("Cylinders")}</TabsTrigger>
+          <TabsTrigger value="pricing">{t("Pricing")}</TabsTrigger>
+          <TabsTrigger value="profile">{t("Profile")}</TabsTrigger>
           <TabsTrigger value="trends">{t("Trends")}</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="overview" className="space-y-6 pt-4">
-          <ProfileEditForm user={customer} role="consumer" showLocation />
+        <TabsContent value="orders" className="pt-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("Order History")}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <OrderHistoryTable orders={recentOrders} emptyText={t("No orders placed yet.")} />
+            </CardContent>
+          </Card>
+        </TabsContent>
 
+        {hasUdhar && (
+          <TabsContent value="khata" className="space-y-4 pt-2">
+            <LedgerStatementCard customerId={customerId} />
+            <UdharLimitForm customer={customer} />
+          </TabsContent>
+        )}
+
+        <TabsContent value="cylinders" className="space-y-4 pt-2">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>{t("Cylinders at Home")}</CardTitle>
@@ -108,70 +127,30 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
                 />
               )}
             </CardHeader>
-            <CardContent className="text-sm">
+            <CardContent>
               {/* A customer's own cylinders are never split filled/empty in any
                   UI — that distinction only matters for warehouse/truck stock
                   the agency actually manages. The adjustment dialog above is a
                   more granular admin correction tool and does operate on the
                   underlying filled/empty split. */}
-              <p className="font-medium">
+              <p className="font-heading text-xl font-bold">
                 {formatCylinderMap(sumCylinderMaps(customer.filledInventory, customer.emptyInventory))}
               </p>
             </CardContent>
           </Card>
-
           {hasDeliveryPro && <InventoryAdjustmentHistory targetUserId={customerId} />}
+        </TabsContent>
 
-          {hasUdhar && <LedgerStatementCard customerId={customerId} />}
-
-          <Card>
-            <CardHeader>
-              <CardTitle>{t("Order History")}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {allOrders.length === 0 ? (
-                <p className="text-sm text-muted-foreground">{t("No orders placed yet.")}</p>
-              ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>{t("Order")}</TableHead>
-                      <TableHead>{t("Cylinders")}</TableHead>
-                      <TableHead>{t("Status")}</TableHead>
-                      <TableHead className="text-right">{t("Amount")}</TableHead>
-                      <TableHead>{t("Placed")}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {allOrders.slice(0, 10).map((order) => (
-                      <TableRow key={order._id}>
-                        <TableCell>
-                          <Link href={`/admin/orders/${order._id}`} className="font-mono text-xs text-link hover:underline">
-                            #{order._id.slice(-6).toUpperCase()}
-                          </Link>
-                        </TableCell>
-                        <TableCell label={t("Cylinders")} className="text-sm text-muted-foreground">
-                          {formatCylinderMap(order.originQuantity)}
-                        </TableCell>
-                        <TableCell label={t("Status")}>
-                          <OrderStatusBadge status={order.status} />
-                        </TableCell>
-                        <TableCell label={t("Amount")} className="text-right">{formatMoney(order.totalAmount)}</TableCell>
-                        <TableCell label={t("Placed")} className="text-sm text-muted-foreground">{formatDate(order.createdAt)}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-            </CardContent>
-          </Card>
-
-          {hasUdhar && <UdharLimitForm customer={customer} />}
+        <TabsContent value="pricing" className="pt-2">
           <PriceOverridesForm customer={customer} />
         </TabsContent>
 
-        <TabsContent value="trends" className="pt-4">
-          <CustomerTrends orders={allOrders} />
+        <TabsContent value="profile" className="pt-2">
+          <ProfileEditForm user={customer} role="consumer" showLocation />
+        </TabsContent>
+
+        <TabsContent value="trends" className="pt-2">
+          <CustomerTrends orders={recentOrders} />
         </TabsContent>
       </Tabs>
     </div>

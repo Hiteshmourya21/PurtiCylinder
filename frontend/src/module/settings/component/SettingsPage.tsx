@@ -1,6 +1,7 @@
 "use client";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PageHeader } from "@/components/PageHeader";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { useChangePasswordApi } from "@/hooks/api/users/useChangePasswordApi";
@@ -18,7 +19,7 @@ export function SettingsPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">{t("Settings")}</h1>
+      <PageHeader title={t("Settings")} description={t("How your agency works, and your own login.")} />
       <Tabs defaultValue="general">
         <TabsList>
           <TabsTrigger value="general">{t("General")}</TabsTrigger>

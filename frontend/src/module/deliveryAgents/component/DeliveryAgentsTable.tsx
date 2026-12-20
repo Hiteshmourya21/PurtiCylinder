@@ -105,7 +105,11 @@ export function DeliveryAgentsTable() {
             <TableBody>
               {data?.data.map((agent) => (
                 <TableRow key={agent._id}>
-                  <TableCell className="font-medium">{agent.name}</TableCell>
+                  <TableCell className="font-medium">
+                    <Link href={`/admin/delivery-agents/${agent._id}`} className="hover:underline">
+                      {agent.name}
+                    </Link>
+                  </TableCell>
                   <TableCell label={t("Phone")}>{agent.phone ?? "—"}</TableCell>
                   <TableCell label={t("Truck Inventory")} className="text-sm text-muted-foreground">
                     {formatCylinderMap(agent.filledInventory)}

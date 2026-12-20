@@ -108,7 +108,11 @@ export function CustomersTable() {
             <TableBody>
               {data?.data.map((customer) => (
                 <TableRow key={customer._id}>
-                  <TableCell className="font-medium">{customer.name}</TableCell>
+                  <TableCell className="font-medium">
+                    <Link href={`/admin/customers/${customer._id}`} className="hover:underline">
+                      {customer.name}
+                    </Link>
+                  </TableCell>
                   <TableCell label={t("Phone")}>{customer.phone ?? "—"}</TableCell>
                   {hasUdhar && (
                     <TableCell label={t("Udhar Balance")}>

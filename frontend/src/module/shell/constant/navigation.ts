@@ -47,7 +47,7 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
     requiresFeature: "liveTracking",
     featureDefault: false,
   },
-  { group: "Operations", label: "Warehouses", href: "/admin/warehouses", icon: Warehouse, managerVisible: true },
+  { group: "Operations", label: "Stock", href: "/admin/warehouses", icon: Warehouse, managerVisible: true },
   {
     group: "Customers and money",
     label: "Customers",
@@ -55,7 +55,7 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
     icon: Users,
     managerVisible: true,
   },
-  { group: "Customers and money", label: "Transactions", href: "/admin/transactions", icon: Receipt },
+  { group: "Customers and money", label: "Payments", href: "/admin/transactions", icon: Receipt },
   { group: "Team", label: "Delivery Agents", href: "/admin/delivery-agents", icon: Truck, managerVisible: true },
   // Admin-only, deliberately not managerVisible — a manager never manages
   // other managers, regardless of any permission granted. Gated on

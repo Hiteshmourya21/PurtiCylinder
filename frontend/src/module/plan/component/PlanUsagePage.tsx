@@ -4,6 +4,7 @@ import { CreditCard, PackagePlus } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PageHeader } from "@/components/PageHeader";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { useAgencyUsageApi } from "@/hooks/api/dashboard/useDashboardApi";
@@ -53,11 +54,8 @@ export function PlanUsagePage() {
   if (!agencyConfig) return null;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">{t("My Plan")}</h1>
-        <p className="text-sm text-muted-foreground">{t("Your current plan, limits, and perks.")}</p>
-      </div>
+    <div className="space-y-4">
+      <PageHeader title={t("My Plan")} description={t("Your current plan, limits, and perks.")} />
 
       <Card>
         <CardHeader>

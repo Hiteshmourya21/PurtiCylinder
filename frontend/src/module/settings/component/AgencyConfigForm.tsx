@@ -85,7 +85,7 @@ export function AgencyConfigForm() {
       <CardHeader>
         <CardTitle>{t("Agency Settings")}</CardTitle>
         <CardDescription>
-          {t("These apply agency-wide — no code change needed to onboard a different cylinder lineup.")}
+          {t("These apply to your whole agency.")}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">

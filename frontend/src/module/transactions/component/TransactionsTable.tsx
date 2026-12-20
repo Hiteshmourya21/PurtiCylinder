@@ -66,7 +66,7 @@ export function TransactionsTable({
   return (
     <div className="space-y-4">
       <PageHeader
-        title={t("Transactions")}
+        title={t("Payments")}
         description={t("Every payment collected on an order — cash, UPI, card, or credit.")}
         actions={hasAnalyticsExport && <ExportCsvButton url={exportUrl} filename="payments.csv" />}
       />
@@ -120,7 +120,7 @@ export function TransactionsTable({
       ) : data?.data.length === 0 ? (
         <EmptyState
           icon={Receipt}
-          title={t("No transactions found")}
+          title={t("No payments found")}
           description={t("Try a different filter or date range.")}
         />
       ) : (
@@ -157,8 +157,8 @@ export function TransactionsTable({
                   </TableCell>
                   <TableCell label={t("Collected by")} className="text-sm text-muted-foreground">{entry.deliveryAgent?.name ?? "—"}</TableCell>
                   <TableCell label={t("Order")}>
-                    <Link href={`/admin/orders/${entry.order}`} className="text-sm hover:underline">
-                      {t("View")}
+                    <Link href={`/admin/orders/${entry.order}`} className="text-link hover:underline">
+                      #{entry.order.slice(-6).toUpperCase()}
                     </Link>
                   </TableCell>
                 </TableRow>
