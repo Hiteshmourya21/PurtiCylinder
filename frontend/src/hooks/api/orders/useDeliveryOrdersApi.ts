@@ -40,10 +40,20 @@ export function useDeliveryActiveByProximityApi() {
   });
 }
 
+export function useDeliveryRequestExtraLoadApi() {
+  return useApiMutation<Order, { orderId: string; quantity: Record<string, number>; note?: string }>({
+    method: "POST",
+    url: (variables) => API_URLS.orders.extraLoad(variables.orderId),
+    body: ({ quantity, note }) => ({ quantity, note }),
+    invalidateKeys: [["delivery", "orders"]],
+  });
+}
+
 export function useDeliveryPickupOrderApi() {
-  return useApiMutation<Order, { orderId: string }>({
+  return useApiMutation<Order, { orderId: string; extraQuantity?: Record<string, number> }>({
     method: "PATCH",
     url: (variables) => API_URLS.orders.pickup(variables.orderId),
+    body: ({ extraQuantity }) => ({ extraQuantity }),
     // Pickup loads the order's cylinders onto the agent's truck
     // (User.filledInventory) — without invalidating "me" too, the truck
     // stock shown in the UI (and the CompleteDeliveryDialog's client-side

@@ -7,13 +7,24 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
 import { CylinderQuantityFields } from "@/components/CylinderQuantityFields";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { useApiMutation } from "@/hooks/utilities/useApiMutation";
 import { API_URLS } from "@/config/apiUrls";
-import type { AgencyConfiguration } from "@/types";
+import type { AgencyConfiguration, ExtraLoadMode } from "@/types";
+
+const EXTRA_LOAD_OPTIONS: { value: ExtraLoadMode; label: string; description: string }[] = [
+  { value: "off", label: "Exact order only", description: "The agent can load only what the order says." },
+  {
+    value: "approval",
+    label: "Agent asks, you approve",
+    description: "You, or a manager with permission, approve the extra number first.",
+  },
+  { value: "allowed", label: "Agent decides", description: "The agent can load extra without asking." },
+];
 
 export function AgencyConfigForm() {
   const { t } = useTranslation();
@@ -29,6 +40,8 @@ export function AgencyConfigForm() {
   const [defaultUdharLimit, setDefaultUdharLimit] = useState(0);
   const [slaMinutes, setSlaMinutes] = useState({ enabled: true, normal: 240, high: 120, urgent: 60 });
 
+  const [extraLoadMode, setExtraLoadMode] = useState<ExtraLoadMode>("off");
+
   useEffect(() => {
     // Deliberate: seeding editable local form state once server data arrives
     // isn't avoidable without a full remount-by-key, and there's no infinite
@@ -38,6 +51,7 @@ export function AgencyConfigForm() {
       setCylinderTypesInput(data.businessConfig.cylinderTypes.join(", "));
       setDefaultPrices(data.businessConfig.defaultCylinderPrices);
       setDefaultUdharLimit(data.businessConfig.defaultUdharLimit);
+      setExtraLoadMode(data.businessConfig.extraLoadMode ?? "off");
       setSlaMinutes(data.businessConfig.defaultSlaMinutes ?? { enabled: true, normal: 240, high: 120, urgent: 60 });
     }
   }, [data]);
@@ -59,6 +73,7 @@ export function AgencyConfigForm() {
         cylinderTypes,
         defaultCylinderPrices: defaultPrices,
         defaultUdharLimit,
+        extraLoadMode,
         ...(hasDeliveryPro ? { defaultSlaMinutes: slaMinutes } : {}),
       },
       { onSuccess: () => toast.success(t("Settings saved.")) },
@@ -106,6 +121,21 @@ export function AgencyConfigForm() {
             />
           </div>
         )}
+
+        <div className="space-y-2">
+          <Label>{t("When an agent loads more than the order")}</Label>
+          <RadioGroup value={extraLoadMode} onValueChange={(v) => setExtraLoadMode(v as ExtraLoadMode)}>
+            {EXTRA_LOAD_OPTIONS.map((option) => (
+              <div key={option.value} className="flex items-start gap-2">
+                <RadioGroupItem id={`extra-load-${option.value}`} value={option.value} className="mt-0.5" />
+                <Label htmlFor={`extra-load-${option.value}`} className="block space-y-0.5 font-normal">
+                  <span className="block font-medium">{t(option.label)}</span>
+                  <span className="block text-xs text-muted-foreground">{t(option.description)}</span>
+                </Label>
+              </div>
+            ))}
+          </RadioGroup>
+        </div>
 
         {hasDeliveryPro && (
           <div className="space-y-3">

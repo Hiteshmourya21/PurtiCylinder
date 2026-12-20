@@ -33,6 +33,8 @@ export interface OrderFilters {
   needsSlotConfirmation?: boolean;
   // Part-delivered orders where the customer doesn't need the rest.
   restNotNeeded?: boolean;
+  // Orders whose agent is waiting for permission to load extra cylinders.
+  extraLoadPending?: boolean;
 }
 
 export function useOrdersListApi(filters: OrderFilters = {}) {
@@ -116,6 +118,15 @@ export function useCompletePartialOrderApi() {
     url: (variables) => API_URLS.orders.completePartial(variables.orderId),
     body: ({ orderId: _orderId, ...rest }) => rest,
     invalidateKeys: [["orders"], ["admin"]],
+  });
+}
+
+export function useDecideExtraLoadApi() {
+  return useApiMutation<OrderOrPending, { orderId: string; approve: boolean; quantity?: Record<string, number> }>({
+    method: "PATCH",
+    url: (variables) => API_URLS.orders.extraLoad(variables.orderId),
+    body: ({ approve, quantity }) => ({ approve, quantity }),
+    invalidateKeys: [["orders"]],
   });
 }
 

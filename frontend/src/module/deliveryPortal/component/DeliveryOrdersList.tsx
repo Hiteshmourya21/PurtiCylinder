@@ -15,7 +15,6 @@ import { EmptyState } from "@/components/EmptyState";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import {
   useDeliveryOrdersListApi,
-  useDeliveryPickupOrderApi,
   useDeliveryInTransitOrderApi,
 } from "@/hooks/api/orders/useDeliveryOrdersApi";
 import { useDeliverySelfApi } from "@/hooks/api/users/useDeliverySelfApi";
@@ -27,10 +26,12 @@ import { logNavigationStarted } from "@/utils/activityEventBatcher";
 import { OrderStatusBadge } from "@/module/orders/component/StatusBadge";
 import { CompleteDeliveryDialog } from "./CompleteDeliveryDialog";
 import { RequestPickupDialog } from "./RequestPickupDialog";
-import { ReturnEmptiesDialog } from "./ReturnEmptiesDialog";
+import { ReturnStockDialog } from "./ReturnStockDialog";
+import { StartPickupButton } from "./StartPickupButton";
 import { NearestDropCard } from "./NearestDropCard";
 import { ClockInOutCard } from "./ClockInOutCard";
 import { MyTargetsCard } from "./MyTargetsCard";
+import { totalCylinders } from "@/module/orders/util/partialOrder";
 import type { GeoPoint } from "@/types";
 
 const ACTIVE_DELIVERY_STATUSES = ["in-transit", "partial-delivery"];
@@ -50,7 +51,6 @@ export function DeliveryOrdersList() {
   const { data: agencyConfig } = useDeliveryAgencyConfigurationApi();
   const hasDeliveryPro = agencyConfig?.features.deliveryPro ?? false;
   const hasManagingPro = agencyConfig?.features.managingPro ?? false;
-  const pickup = useDeliveryPickupOrderApi();
   const inTransit = useDeliveryInTransitOrderApi();
 
   const orders = (data?.data ?? []).filter((o) =>
@@ -60,6 +60,19 @@ export function DeliveryOrdersList() {
     allMyOrders?.data.some(
       (o) => o._id !== orderId && !o.restNotNeeded && ACTIVE_DELIVERY_STATUSES.includes(o.status),
     ) ?? false;
+
+  // Filled cylinders on the truck that no loaded order needs.
+  const loadedOrders = (allMyOrders?.data ?? []).filter(
+    (o) => ["pickedup", ...ACTIVE_DELIVERY_STATUSES].includes(o.status) && !o.restNotNeeded,
+  );
+  const spareFilled = allMyOrders
+    ? Object.fromEntries(
+        Object.entries(self?.filledInventory ?? {}).map(([type, qty]) => [
+          type,
+          Math.max(0, qty - loadedOrders.reduce((sum, o) => sum + (o.quantity[type] ?? 0), 0)),
+        ]),
+      )
+    : {};
 
   return (
     <div className="space-y-4">
@@ -73,11 +86,12 @@ export function DeliveryOrdersList() {
       )}
 
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
           <CardTitle className="text-base">{t("My Truck")}</CardTitle>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <RequestPickupDialog />
-            <ReturnEmptiesDialog />
+            <ReturnStockDialog kind="empty" available={self?.emptyInventory ?? {}} />
+            {totalCylinders(spareFilled) > 0 && <ReturnStockDialog kind="filled" available={spareFilled} />}
           </div>
         </CardHeader>
         <CardContent className="flex gap-8 text-sm">
@@ -164,20 +178,7 @@ export function DeliveryOrdersList() {
                   <TableCell className="text-right">{formatMoney(order.totalAmount)}</TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-1">
-                      {order.status === "assigned" && (
-                        <Button
-                          size="sm"
-                          disabled={pickup.isPending}
-                          onClick={() =>
-                            pickup.mutate(
-                              { orderId: order._id },
-                              { onSuccess: () => toast.success(t("Marked as picked up.")) },
-                            )
-                          }
-                        >
-                          {t("Start Pickup")}
-                        </Button>
-                      )}
+                      {order.status === "assigned" && <StartPickupButton order={order} size="sm" />}
                       {order.status === "pickedup" && (
                         <Button
                           size="sm"

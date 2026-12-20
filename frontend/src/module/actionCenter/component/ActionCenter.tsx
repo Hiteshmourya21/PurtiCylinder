@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { ClipboardList, ShieldCheck, AlertTriangle, Lightbulb, X, CheckCircle2, UserCog, CalendarClock } from "lucide-react";
+import { ClipboardList, ShieldCheck, AlertTriangle, Lightbulb, X, CheckCircle2, UserCog, CalendarClock, PackagePlus } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -27,6 +27,7 @@ import { formatCylinderMap, formatDateTime, formatMoney, isPendingManagerAction,
 import { insightDrillDownUrl } from "@/utils/insightLinks";
 import { AssignAgentDialog } from "@/module/orders/component/AssignAgentDialog";
 import { CompletePartialDialog } from "@/module/orders/component/CompletePartialDialog";
+import { ExtraLoadDialog } from "@/module/orders/component/ExtraLoadDialog";
 import { ConfirmSlotDialog } from "@/module/orders/component/ConfirmSlotDialog";
 import { RestockDialog } from "./RestockDialog";
 
@@ -57,6 +58,9 @@ export function ActionCenter() {
     needsSlotConfirmation: true,
     limit: 50,
   });
+  // Asked for even when the setting was just switched off, so a request that
+  // was already waiting can still be answered.
+  const { data: extraLoadOrders } = useOrdersListApi({ extraLoadPending: true, limit: 50 });
   const { data: openInsights, isLoading: isInsightsLoading } = useInsightActionsApi("open");
   const updateInsight = useUpdateInsightActionApi();
 
@@ -85,7 +89,9 @@ export function ActionCenter() {
     ? (myManagerActions?.data ?? []).filter((a) => a.status === "pending")
     : [];
   const unconfirmedSlots = hasDeliveryPro ? (unconfirmedSlotOrders?.data ?? []) : [];
+  const extraLoadRequests = extraLoadOrders?.data ?? [];
   const totalActions =
+    extraLoadRequests.length +
     needsAssignment.length +
     needsVerification.length +
     lowStockItems.length +
@@ -117,6 +123,40 @@ export function ActionCenter() {
           </Badge>
         }
       />
+
+      {extraLoadRequests.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <PackagePlus className="h-4 w-4" />
+              {t("Extra Cylinder Requests")}
+              <Badge variant="secondary">{extraLoadRequests.length}</Badge>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-3 lg:grid-cols-2">
+            {extraLoadRequests.map(
+              (order) =>
+                order.extraLoad && (
+                  <div
+                    key={order._id}
+                    className="flex items-center justify-between gap-2 rounded-md border p-3 text-sm"
+                  >
+                    <div className="min-w-0">
+                      <Link href={`/admin/orders/${order._id}`} className="font-medium hover:underline">
+                        {order.deliveryAgent ? refName(order.deliveryAgent) : t("Delivery agent")}
+                      </Link>
+                      <p className="text-xs text-muted-foreground">
+                        {t("{{quantity}} extra", { quantity: formatCylinderMap(order.extraLoad.quantity) })} ·{" "}
+                        {refName(order.consumer)}
+                      </p>
+                    </div>
+                    <ExtraLoadDialog order={order} request={order.extraLoad} />
+                  </div>
+                ),
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       <div className={gridClass}>
         <Card className="animate-in fade-in slide-in-from-bottom-2 duration-500">

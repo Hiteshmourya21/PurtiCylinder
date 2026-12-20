@@ -19,6 +19,7 @@ export const MANAGER_PERMISSION_LABELS: Record<ManagerPermissionKey, { label: st
   createOrder: { label: "Create orders", description: "Place an order on behalf of a customer." },
   confirmPickup: { label: "Confirm pickup", description: "Verify how many cylinders an agent actually loaded for delivery." },
   confirmDeliverySlot: { label: "Confirm delivery slots", description: "Confirm or adjust a customer's proposed delivery window." },
+  approveExtraLoad: { label: "Approve extra cylinders", description: "Let an agent load more cylinders than the order, or refuse." },
 };
 
 export { MANAGER_PERMISSION_KEYS };

@@ -24,8 +24,10 @@ const MOVEMENT_LABELS: Record<InventoryMovementType, string> = {
   transfer_in: "Transfer in",
   transfer_out: "Transfer out",
   order_dispatch: "Dispatched for order",
-  order_return: "Returned from cancelled order",
+  order_return: "Returned from an order",
   manual_adjustment: "Manual adjustment",
+  agent_empty_return: "Empties returned by agent",
+  agent_filled_return: "Spare filled returned by agent",
 };
 
 function signed(map?: Record<string, number> | null): string {

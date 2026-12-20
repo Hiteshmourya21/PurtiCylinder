@@ -33,6 +33,7 @@ import { AssignAgentDialog } from "./AssignAgentDialog";
 import { CancelOrderDialog } from "./CancelOrderDialog";
 import { CompletePartialDialog } from "./CompletePartialDialog";
 import { ConfirmPickupDialog } from "./ConfirmPickupDialog";
+import { ExtraLoadDialog } from "./ExtraLoadDialog";
 import { ConfirmSlotDialog } from "./ConfirmSlotDialog";
 import { OrderInvoice } from "./OrderInvoice";
 import { CLOSED_SHORT_REASON_LABELS, canCancelOrder, canCompletePartial, totalCylinders } from "../util/partialOrder";
@@ -49,6 +50,9 @@ const EVENT_LABELS: Record<string, string> = {
   delivered: "Delivered",
   partial_delivery: "Partially delivered",
   completed_partial: "Completed with fewer cylinders",
+  extra_load_requested: "Extra cylinders requested",
+  extra_load_approved: "Extra cylinders approved",
+  extra_load_rejected: "Extra cylinders not approved",
   cancelled: "Cancelled",
   payment_recorded: "Payment recorded",
   customer_verified: "Customer confirmed delivery",
@@ -107,6 +111,16 @@ export function OrderDetail({ orderId }: { orderId: string }) {
         </div>
       </div>
 
+      {order.status === "assigned" && order.extraLoad?.status === "pending" && (
+        <div className="flex items-center justify-between gap-3 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+          <p>
+            {t("The agent wants to load {{quantity}} extra with this order.", {
+              quantity: formatCylinderMap(order.extraLoad.quantity),
+            })}
+          </p>
+          <ExtraLoadDialog order={order} request={order.extraLoad} />
+        </div>
+      )}
       {order.restNotNeeded && canCompletePartial(order) && (
         <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
           {t("The agent says the customer does not need the rest. Complete the order to bill only what was delivered.")}
@@ -181,6 +195,12 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                 <p className="text-xs text-muted-foreground">{t("Cylinders remaining to deliver")}</p>
                 <p className="font-medium">{formatCylinderMap(order.quantity)}</p>
               </div>
+              {order.extraLoad?.status === "loaded" && (
+                <div>
+                  <p className="text-xs text-muted-foreground">{t("Extra loaded on the truck (not billed)")}</p>
+                  <p className="font-medium">{formatCylinderMap(order.extraLoad.quantity)}</p>
+                </div>
+              )}
               <div>
                 <p className="text-xs text-muted-foreground">{t("Total amount")}</p>
                 <p className="font-medium">{formatMoney(order.totalAmount)}</p>

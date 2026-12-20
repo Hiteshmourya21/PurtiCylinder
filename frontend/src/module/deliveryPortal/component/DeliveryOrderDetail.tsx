@@ -12,13 +12,13 @@ import {
   useDeliveryOrderDetailApi,
   useDeliveryOrderActivityApi,
   useDeliveryOrdersListApi,
-  useDeliveryPickupOrderApi,
   useDeliveryInTransitOrderApi,
 } from "@/hooks/api/orders/useDeliveryOrdersApi";
 import { formatCylinderMap, formatDateTime, formatMoney, refField, refName } from "@/utils/format";
 import { logNavigationStarted } from "@/utils/activityEventBatcher";
 import { OrderStatusBadge, PaymentStatusBadge } from "@/module/orders/component/StatusBadge";
 import { CompleteDeliveryDialog } from "./CompleteDeliveryDialog";
+import { StartPickupButton } from "./StartPickupButton";
 import type { GeoPoint } from "@/types";
 
 const EVENT_LABELS: Record<string, string> = {
@@ -29,6 +29,9 @@ const EVENT_LABELS: Record<string, string> = {
   delivered: "Delivered",
   partial_delivery: "Partially delivered",
   completed_partial: "Completed with fewer cylinders",
+  extra_load_requested: "Extra cylinders requested",
+  extra_load_approved: "Extra cylinders approved",
+  extra_load_rejected: "Extra cylinders not approved",
   cancelled: "Cancelled",
   payment_recorded: "Payment recorded",
   customer_verified: "Customer confirmed delivery",
@@ -40,7 +43,6 @@ export function DeliveryOrderDetail({ orderId }: { orderId: string }) {
   const { data: order, isLoading } = useDeliveryOrderDetailApi(orderId);
   const { data: activity } = useDeliveryOrderActivityApi(orderId);
   const { data: allMyOrders } = useDeliveryOrdersListApi({ limit: 100 });
-  const pickup = useDeliveryPickupOrderApi();
   const inTransit = useDeliveryInTransitOrderApi();
 
   if (isLoading) return <Skeleton className="h-96 w-full" />;
@@ -119,16 +121,7 @@ export function DeliveryOrderDetail({ orderId }: { orderId: string }) {
       </Card>
 
       <div className="flex flex-wrap gap-2">
-        {order.status === "assigned" && (
-          <Button
-            disabled={pickup.isPending}
-            onClick={() =>
-              pickup.mutate({ orderId: order._id }, { onSuccess: () => toast.success(t("Marked as picked up.")) })
-            }
-          >
-            {t("Start Pickup")}
-          </Button>
-        )}
+        {order.status === "assigned" && <StartPickupButton order={order} />}
         {order.status === "pickedup" && (
           <Button
             disabled={inTransit.isPending || hasAnotherActiveDelivery}

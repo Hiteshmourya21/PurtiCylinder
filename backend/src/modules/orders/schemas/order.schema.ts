@@ -47,6 +47,16 @@ export interface ClosedShort {
   closedAt: Date;
 }
 
+// The agent's request to carry more than the order, and what came of it.
+// `quantity` is what was asked while pending, what was allowed once approved,
+// and what was really loaded once loaded.
+export interface ExtraLoad {
+  status: 'pending' | 'approved' | 'rejected' | 'loaded';
+  quantity: Record<string, number>;
+  note: string | null;
+  decidedBy: string | null;
+}
+
 @Schema({ timestamps: true })
 export class Order {
   // App-generated (see common/identifiers/id-generator.service.ts), not
@@ -197,6 +207,9 @@ export class Order {
 
   @Prop({ type: Object, default: null })
   closedShort: ClosedShort | null;
+
+  @Prop({ type: Object, default: null })
+  extraLoad: ExtraLoad | null;
 }
 
 export const OrderSchema = SchemaFactory.createForClass(Order);

@@ -17,10 +17,10 @@ export function useSetAvailabilityApi() {
   });
 }
 
-export function useReturnEmptiesApi() {
+export function useReturnStockApi(kind: "empty" | "filled") {
   return useApiMutation<User, { warehouseId: string; quantities: Record<string, number> }>({
     method: "PATCH",
-    url: API_URLS.delivery.returnEmpties(),
+    url: kind === "empty" ? API_URLS.delivery.returnEmpties() : API_URLS.delivery.returnFilled(),
     invalidateKeys: [["delivery", "me"]],
   });
 }

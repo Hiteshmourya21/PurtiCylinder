@@ -157,6 +157,24 @@ export class MongooseOrderRepository implements OrderRepository {
     return !!found;
   }
 
+  async listLoadedQuantities(
+    agencyId: string,
+    agentId: string,
+    ctx?: TransactionContext,
+  ): Promise<Record<string, number>[]> {
+    const rows = await this.orderModel
+      .find({
+        agency: agencyId,
+        deliveryAgent: agentId,
+        status: { $in: [OrderStatus.PICKED_UP, OrderStatus.IN_TRANSIT, OrderStatus.PARTIAL_DELIVERY] },
+        restNotNeeded: { $ne: true },
+      })
+      .select('quantity')
+      .session(unwrapSession(ctx) ?? null)
+      .lean();
+    return rows.map((row) => row.quantity);
+  }
+
   update(id: string, patch: Partial<OrderRecord>, ctx?: TransactionContext): Promise<OrderRecord | null> {
     return this.orderModel
       .findByIdAndUpdate(id, { $set: patch }, { new: true, session: unwrapSession(ctx) })

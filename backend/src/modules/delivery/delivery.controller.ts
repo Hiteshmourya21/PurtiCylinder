@@ -10,6 +10,7 @@ import { OrdersService } from '../orders/orders.service';
 import { AgenciesService } from '../agencies/agencies.service';
 import { UpdateLocationDto } from './dto/update-location.dto';
 import { ReturnEmptiesDto } from './dto/return-empties.dto';
+import { ReturnFilledDto } from './dto/return-filled.dto';
 
 // Cross-cutting delivery-agent concerns that don't fit neatly under
 // /orders or /users — live location sharing and the "what should I deliver
@@ -72,6 +73,17 @@ export class DeliveryController {
   @Roles(Role.ADMIN)
   activeAgents(@CurrentUser() user: AuthenticatedUser) {
     return this.usersService.listAgentsWithLocation(user.agencyId as string);
+  }
+
+  @Patch('return-filled')
+  @Roles(Role.DELIVERY_AGENT)
+  returnFilled(@CurrentUser() user: AuthenticatedUser, @Body() dto: ReturnFilledDto) {
+    return this.ordersService.returnFilledToWarehouse(
+      user.agencyId as string,
+      user.userId as string,
+      dto.warehouseId,
+      dto.quantities,
+    );
   }
 
   @Patch('return-empties')

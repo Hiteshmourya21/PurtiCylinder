@@ -111,7 +111,7 @@ Gates are decided: D-7 in `register.md`.
 
 **Global search** (every plan). One endpoint over orders, customers and agents, limited to the agency and, for managers, to their warehouse. Per D-3: names by text, phone and email by exact match only.
 
-**Extra cylinders on the truck** (D-8, every plan). Today `markPickedUp` always moves exactly `originQuantity`.
+**Extra cylinders on the truck** (D-8, every plan). _Built 2026-12-20._ Before this, `markPickedUp` always moved exactly `originQuantity`.
 - New `AgencyConfig.extraLoadMode`: `off` (default, as today), `approval`, `allowed`.
 - Pickup accepts an optional `extraQuantity`. The backend checks the mode and the godown stock, whatever the screen shows.
 - In `approval` mode the agent's request is stored on the order (`pending`, `approved`, `rejected`) and no stock moves until the agent loads. The approver can lower the number. The agent can always drop the request and load the order only.

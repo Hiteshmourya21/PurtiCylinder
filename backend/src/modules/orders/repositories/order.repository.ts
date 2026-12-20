@@ -66,6 +66,12 @@ export interface OrderRepository {
   findByIdWithFullRelations(id: string): Promise<OrderWithRelations | null>;
   /** Is this agent already mid-delivery on some other order? (in-transit/partial-delivery, excluding `excludeOrderId` and orders whose remainder isn't needed) */
   existsActiveForAgent(agencyId: string, agentId: string, excludeOrderId: string): Promise<boolean>;
+  /** Remaining `quantity` of every order loaded on this agent's truck, skipping orders whose remainder isn't needed. */
+  listLoadedQuantities(
+    agencyId: string,
+    agentId: string,
+    ctx?: TransactionContext,
+  ): Promise<Record<string, number>[]>;
   /** Partial field update — caller (OrdersService) computes the new field values and every business-rule check itself. */
   update(id: string, patch: Partial<OrderRecord>, ctx?: TransactionContext): Promise<OrderRecord | null>;
   listPaymentsAggregate(

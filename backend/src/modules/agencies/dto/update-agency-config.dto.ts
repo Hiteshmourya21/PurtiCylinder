@@ -40,6 +40,11 @@ export class UpdateAgencyConfigDto {
   @Min(0)
   lowStockThreshold?: number;
 
+  @ApiProperty({ required: false, enum: ['off', 'approval', 'allowed'] })
+  @IsOptional()
+  @IsIn(['off', 'approval', 'allowed'])
+  extraLoadMode?: 'off' | 'approval' | 'allowed';
+
   @ApiProperty({ required: false, example: { enabled: true, normal: 240, high: 120, urgent: 60 } })
   @IsOptional()
   @IsObject()

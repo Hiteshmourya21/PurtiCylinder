@@ -13,6 +13,8 @@ import { PlaceOrderDto } from './dto/place-order.dto';
 import { DeliverOrderDto } from './dto/deliver-order.dto';
 import { ConfirmSlotDto } from './dto/confirm-slot.dto';
 import { CancelOrderDto } from './dto/cancel-order.dto';
+import { DecideExtraLoadDto, RequestExtraLoadDto } from './dto/extra-load.dto';
+import { PickupOrderDto } from './dto/pickup-order.dto';
 import { CompletePartialDto } from './dto/complete-partial.dto';
 
 @ApiTags('orders')
@@ -38,6 +40,7 @@ export class OrdersController {
     @Query('limit') limit?: string,
     @Query('needsSlotConfirmation') needsSlotConfirmation?: string,
     @Query('restNotNeeded') restNotNeeded?: string,
+    @Query('extraLoadPending') extraLoadPending?: string,
   ) {
     return this.ordersService.listForUser(user.agencyId as string, user, {
       status,
@@ -51,6 +54,7 @@ export class OrdersController {
       limit: limit ? Number(limit) : undefined,
       needsSlotConfirmation: needsSlotConfirmation === 'true',
       restNotNeeded: restNotNeeded === 'true',
+      extraLoadPending: extraLoadPending === 'true',
     });
   }
 
@@ -253,8 +257,39 @@ export class OrdersController {
 
   @Patch(':id/pickup')
   @Roles(Role.DELIVERY_AGENT)
-  pickup(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
-    return this.ordersService.markPickedUp(user.agencyId as string, id, user.userId as string);
+  pickup(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: PickupOrderDto) {
+    return this.ordersService.markPickedUp(
+      user.agencyId as string,
+      id,
+      user.userId as string,
+      dto.extraQuantity,
+    );
+  }
+
+  @Post(':id/extra-load')
+  @Roles(Role.DELIVERY_AGENT)
+  requestExtraLoad(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() dto: RequestExtraLoadDto,
+  ) {
+    return this.ordersService.requestExtraLoad(
+      user.agencyId as string,
+      id,
+      user.userId as string,
+      dto.quantity,
+      dto.note,
+    );
+  }
+
+  @Patch(':id/extra-load')
+  @Roles(Role.ADMIN, Role.MANAGER)
+  decideExtraLoad(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() dto: DecideExtraLoadDto,
+  ) {
+    return this.ordersService.decideExtraLoad(user.agencyId as string, id, user, dto);
   }
 
   @Patch(':id/in-transit')

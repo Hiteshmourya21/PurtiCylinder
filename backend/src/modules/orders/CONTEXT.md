@@ -20,15 +20,19 @@ Owns the order lifecycle from placement to completion: assignment, pickup, deliv
 - Payment above what the order owes waits in `pendingRepaymentAmount` until the order is completed, then goes to the customer's ledger.
 - Completing (either way) is refused while the customer is over their udhar limit.
 - Manager actions may return `{ pending: true }`. The replay is in `manager-approvals.service.ts`, so a new argument must be added to the payload **and** the replay.
+- Extra cylinders (`extraLoad`) are truck stock only: never added to `quantity`, `originQuantity` or the bill. Loading the order alone is always allowed, whatever the setting or request says.
+- An agent can return only spare filled cylinders: on the truck, minus what loaded orders still need.
+- Extra-load events are hidden from customers (`INTERNAL_EVENT_TYPES`).
 - Never send `deliveryOtp` to an agent.
 
 ## Gates
-- Orders, completing a part delivery and cancelling: every plan. Slots and priority: `deliveryPro`. Manager approval: `managingPro`.
+- Orders, completing a part delivery, cancelling and extra cylinders: every plan. Extra loading also follows the agency setting `extraLoadMode` (`off` by default). Slots and priority: `deliveryPro`. Manager approval: `managingPro`.
 
 ## Open items
-- Loading extra cylinders (D-8).
+- Extra-load requests notify admins only, not managers who hold `approveExtraLoad`.
 
 ## Change history
 | Date | Change | Ref |
 |---|---|---|
 | 2026-12-20 | Complete a part-delivered order; cancel takes a reason and refuses part-delivered orders | D-9 |
+| 2026-12-20 | Extra cylinders: setting, request and approval, return of spare filled stock | D-8 |

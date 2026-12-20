@@ -62,7 +62,8 @@ export type ManagerPermissionKey =
   | "adjustWarehouseInventory"
   | "createOrder"
   | "confirmPickup"
-  | "confirmDeliverySlot";
+  | "confirmDeliverySlot"
+  | "approveExtraLoad";
 
 export const MANAGER_PERMISSION_KEYS: ManagerPermissionKey[] = [
   "assignOrder",
@@ -79,6 +80,7 @@ export const MANAGER_PERMISSION_KEYS: ManagerPermissionKey[] = [
   "createOrder",
   "confirmPickup",
   "confirmDeliverySlot",
+  "approveExtraLoad",
 ];
 
 export interface ManagerPermissionSetting {
@@ -155,6 +157,8 @@ export interface PaginatedResult<T> {
   limit: number;
 }
 
+export type ExtraLoadMode = "off" | "approval" | "allowed";
+
 export interface AgencyConfiguration {
   agency: { id: string; name: string; subscriptionStatus: "active" | "suspended" };
   businessConfig: {
@@ -165,6 +169,8 @@ export interface AgencyConfiguration {
     currency: string;
     defaultLocale: Locale;
     lowStockThreshold: number;
+    // May an agent load more than the order? Absent on older cached responses.
+    extraLoadMode?: ExtraLoadMode;
     // Delivery Pro SLA — minutes from assignment to promised delivery, per priority.
     defaultSlaMinutes: { enabled: boolean; normal: number; high: number; urgent: number };
   };
@@ -269,7 +275,9 @@ export type InventoryMovementType =
   | "transfer_out"
   | "order_dispatch"
   | "order_return"
-  | "manual_adjustment";
+  | "manual_adjustment"
+  | "agent_empty_return"
+  | "agent_filled_return";
 
 export interface InventoryMovement {
   _id: string;
@@ -327,6 +335,15 @@ export type ClosedShortReason =
   | "not_enough_stock"
   | "customer_will_reorder"
   | "wrong_quantity";
+
+// The agent's request to carry more than the order. `quantity` is what was
+// asked while pending, allowed once approved, loaded once loaded.
+export interface ExtraLoad {
+  status: "pending" | "approved" | "rejected" | "loaded";
+  quantity: Record<string, number>;
+  note: string | null;
+  decidedBy: string | null;
+}
 
 export interface Order {
   _id: string;
@@ -386,6 +403,7 @@ export interface Order {
   // of a part-delivered order — waiting for admin/manager to complete it.
   // Absent on orders placed before these two fields existed.
   restNotNeeded?: boolean;
+  extraLoad?: ExtraLoad | null;
   // Set when an order was completed with fewer cylinders than ordered.
   // originQuantity/totalAmount then hold what was delivered and billed; the
   // original figures live here.
@@ -572,6 +590,9 @@ export type OrderEventType =
   | "delivered"
   | "partial_delivery"
   | "completed_partial"
+  | "extra_load_requested"
+  | "extra_load_approved"
+  | "extra_load_rejected"
   | "cancelled"
   | "payment_recorded"
   | "customer_verified"

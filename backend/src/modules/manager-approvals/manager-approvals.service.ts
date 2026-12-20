@@ -118,6 +118,15 @@ export class ManagerApprovalsService {
           payload.reason ?? undefined,
         );
 
+      case ManagerPermissionKey.APPROVE_EXTRA_LOAD:
+        return this.ordersService.decideExtraLoad(
+          agencyId,
+          payload.orderId,
+          managerActor,
+          { approve: payload.approve, quantity: payload.quantity ?? undefined },
+          true,
+        );
+
       case ManagerPermissionKey.CONFIRM_DELIVERY_SLOT:
         return this.ordersService.confirmSlot(
           agencyId,
