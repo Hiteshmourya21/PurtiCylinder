@@ -1,0 +1,384 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { ArrowLeft, CircleCheck } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Skeleton } from "@/components/ui/skeleton";
+import { QuantityStepper } from "@/components/QuantityStepper";
+import { cn } from "@/lib/utils";
+import { useTranslation } from "@/hooks/utilities/useTranslation";
+import { useDeliveryDeliverOrderApi, useDeliveryOrderDetailApi } from "@/hooks/api/orders/useDeliveryOrdersApi";
+import { useDeliverySelfApi } from "@/hooks/api/users/useDeliverySelfApi";
+import { useDeliveryAgencyConfigurationApi } from "@/hooks/api/agency/useDeliveryAgencyConfigurationApi";
+import { deliveredSoFar, totalCylinders } from "@/module/orders/util/partialOrder";
+import { formatCylinderMap, formatMoney, refName } from "@/utils/format";
+import type { Order, PaymentMethod } from "@/types";
+import { isBeingDelivered, suggestAmount } from "../util/agentRun";
+
+const STEP_TITLES = [
+  "Ask for the delivery OTP",
+  "Cylinders delivered",
+  "Empty cylinders collected",
+  "Payment",
+];
+
+export function DeliverySteps({ orderId }: { orderId: string }) {
+  const { t } = useTranslation();
+  const { data: order, isLoading: isOrderLoading } = useDeliveryOrderDetailApi(orderId);
+  const { data: self, isLoading: isSelfLoading } = useDeliverySelfApi();
+  // Set on success: the order's own status changes then, and must not swap the
+  // "done" screen for the "nothing to deliver" one.
+  const [doneMessage, setDoneMessage] = useState<string | null>(null);
+
+  if (doneMessage) {
+    return (
+      <Frame>
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center" role="status">
+          <CircleCheck className="h-16 w-16 text-good" strokeWidth={1.5} />
+          <h1 className="text-2xl font-bold">{t("Saved")}</h1>
+          <p className="max-w-xs text-muted-foreground">{t(doneMessage)}</p>
+        </div>
+        <Button asChild className="h-12 text-base">
+          <Link href="/delivery/orders" replace>
+            {t("Back to my deliveries")}
+          </Link>
+        </Button>
+      </Frame>
+    );
+  }
+  if (isOrderLoading || isSelfLoading) {
+    return (
+      <Frame>
+        <Skeleton className="h-96 w-full" />
+      </Frame>
+    );
+  }
+  if (!order || !self || !isBeingDelivered(order)) {
+    return (
+      <Frame>
+        <p className="flex-1 pt-10 text-center text-muted-foreground">
+          {order && self ? t("This order is not out for delivery.") : t("Could not load this order. Try again.")}
+        </p>
+        <Button asChild variant="outline" className="h-12 text-base">
+          <Link href="/delivery/orders" replace>
+            {t("Back to my deliveries")}
+          </Link>
+        </Button>
+      </Frame>
+    );
+  }
+  return <StepForm order={order} truck={self.filledInventory ?? {}} onDone={setDoneMessage} />;
+}
+
+// Covers the whole screen on a phone, so nothing else can be tapped mid-delivery.
+function Frame({ children }: { children: ReactNode }) {
+  return (
+    <div className="mx-auto flex w-full max-w-lg flex-col gap-4 max-md:fixed max-md:inset-0 max-md:z-50 max-md:overflow-y-auto max-md:bg-background max-md:px-4 max-md:pt-[calc(1rem+env(safe-area-inset-top))] max-md:pb-[calc(1rem+env(safe-area-inset-bottom))] md:min-h-[32rem]">
+      {children}
+    </div>
+  );
+}
+
+function StepForm({
+  order,
+  truck,
+  onDone,
+}: {
+  order: Order;
+  truck: Record<string, number>;
+  onDone: (message: string) => void;
+}) {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const deliver = useDeliveryDeliverOrderApi();
+  const { data: agencyConfig } = useDeliveryAgencyConfigurationApi();
+  const hasUdhar = agencyConfig?.features.udharManagement ?? true;
+
+  const types = Object.keys(order.quantity).filter((type) => order.quantity[type] > 0);
+  const canGive = (type: string) => Math.min(order.quantity[type], truck[type] ?? 0);
+
+  const [otp, setOtp] = useState("");
+  const [otpError, setOtpError] = useState<string | null>(null);
+  const [delivered, setDelivered] = useState<Record<string, number>>(() =>
+    Object.fromEntries(types.map((type) => [type, canGive(type)])),
+  );
+  const [restPlan, setRestPlan] = useState<"later" | "not_needed">("later");
+  const [empties, setEmpties] = useState<Record<string, number>>({});
+  // Null until the agent chooses, so the suggestion follows the cylinders.
+  const [typedAmount, setTypedAmount] = useState<string | null>(null);
+  // Starts on udhar, like the backend's own default: an agent who skips past
+  // this step records the amount as owed instead of losing it.
+  const [chosenMethod, setChosenMethod] = useState<PaymentMethod | "none" | null>(null);
+  const [receiptNumber, setReceiptNumber] = useState("");
+
+  const method = chosenMethod ?? (hasUdhar ? "credit" : "cash");
+  const amount = typedAmount === null ? suggestAmount(order, delivered) : Number(typedAmount) || 0;
+  const restCount = types.reduce((sum, type) => sum + order.quantity[type] - (delivered[type] ?? 0), 0);
+  // Nothing handed over on any visit means there is nothing to record.
+  const deliveredAny = totalCylinders(delivered) > 0 || totalCylinders(deliveredSoFar(order)) > 0;
+  const owes = order.amountRemaining > 0;
+
+  // The step is in the URL so the phone's back button goes back one step. After
+  // a reload the answers are gone, so it starts again from the OTP.
+  const requested = Number(searchParams.get("step")) || 1;
+  const step = otp.trim() ? Math.min(Math.max(requested, 1), STEP_TITLES.length) : 1;
+  const isLast = step === STEP_TITLES.length;
+
+  const methods: { value: PaymentMethod | "none"; label: string }[] = [
+    { value: "cash", label: "Cash" },
+    { value: "upi", label: "UPI" },
+    { value: "card", label: "Card" },
+    ...(hasUdhar ? [{ value: "credit" as const, label: "Credit (Udhar)" }] : []),
+    { value: "none", label: "Do not record a payment" },
+  ];
+
+  function goBack() {
+    if (step > 1) router.back();
+    else router.replace(`/delivery/orders/${order._id}`);
+  }
+
+  function save() {
+    const restNotNeeded = restCount > 0 && restPlan === "not_needed";
+    deliver.mutate(
+      {
+        orderId: order._id,
+        deliveredQuantity: delivered,
+        collectedEmpties: empties,
+        payment:
+          owes && method !== "none" && amount > 0
+            ? { amount, method, receiptNumber: receiptNumber.trim() || undefined }
+            : undefined,
+        otp: otp.trim(),
+        restNotNeeded: restNotNeeded || undefined,
+      },
+      {
+        onSuccess: () =>
+          onDone(
+            restCount === 0
+              ? "Delivered — waiting on customer and admin verification."
+              : restNotNeeded
+                ? "Saved. Your agency will complete this order."
+                : "Partial delivery recorded.",
+          ),
+        onError: (error) => {
+          if (error.code !== "INVALID_DELIVERY_OTP") return;
+          setOtpError(error.message);
+          router.push(pathname);
+        },
+      },
+    );
+  }
+
+  return (
+    <Frame>
+      <header className="space-y-3">
+        <div className="flex items-center gap-2">
+          <Button type="button" variant="ghost" size="icon" aria-label={t("Go back")} onClick={goBack}>
+            <ArrowLeft className="h-5 w-5" />
+          </Button>
+          <div className="min-w-0">
+            <p className="truncate font-semibold">{refName(order.consumer)}</p>
+            <p className="text-sm text-muted-foreground">
+              {t("Step {{step}} of {{total}}", { step, total: STEP_TITLES.length })}
+            </p>
+          </div>
+        </div>
+        <div className="flex gap-1.5" aria-hidden>
+          {STEP_TITLES.map((title, index) => (
+            <span key={title} className={`h-1.5 flex-1 rounded-full ${index < step ? "bg-primary" : "bg-border"}`} />
+          ))}
+        </div>
+      </header>
+
+      <form
+        className="flex flex-1 flex-col gap-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (isLast) save();
+          else router.push(`${pathname}?step=${step + 1}`);
+        }}
+      >
+        <h1 className="text-2xl font-bold">{t(STEP_TITLES[step - 1])}</h1>
+
+        <div className="flex-1 space-y-4">
+          {step === 1 && (
+            <>
+              <p className="text-muted-foreground">
+                {t("The customer can see it on their order. It proves you reached them.")}
+              </p>
+              <Input
+                id="delivery-otp"
+                inputMode="numeric"
+                autoComplete="off"
+                autoFocus
+                aria-label={t("Delivery OTP")}
+                aria-invalid={!!otpError}
+                aria-describedby={otpError ? "otp-error" : undefined}
+                value={otp}
+                onChange={(e) => {
+                  setOtp(e.target.value);
+                  setOtpError(null);
+                }}
+                className="h-16 text-center font-heading text-3xl font-bold tracking-[0.3em] md:h-16 md:text-3xl"
+              />
+              {otpError && (
+                <p id="otp-error" role="alert" className="text-destructive">
+                  {t(otpError)}
+                </p>
+              )}
+            </>
+          )}
+
+          {step === 2 && (
+            <>
+              <div className="divide-y rounded-xl border bg-card px-4">
+                {types.map((type) => (
+                  <QuantityStepper
+                    key={type}
+                    type={type}
+                    value={delivered[type] ?? 0}
+                    max={canGive(type)}
+                    hint={t("{{ordered}} to deliver, {{truck}} on your truck", {
+                      ordered: order.quantity[type],
+                      truck: truck[type] ?? 0,
+                    })}
+                    onChange={(qty) => setDelivered({ ...delivered, [type]: qty })}
+                  />
+                ))}
+              </div>
+              {!deliveredAny && <p className="text-warn">{t("Enter at least one cylinder to continue.")}</p>}
+              {restCount > 0 && deliveredAny && (
+                <fieldset>
+                  <legend className="mb-2 font-semibold">
+                    {t("What about the other {{count}}?", { count: restCount })}
+                  </legend>
+                  <Choices
+                    idPrefix="rest"
+                    value={restPlan}
+                    onChange={setRestPlan}
+                    options={[
+                      { value: "later", label: "I will bring them later" },
+                      { value: "not_needed", label: "Customer does not need them" },
+                    ]}
+                  />
+                </fieldset>
+              )}
+            </>
+          )}
+
+          {step === 3 && (
+            <>
+              <p className="text-muted-foreground">{t("Count what you put on your truck. Leave 0 if there are none.")}</p>
+              <div className="divide-y rounded-xl border bg-card px-4">
+                {types.map((type) => (
+                  <QuantityStepper
+                    key={type}
+                    type={type}
+                    value={empties[type] ?? 0}
+                    onChange={(qty) => setEmpties({ ...empties, [type]: qty })}
+                  />
+                ))}
+              </div>
+            </>
+          )}
+
+          {isLast && (
+            <>
+              <dl className="space-y-1.5 rounded-xl border bg-card p-4 text-sm">
+                <SummaryRow label={t("Delivered")} value={formatCylinderMap(delivered)} />
+                <SummaryRow label={t("Empties collected")} value={formatCylinderMap(empties)} />
+                <SummaryRow label={t("Amount remaining")} value={formatMoney(order.amountRemaining)} />
+              </dl>
+              {owes ? (
+                <>
+                  <fieldset>
+                    <legend className="mb-2 font-semibold">{t("How did they pay?")}</legend>
+                    <Choices idPrefix="pay" twoColumns value={method} onChange={setChosenMethod} options={methods} />
+                  </fieldset>
+                  {method !== "none" && (
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="amount">{t("Amount")} (₹)</Label>
+                        <Input
+                          id="amount"
+                          type="number"
+                          inputMode="decimal"
+                          min={0}
+                          step="any"
+                          value={typedAmount ?? amount}
+                          onChange={(e) => setTypedAmount(e.target.value)}
+                          className="text-lg font-bold md:text-lg"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="receipt">{t("Receipt number (optional)")}</Label>
+                        <Input id="receipt" value={receiptNumber} onChange={(e) => setReceiptNumber(e.target.value)} />
+                      </div>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <p className="rounded-lg bg-good-bg p-3 text-good">{t("This order is already paid.")}</p>
+              )}
+            </>
+          )}
+        </div>
+
+        <Button
+          type="submit"
+          className="h-12 shrink-0 text-base"
+          disabled={deliver.isPending || (step === 1 && !otp.trim()) || (step === 2 && !deliveredAny)}
+        >
+          {isLast ? (deliver.isPending ? t("Saving...") : t("Save delivery")) : t("Next")}
+        </Button>
+      </form>
+    </Frame>
+  );
+}
+
+function SummaryRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex justify-between gap-4">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="text-right font-semibold tabular-nums">{value}</dd>
+    </div>
+  );
+}
+
+// Radio buttons where the whole row can be tapped.
+function Choices<T extends string>({
+  idPrefix,
+  value,
+  onChange,
+  options,
+  twoColumns,
+}: {
+  idPrefix: string;
+  value: T;
+  onChange: (next: T) => void;
+  options: { value: T; label: string }[];
+  twoColumns?: boolean;
+}) {
+  const { t } = useTranslation();
+  return (
+    <RadioGroup value={value} onValueChange={(next) => onChange(next as T)} className={cn("gap-2", twoColumns && "grid-cols-2 [&>:last-child:nth-child(odd)]:col-span-2")}>
+      {options.map((option) => (
+        <Label
+          key={option.value}
+          htmlFor={`${idPrefix}-${option.value}`}
+          className="flex min-h-12 items-center gap-3 rounded-lg border bg-card px-3 text-base font-normal has-data-[state=checked]:border-primary has-data-[state=checked]:bg-accent"
+        >
+          <RadioGroupItem id={`${idPrefix}-${option.value}`} value={option.value} />
+          {t(option.label)}
+        </Label>
+      ))}
+    </RadioGroup>
+  );
+}

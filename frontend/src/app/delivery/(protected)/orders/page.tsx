@@ -1,5 +1,5 @@
-import { DeliveryOrdersList } from "@/module/deliveryPortal/component/DeliveryOrdersList";
+import { DeliveryRun } from "@/module/deliveryPortal/component/DeliveryRun";
 
 export default function DeliveryOrdersPage() {
-  return <DeliveryOrdersList />;
+  return <DeliveryRun />;
 }

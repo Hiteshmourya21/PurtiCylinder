@@ -62,7 +62,8 @@ src/app/
     login/page.tsx
     (protected)/
       layout.tsx            DeliveryAuthWrapper (+ RemoteThemeApplier) + DeliveryShell
-      orders/page.tsx, orders/[id]/page.tsx
+      orders/page.tsx, orders/[id]/page.tsx, orders/[id]/deliver/page.tsx
+      truck/page.tsx
       nearby/page.tsx
       account/page.tsx
 ```
@@ -119,7 +120,7 @@ src/module/
     component/UserDashboard.tsx, OrderCylindersForm.tsx, UserOrdersList.tsx,
               UserOrderDetail.tsx, UdharStatement.tsx, UserAccountForm.tsx
   deliveryPortal/               delivery-agent-facing screens
-    component/DeliveryOrdersList.tsx, DeliveryOrderDetail.tsx, CompleteDeliveryDialog.tsx,
+    component/DeliveryRun.tsx, DeliveryOrderDetail.tsx, DeliverySteps.tsx, TruckPage.tsx,
               DeliveryNearbyOrders.tsx, DeliveryAccountForm.tsx
 
 src/components/                 generic, cross-feature, cross-portal (not entity-specific)
@@ -247,7 +248,7 @@ Live-testing feedback on the Phase 4b–4e build surfaced real gaps in the deliv
 - **Order status gained a `completed` state**, distinct from `delivered`. `delivered` now means "fully handed over, awaiting verification" (amber badge); `completed` (green badge) only happens after both verification steps below pass. `module/orders/util/statusStyles.ts` reflects this.
 - **Customer confirmation** — `UserOrderDetail.tsx` shows a "Confirm Delivery" card whenever `status === 'delivered' && !customerVerifiedAt`, calling `useUserVerifyOrderApi()` (`PATCH /orders/:id/verify-customer`).
 - **Admin verification** — the admin `OrderDetail.tsx` shows a Verification card whenever `status` is `delivered` or `completed`: whether the customer has confirmed (informational, not a gate), the agent's unreconciled cash (`useAgentCashInHandApi`), any `pendingRepaymentAmount` awaiting reconciliation, an inline udhar-over-limit warning (via `useLedgerStatementApi` on the consumer) with a link to their profile, and a "Verify & Complete Order" button (`useVerifyAdminOrderApi`, `PATCH /orders/:id/verify-admin`) that's replaced by a "fully completed" message once done. A `UDHAR_LIMIT_EXCEEDED_BLOCKS_COMPLETION` error surfaces as a toast (the generic `useApiMutation` error path) — no special-case handling needed.
-- **`CompleteDeliveryDialog.tsx`** (delivery portal) now: defaults the payment-method `Select` to `credit` (matching the backend's own default when a method is omitted); shows each cylinder type's current truck stock as a hint (`CylinderQuantityFields`' new `hintFor` prop) and blocks submission client-side with a toast if the requested delivered quantity exceeds it (the backend's `INSUFFICIENT_TRUCK_INVENTORY` is the real enforcement; this is just a faster, friendlier first check); success toast is now status-aware ("waiting on verification" vs. "partial delivery recorded") instead of a blanket "Delivery completed." Its trigger now appears for both `in-transit` **and** `partial-delivery` orders (`DeliveryOrdersList.tsx` / `DeliveryOrderDetail.tsx`) — previously an agent had no way to finish a partial delivery at all.
+- **`DeliverySteps.tsx`** (delivery portal, replaced `CompleteDeliveryDialog.tsx`; the step is in the URL so the phone's back button goes back one step): defaults the payment-method `Select` to `credit` (matching the backend's own default when a method is omitted); shows each cylinder type's current truck stock as a hint (`CylinderQuantityFields`' new `hintFor` prop) and blocks submission client-side with a toast if the requested delivered quantity exceeds it (the backend's `INSUFFICIENT_TRUCK_INVENTORY` is the real enforcement; this is just a faster, friendlier first check); success toast is now status-aware ("waiting on verification" vs. "partial delivery recorded") instead of a blanket "Delivery completed." Its trigger now appears for both `in-transit` **and** `partial-delivery` orders (`DeliveryOrdersList.tsx` / `DeliveryOrderDetail.tsx`) — previously an agent had no way to finish a partial delivery at all.
 - **Location sharing got an explicit on/off control** — `LocationSharingToggle.tsx` in the delivery shell header, backed by `useDeliveryLocationSharing()` (persists the toggle in `localStorage`, drives a single `useShareLocation` geolocation watch). The old approach silently started a passive `watchPosition` whenever an order was in an active-delivery status, with no user gesture and no visible state — browsers can decline that outright, and there was no way to tell it wasn't working. `useShareLocation` also gained an `onError` callback so a denied/unavailable permission now surfaces a toast instead of failing silently.
 - **Admin's agent-status views now poll** (`useUsersListApi`/`useUserDetailApi` gained an `options.refetchInterval` passthrough; `DeliveryAgentsTable`/`DeliveryAgentDetail` pass `15_000`) so an agent flipping their own availability shows up without a manual refresh.
 - **`DeliveryAgentDetail.tsx`** (admin) gained: an "Unreconciled Cash" KPI, a date-range filter applied to both their assigned-orders list and a new "Recent Activity" feed (`useAgentActivityApi`, `GET /orders/agent/:agentId/activity`), and a "Verify" quick-link per `delivered` order (routes to the order detail page's verification panel rather than duplicating it here).

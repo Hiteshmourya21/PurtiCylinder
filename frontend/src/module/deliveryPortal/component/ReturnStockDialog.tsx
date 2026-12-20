@@ -51,7 +51,7 @@ export function ReturnStockDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm">
+        <Button variant="outline" className="h-12 text-base">
           <WarehouseIcon className="mr-1 h-4 w-4" /> {t(copy.trigger)}
         </Button>
       </DialogTrigger>

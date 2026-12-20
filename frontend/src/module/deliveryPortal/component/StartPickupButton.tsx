@@ -17,7 +17,7 @@ import type { Order } from "@/types";
 
 // One tap when the agency only allows exact loads. Otherwise a dialog, where
 // "order only" is always available, even while a request is waiting.
-export function StartPickupButton({ order, size }: { order: Order; size?: "sm" }) {
+export function StartPickupButton({ order, className }: { order: Order; className?: string }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -58,7 +58,7 @@ export function StartPickupButton({ order, size }: { order: Order; size?: "sm" }
 
   if (mode === "off") {
     return (
-      <Button size={size} disabled={isBusy || !agencyConfig} onClick={() => load()}>
+      <Button className={className} disabled={isBusy || !agencyConfig} onClick={() => load()}>
         {t("Start Pickup")}
       </Button>
     );
@@ -76,7 +76,7 @@ export function StartPickupButton({ order, size }: { order: Order; size?: "sm" }
       }}
     >
       <DialogTrigger asChild>
-        <Button size={size}>{request?.status === "pending" ? t("Waiting for approval") : t("Start Pickup")}</Button>
+        <Button className={className}>{request?.status === "pending" ? t("Waiting for approval") : t("Start Pickup")}</Button>
       </DialogTrigger>
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>

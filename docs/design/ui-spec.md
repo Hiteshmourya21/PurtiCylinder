@@ -81,7 +81,7 @@ Routes stay the same unless noted, so old links and push notifications keep work
 | Managers, detail | `users`, `actionCenter` approvals | Permissions, approval, audit trail |
 | Reports | `intelligence`, dashboard charts | Charts each have a table view |
 | Settings, Plan | `settings`, `plan` | Grouped sections |
-| Agent: run, stop, truck, nearby, account | `deliveryPortal` | "Next stop" card; delivery is 5 full-screen steps in place of `CompleteDeliveryDialog` |
+| Agent: run, stop, truck, nearby, account | `deliveryPortal` | "Next stop" card; delivery is 4 full-screen steps and a "saved" screen. _Built 2026-12-20_; cash in hand comes with Day close |
 | Customer: home, order, orders, khata, account | `userPortal` | Pinned order total; OTP on the tracking screen |
 | Platform: agencies, plans, add-ons | `platform` | Same shell and components |
 | **Platform overview** (`/utility/dashboard`, new) | none, today it opens on Agencies | Demo requests and maintenance due |
@@ -142,7 +142,7 @@ Gates are decided: D-7 in `register.md`.
 ## 6. Suggested build order
 Each step can ship alone.
 1. Tokens, fonts, shell, nav groups and the shared components. _Built 2026-12-20._ The normal `Table` turns into cards below 768px: give every `TableCell` except the first and the actions a `label`.
-2. Agent run and delivery steps: used most, and on a phone.
+2. Agent run and delivery steps: used most, and on a phone. _Built 2026-12-20._
 3. Today, Orders and order detail.
 4. Customer portal.
 5. Customers, Payments, Stock, Agents, Managers, Reports, Settings and platform.
