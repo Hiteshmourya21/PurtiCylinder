@@ -8,8 +8,7 @@ _Keep this at 40 lines or fewer. Use the Now / Next / Blocked format only, with 
 ## Next (Phase 1: ship-blocking; see `ROADMAP.md`)
 - UI revamp, first check on real data and a real phone: order to delivery with OTP, part delivery, extra cylinders, agent handover and day close, dispatch drag with a mouse, demo request and its email, Call and Navigate in the app
 - DPDP and Play Store compliance:
-  - privacy, terms and account deletion are built on `feature/ui-revamp`; delete one test account of each role on the dev database
-  - consent at signup
+  - privacy, terms, account deletion and consent at first sign-in are built on `feature/ui-revamp`; delete one test account of each role on the dev database
   - Data Safety answers
 - Production hardening:
   - Sentry (backend + frontend)

@@ -283,3 +283,5 @@ Live-testing feedback on the Phase 4b–4e build surfaced real gaps in the deliv
 - `module/accountDeletion` holds the delete card for each portal, plus `DeletionNotice` and `DeletePersonCard` for the owner's customer, agent and manager pages.
 - `/admin/account` ("My account") is open to managers; it replaced the Account tab in Settings.
 - If stored data or its use changes, update the privacy page in both languages.
+- **Consent:** each auth wrapper shows `ConsentScreen` instead of the portal until `user.legalConsent.version` equals `LEGAL_VERSION`. Nothing inside the portal mounts before that, so location, attendance and push registration wait too. The short notice per role is in `module/legal/content/consent.ts`; keep it in step with the privacy page.
+- **Signing out:** use `hooks/utilities/useSignOut.ts`. It ends the server session, then clears the tokens, the user and all cached queries.

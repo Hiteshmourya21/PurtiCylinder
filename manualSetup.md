@@ -98,6 +98,8 @@ Per `CLAUDE.md` §6 item 2 and `todo.md`: confirm whether "CylinderKhata" applie
 
 ## Legal pages and account deletion (before the Play Store release)
 1. Fill every value in `frontend/src/constant/legal.ts`. An empty one shows as "to be added" and keeps the Draft banner on the page.
+   Company, city and email are filled; the address still needs the street and PIN code.
+   Once the text is final, set `LEGAL_VERSION` in the same file to that date. Everyone who agreed to the draft is then asked again.
 2. Have a lawyer read `/privacy` and `/terms`. Claude drafted them; nobody has reviewed them.
 3. In Play Console, use `https://<site>/privacy` as the privacy policy and `https://<site>/delete-account` as the account deletion link.
 4. The support email in `legal.ts` receives deletion requests from people who can't sign in. Someone must read it.

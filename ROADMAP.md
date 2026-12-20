@@ -19,9 +19,9 @@ Lean docs:
    - Remove PII from logs.
    - Backfill script.
 2. **DPDP and Play Store compliance:**
-   - privacy policy and terms pages (built 2026-12-20; operator details and legal review pending)
+   - privacy policy and terms pages (built 2026-12-20; some operator details and legal review pending)
    - account deletion, in-app and through a public `/delete-account` URL (Play requires this; built 2026-12-20)
-   - consent at signup
+   - consent at first sign-in (built 2026-12-20)
    - data-export request
    - Data Safety form answers recorded in `manualSetup.md`
 3. **Production hardening:**

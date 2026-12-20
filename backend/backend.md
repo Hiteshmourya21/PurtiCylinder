@@ -234,3 +234,6 @@ _2026-12-13._ AES-256-GCM field encryption plus HMAC blind indexes. Core: `commo
 - `GET/POST /account-deletion/users/:id`: the agency admin, for a customer, agent or manager (`force` skips the open items).
 - `GET /platform/account-deletions` and `POST …/:id/complete`: owner requests; completing one closes the agency.
 - A daily job at 3 AM finishes requests whose open items are settled.
+
+## 22. Consent
+`POST /users/me/legal-consent` (`{version, locale}`) saves `User.legalConsent` with the server's time. Sending the same version again keeps the first date. No other route can set it. The frontend holds the portal closed until it is saved; the API itself doesn't refuse calls from someone who hasn't agreed.
