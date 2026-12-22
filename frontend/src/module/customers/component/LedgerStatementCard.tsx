@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { presetToRange } from "@/components/DateRangeFilter";
 import { StatementDialog } from "@/components/StatementDialog";
+import { SectionPending } from "@/components/SectionPending";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Skeleton } from "@/components/ui/skeleton";
 import { LEDGER_ENTRY_LABEL } from "@/constant/ledger";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
@@ -21,10 +21,9 @@ export function LedgerStatementCard({ customer }: { customer: User }) {
   const [isSharing, setIsSharing] = useState(false);
   const [range, setRange] = useState(() => presetToRange("30d"));
   const period = usePeriodStatementApi(customerId, range, isSharing);
-  const { data, isLoading } = useLedgerStatementApi(customerId);
+  const { data, isLoading, refetch } = useLedgerStatementApi(customerId);
 
-  if (isLoading) return <Skeleton className="h-64 w-full" />;
-  if (!data) return null;
+  if (!data) return <SectionPending query={{ isLoading, refetch }} />;
 
   return (
     <Card>

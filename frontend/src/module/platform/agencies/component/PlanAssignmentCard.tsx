@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
+import { SectionPending } from "@/components/SectionPending";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -21,14 +22,12 @@ import { planToFields } from "@/module/platform/plans/util/planToFields";
 // this with fresh local state instead of needing an effect to resync it.
 function PlanEditPanel({ planId }: { planId: string }) {
   const { t } = useTranslation();
-  const { data: plan, isLoading } = usePlanDetailApi(planId);
+  const { data: plan, isLoading, refetch } = usePlanDetailApi(planId);
   const [values, setValues] = useState<PlanFieldsPayload | null>(null);
   const updatePlan = useUpdatePlanApi();
 
   const current = values ?? (plan ? planToFields(plan) : null);
-  if (isLoading || !current) {
-    return <p className="text-sm text-muted-foreground">{t("Loading...")}</p>;
-  }
+  if (!current) return <SectionPending query={{ isLoading, refetch }} />;
 
   return (
     <div className="space-y-4 border-t pt-4">

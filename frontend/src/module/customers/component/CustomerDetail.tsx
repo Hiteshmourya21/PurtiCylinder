@@ -1,6 +1,7 @@
 "use client";
 
 import { Calendar, ClipboardList, IndianRupee, Wallet } from "lucide-react";
+import { SectionPending } from "@/components/SectionPending";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -33,7 +34,8 @@ const ORDERS_LOADED = 100;
 export function CustomerDetail({ customerId }: { customerId: string }) {
   const { t } = useTranslation();
   const { data: customer, isLoading, error, refetch } = useUserDetailApi(customerId);
-  const { data: orders } = useOrdersListApi({ consumer: customerId, limit: ORDERS_LOADED });
+  const ordersQuery = useOrdersListApi({ consumer: customerId, limit: ORDERS_LOADED });
+  const orders = ordersQuery.data;
   const { data: agencyConfig } = useAgencyConfigurationApi();
   const hasUdhar = agencyConfig?.features.udharManagement ?? true;
   const hasDeliveryPro = agencyConfig?.features.deliveryPro ?? false;
@@ -90,19 +92,19 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
             tone={customer.udharBalanceCache ? "destructive" : "default"}
           />
         )}
-        <KpiCard label={t("Total Orders")} value={totalOrders} icon={ClipboardList} />
+        <KpiCard label={t("Total Orders")} value={orders?.total} icon={ClipboardList} />
         <KpiCard
           label={
             totalOrders > ORDERS_LOADED
               ? t("Spent, last {{count}} orders", { count: ORDERS_LOADED })
               : t("Total Spent")
           }
-          value={formatMoney(spent)}
+          value={orders && formatMoney(spent)}
           icon={IndianRupee}
         />
         <KpiCard
           label={t("Last Order")}
-          value={recentOrders[0] ? formatDate(recentOrders[0].createdAt) : t("Never")}
+          value={orders && (recentOrders[0] ? formatDate(recentOrders[0].createdAt) : t("Never"))}
           icon={Calendar}
         />
       </div>
@@ -123,7 +125,11 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
               <CardTitle>{t("Order History")}</CardTitle>
             </CardHeader>
             <CardContent>
-              <OrderHistoryTable orders={recentOrders} emptyText={t("No orders placed yet.")} />
+              {orders ? (
+                <OrderHistoryTable orders={recentOrders} emptyText={t("No orders placed yet.")} />
+              ) : (
+                <SectionPending query={ordersQuery} />
+              )}
             </CardContent>
           </Card>
         </TabsContent>

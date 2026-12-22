@@ -1,9 +1,9 @@
 "use client";
 
 import { CreditCard, PackagePlus } from "lucide-react";
+import { SectionPending } from "@/components/SectionPending";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/PageHeader";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
@@ -47,11 +47,10 @@ function UsageBar({ label, used, limit }: { label: string; used: number; limit: 
 
 export function PlanUsagePage() {
   const { t } = useTranslation();
-  const { data: agencyConfig, isLoading } = useAgencyConfigurationApi();
+  const { data: agencyConfig, isLoading, refetch } = useAgencyConfigurationApi();
   const { data: usage } = useAgencyUsageApi();
 
-  if (isLoading) return <Skeleton className="h-96 w-full" />;
-  if (!agencyConfig) return null;
+  if (!agencyConfig) return <SectionPending query={{ isLoading, refetch }} />;
 
   return (
     <div className="space-y-4">

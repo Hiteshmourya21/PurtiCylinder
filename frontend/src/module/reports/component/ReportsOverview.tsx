@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ClipboardList, Clock, Truck, CheckCircle2, ShieldCheck, IndianRupee, Wallet, Flame } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError } from "@/components/LoadError";
 import { PageHeader } from "@/components/PageHeader";
 import { KpiCard } from "@/components/KpiCard";
 import { DateRangeFilter, type DateRange } from "@/components/DateRangeFilter";
@@ -22,7 +23,7 @@ import { AdvancedAnalytics } from "./AdvancedAnalytics";
 export function ReportsOverview() {
   const { t } = useTranslation();
   const [range, setRange] = useState<DateRange | null>(null);
-  const { data, isLoading, isError } = useDashboardApi(range ? { from: range.from, to: range.to } : undefined);
+  const { data, isLoading, refetch } = useDashboardApi(range ? { from: range.from, to: range.to } : undefined);
   const { data: agencyConfig } = useAgencyConfigurationApi();
   const hasUdhar = agencyConfig?.features.udharManagement ?? true;
 
@@ -40,8 +41,8 @@ export function ReportsOverview() {
             <Skeleton key={i} className="h-28 w-full" />
           ))}
         </div>
-      ) : isError || !data ? (
-        <p className="text-sm text-destructive">{t("Something went wrong. Please try again.")}</p>
+      ) : !data ? (
+        <LoadError onRetry={refetch} />
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">

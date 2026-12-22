@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
+import { SectionPending } from "@/components/SectionPending";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -32,14 +33,14 @@ const STATUS_VARIANT: Record<AttendanceRecordStatus, "default" | "secondary" | "
 
 export function AttendanceHistoryCard({ agentId }: { agentId: string }) {
   const { t } = useTranslation();
-  const { data } = useAttendanceListApi({ userId: agentId });
+  const attendance = useAttendanceListApi({ userId: agentId });
   const { data: agent } = useUserDetailApi(agentId);
   const { data: shifts } = useShiftsListApi();
   const assignShift = useAssignShiftApi();
   const markLeave = useMarkLeaveApi();
   const [leaveDate, setLeaveDate] = useState("");
 
-  const records = data?.data ?? [];
+  const records = attendance.data?.data;
   const activeShifts = (shifts ?? []).filter((s) => s.isActive || s._id === agent?.shift);
 
   return (
@@ -104,7 +105,9 @@ export function AttendanceHistoryCard({ agentId }: { agentId: string }) {
           <CardTitle className="text-base">{t("Attendance History")}</CardTitle>
         </CardHeader>
         <CardContent>
-          {records.length === 0 ? (
+          {!records ? (
+            <SectionPending query={attendance} />
+          ) : records.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t("No attendance recorded yet.")}</p>
           ) : (
             <div className="overflow-x-auto">

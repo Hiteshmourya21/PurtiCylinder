@@ -1,6 +1,7 @@
 "use client";
 
 import { MapPin, Phone } from "lucide-react";
+import { SectionPending } from "@/components/SectionPending";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LoadError } from "@/components/LoadError";
 import { PageHeader } from "@/components/PageHeader";
@@ -39,7 +40,8 @@ const EVENT_LABELS: Record<string, string> = {
 export function DeliveryOrderDetail({ orderId }: { orderId: string }) {
   const { t } = useTranslation();
   const { data: order, isLoading, error, refetch } = useDeliveryOrderDetailApi(orderId);
-  const { data: activity } = useDeliveryOrderActivityApi(orderId);
+  const activityQuery = useDeliveryOrderActivityApi(orderId);
+  const activity = activityQuery.data;
   const { data: allMyOrders } = useDeliveryOrdersListApi({ limit: 100 });
 
   if (isLoading) return <Skeleton className="h-96 w-full" />;
@@ -119,7 +121,9 @@ export function DeliveryOrderDetail({ orderId }: { orderId: string }) {
           <CardTitle className="text-base">{t("Activity timeline")}</CardTitle>
         </CardHeader>
         <CardContent>
-          {!activity || activity.length === 0 ? (
+          {!activity ? (
+            <SectionPending query={activityQuery} />
+          ) : activity.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t("No activity recorded yet.")}</p>
           ) : (
             <ol className="space-y-4 border-l pl-4">

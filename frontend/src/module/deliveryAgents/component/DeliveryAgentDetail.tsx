@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { SectionPending } from "@/components/SectionPending";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -49,14 +50,16 @@ export function DeliveryAgentDetail({ agentId }: { agentId: string }) {
   const [tab, setTab] = useState("overview");
   const [dateRange, setDateRange] = useState<DateRange | null>(null);
   const { data: agent, isLoading, error, refetch } = useUserDetailApi(agentId, { refetchInterval: 15_000 });
-  const { data: orders } = useOrdersListApi({
+  const ordersQuery = useOrdersListApi({
     deliveryAgent: agentId,
     from: dateRange?.from,
     to: dateRange?.to,
     limit: 100,
   });
+  const orders = ordersQuery.data;
   const { data: cashInHand } = useAgentCashInHandApi(agentId);
-  const { data: activity } = useAgentActivityApi(agentId, { from: dateRange?.from, to: dateRange?.to, limit: 20 });
+  const activityQuery = useAgentActivityApi(agentId, { from: dateRange?.from, to: dateRange?.to, limit: 20 });
+  const activity = activityQuery.data;
   const { data: agencyConfig } = useAgencyConfigurationApi();
   const hasManagingPro = agencyConfig?.features.managingPro ?? false;
   const hasDeliveryPro = agencyConfig?.features.deliveryPro ?? false;
@@ -91,7 +94,7 @@ export function DeliveryAgentDetail({ agentId }: { agentId: string }) {
       <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2">
         <KpiCard
           label={t("Cash not counted yet")}
-          value={formatMoney(cashInHand?.cashInHand ?? 0)}
+          value={cashInHand && formatMoney(cashInHand.cashInHand)}
           icon={Wallet}
           tone={cashInHand && cashInHand.cashInHand > 0 ? "warning" : "default"}
         />
@@ -119,7 +122,11 @@ export function DeliveryAgentDetail({ agentId }: { agentId: string }) {
               <CardTitle>{t("Assigned Orders")}</CardTitle>
             </CardHeader>
             <CardContent>
-              <OrderHistoryTable orders={assignedOrders} emptyText={t("No orders assigned.")} />
+              {orders ? (
+                <OrderHistoryTable orders={assignedOrders} emptyText={t("No orders assigned.")} />
+              ) : (
+                <SectionPending query={ordersQuery} />
+              )}
             </CardContent>
           </Card>
 
@@ -128,7 +135,9 @@ export function DeliveryAgentDetail({ agentId }: { agentId: string }) {
               <CardTitle>{t("Recent Activity")}</CardTitle>
             </CardHeader>
             <CardContent>
-              {!activity || activity.data.length === 0 ? (
+              {!activity ? (
+                <SectionPending query={activityQuery} />
+              ) : activity.data.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{t("No activity in this range.")}</p>
               ) : (
                 <ol className="space-y-4 border-l pl-4">
