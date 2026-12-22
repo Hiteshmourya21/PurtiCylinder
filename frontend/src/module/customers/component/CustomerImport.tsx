@@ -34,7 +34,7 @@ function downloadSample() {
 }
 
 export function CustomerImport() {
-  const { t } = useTranslation();
+  const { t, tError } = useTranslation();
   const [file, setFile] = useState<File | null>(null);
   const preview = useCustomerImportPreviewApi();
   const importing = useCustomerImportApi();
@@ -80,11 +80,9 @@ export function CustomerImport() {
               {error && (
                 <Alert variant="destructive">
                   <AlertDescription>
-                    {t(
-                      error.statusCode === 413
-                        ? "This file is too large. Split it and import each part."
-                        : error.message,
-                    )}
+                    {error.statusCode === 413
+                      ? t("This file is too large. Split it and import each part.")
+                      : tError(error)}
                   </AlertDescription>
                 </Alert>
               )}

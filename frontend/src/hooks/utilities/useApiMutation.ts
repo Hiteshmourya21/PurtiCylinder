@@ -1,3 +1,4 @@
+import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useMutation, useQueryClient, type UseMutationOptions } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type { Method } from "axios";
@@ -23,6 +24,7 @@ export function createApiMutationHook(requestFn: typeof request) {
     options?: Omit<UseMutationOptions<TResponse, RequestError, TVariables>, "mutationFn">,
   ) {
     const queryClient = useQueryClient();
+    const { tError } = useTranslation();
 
     return useMutation<TResponse, RequestError, TVariables>({
       ...options,
@@ -32,7 +34,7 @@ export function createApiMutationHook(requestFn: typeof request) {
         return requestFn<TResponse>(config.method, url, { data });
       },
       onError: (error, variables, onMutateResult, context) => {
-        toast.error(error.message);
+        toast.error(tError(error));
         options?.onError?.(error, variables, onMutateResult, context);
       },
       onSuccess: (data, variables, onMutateResult, context) => {

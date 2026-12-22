@@ -79,5 +79,7 @@ jobs:
         run: npx next typegen && npx tsc --noEmit -p .
       - name: Lint
         run: npx eslint src
+      - name: Hindi
+        run: npm run check:hindi
       - name: Build
         run: npx next build

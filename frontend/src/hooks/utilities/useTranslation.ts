@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import { useAppSelector } from "@/redux/hooks";
 import { HI_TRANSLATIONS } from "@/constant/translations/hi";
+import { HI_ERRORS } from "@/constant/translations/hiErrors";
 
 // t("English text") -> looks up the Hindi translation when locale is "hi",
 // otherwise returns the literal. Falls back to the literal whenever a key is
@@ -22,5 +23,12 @@ export function useTranslation() {
     [locale],
   );
 
-  return { t, locale };
+  /** For an error from the backend: by its message, else by its code. */
+  const tError = useCallback(
+    ({ code, message }: { code: string; message: string }) =>
+      locale === "hi" ? (HI_TRANSLATIONS[message] ?? HI_ERRORS[code] ?? message) : message,
+    [locale],
+  );
+
+  return { t, tError, locale };
 }
