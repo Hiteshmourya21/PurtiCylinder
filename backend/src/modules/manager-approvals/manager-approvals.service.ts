@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConflictAppException } from '../../common/exceptions/app.exception';
 import { Role } from '../../common/enums/role.enum';
 import { ManagerPermissionKey } from '../../common/enums/manager-permission.enum';
@@ -32,7 +32,9 @@ import { PendingManagerActionRecord } from '../manager-actions/repositories/pend
  * of silently succeeding.
  */
 @Injectable()
-export class ManagerApprovalsService {
+export class ManagerApprovalsService implements OnModuleInit {
+  private readonly logger = new Logger(ManagerApprovalsService.name);
+
   constructor(
     private readonly pendingActions: PendingManagerActionsService,
     private readonly auditLog: AuditLogService,
@@ -42,6 +44,30 @@ export class ManagerApprovalsService {
     private readonly inventoryAdjustmentsService: InventoryAdjustmentsService,
     private readonly notificationsService: NotificationsService,
   ) {}
+
+  onModuleInit(): void {
+    this.pendingActions.onRequested((action) => void this.tellAdmins(action));
+  }
+
+  /** Never throws: the request is already saved, and Today shows it either way. */
+  private async tellAdmins(action: PendingManagerActionRecord): Promise<void> {
+    try {
+      const admins = await this.usersService.listByAgency(action.agency, Role.ADMIN);
+      await this.notificationsService.createMany(
+        admins
+          .filter((admin) => admin.isActive)
+          .map((admin) => ({
+            agencyId: action.agency,
+            recipientId: admin._id,
+            type: NotificationType.MANAGER_APPROVAL_REQUESTED,
+            title: 'A manager needs your approval',
+            message: `${action.managerName}: ${action.summary}`,
+          })),
+      );
+    } catch (error) {
+      this.logger.warn(`Could not announce request ${action._id}: ${(error as Error).message}`);
+    }
+  }
 
   async listPending(agencyId: string, page?: number, limit?: number) {
     return this.pendingActions.listForAgency(agencyId, { status: 'pending', page, limit });

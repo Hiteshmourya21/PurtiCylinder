@@ -8,9 +8,14 @@ function buildService(pendingAction: Record<string, any>) {
     markDecided: jest.fn(async () => undefined),
     notifyManagerOfDecision: jest.fn(async () => undefined),
     listForAgency: jest.fn(async () => ({ data: [], total: 0 })),
+    onRequested: jest.fn(),
   };
   const auditLog = { record: jest.fn(async () => undefined), listForAgency: jest.fn() };
   const usersService = {
+    listByAgency: jest.fn(async () => [
+      { _id: 'admin-1', isActive: true },
+      { _id: 'admin-2', isActive: false },
+    ]),
     findByIdOrThrow: jest.fn(async (id: string) => ({ _id: id, name: `User ${id}`, email: `${id}@x.test` })),
     update: jest.fn(async (id: string, agencyId: string, dto: any) => ({ _id: id, ...dto })),
   };
@@ -27,7 +32,10 @@ function buildService(pendingAction: Record<string, any>) {
     manualAdjustment: jest.fn(async () => ({ warehouse: {}, movement: {} })),
   };
   const inventoryAdjustmentsService = { adjust: jest.fn(async () => ({ _id: 'adj-1' })) };
-  const notificationsService = { create: jest.fn(async () => undefined) };
+  const notificationsService = {
+    create: jest.fn(async () => undefined),
+    createMany: jest.fn(async () => undefined),
+  };
 
   const service = new ManagerApprovalsService(
     pendingActions as any,
@@ -183,5 +191,26 @@ describe('ManagerApprovalsService.reject', () => {
       'Not needed',
     );
     expect(result).toEqual({ success: true });
+  });
+});
+
+describe('ManagerApprovalsService: a new request', () => {
+  const request = { _id: 'pma-1', agency: 'agency-1', managerName: 'Asha', summary: 'Cancel order #12' };
+
+  it("tells the agency's active admins, and a failure goes no further", async () => {
+    const { service, pendingActions, usersService, notificationsService } = buildService({});
+    service.onModuleInit();
+    const announce = pendingActions.onRequested.mock.calls[0][0] as (action: object) => void;
+    announce(request);
+    await new Promise(setImmediate);
+    expect(usersService.listByAgency).toHaveBeenCalledWith('agency-1', Role.ADMIN);
+    expect(notificationsService.createMany).toHaveBeenCalledWith([
+      expect.objectContaining({ recipientId: 'admin-1', message: 'Asha: Cancel order #12' }),
+    ]);
+
+    jest.spyOn(service['logger'], 'warn').mockImplementation();
+    usersService.listByAgency.mockRejectedValueOnce(new Error('no database'));
+    expect(() => announce(request)).not.toThrow();
+    await new Promise(setImmediate);
   });
 });

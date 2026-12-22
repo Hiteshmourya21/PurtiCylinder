@@ -848,6 +848,8 @@ export type NotificationType =
   | "pickup_rejected"
   | "handover_submitted"
   | "handover_settled"
+  | "manager_approval_requested"
+  | "manager_action_decided"
   | "general";
 
 export interface AppNotification {

@@ -52,6 +52,9 @@ export function useRealtimeInvalidation(tokenStorage: TokenStorage, enabled: boo
       if (payload.relatedOrder) {
         queryClient.invalidateQueries({ queryKey: ["orders"] });
       }
+      if (payload.type === "manager_approval_requested") {
+        queryClient.invalidateQueries({ queryKey: ["admin", "manager-actions"] });
+      }
     });
 
     return () => {
