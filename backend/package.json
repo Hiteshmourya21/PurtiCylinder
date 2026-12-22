@@ -19,6 +19,7 @@
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "seed": "ts-node -r tsconfig-paths/register src/seed/seed.ts",
     "demo:seed": "ts-node src/scripts/demo-seed.ts",
+    "db:setup": "ts-node src/scripts/db-setup.ts",
     "pii:migrate": "ts-node src/scripts/pii-migrate.ts"
   },
   "dependencies": {

@@ -18,7 +18,15 @@ Swagger docs (non-production only): `http://localhost:5000/docs`
 npm run seed
 ```
 
-Creates the default Plan (if missing) and a demo agency + admin (`admin@demo-agency.test` / `ChangeMe123!`) so the API can be exercised end to end before the frontend exists.
+Development databases only. Creates the default Plan (if missing) and an agency with the admin `admin@demo-agency.test`; it prints the password, or uses `SEED_PASSWORD`.
+
+## Set up a database (platform admin, demo agency)
+
+```bash
+npm run db:setup
+```
+
+For any database, the live one included. It asks for the URL and before every change.
 
 ## Tests
 

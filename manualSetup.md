@@ -89,6 +89,11 @@ Per `CLAUDE.md` §6 item 2 and `todo.md`: confirm whether "CylinderKhata" applie
 6. After checking the live app, delete the backup (it holds unencrypted data) and `.env.migrate`.
 7. Rotation: add `k2` to the JSON, set the active id to `k2`, and keep `k1` so old values still decrypt. Never change `PII_BLIND_INDEX_KEY` without recomputing the hashes.
 
+## Platform admin and demo agency (once per database)
+1. In `backend/`, run `npm run db:setup`. Paste the database URL when it asks. It asks before every change.
+2. For the live database it also wants the three `PII_` values from the backend host.
+3. Let it turn off `hitesh@cylinderkhata.internal` and `admin@demo-agency.test`: their first passwords were in the public repo.
+
 ## Demo requests and prices (once per environment)
 - [ ] On the backend host set `TRUST_PROXY_HOPS` to the number of proxies in front of it (Render: 1). Without it every visitor shares one rate limit.
 - [ ] Set `DEMO_REQUEST_EMAIL` to get an email for each new demo request. The email has no personal data. Without it, requests still show in the platform portal.
