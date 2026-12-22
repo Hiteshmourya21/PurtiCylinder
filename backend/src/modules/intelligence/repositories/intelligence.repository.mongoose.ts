@@ -187,10 +187,17 @@ export class MongooseIntelligenceRepository implements IntelligenceRepository {
   // single small-agency instance" assumption — see premiumModules.md); would
   // need pagination/indexing revisited if an agency's customer base grows
   // into the tens of thousands.
-  async getCustomerLastOrderDates(agencyId: string): Promise<CustomerActivitySummary[]> {
+  async getCustomerActivity(agencyId: string): Promise<CustomerActivitySummary[]> {
     return this.orderModel.aggregate([
       { $match: { agency: agencyId } },
-      { $group: { _id: '$consumer', lastOrderAt: { $max: '$createdAt' }, orderCount: { $sum: 1 } } },
+      {
+        $group: {
+          _id: '$consumer',
+          firstOrderAt: { $min: '$createdAt' },
+          lastOrderAt: { $max: '$createdAt' },
+          orderCount: { $sum: 1 },
+        },
+      },
     ]);
   }
 

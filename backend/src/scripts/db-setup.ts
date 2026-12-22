@@ -1,7 +1,8 @@
 // Guided setup of one database, the live one included. It asks before every step:
 //   1. add a platform admin (the /utility login), or change one's password
 //   2. turn off the logins whose passwords were once published in this repository
-//   3. build the demo agency
+//   3. remove old indexes that make order lists slow
+//   4. build the demo agency
 //
 //   npm run db:setup
 //
@@ -18,6 +19,7 @@ import { Counter, CounterSchema } from '../common/identifiers/counter.schema';
 import { ENTITY_CODES, padSequence } from '../common/identifiers/id-format.util';
 import { User, UserSchema } from '../modules/users/schemas/user.schema';
 import { emailProblem, Env, KEY_NAMES, keysFor, passwordProblem } from './db-setup/checks';
+import { dropOldIndexes, findOldIndexes } from './db-setup/old-indexes';
 import { createPrompt, Prompt } from './db-setup/prompt';
 import { buildDemo, demoExists, modelOf, printDemoLogins } from './demo-seed';
 import { databaseName } from './demo-seed/target';
@@ -181,6 +183,17 @@ async function turnOffPublishedLogins(db: Connection, prompt: Prompt): Promise<v
   }
 }
 
+async function removeOldIndexes(db: Connection, prompt: Prompt): Promise<void> {
+  const old = await findOldIndexes(db.db!);
+  if (old.length === 0) return;
+  console.log(`\nThis database has ${old.length} old indexes that newer ones replaced. No data is in them.`);
+  console.log('Say no while the backend that uses this database still runs an older version.');
+  if (await prompt.confirm('Remove them? Order lists and the dashboard get faster.')) {
+    await dropOldIndexes(db.db!, old);
+    console.log('  Removed.');
+  }
+}
+
 async function setUpDemo(db: Connection, prompt: Prompt): Promise<void> {
   const reset = await demoExists(db);
   if (reset && !(await prompt.confirm('  The demo agency is already there. Delete it and build it again?'))) {
@@ -209,6 +222,7 @@ async function main(): Promise<void> {
       await setUpPlatformAdmin(db, prompt);
     }
     await turnOffPublishedLogins(db, prompt);
+    await removeOldIndexes(db, prompt);
     if (await prompt.confirm('\nBuild the demo agency (80 made-up customers, 60 days of orders)?')) {
       await setUpDemo(db, prompt);
     }

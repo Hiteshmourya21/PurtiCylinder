@@ -9,7 +9,11 @@ import { WarehousesService } from '../warehouses/warehouses.service';
 import { UsersService } from '../users/users.service';
 import { AttendanceService } from '../attendance/attendance.service';
 import { PerformanceTargetsService } from '../performance-targets/performance-targets.service';
-import { INTELLIGENCE_REPOSITORY, IntelligenceRepository } from './repositories/intelligence.repository';
+import {
+  CustomerActivitySummary,
+  INTELLIGENCE_REPOSITORY,
+  IntelligenceRepository,
+} from './repositories/intelligence.repository';
 import { compareMetric, previousEquivalentRange, MetricComparison } from './lib/comparison.util';
 import {
   customerInsightRules,
@@ -111,7 +115,7 @@ export class IntelligenceReportService {
       lowStock,
       warehouses,
       agents,
-      lastOrderDates,
+      customerActivity,
       hasManagingPro,
       hasDeliveryPro,
     ] = await Promise.all([
@@ -124,7 +128,7 @@ export class IntelligenceReportService {
       this.warehousesService.getLowStockSummary(agencyId),
       this.warehousesService.listByAgency(agencyId),
       this.usersService.listByAgency(agencyId, Role.DELIVERY_AGENT),
-      this.intelligence.getCustomerLastOrderDates(agencyId),
+      this.intelligence.getCustomerActivity(agencyId),
       this.agenciesService.hasFeature(agencyId, 'managingPro'),
       this.agenciesService.hasFeature(agencyId, 'deliveryPro'),
     ]);
@@ -139,7 +143,8 @@ export class IntelligenceReportService {
     // whose gap since their last order exceeds 1.5x their own historical
     // average gap — same rule the customer report uses per-customer,
     // applied agency-wide here to build the inactive list.
-    const inactiveCustomers = await this.computeInactiveCustomers(agencyId, lastOrderDates);
+    const quietCustomers = this.findQuietCustomers(customerActivity);
+    const inactiveCustomers = await this.withNames(agencyId, quietCustomers);
 
     const management = hasManagingPro ? await this.buildManagementSummary(agencyId, agents, from, to) : null;
     const deliveryAnalytics = hasDeliveryPro ? await this.buildDeliveryAnalytics(agencyId, from, to) : null;
@@ -241,7 +246,7 @@ export class IntelligenceReportService {
       sales: { orders: ordersComparison, revenue: revenueComparison, cylindersOrdered: cylindersComparison },
       customers: {
         newCustomers: newCustomersComparison,
-        activeCustomers: dashboard.counts.consumers - inactiveCustomers.length,
+        activeCustomers: dashboard.counts.consumers - quietCustomers.length,
         inactiveCustomers: inactiveCustomers.slice(0, 20),
         topCustomers: dashboard.topCustomers,
       },
@@ -336,33 +341,38 @@ export class IntelligenceReportService {
     return { ...analytics, frequentTargetsNamed };
   }
 
-  private async computeInactiveCustomers(
-    agencyId: string,
-    lastOrderDates: { _id: string; lastOrderAt: Date; orderCount: number }[],
-  ): Promise<{ customerId: string; name: string; daysSinceLastOrder: number }[]> {
-    // Bounded to customers with a meaningful order history (>=2 orders) so
-    // a brand-new one-time buyer isn't immediately flagged as "inactive".
-    const candidates = lastOrderDates.filter((c) => c.orderCount >= 2);
-    if (candidates.length === 0) return [];
+  /** Longest quiet first. */
+  private findQuietCustomers(activity: CustomerActivitySummary[]) {
+    return (
+      activity
+        // Bounded to customers with a meaningful order history (>=2 orders) so
+        // a brand-new one-time buyer isn't immediately flagged as "inactive".
+        .filter((c) => c.orderCount >= 2)
+        .map((c) => ({
+          customerId: c._id,
+          typicalGapDays:
+            (c.lastOrderAt.getTime() - c.firstOrderAt.getTime()) / MS_PER_DAY / (c.orderCount - 1),
+          daysSinceLastOrder: Math.floor((Date.now() - c.lastOrderAt.getTime()) / MS_PER_DAY),
+        }))
+        .filter((c) => c.typicalGapDays > 0 && c.daysSinceLastOrder > c.typicalGapDays * 1.5)
+        .sort((a, b) => b.daysSinceLastOrder - a.daysSinceLastOrder)
+    );
+  }
 
-    const results = await Promise.all(
-      candidates.map(async (c) => {
-        const allDates = await this.intelligence.getCustomerAllTimeOrderDates(agencyId, c._id);
-        if (allDates.length < 2) return null;
-        const gaps: number[] = [];
-        for (let i = 1; i < allDates.length; i++)
-          gaps.push((allDates[i].getTime() - allDates[i - 1].getTime()) / MS_PER_DAY);
-        const typicalGapDays = gaps.reduce((a, b) => a + b, 0) / gaps.length;
-        const daysSinceLastOrder = Math.floor((Date.now() - c.lastOrderAt.getTime()) / MS_PER_DAY);
-        if (typicalGapDays <= 0 || daysSinceLastOrder <= typicalGapDays * 1.5) return null;
-        const customer = await this.usersService.findByIdScopedOrNull(c._id, agencyId);
-        if (!customer) return null;
-        return { customerId: c._id, name: customer.name, daysSinceLastOrder };
-      }),
+  /** Blocked and deleted customers are left out: nobody should call them. */
+  private async withNames(
+    agencyId: string,
+    quiet: ReturnType<IntelligenceReportService['findQuietCustomers']>,
+  ) {
+    const customers = await this.usersService.listActiveCustomersByIds(
+      agencyId,
+      quiet.map((c) => c.customerId),
     );
-    return results.filter(
-      (r): r is { customerId: string; name: string; daysSinceLastOrder: number } => r !== null,
-    );
+    const names = new Map(customers.map((c) => [c._id, c.name]));
+    return quiet.flatMap(({ customerId, daysSinceLastOrder }) => {
+      const name = names.get(customerId);
+      return name ? [{ customerId, name, daysSinceLastOrder }] : [];
+    });
   }
 
   private async buildManagementSummary(

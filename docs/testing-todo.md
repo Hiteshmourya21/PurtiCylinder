@@ -140,3 +140,7 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 
 ## V2-42a Fast order search
 - [ ] Orders and the search box at the top: find an order by part of a name, a whole phone number, and an order number ("42" and "#000042").
+
+## V2-42b Intelligence
+- [ ] Intelligence > business report: quiet customers are listed, longest first.
+- [ ] After v2 is live: run `npm run db:setup` and say yes to removing the old indexes.

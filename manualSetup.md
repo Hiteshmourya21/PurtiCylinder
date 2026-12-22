@@ -92,7 +92,8 @@ Per `CLAUDE.md` §6 item 2 and `todo.md`: confirm whether "CylinderKhata" applie
 ## Platform admin and demo agency (once per database)
 1. In `backend/`, run `npm run db:setup`. Paste the database URL when it asks. It asks before every change.
 2. For the live database it also wants the three `PII_` values from the backend host.
-3. Let it turn off `hitesh@cylinderkhata.internal` and `admin@demo-agency.test`: their first passwords were in the public repo.
+3. After version 2 is live, run it once more and let it remove the old indexes.
+4. Let it turn off `hitesh@cylinderkhata.internal` and `admin@demo-agency.test`: their first passwords were in the public repo.
 
 ## Copy of the database (once a week, and before every release)
 1. In `backend/`, run `npm run db:export`. Paste the database URL. Press Enter for the whole database, or type one agency's id.

@@ -90,7 +90,7 @@ export class Order {
   @Prop({ type: SchemaTypes.String, ref: 'Agency', required: true })
   agency: string;
 
-  @Prop({ type: SchemaTypes.String, ref: 'User', required: true, index: true })
+  @Prop({ type: SchemaTypes.String, ref: 'User', required: true })
   consumer: string;
 
   @Prop({ type: SchemaTypes.String, ref: 'User', default: null })
@@ -245,5 +245,7 @@ export const OrderSchema = SchemaFactory.createForClass(Order);
 OrderSchema.index({ agency: 1, createdAt: -1 });
 OrderSchema.index({ agency: 1, status: 1, createdAt: -1 });
 OrderSchema.index({ agency: 1, deliveryAgent: 1, createdAt: -1 });
+// Also answers "when did each customer last order" without reading any order.
+OrderSchema.index({ agency: 1, consumer: 1, createdAt: -1 });
 OrderSchema.index({ agency: 1, 'paymentHistory.collectedAt': -1 });
 OrderSchema.index({ agency: 1, 'paymentHistory.method': 1, 'paymentHistory.handover': 1 });
