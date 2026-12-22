@@ -29,6 +29,7 @@ export function useDeliveryLocationSharing(allowed: boolean = true, mandatory: b
     // this just avoids silently retrying into a 409 every minute. Mandatory
     // mode ignores the stored flag entirely and always starts on.
     const storedOn = window.localStorage.getItem(STORAGE_KEY) === "true";
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setEnabledState(allowed && (mandatory || storedOn));
   }, [allowed, mandatory]);
 
