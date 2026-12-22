@@ -22,7 +22,7 @@ import type { MyDayClose, NoteCount } from "@/types";
 // End of day: the agent counts the cash, sends it, then gives it to the agency.
 export function HandoverPage() {
   const { t } = useTranslation();
-  const { data, isLoading, isError, refetch } = useMyDayCloseApi();
+  const { data, isLoading, refetch } = useMyDayCloseApi();
   const { data: self } = useDeliverySelfApi();
 
   return (
@@ -31,7 +31,7 @@ export function HandoverPage() {
 
       {isLoading ? (
         <Skeleton className="h-96 w-full" />
-      ) : isError || !data ? (
+      ) : !data ? (
         <EmptyState
           title={t("Could not load your cash")}
           description={t("Check your internet connection and try again.")}

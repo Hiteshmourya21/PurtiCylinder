@@ -40,7 +40,7 @@ export function UdharStatement() {
           title={t("Udhar isn't available for your account")}
           description={t("Your agency hasn't enabled udhar management.")}
         />
-      ) : isError ? (
+      ) : isError && !data ? (
         <EmptyState
           icon={Wallet}
           title={t("Could not load your udhar")}

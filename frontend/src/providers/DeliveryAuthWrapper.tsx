@@ -2,6 +2,7 @@
 
 import { useEffect, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { PortalLoading } from "@/components/PortalLoading";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { setDeliveryPortalUser, clearDeliveryPortalUser } from "@/redux/slices/deliveryPortalUser/deliveryPortalUserSlice";
 import { useDeliveryMeApi } from "@/hooks/api/auth/useDeliveryMeApi";
@@ -24,7 +25,7 @@ export function DeliveryAuthWrapper({ children }: { children: ReactNode }) {
   const { user, isAuthChecked } = useAppSelector((state) => state.deliveryPortalUser);
   const hasToken = typeof window !== "undefined" && !!deliveryTokenStorage.getAccessToken();
 
-  const { data, error, isError, isSuccess } = useDeliveryMeApi(hasToken);
+  const { data, error, isError, isSuccess, isPaused, refetch } = useDeliveryMeApi(hasToken);
   const { data: theme } = useDeliveryThemeApi(!!user);
   useRealtimeInvalidation(deliveryTokenStorage, !!user);
   // Until this person agrees, the portal stays closed: no alerts are set up and
@@ -54,7 +55,7 @@ export function DeliveryAuthWrapper({ children }: { children: ReactNode }) {
   }, [hasToken, isSuccess, isError, data, error, dispatch, router]);
 
   if (!isAuthChecked || !user) {
-    return <div className="flex h-screen items-center justify-center text-muted-foreground">Loading...</div>;
+    return <PortalLoading error={error} isStuck={isError || isPaused} onRetry={refetch} />;
   }
 
   return (

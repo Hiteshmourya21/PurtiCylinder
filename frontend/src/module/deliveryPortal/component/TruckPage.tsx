@@ -3,6 +3,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError } from "@/components/LoadError";
 import { PageHeader } from "@/components/PageHeader";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useDeliveryAgencyConfigurationApi } from "@/hooks/api/agency/useDeliveryAgencyConfigurationApi";
@@ -24,7 +25,7 @@ const REQUEST_STATUS = {
 
 export function TruckPage() {
   const { t } = useTranslation();
-  const { data: self, isLoading } = useDeliverySelfApi();
+  const { data: self, isLoading, refetch } = useDeliverySelfApi();
   const { data: myOrders } = useDeliveryOrdersListApi({ limit: 100 });
   const { data: pickupRequests } = useDeliveryPickupRequestsListApi({ limit: 5 });
   const { data: agencyConfig } = useDeliveryAgencyConfigurationApi();
@@ -43,6 +44,8 @@ export function TruckPage() {
 
       {isLoading ? (
         <Skeleton className="h-40 w-full" />
+      ) : !self ? (
+        <LoadError onRetry={refetch} />
       ) : (
         <Card>
           <CardContent>

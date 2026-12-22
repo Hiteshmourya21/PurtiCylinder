@@ -21,11 +21,11 @@ const LIMIT = 10;
 export function EarlierDays({ today }: { today: string }) {
   const { t } = useTranslation();
   const [page, setPage] = useState(1);
-  const { data, isLoading, isError } = useBusinessDaysApi(page, LIMIT);
+  const { data, isLoading } = useBusinessDaysApi(page, LIMIT);
   const closeDay = useCloseDayApi();
 
   if (isLoading) return <Skeleton className="h-40 w-full" />;
-  if (isError || !data) return <p role="alert">{t("Earlier days could not be loaded.")}</p>;
+  if (!data) return <p role="alert">{t("Earlier days could not be loaded.")}</p>;
   if (data.total === 0) return null;
 
   return (

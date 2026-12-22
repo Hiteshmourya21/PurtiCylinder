@@ -32,7 +32,7 @@ import { ReorderStops } from "./ReorderStops";
 
 export function DeliveryRun() {
   const { t } = useTranslation();
-  const { data, isLoading, isError, refetch } = useDeliveryOrdersListApi({ limit: 100 });
+  const { data, isLoading, refetch } = useDeliveryOrdersListApi({ limit: 100 });
   const { data: agencyConfig } = useDeliveryAgencyConfigurationApi();
   const hasDeliveryPro = agencyConfig?.features.deliveryPro ?? false;
   const hasManagingPro = agencyConfig?.features.managingPro ?? false;
@@ -57,7 +57,7 @@ export function DeliveryRun() {
 
       {isLoading ? (
         <Skeleton className="h-72 w-full" />
-      ) : isError ? (
+      ) : !data ? (
         <EmptyState
           icon={CircleCheck}
           title={t("Could not load your deliveries")}

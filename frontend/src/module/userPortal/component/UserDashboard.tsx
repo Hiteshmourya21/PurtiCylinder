@@ -22,7 +22,7 @@ import { PickupRequestsCard } from "./PickupRequestsCard";
 export function UserDashboard() {
   const { t } = useTranslation();
   const { data: self } = useUserSelfApi();
-  const { data, isLoading, isError, refetch } = useUserOrdersListApi({ limit: 10 });
+  const { data, isLoading, refetch } = useUserOrdersListApi({ limit: 10 });
   const { data: agencyConfig } = useUserAgencyConfigurationApi();
   const hasUdhar = agencyConfig?.features.udharManagement ?? true;
 
@@ -42,7 +42,7 @@ export function UserDashboard() {
 
       {isLoading ? (
         <Skeleton className="h-56 w-full" />
-      ) : isError ? (
+      ) : !data ? (
         <EmptyState
           icon={Package}
           title={t("Could not load your orders")}
