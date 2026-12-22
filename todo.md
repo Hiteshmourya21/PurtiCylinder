@@ -6,6 +6,7 @@ _Keep this at 40 lines or fewer. Use the Now / Next / Blocked format only, with 
 - **UI revamp:** tested by the user in the browser, merged to `main` and live on Vercel and Render (2026-12-20). Both deploy on a push to `main`.
 
 ## Next (Phase 1: ship-blocking; see `ROADMAP.md`)
+- **V2 sprint (2x usage to 4 Jan):** items in `docs/v2-backlog.md`, cloud-session prompt in `docs/v2-cloud-prompts.md`; PRs go into `v2-new-feature`, never `main` (D-22).
 - UI revamp, check on a real phone: order to delivery with OTP, part delivery, extra cylinders, agent handover and day close, dispatch drag with a mouse, demo request and its email, Call and Navigate in the app
 - DPDP and Play Store compliance (**on hold until the user decides to publish, D-19**; testing goes through Firebase until then):
   - privacy, terms, account deletion and consent at first sign-in are on `main`; delete one test account of each role on the dev database

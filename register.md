@@ -33,6 +33,7 @@ _Prefixes: Q = open question, A = assumption in use, D = decision, C = customer 
 - D-19 (2026-12-20): The remaining Play Store work (legal page details, lawyer review, Data Safety answers, data-export request) waits for a separate session, when the user decides to publish. Until then the app is tested through Firebase App Distribution.
 - D-20 (2026-12-20, answers Q-4): the live backend (Render) uses the `purticylinder_dev` database. So local testing and the live site share the same data.
 - D-21 (2026-12-22, user): at delivery an agent collects at most the empties the customer has on record, with no one-for-one swap. To take more, the admin first corrects the customer's count (Cylinders tab → adjust).
+- D-22 (2026-12-22, user): V2 work (`docs/v2-backlog.md`) is built in Claude Code cloud sessions, one item per PR into `v2-new-feature`. `v2-new-feature` goes to `main` once, after an end-to-end test. Paid services are listed as "later" only.
 
 ## Customer / marketing asks
 _(none yet: log every request from a pilot agency or the marketing team here)_
