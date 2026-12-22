@@ -38,6 +38,7 @@ export const ENTITY_CODES = {
   DEMO_REQUEST: 'dr',
   ACCOUNT_DELETION_REQUEST: 'adr',
   TAX_INVOICE: 'inv',
+  EXPENSE: 'ex',
 } as const;
 
 export type EntityCode = (typeof ENTITY_CODES)[keyof typeof ENTITY_CODES];

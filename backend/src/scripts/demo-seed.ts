@@ -19,6 +19,7 @@ import mongoose, { Connection, Schema } from 'mongoose';
 import { buildPiiCipher, setPiiCipher } from '../common/crypto/pii-cipher.holder';
 import { Counter, CounterSchema } from '../common/identifiers/counter.schema';
 import { Agency, AgencySchema } from '../modules/agencies/schemas/agency.schema';
+import { Expense, ExpenseSchema } from '../modules/expenses/schemas/expense.schema';
 import { AgentHandover, AgentHandoverSchema } from '../modules/day-close/schemas/agent-handover.schema';
 import { BusinessDay, BusinessDaySchema } from '../modules/day-close/schemas/business-day.schema';
 import { LedgerEntry, LedgerEntrySchema } from '../modules/ledger/schemas/ledger-entry.schema';
@@ -107,6 +108,7 @@ async function seed(db: Connection, password: string, phone?: string): Promise<v
     insert(db, FactoryMovement, FactoryMovementSchema, demo.factoryMovements),
     insert(db, LedgerEntry, LedgerEntrySchema, demo.ledgerEntries),
     insert(db, AgentHandover, AgentHandoverSchema, demo.handovers),
+    insert(db, Expense, ExpenseSchema, demo.expenses),
     insert(db, BusinessDay, BusinessDaySchema, demo.businessDays),
     insert(db, Counter, CounterSchema, demo.counters),
   ]);

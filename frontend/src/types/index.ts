@@ -217,6 +217,24 @@ export interface MoneyHistoryRow {
   note: string | null;
 }
 
+export type ExpenseCategory = "cylinders" | "fuel" | "salary" | "rent" | "vehicle" | "other";
+
+export interface Expense {
+  _id: string;
+  date: string; // yyyy-mm-dd
+  category: ExpenseCategory;
+  amount: number;
+  note: string | null;
+}
+
+export interface ExpenseMonth {
+  month: string; // yyyy-mm
+  moneyIn: { orders: number; udhar: number; total: number };
+  moneyOut: { byCategory: { category: ExpenseCategory; amount: number; count: number }[]; total: number };
+  left: number;
+  expenses: Expense[];
+}
+
 export interface GstConfig {
   gstin: string;
   legalName: string;

@@ -5,6 +5,7 @@ import { ENTITY_CODES, EntityCode, padSequence } from '../../common/identifiers/
 import { indiaDate, indiaDayStart } from '../../common/utils/india-date.util';
 import { HandoverStatus } from '../../modules/day-close/schemas/agent-handover.schema';
 import { NOTE_VALUES } from '../../modules/day-close/util/notes.util';
+import { ExpenseCategory } from '../../modules/expenses/schemas/expense.schema';
 import { OrderEventType } from '../../modules/orders/schemas/order-event.schema';
 import { AGENT_NAMES, AREAS, BUSINESS_NAMES, HOME_NAMES } from './demo-people';
 
@@ -26,6 +27,7 @@ export interface DemoData {
   ledgerEntries: Doc[];
   handovers: Doc[];
   businessDays: Doc[];
+  expenses: Doc[];
   /** Where the app's own numbering has to go on from. */
   counters: { _id: string; seq: number }[];
 }
@@ -43,6 +45,8 @@ export interface DemoOptions {
 export const DEMO_DAYS = 60;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PRICES: Quantity = { '14.2': 950, '19': 1800, '5': 420 };
+/** What a refill costs the agency. Made up, so that the demo shows a profit. */
+const COSTS: Quantity = { '14.2': 580, '19': 1130, '5': 250 };
 const FULL_STOCK: Quantity = { '14.2': 60, '19': 50, '5': 12 };
 /** Today's orders, so that every step of the work can be shown. The rest are completed. */
 const TODAY = [
@@ -130,6 +134,7 @@ export function generateDemo(options: DemoOptions): DemoData {
     ledgerEntries: [],
     handovers: [],
     businessDays: [],
+    expenses: [],
     counters: [],
   };
 
@@ -481,8 +486,27 @@ export function generateDemo(options: DemoOptions): DemoData {
     return [...first, ...rest].slice(0, ORDERS_TODAY);
   };
 
+  const spend = (
+    category: ExpenseCategory,
+    amount: number,
+    date: string,
+    at: Date,
+    note: string | null = null,
+  ) =>
+    data.expenses.push({
+      _id: nextId(ENTITY_CODES.EXPENSE),
+      agency: agencyId,
+      date,
+      category,
+      amount,
+      note,
+      createdBy: owner._id,
+      createdAt: at,
+    });
+
   // ------------------------------------------------------------- the days
 
+  let paidMonth = '';
   for (let day = 0; day <= DEMO_DAYS; day++) {
     const isToday = day === DEMO_DAYS;
     const dayStart = todayStart - (DEMO_DAYS - day) * DAY_MS;
@@ -497,6 +521,7 @@ export function generateDemo(options: DemoOptions): DemoData {
     const closes = isToday ? now.getTime() : dayStart + 20 * 60 * 60 * 1000;
     const at = (part: number) => new Date(Math.round(opens + (closes - opens) * part));
 
+    let refillCost = 0;
     for (const warehouse of data.warehouses) {
       const isLow = Object.entries(FULL_STOCK).some(
         ([type, full]) => warehouse.filledStock[type] < full * 0.55,
@@ -509,6 +534,18 @@ export function generateDemo(options: DemoOptions): DemoData {
         Object.entries(FULL_STOCK).map(([type, full]) => [type, full - warehouse.filledStock[type]]),
       );
       move(warehouse, FactoryMovementType.FILLED_IN, at(0), owner._id, { filled: load });
+      refillCost += Object.entries(load).reduce((sum, [type, qty]) => sum + qty * COSTS[type], 0);
+    }
+
+    const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
+    if (refillCost > 0) spend(ExpenseCategory.CYLINDERS, refillCost, date, at(0));
+    if (weekday === 1 || weekday === 4)
+      spend(ExpenseCategory.FUEL, between(8, 14) * 100, date, at(0.1), 'Diesel');
+    // On the 5th, or the next working day.
+    if (Number(date.slice(8)) >= 5 && paidMonth !== date.slice(0, 7)) {
+      paidMonth = date.slice(0, 7);
+      spend(ExpenseCategory.SALARY, 32000, date, at(0.2), '4 delivery agents');
+      spend(ExpenseCategory.RENT, 8000, date, at(0.2), 'Two godowns');
     }
 
     const isOrdering = (customer: Customer) => customer.lapsedFrom === null || day < customer.lapsedFrom;

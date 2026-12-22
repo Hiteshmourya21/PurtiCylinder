@@ -16,6 +16,7 @@ export const HI_ERRORS: Record<string, string> = {
   // Someone else's record
   CROSS_TENANT_ACCESS_DENIED: "आपको इसकी अनुमति नहीं है।",
   ATTENDANCE_RECORD_NOT_IN_AGENCY: "आपको इसकी अनुमति नहीं है।",
+  EXPENSE_NOT_IN_AGENCY: "आपको इसकी अनुमति नहीं है।",
   INSIGHT_ACTION_NOT_IN_AGENCY: "आपको इसकी अनुमति नहीं है।",
   MANAGER_ACTION_NOT_IN_AGENCY: "आपको इसकी अनुमति नहीं है।",
   ORDER_NOT_IN_AGENCY: "आपको इसकी अनुमति नहीं है।",
@@ -133,4 +134,8 @@ export const HI_ERRORS: Record<string, string> = {
   IMPORT_NOT_CSV: "यह CSV फ़ाइल नहीं है। Excel में File, Save As, \"CSV UTF-8\" चुनें और वह फ़ाइल अपलोड करें।",
   IMPORT_OVER_LIMIT: "इस फ़ाइल में आपके प्लान की जगह से ज़्यादा ग्राहक हैं।",
   IMPORT_TOO_MANY_ROWS: "फ़ाइल में बहुत ज़्यादा ग्राहक हैं। इसे बाँटकर हर हिस्सा अलग इम्पोर्ट करें।",
+
+  // Expenses
+  EXPENSE_DATE_IN_FUTURE: "आज या उससे पहले की तारीख चुनें।",
+  EXPENSE_NOT_FOUND: "यह खर्च अब नहीं है।",
 };

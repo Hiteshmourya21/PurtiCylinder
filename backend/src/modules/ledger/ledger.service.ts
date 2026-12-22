@@ -127,7 +127,15 @@ export class LedgerService {
   }
 
   async recordRepayment(
-    params: { agencyId: string; customerId: string; amount: number; note?: string; createdBy: string },
+    params: {
+      agencyId: string;
+      customerId: string;
+      amount: number;
+      note?: string;
+      createdBy: string;
+      /** Set when an order's own bill caused it, so it is not counted as new money. */
+      relatedOrderId?: string;
+    },
     ctx?: TransactionContext,
   ) {
     if (params.amount <= 0) {
@@ -247,6 +255,11 @@ export class LedgerService {
       method: null,
       note: entry.note ?? null,
     }));
+  }
+
+  /** Udhar customers paid back, apart from what was taken on an order. */
+  sumRepayments(agencyId: string, from: Date, before: Date): Promise<number> {
+    return this.ledger.sumRepayments(agencyId, from, before);
   }
 
   getOutstandingTotal(agencyId: string) {

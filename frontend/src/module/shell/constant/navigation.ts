@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { BookOpenCheck, CircleUserRound, History, ChartColumn, ListTodo, Users, Truck, Warehouse, Package, Receipt, Route, Settings, CreditCard, BrainCircuit, UserCog } from "lucide-react";
+import { BookOpenCheck, CircleUserRound, History, ChartColumn, ListTodo, Users, Truck, Warehouse, Package, Receipt, Route, Settings, CreditCard, BrainCircuit, UserCog, WalletCards } from "lucide-react";
 import type { ManagerPermissionKey } from "@/types";
 
 export interface NavItem {
@@ -62,6 +62,7 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   },
   { group: "Customers and money", label: "Payments", href: "/admin/transactions", icon: Receipt },
   { group: "Customers and money", label: "Money history", href: "/admin/money-history", icon: History },
+  { group: "Customers and money", label: "Expenses", href: "/admin/expenses", icon: WalletCards },
   { group: "Team", label: "Delivery Agents", href: "/admin/delivery-agents", icon: Truck, managerVisible: true },
   // Admin-only, deliberately not managerVisible — a manager never manages
   // other managers, regardless of any permission granted. Gated on
