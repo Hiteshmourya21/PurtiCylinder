@@ -11,3 +11,6 @@ coverage
 # actually used (cylinder-khata-fcm.json today) without hardcoding it.
 *firebase*.json
 *fcm*.json
+
+# npm run db:export
+exports

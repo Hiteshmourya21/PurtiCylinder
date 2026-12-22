@@ -94,6 +94,13 @@ Per `CLAUDE.md` §6 item 2 and `todo.md`: confirm whether "CylinderKhata" applie
 2. For the live database it also wants the three `PII_` values from the backend host.
 3. Let it turn off `hitesh@cylinderkhata.internal` and `admin@demo-agency.test`: their first passwords were in the public repo.
 
+## Copy of the database (once a week, and before every release)
+1. In `backend/`, run `npm run db:export`. Paste the database URL. Press Enter for the whole database, or type one agency's id.
+2. It only reads. The files land in `backend/exports/` (never in git). Move them to a safe place.
+3. Keep the three `PII_` keys with them, or the personal data in the files can't be read.
+4. It also shows how much of Atlas' free 512 MB is used. Plan a paid tier at about 400 MB.
+5. To put files back: `mongoimport --uri "<url>" --collection orders --file orders.jsonl`, once for each file, into an empty database.
+
 ## Demo requests and prices (once per environment)
 - [ ] On the backend host set `TRUST_PROXY_HOPS` to the number of proxies in front of it (Render: 1). Without it every visitor shares one rate limit.
 - [ ] Set `DEMO_REQUEST_EMAIL` to get an email for each new demo request. The email has no personal data. Without it, requests still show in the platform portal.

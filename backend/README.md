@@ -28,6 +28,14 @@ npm run db:setup
 
 For any database, the live one included. It asks for the URL and before every change.
 
+## Copy a database to files
+
+```bash
+npm run db:export
+```
+
+Reads only. The whole database or one agency, one `.jsonl` file for each collection, in `backend/exports/`. Personal data stays encrypted.
+
 ## Tests
 
 ```bash

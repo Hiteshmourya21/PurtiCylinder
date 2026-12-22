@@ -123,3 +123,7 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 ## V2-28 Download my data
 - [ ] As a customer, an agent, a manager and the owner: Account, Download my data. The file holds your own details and records, and nobody else's.
 - [ ] In the Android app the card says to use the browser (until V2-62).
+
+## V2-29 Copy of the database
+- [ ] On your computer, in `backend/`: `npm run db:export` with the live URL. Check the size it shows, and that the files are there.
+- [ ] Once: put a copy back into an empty test database with `mongoimport`, and start the backend on it.
