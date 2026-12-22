@@ -87,13 +87,13 @@ export class Order {
   @Prop({ type: String })
   _id: string;
 
-  @Prop({ type: SchemaTypes.String, ref: 'Agency', required: true, index: true })
+  @Prop({ type: SchemaTypes.String, ref: 'Agency', required: true })
   agency: string;
 
   @Prop({ type: SchemaTypes.String, ref: 'User', required: true, index: true })
   consumer: string;
 
-  @Prop({ type: SchemaTypes.String, ref: 'User', default: null, index: true })
+  @Prop({ type: SchemaTypes.String, ref: 'User', default: null })
   deliveryAgent: string | null;
 
   @Prop({ type: SchemaTypes.String, ref: 'Warehouse', required: true })
@@ -239,3 +239,11 @@ export class Order {
 }
 
 export const OrderSchema = SchemaFactory.createForClass(Order);
+
+// Each list, report and day close asks for one agency's orders by one of these.
+// Without them every page reads all orders the agency ever had.
+OrderSchema.index({ agency: 1, createdAt: -1 });
+OrderSchema.index({ agency: 1, status: 1, createdAt: -1 });
+OrderSchema.index({ agency: 1, deliveryAgent: 1, createdAt: -1 });
+OrderSchema.index({ agency: 1, 'paymentHistory.collectedAt': -1 });
+OrderSchema.index({ agency: 1, 'paymentHistory.method': 1, 'paymentHistory.handover': 1 });

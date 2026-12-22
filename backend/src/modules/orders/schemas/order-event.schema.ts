@@ -44,7 +44,7 @@ export class OrderEvent {
   @Prop({ type: String })
   _id: string;
 
-  @Prop({ type: SchemaTypes.String, ref: 'Agency', required: true, index: true })
+  @Prop({ type: SchemaTypes.String, ref: 'Agency', required: true })
   agency: string;
 
   @Prop({ type: SchemaTypes.String, ref: 'Order', required: true, index: true })
@@ -69,3 +69,5 @@ export class OrderEvent {
 
 export const OrderEventSchema = SchemaFactory.createForClass(OrderEvent);
 OrderEventSchema.index({ agency: 1, createdAt: -1 });
+// "What this agent did" on the agent's page.
+OrderEventSchema.index({ agency: 1, actor: 1, createdAt: -1 });
