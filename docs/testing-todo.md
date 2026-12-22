@@ -127,3 +127,7 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 ## V2-29 Copy of the database
 - [ ] On your computer, in `backend/`: `npm run db:export` with the live URL. Check the size it shows, and that the files are there.
 - [ ] Once: put a copy back into an empty test database with `mongoimport`, and start the backend on it.
+
+## V2-25 Waking up
+- [ ] Leave the live site alone for 20 minutes, then sign in: "Getting things ready" shows, and the sign-in finishes by itself without an error.
+- [ ] Turn the internet off and open a list: an error comes, not an endless wait.

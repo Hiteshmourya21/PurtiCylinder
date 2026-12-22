@@ -1882,4 +1882,8 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   "A copy of what CylinderKhata holds about you, as a file.": "CylinderKhata में आपके बारे में जो जानकारी है, उसकी एक फ़ाइल।",
   "The app can't save files yet. Sign in on the website in your phone's browser to download it.": "ऐप अभी फ़ाइल सेव नहीं कर सकता। डाउनलोड करने के लिए फ़ोन के ब्राउज़र में वेबसाइट पर लॉग इन करें।",
   "Preparing…": "तैयार हो रही है…",
+
+  // While the server starts
+  "Getting things ready": "तैयारी हो रही है",
+  "This can take up to a minute after a quiet time. Keep this page open.": "कुछ देर बाद खोलने पर एक मिनट तक लग सकता है। यह पेज खुला रखें।",
 };
