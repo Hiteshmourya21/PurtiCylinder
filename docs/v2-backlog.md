@@ -12,8 +12,9 @@ _Written 2026-12-22 for the owner and for Claude Code cloud sessions. Research c
 ## Suggested order for the 2x window (ends 4 Jan, 5:30 AM IST)
 1. **Today:** V2-20 (CI), so every later PR gets checked automatically.
 2. **Before the reset (use it by 25 Dec, 1:29 PM IST):** the big sell-now items V2-01, V2-02, V2-04, V2-06, V2-14, run in parallel.
-3. **After the reset:** V2-03, V2-05, V2-07 to V2-13, then hardening (B) and performance (C).
-4. **Small polish (D)** to fill gaps between reviews.
+3. **After the reset:** V2-15 (customer import), V2-03, V2-05, V2-07 to V2-13, V2-16 to V2-19, then hardening (B) and performance (C).
+4. **App release (E):** let the cloud write V2-60 to V2-66, then build and test them together on the laptop.
+5. **Small polish (D)** to fill gaps between reviews.
 
 Running many sessions at once is fine; **merging** them should be one at a time, with a check of the branch preview in between.
 
@@ -84,6 +85,26 @@ Running many sessions at once is fine; **merging** them should be one at a time,
   - **How:** agency GSTIN and address in settings; per cylinder type an HSN code and GST rate **set by the agency** (don't hardcode rates); invoice shows taxable value, CGST/SGST or IGST and invoice number series. Generated on demand.
   - **Check with the owner:** the exact rates and whether prices are entered tax-inclusive.
 
+- [ ] **V2-15 Import customers from Excel/CSV.** *M · BE+FE · Cloud: yes*
+  - **Why:** every agency already has a customer list. Typing 500 customers by hand stops a sale; importing it closes one.
+  - **How:** upload a CSV (template to download), preview with row errors (bad phone, duplicate), then import through the users repository so PII is encrypted. Respect `maxConsumers`. Parse in memory; never store the file.
+  - **Done when:** 1,000 rows import in one go with a clear error list; tests for the parser and the limit.
+
+- [ ] **V2-16 Expenses and simple profit.** *M · BE+FE · Cloud: yes*
+  - **Why:** owners want "did I make money this month?", not only sales.
+  - **How:** record expenses (fuel, salary, rent, vehicle, other) with date and amount; a monthly view of collections minus expenses. Optional plan gate (decide in the PR, record in `featureGating.md`).
+
+- [ ] **V2-17 Nearest-next order for the agent's run.** *M · FE (+BE) · Cloud: yes*
+  - **Why:** fewer kilometres per day is an easy sales line for owners.
+  - **How:** sort the agent's open orders by distance from the agent's current spot, then from each stop to the next (straight-line, no paid routing API). The agent can still reorder by hand.
+
+- [ ] **V2-18 Customer rating after delivery.** *S · BE+FE · Cloud: yes*
+  - **How:** 1–5 stars and an optional note in the customer portal after a delivery; average per agent on the agent performance page.
+
+- [ ] **V2-19 Money activity history for the owner.** *M · BE+FE · Cloud: yes*
+  - **Why:** owners' biggest fear is cash going missing; a clear "who changed what" list builds trust.
+  - **How:** a read-only feed of payments, udhar changes, day-close differences and edits, from the existing order events and ledger. Filter by agent and date.
+
 ## B. Fixes and hardening
 
 - [ ] **V2-20 GitHub Actions CI.** *S · Cloud: yes*. Typecheck, lint, jest and `next build` on pull requests into `v2-new-feature` and `main`. Watch the free minutes: GitHub's billing page lists 2,000 minutes a month on Free for private repos ([GitHub](https://docs.github.com/billing/reference/product-usage-included)); cache `node_modules`.
@@ -114,7 +135,23 @@ Running many sessions at once is fine; **merging** them should be one at a time,
 - [ ] **V2-53** Offline banner and retry for agents on weak networks. *S · FE*
 - [ ] **V2-54** Consistent page headers across portals. *S · FE*
 
-## E. Later: needs money (listed, not for now)
+- [ ] **V2-55** Skeleton placeholders instead of spinners on lists and dashboards. *S · FE*
+- [ ] **V2-56** Touch and accessibility audit at 360px: tap targets at least 44px, labels on every input, contrast in dark mode. *M · FE*
+- [ ] **V2-57** Lighthouse mobile run on the main pages; fix the top issues; record scores before and after. *S · FE*
+
+## E. Android app polish (App/; code in the cloud, build and test on your laptop)
+A Gradle build and a phone check are needed for each, so these are *Cloud: partly*. Batch them into one app release.
+
+- [ ] **V2-60 Offline and error screen.** *S*. Today a lost network or a sleeping server shows Android's default error page. Add `renderError`/`onHttpError` in `App/src/screens/WebViewShell.tsx` with a branded "No connection / Server waking up" screen and a Retry button.
+- [ ] **V2-61 Open other apps from links.** *S*. Make `tel:`, `upi:`, `whatsapp:`, `wa.me`, `intent:` and map links open the right app (`onShouldStartLoadWithRequest` + `Linking.openURL`), never inside the WebView. Needed by V2-01 and V2-02.
+- [ ] **V2-62 Downloads and sharing in the app.** *M*. CSV exports and invoice files don't download from a WebView by default. Bridge message from the web (file name, type, base64) → save to Downloads or open the Android share sheet. Check what happens today first.
+- [ ] **V2-63 No white flash.** *S*. The shell's background and loading overlay are white (`styles` in `WebViewShell.tsx`); match the splash and dark mode, and set status/navigation bar colours from the web theme.
+- [ ] **V2-64 Back button.** *S*. Back closes an open dialog or sheet first, then goes back; on the home screen, "Press back again to exit". The web side must expose "a dialog is open".
+- [ ] **V2-65 Pull to refresh.** *S*. Check react-native-webview's support on Android; otherwise a web-side pull-to-refresh on list pages only.
+- [ ] **V2-66 About and help.** *S*. App version, links to privacy, terms and account deletion, and "Contact support" (a V2-01 WhatsApp link to your number).
+- [ ] **V2-67 Play in-app update prompt.** *S*. Free Play Core API; only once the app is on the Play Store.
+
+## F. Later: needs money (listed, not for now)
 
 | Item | Cost (checked 2026-12-22, verify before deciding) |
 |---|---|

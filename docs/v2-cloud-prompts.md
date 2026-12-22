@@ -13,7 +13,7 @@ _For the owner, to start sessions from claude.ai/code or the Claude app. The ite
 Work on item <ID> from docs/v2-backlog.md in this repo (CylinderKhata, LPG agency SaaS).
 
 Before coding:
-- Read CLAUDE.md, the CLAUDE.md of the area you touch (backend/, frontend/), todo.md, and the item in docs/v2-backlog.md. Read featureGating.md if the item touches a plan feature or add-on, and the module's CONTEXT.md if there is one.
+- Read CLAUDE.md, the CLAUDE.md of the area you touch (backend/, frontend/, App/), todo.md, and the item in docs/v2-backlog.md. Read featureGating.md if the item touches a plan feature or add-on, and the module's CONTEXT.md if there is one.
 - Check what already exists for this item; reuse before writing new code.
 - If the item leaves a product decision open (a price, a rate, wording a customer sees), choose the safest sensible default, say so in the PR, and keep it easy to change.
 
@@ -35,6 +35,7 @@ Rules that must hold:
 Verify before opening the PR (run from the right folder, fix what fails):
 - backend: npx tsc --noEmit && npx jest --runInBand
 - frontend: npx tsc --noEmit -p . && npx eslint src && npx next build
+- App/: npx tsc --noEmit && npx jest (a Gradle build isn't possible in the cloud: say so in the PR)
 - Add or update tests for backend logic you change.
 
 PR description:
@@ -50,4 +51,4 @@ Use these inside a running session when needed:
 - "Rebase your branch on the latest v2-new-feature and fix conflicts."
 
 ## Item quick list
-V2-01 WhatsApp share buttons · V2-02 UPI QR · V2-03 Share invoice · V2-04 Refill due list · V2-05 Re-order link/QR · V2-06 Demo seed and reset · V2-07 Onboarding wizard · V2-08 Landing prices from API · V2-09 PWA · V2-10 Daily summary email · V2-11 Hindi coverage · V2-12 Invite customers · V2-13 Customer statement · V2-14 GST invoice · V2-20 CI · V2-21 Payment above ₹0 (backend) · V2-22 Enforce udhar gate · V2-23 Enforce push gate · V2-24 Sentry · V2-25 Waking-up screen · V2-26 Rate limits · V2-27 Approval push · V2-28 Download my data · V2-29 DB export · V2-40–45 Performance · V2-50–54 Polish
+V2-01 WhatsApp share buttons · V2-02 UPI QR · V2-03 Share invoice · V2-04 Refill due list · V2-05 Re-order link/QR · V2-06 Demo seed and reset · V2-07 Onboarding wizard · V2-08 Landing prices from API · V2-09 PWA · V2-10 Daily summary email · V2-11 Hindi coverage · V2-12 Invite customers · V2-13 Customer statement · V2-14 GST invoice · V2-15 Customer import · V2-16 Expenses and profit · V2-17 Nearest-next order · V2-18 Delivery rating · V2-19 Money activity history · V2-20 CI · V2-21 Payment above ₹0 (backend) · V2-22 Enforce udhar gate · V2-23 Enforce push gate · V2-24 Sentry · V2-25 Waking-up screen · V2-26 Rate limits · V2-27 Approval push · V2-28 Download my data · V2-29 DB export · V2-40–45 Performance · V2-50–57 Polish · V2-60–67 Android app polish (build locally)
