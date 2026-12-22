@@ -38,6 +38,7 @@ export interface CylinderDemandPoint {
 
 export interface CustomerActivitySummary {
   _id: string; // customerId
+  firstOrderAt: Date;
   lastOrderAt: Date;
   orderCount: number;
 }
@@ -84,8 +85,8 @@ export interface IntelligenceRepository {
   /** Orders placed in [from, to), grouped by current status — a date-ranged version of AnalyticsRepository's all-time-current-state breakdown. */
   getOrderStatusBreakdownInRange(agencyId: string, from: Date, to: Date): Promise<OrderStatusBreakdown[]>;
 
-  /** Last order date per active (>=1 order all-time) customer — used to flag customers who've gone quiet. */
-  getCustomerLastOrderDates(agencyId: string): Promise<CustomerActivitySummary[]>;
+  /** First and last order date per active (>=1 order all-time) customer — used to flag customers who've gone quiet. */
+  getCustomerActivity(agencyId: string): Promise<CustomerActivitySummary[]>;
 
   /**
    * Net udhar movement in [from, to] — positive means more credit was given
