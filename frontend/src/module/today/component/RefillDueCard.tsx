@@ -9,6 +9,7 @@ import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useRefillDueApi } from "@/hooks/api/orders/useOrdersApi";
 import { formatDate } from "@/utils/format";
+import { orderLink } from "@/constant/orderLink";
 import { refillReminderMessage } from "@/utils/whatsapp";
 import { QueueRow } from "./QueueRow";
 
@@ -67,7 +68,7 @@ export function RefillDueCard({ agencyName }: { agencyName?: string }) {
                       size="sm"
                       label="Remind on WhatsApp"
                       phone={customer.phone}
-                      message={refillReminderMessage(t, { name: customer.name, agencyName })}
+                      message={refillReminderMessage(t, { name: customer.name, link: orderLink(), agencyName })}
                     />
                   ) : (
                     <Button asChild size="sm" variant="ghost">

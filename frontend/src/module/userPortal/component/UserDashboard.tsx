@@ -1,20 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { Flame, Package, ShoppingCart, Wallet } from "lucide-react";
+import { Flame, Package, RotateCcw, ShoppingCart, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/EmptyState";
 import { KpiCard } from "@/components/KpiCard";
 import { PageHeader } from "@/components/PageHeader";
+import { ORDER_AGAIN_PATH } from "@/constant/orderLink";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useUserAgencyConfigurationApi } from "@/hooks/api/agency/useUserAgencyConfigurationApi";
 import { useUserOrdersListApi } from "@/hooks/api/orders/useUserOrdersApi";
 import { useUserSelfApi } from "@/hooks/api/users/useUserSelfApi";
 import { OrderStepper } from "@/module/orders/component/OrderStepper";
 import { formatCylinderMap, formatMoney, sumCylinderMaps } from "@/utils/format";
-import { currentOrder } from "../util/customerOrders";
+import { currentOrder, lastOrderQuantity } from "../util/customerOrders";
 import { OrderRow } from "./OrderRow";
 import { PickupRequestsCard } from "./PickupRequestsCard";
 
@@ -27,6 +28,8 @@ export function UserDashboard() {
 
   const orders = data?.data ?? [];
   const current = currentOrder(orders);
+  const lastQuantity = lastOrderQuantity(orders, agencyConfig?.businessConfig.cylinderTypes ?? []);
+  const canRepeat = !current && Object.keys(lastQuantity).length > 0;
 
   return (
     <div className="space-y-4">
@@ -65,7 +68,14 @@ export function UserDashboard() {
         )
       )}
 
-      <Button asChild variant={current ? "outline" : "default"} className="h-12 w-full text-base">
+      {canRepeat && (
+        <Button asChild className="h-auto min-h-12 w-full text-base whitespace-normal">
+          <Link href={ORDER_AGAIN_PATH}>
+            <RotateCcw className="h-5 w-5" /> {t("Order the same again")} ({formatCylinderMap(lastQuantity)})
+          </Link>
+        </Button>
+      )}
+      <Button asChild variant={current || canRepeat ? "outline" : "default"} className="h-12 w-full text-base">
         <Link href="/user/order">
           <ShoppingCart className="h-5 w-5" /> {t("Order Cylinders")}
         </Link>

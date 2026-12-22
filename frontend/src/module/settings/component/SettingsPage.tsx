@@ -7,6 +7,7 @@ import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigura
 import { AgencyConfigForm } from "./AgencyConfigForm";
 import { GstSettings } from "./GstSettings";
 import { BrandingSettings } from "./BrandingSettings";
+import { OrderQrCard } from "./OrderQrCard";
 import { ShiftsSettings } from "./ShiftsSettings";
 
 export function SettingsPage() {
@@ -27,6 +28,7 @@ export function SettingsPage() {
         <TabsContent value="general" className="space-y-4 pt-4">
           <AgencyConfigForm />
           {agencyConfig && <GstSettings config={agencyConfig} />}
+          {agencyConfig && <OrderQrCard agencyName={agencyConfig.agency.name} />}
         </TabsContent>
         {hasWhiteLabel && (
           <TabsContent value="branding" className="pt-4">

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ORDER_AGAIN_PATH } from "@/constant/orderLink";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useUserLoginApi } from "@/hooks/api/auth/useUserLoginApi";
 import { userTokenStorage } from "@/utils/api/tokenStorage";
@@ -16,7 +17,8 @@ import { currentPlatform, notifyNative } from "@/utils/nativeBridge";
 import { customerLoginSchema, loginField, type CustomerLoginFormValues } from "../util/loginSchema";
 import { PortalSwitchLinks } from "./PortalSwitchLinks";
 
-export function UserLoginForm() {
+/** `toOrder`: they came from the order link, so take them there. */
+export function UserLoginForm({ toOrder }: { toOrder: boolean }) {
   const { t } = useTranslation();
   const router = useRouter();
   const loginMutation = useUserLoginApi();
@@ -39,7 +41,7 @@ export function UserLoginForm() {
           }
           userTokenStorage.save(data.accessToken, data.refreshToken);
           notifyNative({ type: "AUTH_STATE", userId: data.user._id, role: data.user.role, agencyId: data.user.agency });
-          router.push("/user/dashboard");
+          router.push(toOrder ? ORDER_AGAIN_PATH : "/user/dashboard");
         },
       },
     );
