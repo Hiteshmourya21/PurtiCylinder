@@ -5,7 +5,6 @@ import { toast } from "sonner";
 import { PackageMinus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -14,10 +13,12 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { CustomerPicker } from "@/components/CustomerPicker";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useDeliveryAgencyConfigurationApi } from "@/hooks/api/agency/useDeliveryAgencyConfigurationApi";
 import { useDeliveryCustomersListApi } from "@/hooks/api/users/useDeliveryCustomersApi";
 import { useCreatePickupRequestApi } from "@/hooks/api/pickupRequests/useDeliveryPickupRequestsApi";
+import type { User } from "@/types";
 
 // The customer never tracks filled-vs-empty, so an agent can't just take
 // cylinders on their own say-so any more — they ask ("request pickup"), the
@@ -28,13 +29,11 @@ import { useCreatePickupRequestApi } from "@/hooks/api/pickupRequests/useDeliver
 export function RequestPickupDialog() {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const [customerId, setCustomerId] = useState("");
+  const [customer, setCustomer] = useState<User | null>(null);
   const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
   const { data: agencyConfig } = useDeliveryAgencyConfigurationApi();
-  const { data: customers } = useDeliveryCustomersListApi({ limit: 200 });
   const createRequest = useCreatePickupRequestApi();
 
-  const customer = customers?.data.find((c) => c._id === customerId);
   const cylinderTypes = agencyConfig?.businessConfig.cylinderTypes ?? [];
 
   function toggleType(type: string) {
@@ -42,7 +41,7 @@ export function RequestPickupDialog() {
   }
 
   function reset() {
-    setCustomerId("");
+    setCustomer(null);
     setSelectedTypes([]);
   }
 
@@ -60,24 +59,14 @@ export function RequestPickupDialog() {
         <div className="space-y-4">
           <div className="space-y-1.5">
             <Label>{t("Customer")}</Label>
-            <Select
-              value={customerId}
-              onValueChange={(v) => {
-                setCustomerId(v);
+            <CustomerPicker
+              useCustomers={useDeliveryCustomersListApi}
+              value={customer}
+              onChange={(next) => {
+                setCustomer(next);
                 setSelectedTypes([]);
               }}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder={t("Select a customer")} />
-              </SelectTrigger>
-              <SelectContent>
-                {customers?.data.map((c) => (
-                  <SelectItem key={c._id} value={c._id}>
-                    {c.name} {c.phone ? `(${c.phone})` : ""}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            />
             <p className="text-xs text-muted-foreground">
               {t("The customer will need to approve this before it's collected.")}
             </p>
@@ -120,10 +109,11 @@ export function RequestPickupDialog() {
         </div>
         <DialogFooter>
           <Button
-            disabled={!customerId || selectedTypes.length === 0 || createRequest.isPending}
+            disabled={!customer || selectedTypes.length === 0 || createRequest.isPending}
             onClick={() =>
+              customer &&
               createRequest.mutate(
-                { customerId, cylinderTypes: selectedTypes },
+                { customerId: customer._id, cylinderTypes: selectedTypes },
                 {
                   onSuccess: () => {
                     toast.success(t("Pickup request sent — waiting on the customer to approve."));

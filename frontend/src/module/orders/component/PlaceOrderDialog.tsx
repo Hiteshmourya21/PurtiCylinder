@@ -4,7 +4,6 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -14,12 +13,14 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Plus } from "lucide-react";
+import { CustomerPicker } from "@/components/CustomerPicker";
 import { CylinderQuantityFields } from "@/components/CylinderQuantityFields";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
-import { useUsersListApi } from "@/hooks/api/users/useUsersApi";
+import { useCustomerSearch } from "@/hooks/api/users/useUsersApi";
 import { usePlaceOrderApi } from "@/hooks/api/orders/useOrdersApi";
 import { isPendingManagerAction } from "@/utils/format";
+import type { User } from "@/types";
 
 export function PlaceOrderDialog({
   open: openProp,
@@ -33,14 +34,13 @@ export function PlaceOrderDialog({
   const [ownOpen, setOwnOpen] = useState(false);
   const open = openProp ?? ownOpen;
   const setOpen = onOpenChange ?? setOwnOpen;
-  const [consumerId, setConsumerId] = useState("");
+  const [customer, setCustomer] = useState<User | null>(null);
   const [quantity, setQuantity] = useState<Record<string, number>>({});
   const { data: agencyConfig } = useAgencyConfigurationApi();
-  const { data: customers } = useUsersListApi("consumer", { limit: 200 });
   const placeOrder = usePlaceOrderApi();
 
   function handleSubmit() {
-    if (!consumerId) {
+    if (!customer) {
       toast.error(t("Select a customer."));
       return;
     }
@@ -50,11 +50,11 @@ export function PlaceOrderDialog({
       return;
     }
     placeOrder.mutate(
-      { consumerId, quantity },
+      { consumerId: customer._id, quantity },
       {
         onSuccess: (result) => {
           toast.success(isPendingManagerAction(result) ? t("Submitted for admin approval.") : t("Order placed."));
-          setConsumerId("");
+          setCustomer(null);
           setQuantity({});
           setOpen(false);
         },
@@ -78,18 +78,7 @@ export function PlaceOrderDialog({
         <div className="space-y-4">
           <div className="space-y-1.5">
             <Label>{t("Customer")}</Label>
-            <Select value={consumerId} onValueChange={setConsumerId}>
-              <SelectTrigger>
-                <SelectValue placeholder={t("Select a customer")} />
-              </SelectTrigger>
-              <SelectContent>
-                {customers?.data.map((customer) => (
-                  <SelectItem key={customer._id} value={customer._id}>
-                    {customer.name} {customer.phone ? `(${customer.phone})` : ""}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <CustomerPicker useCustomers={useCustomerSearch} value={customer} onChange={setCustomer} />
           </div>
           <CylinderQuantityFields
             cylinderTypes={agencyConfig?.businessConfig.cylinderTypes ?? []}

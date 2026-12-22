@@ -5,16 +5,18 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CustomerPicker } from "@/components/CustomerPicker";
 import { EmptyState } from "@/components/EmptyState";
 import { FileBarChart } from "lucide-react";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
-import { useUsersListApi } from "@/hooks/api/users/useUsersApi";
+import { useCustomerSearch, useUsersListApi } from "@/hooks/api/users/useUsersApi";
 import {
   useBusinessReportApi,
   useCustomerReportApi,
   useAgentReportApi,
   reportExportUrl,
 } from "@/hooks/api/intelligence/useIntelligenceApi";
+import type { User } from "@/types";
 import type { DateRange } from "@/components/DateRangeFilter";
 import { PeriodCompareControls } from "./PeriodCompareControls";
 import { ReportExportButtons, REPORT_PRINT_AREA_ID } from "./ReportExportButtons";
@@ -28,14 +30,11 @@ export function ReportGenerator() {
   const { t } = useTranslation();
   const [reportType, setReportType] = useState<ReportType>("business");
   const [entityId, setEntityId] = useState<string>("");
+  const [customer, setCustomer] = useState<User | null>(null);
   const [range, setRange] = useState<DateRange | null>(null);
   const [compare, setCompare] = useState(true);
   const [submitted, setSubmitted] = useState<{ type: ReportType; entityId: string; range: DateRange | null; compare: boolean } | null>(null);
 
-  // Small-agency scale (matches the rest of the app's unpaginated dropdown
-  // lists) — fetched unconditionally rather than gating on reportType, since
-  // useUsersListApi doesn't expose an `enabled` passthrough.
-  const { data: customers } = useUsersListApi("consumer", { limit: 200 });
   const { data: agents } = useUsersListApi("delivery_agent", { limit: 200 });
 
   const businessQuery = useBusinessReportApi(
@@ -73,6 +72,7 @@ export function ReportGenerator() {
                 onValueChange={(v) => {
                   setReportType(v as ReportType);
                   setEntityId("");
+                  setCustomer(null);
                 }}
               >
                 <SelectTrigger className="w-48">
@@ -87,20 +87,16 @@ export function ReportGenerator() {
             </div>
 
             {reportType === "customer" && (
-              <div className="space-y-1.5">
+              <div className="w-full space-y-1.5 sm:w-80">
                 <label className="text-sm font-medium">{t("Customer")}</label>
-                <Select value={entityId} onValueChange={setEntityId}>
-                  <SelectTrigger className="w-56">
-                    <SelectValue placeholder={t("Select a customer")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(customers?.data ?? []).map((c) => (
-                      <SelectItem key={c._id} value={c._id}>
-                        {c.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <CustomerPicker
+                  useCustomers={useCustomerSearch}
+                  value={customer}
+                  onChange={(next) => {
+                    setCustomer(next);
+                    setEntityId(next?._id ?? "");
+                  }}
+                />
               </div>
             )}
 

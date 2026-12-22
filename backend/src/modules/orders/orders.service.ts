@@ -321,7 +321,8 @@ export class OrdersService {
       filter.deliveryAgent = user.userId as string;
     }
 
-    if (filters.status) filter.status = filters.status;
+    // One, or several with commas: "assigned,in-transit".
+    if (filters.status) filter.status = { $in: filters.status.split(',') };
     if (filters.paymentStatus) filter.paymentStatus = filters.paymentStatus;
     if (filters.consumer && user.role !== Role.CONSUMER) filter.consumer = filters.consumer;
     if (filters.deliveryAgent && filters.deliveryAgent !== 'unassigned' && isStaff) {

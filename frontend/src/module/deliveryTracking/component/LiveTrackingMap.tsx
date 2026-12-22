@@ -29,11 +29,12 @@ const QUEUE_STATUSES = ["assigned", "pickedup", ...ACTIVE_STATUSES];
 export function LiveTrackingMap() {
   const { t } = useTranslation();
   const { data: agents, isLoading: isAgentsLoading } = useActiveAgentsApi();
-  // A generous limit: this is every order currently "in play" agency-wide,
-  // not paginated history — fine at demo/small-agency scale (see
-  // frontend.md's note on this being a client-side join, not a backend
-  // aggregate, for the same reason).
-  const { data: orders, isLoading: isOrdersLoading } = useOrdersListApi({ limit: 200 });
+  // Only what agents still have to deliver: the newest 100 of all orders
+  // would leave out older open ones on a busy day.
+  const { data: orders, isLoading: isOrdersLoading } = useOrdersListApi({
+    status: QUEUE_STATUSES.join(","),
+    limit: 100,
+  });
 
   // Selecting an agent (map marker or sidebar row) shows their FULL order
   // queue and lets the admin switch which one's route is drawn, instead of
@@ -44,7 +45,7 @@ export function LiveTrackingMap() {
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
 
   const isLoading = isAgentsLoading || isOrdersLoading;
-  const queueOrders = (orders?.data ?? []).filter((o) => QUEUE_STATUSES.includes(o.status));
+  const queueOrders = orders?.data ?? [];
 
   const rows = (agents ?? []).map((agent) => {
     const ordersForAgent = queueOrders.filter((o) => refId(o.deliveryAgent) === agent._id);

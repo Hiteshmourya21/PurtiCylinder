@@ -1887,4 +1887,7 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   "Getting things ready": "तैयारी हो रही है",
   "This can take up to a minute after a quiet time. Keep this page open.": "कुछ देर बाद खोलने पर एक मिनट तक लग सकता है। यह पेज खुला रखें।",
   "The chart could not load. Check your internet and open this page again.": "चार्ट नहीं खुला। इंटरनेट देखें और यह पेज फिर खोलें।",
+  "Part of the name, or the whole phone number": "नाम का हिस्सा, या पूरा फ़ोन नंबर",
+  "Customers could not load.": "ग्राहक नहीं दिखे।",
+  "Showing {{shown}} of {{total}}. Search to find the others.": "{{total}} में से {{shown}} दिख रहे हैं। बाकी के लिए खोजें।",
 };

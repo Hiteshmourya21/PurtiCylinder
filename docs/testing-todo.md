@@ -159,3 +159,7 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 
 ## V2-45 Charts
 - [ ] Charts show on Reports, Intelligence, a customer's Trends tab and an agent's Performance tab.
+
+## V2-43 Customer search in forms
+- [ ] Place an order, request a pickup (agent) and make a customer report: find the customer by name and by whole phone number.
+- [ ] On a phone: the list stays usable with the keyboard open.
