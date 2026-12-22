@@ -77,3 +77,8 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 ## V2-09 Install the website as an app
 - [ ] Android Chrome: open the website, menu, "Install app" or "Add to Home screen". It opens without the browser bar, in the person's own portal.
 - [ ] iPhone Safari: Share, "Add to Home Screen".
+
+## V2-18 Customer rating
+- [ ] Customer: open a delivered order, confirm it, rate it. Change the rating.
+- [ ] Owner: agent page, Performance tab, shows the average and the comment. The order page shows it too.
+- [ ] Agent: the rating is nowhere in their app.

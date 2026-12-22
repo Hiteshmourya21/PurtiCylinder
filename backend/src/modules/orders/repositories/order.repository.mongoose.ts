@@ -18,7 +18,10 @@ import {
   OrderRepository,
   OrderWithRelations,
   PaymentsFilter,
+  RatingSummary,
 } from './order.repository';
+
+const LATEST_RATINGS = 10;
 
 @Injectable()
 export class MongooseOrderRepository implements OrderRepository {
@@ -184,6 +187,43 @@ export class MongooseOrderRepository implements OrderRepository {
     return this.orderModel
       .findByIdAndUpdate(id, { $set: patch }, { new: true, session: unwrapSession(ctx) })
       .lean();
+  }
+
+  async summarizeRatings(
+    agencyId: string,
+    agentId: string,
+    ratedAt?: { $gte?: Date; $lte?: Date },
+  ): Promise<RatingSummary> {
+    const filter = {
+      agency: agencyId,
+      deliveryAgent: agentId,
+      'rating.stars': { $gte: 1 },
+      ...(ratedAt ? { 'rating.ratedAt': ratedAt } : {}),
+    };
+    const [[totals], latest] = await Promise.all([
+      this.orderModel.aggregate<{ average: number; count: number }>([
+        { $match: filter },
+        { $group: { _id: null, average: { $avg: '$rating.stars' }, count: { $sum: 1 } } },
+      ]),
+      this.orderModel
+        .find(filter)
+        .sort({ 'rating.ratedAt': -1 })
+        .limit(LATEST_RATINGS)
+        .select('rating consumer')
+        .populate<{ consumer: { name: string } | null }>('consumer', 'name')
+        .lean(),
+    ]);
+    return {
+      average: totals?.average ?? null,
+      count: totals?.count ?? 0,
+      latest: latest.map(({ _id, consumer, rating }) => ({
+        order: _id,
+        customerName: consumer?.name ?? '',
+        stars: rating!.stars,
+        note: rating!.note,
+        ratedAt: rating!.ratedAt,
+      })),
+    };
   }
 
   async listPaymentsAggregate(

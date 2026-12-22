@@ -28,6 +28,7 @@ Owns the order lifecycle from placement to completion: assignment, pickup, deliv
 - Payments carry `collectedBy` (who took the money, even if the order moves to another agent) and `handover` (null until counted). Append them with the repository's `addPayment`, never by saving the whole array: two payments at once would lose one.
 - `AgentCashService` is the only reader of uncounted cash. `DispatchBoardService` builds the board in one request.
 - `RefillDueService` lists customers whose usual gap between orders has passed. It reads completed orders in one aggregation, never one query per customer.
+- `rating` (`OrderRatingService`) is the customer's opinion. A delivery agent never gets it, in any response.
 - Delivering is limited to 10 tries per order in 15 minutes (`LimitDeliveryOtp`), so the 4-digit OTP can't be guessed.
 - A GST invoice (`TaxInvoiceService`) is issued inside the completion transaction, so its number has no gap. No GST setup or no rate for a size: no invoice, and the order still completes. Issued invoices are never changed; the page is drawn on demand.
 
@@ -49,3 +50,4 @@ Owns the order lifecycle from placement to completion: assignment, pickup, deliv
 | 2026-12-22 | GST tax invoices: number series, CGST/SGST or IGST, frozen at issue | V2-14 |
 | 2026-12-22 | Refill due list | V2-04 |
 | 2026-12-22 | Limit on OTP tries | V2-26 |
+| 2026-12-22 | Customer rating after delivery | V2-18 |

@@ -19,6 +19,7 @@ import { OrderStatusBadge, PaymentStatusBadge } from "@/module/orders/component/
 import { DeliveryMapCard } from "@/module/orders/component/DeliveryMapCard";
 import { OrderStepper } from "@/module/orders/component/OrderStepper";
 import { OrderInvoice } from "@/module/orders/component/OrderInvoice";
+import { RateDeliveryCard } from "./RateDeliveryCard";
 import { totalCylinders } from "@/module/orders/util/partialOrder";
 
 const EVENT_LABELS: Record<string, string> = {
@@ -85,6 +86,10 @@ export function UserOrderDetail({ orderId }: { orderId: string }) {
             {t("Yes, I received it")}
           </Button>
         </section>
+      )}
+
+      {(order.status === "completed" || (order.status === "delivered" && order.customerVerifiedAt)) && (
+        <RateDeliveryCard order={order} />
       )}
 
       {order.deliveryOtp && ["assigned", "pickedup", "in-transit", "partial-delivery"].includes(order.status) && (

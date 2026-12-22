@@ -392,6 +392,11 @@ export function generateDemo(options: DemoOptions): DemoData {
     if (chance(0.6)) {
       order.customerVerifiedAt = at(deliveredPart + 0.02);
       event(order, OrderEventType.CUSTOMER_VERIFIED, order.customerVerifiedAt, user._id);
+      if (chance(0.5)) {
+        const stars = chance(0.7) ? 5 : chance(0.7) ? 4 : 3;
+        const note = stars === 3 ? 'Came late' : chance(0.3) ? 'Quick and polite' : null;
+        order.rating = { stars, note, ratedAt: order.customerVerifiedAt };
+      }
     }
     order.adminVerifiedAt = at(0.86);
     order.isDone = true;

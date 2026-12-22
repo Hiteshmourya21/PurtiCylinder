@@ -19,6 +19,7 @@ import { KpiCard } from "@/components/KpiCard";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAgentActivityApi, useAgentCylinderStatsApi } from "@/hooks/api/orders/useOrdersApi";
 import { useAgentDeliveryPerformanceApi } from "@/hooks/api/delivery/useDeliveryOpsApi";
+import { AgentRatings } from "./AgentRatings";
 import { formatDate } from "@/utils/format";
 
 const DELIVERY_EVENT_TYPES = ["delivered", "partial_delivery"];
@@ -101,6 +102,8 @@ export function AgentPerformance({
           />
         </div>
       )}
+
+      <AgentRatings agentId={agentId} filters={filters} />
 
       <div className="grid gap-4 lg:grid-cols-2">
       <Card>

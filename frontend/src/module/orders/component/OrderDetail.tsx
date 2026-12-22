@@ -18,6 +18,7 @@ import {
 import { useAppSelector } from "@/redux/hooks";
 import { useLedgerStatementApi } from "@/hooks/api/ledger/useLedgerApi";
 import { PageHeader } from "@/components/PageHeader";
+import { Stars } from "@/components/Stars";
 import { NavigateButton } from "@/components/NavigateButton";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { orderMessage } from "@/utils/whatsapp";
@@ -313,6 +314,18 @@ export function OrderDetail({ orderId }: { orderId: string }) {
 
           {canConfirmPickup && (
             <ConfirmPickupDialog orderId={order._id} originQuantity={order.originQuantity} />
+          )}
+
+          {order.rating && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">{t("Customer rating")}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <Stars value={order.rating.stars} className="h-5 w-5" />
+                {order.rating.note && <p className="break-words">{order.rating.note}</p>}
+              </CardContent>
+            </Card>
           )}
 
           {order.deliveryOtp && (
