@@ -5,6 +5,8 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import helmet from 'helmet';
 import * as cookieParser from 'cookie-parser';
+import { ReportingLogger } from './common/error-reporting/reporting-logger';
+import { parseDsn, SentryReporter } from './common/error-reporting/sentry-reporter';
 import { AppModule } from './app.module';
 import * as dns from 'node:dns';
 
@@ -28,6 +30,8 @@ async function bootstrap() {
   logMemory('after NestFactory');
 
   const config = app.get(ConfigService);
+  const sentry = parseDsn(config.get<string>('sentryDsn'));
+  if (sentry) app.useLogger(new ReportingLogger(new SentryReporter(sentry)));
 
   app.set('trust proxy', config.get<number>('trustProxyHops') ?? 0);
   app.use(helmet());

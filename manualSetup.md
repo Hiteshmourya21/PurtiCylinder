@@ -101,6 +101,13 @@ Per `CLAUDE.md` §6 item 2 and `todo.md`: confirm whether "CylinderKhata" applie
 4. It also shows how much of Atlas' free 512 MB is used. Plan a paid tier at about 400 MB.
 5. To put files back: `mongoimport --uri "<url>" --collection orders --file orders.jsonl`, once for each file, into an empty database.
 
+## Error reports with Sentry (once)
+1. Make a free account at sentry.io (Developer plan: 5,000 errors a month, one user). Pick the EU data region if it offers one.
+2. Make two projects: "Node.js" for the backend and "Browser JavaScript" for the website. Copy the DSN of each.
+3. On Render set `SENTRY_DSN` to the first. On Vercel set `NEXT_PUBLIC_SENTRY_DSN` to the second, then deploy again.
+4. In each project, Settings > Security & Privacy: turn on "Prevent Storing of IP Addresses".
+5. No DSN, no reports. Nothing else changes.
+
 ## Demo requests and prices (once per environment)
 - [ ] On the backend host set `TRUST_PROXY_HOPS` to the number of proxies in front of it (Render: 1). Without it every visitor shares one rate limit.
 - [ ] Set `DEMO_REQUEST_EMAIL` to get an email for each new demo request. The email has no personal data. Without it, requests still show in the platform portal.
