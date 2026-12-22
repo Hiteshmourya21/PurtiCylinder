@@ -32,6 +32,7 @@ _Prefixes: Q = open question, A = assumption in use, D = decision, C = customer 
 - D-18 (2026-12-20, Claude's default, not yet confirmed by the user): consent is asked at each person's own first sign-in, because someone else creates most accounts. Existing users are asked too, and everyone again when `LEGAL_VERSION` changes. Platform staff are not asked.
 - D-19 (2026-12-20): The remaining Play Store work (legal page details, lawyer review, Data Safety answers, data-export request) waits for a separate session, when the user decides to publish. Until then the app is tested through Firebase App Distribution.
 - D-20 (2026-12-20, answers Q-4): the live backend (Render) uses the `purticylinder_dev` database. So local testing and the live site share the same data.
+- D-21 (2026-12-22, user): at delivery an agent collects at most the empties the customer has on record, with no one-for-one swap. To take more, the admin first corrects the customer's count (Cylinders tab → adjust).
 
 ## Customer / marketing asks
 _(none yet: log every request from a pilot agency or the marketing team here)_

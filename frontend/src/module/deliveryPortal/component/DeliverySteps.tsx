@@ -78,7 +78,7 @@ export function DeliverySteps({ orderId }: { orderId: string }) {
 // Covers the whole screen on a phone, so nothing else can be tapped mid-delivery.
 function Frame({ children }: { children: ReactNode }) {
   return (
-    <div className="mx-auto flex w-full max-w-lg flex-col gap-4 max-md:fixed max-md:inset-0 max-md:z-50 max-md:overflow-y-auto max-md:bg-background max-md:px-4 max-md:pt-[calc(1rem+env(safe-area-inset-top))] max-md:pb-[calc(1rem+env(safe-area-inset-bottom))] md:min-h-[32rem]">
+    <div className="mx-auto flex w-full max-w-lg flex-col gap-4 max-md:fixed max-md:inset-0 max-md:z-50 max-md:overflow-y-auto max-md:bg-background max-md:px-4 max-md:pt-[calc(1rem+env(safe-area-inset-top))] max-md:pb-[calc(1rem+env(safe-area-inset-bottom))] md:min-h-[32rem] in-app:max-md:has-[input:focus]:pb-[50dvh]">
       {children}
     </div>
   );
@@ -121,12 +121,10 @@ function StepForm({
   const customer = typeof order.consumer === "string" ? null : order.consumer;
   const heldBefore = (type: string) =>
     (customer?.emptyInventory?.[type] ?? 0) + (customer?.filledInventory?.[type] ?? 0);
-  // Same rule as the backend: what they had before this visit, or a
-  // one-for-one swap. Never the full ones just handed over.
-  const canCollect = (type: string) => Math.max(heldBefore(type), delivered[type] ?? 0);
-  // Cut down again here, in case the agent went back and delivered fewer.
+  // Same rule as the backend: only what they had before this visit, never
+  // the full ones just handed over. More needs the count corrected first.
   const empties = Object.fromEntries(
-    types.map((type) => [type, Math.min(typedEmpties[type] ?? 0, canCollect(type))]),
+    types.map((type) => [type, Math.min(typedEmpties[type] ?? 0, heldBefore(type))]),
   );
 
   const method = chosenMethod ?? (hasUdhar ? "credit" : "cash");
@@ -293,11 +291,12 @@ function StepForm({
                     key={type}
                     type={type}
                     value={empties[type]}
-                    max={canCollect(type)}
-                    hint={t("{{held}} with the customer, {{max}} at most", {
-                      held: heldBefore(type),
-                      max: canCollect(type),
-                    })}
+                    max={heldBefore(type)}
+                    hint={
+                      heldBefore(type) > 0
+                        ? t("{{held}} with the customer", { held: heldBefore(type) })
+                        : t("None on record. Ask your agency to correct the count.")
+                    }
                     onChange={(qty) => setTypedEmpties({ ...typedEmpties, [type]: qty })}
                   />
                 ))}
