@@ -91,3 +91,8 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 - [ ] Owner: menu, Expenses. Add cylinders bought, fuel, a salary. "Left over" is money in minus money out. Delete one.
 - [ ] Compare one real month with the owner's own notebook.
 - [ ] Look at an earlier month and back.
+
+## V2-17 Nearest next stop
+- [ ] Agent with Delivery Pro and several assigned orders, location on: each stop is the nearest to the one before, with its distance. Customers need a saved location.
+- [ ] Change order: move a stop up, Done, close and open the app. The order stays. "Nearest first" undoes it.
+- [ ] Agency without Delivery Pro: oldest order first, no distances, Change order still works.

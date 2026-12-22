@@ -1,7 +1,6 @@
-import type { NearbyOrder, Order } from "@/types";
+import type { Order } from "@/types";
 
 const AT_THE_DOOR = ["in-transit", "partial-delivery"];
-const ORDER_OF_WORK = ["in-transit", "partial-delivery", "pickedup", "assigned"];
 
 /** The agent is delivering it now, and still has something to hand over. */
 export function isBeingDelivered(order: Order): boolean {
@@ -20,24 +19,6 @@ export function isWaitingForAgency(order: Order): boolean {
 /** Only one delivery can be out at a time. */
 export function hasOtherDelivery(order: Order, myOrders: Order[]): boolean {
   return myOrders.some((other) => other._id !== order._id && isBeingDelivered(other));
-}
-
-/**
- * What to do first: the delivery that is out, then loaded orders, then the ones
- * still in the godown. Distance only breaks ties, and is missing without
- * Delivery Pro or a known location.
- */
-export function sortStops(myOrders: Order[], nearby: NearbyOrder[] = []) {
-  const distance = new Map(nearby.map((item) => [item.order._id, item.distanceKm]));
-  return myOrders
-    .filter((order) => ORDER_OF_WORK.includes(order.status) && !isWaitingForAgency(order))
-    .map((order) => ({ order, distanceKm: distance.get(order._id) ?? null }))
-    .sort(
-      (a, b) =>
-        ORDER_OF_WORK.indexOf(a.order.status) - ORDER_OF_WORK.indexOf(b.order.status) ||
-        (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity) ||
-        a.order.createdAt.localeCompare(b.order.createdAt),
-    );
 }
 
 /** Filled cylinders on the truck that no loaded order needs. */
