@@ -10,21 +10,28 @@
  * @format
  */
 
-import React from 'react';
-import { StatusBar, StyleSheet, useColorScheme, View } from 'react-native';
+import React, { useEffect } from 'react';
+import { NativeModules, StatusBar, StyleSheet } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { WebViewShell } from './src/screens/WebViewShell';
+import { isDark, useLook } from './src/session/lookStore';
+
+// Backed by NavigationBarModule.kt.
+const NavigationBar = NativeModules.NavigationBar as { setDarkButtons: (dark: boolean) => void } | undefined;
 
 function App() {
-  const isDarkMode = useColorScheme() === 'dark';
+  // The strips behind Android's bars continue the page: its header above, its
+  // bottom menu below.
+  const { top, bottom } = useLook();
+  useEffect(() => NavigationBar?.setDarkButtons(!isDark(bottom)), [bottom]);
 
   return (
     <SafeAreaProvider>
-      <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-      <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-        <View style={styles.container}>
+      <StatusBar barStyle={isDark(top) ? 'light-content' : 'dark-content'} />
+      <SafeAreaView style={[styles.container, { backgroundColor: top }]} edges={['top']}>
+        <SafeAreaView style={[styles.container, { backgroundColor: bottom }]} edges={['bottom']}>
           <WebViewShell />
-        </View>
+        </SafeAreaView>
       </SafeAreaView>
     </SafeAreaProvider>
   );

@@ -8,6 +8,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { WakingUpScreen } from "@/components/WakingUpScreen";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { store } from "@/redux/store";
+import { AppLook } from "@/providers/AppLook";
 import { LocaleProvider } from "@/providers/LocaleProvider";
 import { ThemeProvider } from "@/providers/ThemeProvider";
 import { keepTypedFieldVisible } from "@/utils/keyboard";
@@ -52,6 +53,7 @@ export function Providers({ children }: { children: ReactNode }) {
             <TooltipProvider delayDuration={200}>{children}</TooltipProvider>
           </LocaleProvider>
           <WakingUpScreen />
+          <AppLook />
           <Toaster richColors position="top-right" />
         </ThemeProvider>
         {process.env.NODE_ENV !== "production" && <ReactQueryDevtools initialIsOpen={false} />}

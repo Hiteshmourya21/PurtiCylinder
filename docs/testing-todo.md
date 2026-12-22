@@ -220,3 +220,8 @@ Release the website first, then the app. Bump the version (`npm run version:bump
 - [ ] Print still works for an invoice and the QR stickers.
 - [ ] On an old phone (Android 9 or lower), Export opens the share sheet.
 - [ ] With the app version from before this, Export says "Update the app to save files".
+
+### V2-63 Colours and start
+- [ ] Light and dark phone: no white flash between the start screen and the first page.
+- [ ] The strip behind the clock has the colour of the header, with readable icons; the strip at the bottom matches the menu. Try gesture and three-button navigation.
+- [ ] Switch the theme inside the app: both strips follow.

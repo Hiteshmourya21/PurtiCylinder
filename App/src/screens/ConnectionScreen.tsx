@@ -5,9 +5,9 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  useColorScheme,
   View,
 } from 'react-native';
+import { isDark, useLook } from '../session/lookStore';
 import type { LoadFailure } from './usePageLoad';
 
 // Both languages at once: the chosen language is kept by the web app, which is
@@ -44,12 +44,12 @@ export function ConnectionScreen({
   retrying: boolean;
   onRetry: () => void;
 }) {
-  const isDark = useColorScheme() === 'dark';
-  const color = isDark ? '#f1f2f4' : '#111318';
+  const { page } = useLook();
+  const color = isDark(page) ? '#f1f2f4' : '#111318';
 
   return (
     <View
-      style={[styles.screen, isDark ? styles.dark : styles.light]}
+      style={[styles.screen, { backgroundColor: page }]}
       accessibilityLiveRegion="polite"
     >
       <Image
@@ -91,8 +91,6 @@ const styles = StyleSheet.create({
     padding: 24,
     gap: 24,
   },
-  light: { backgroundColor: '#f7f7f8' },
-  dark: { backgroundColor: '#0c0e12' },
   logo: { width: 72, height: 72, borderRadius: 16 },
   text: { gap: 6, maxWidth: 320 },
   title: { fontSize: 18, fontWeight: '700', textAlign: 'center' },

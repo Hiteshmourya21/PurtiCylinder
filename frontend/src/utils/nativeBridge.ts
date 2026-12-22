@@ -47,6 +47,8 @@ type NativeBridgeMessage =
   // Android WebView has no window.print()/popup support — the shell prints
   // this full HTML document natively instead. See utils/printReport.ts.
   | { type: "PRINT_HTML"; html: string; title: string; baseUrl: string }
+  // The colours around the page, for the strips behind Android's bars. See providers/AppLook.tsx.
+  | { type: "LOOK"; top: string; bottom: string; page: string }
   // Android WebView can't save or share a file made on the page. See utils/saveFile.ts.
   | { type: "FILE"; action: "save" | "share"; name: string; mimeType: string; base64: string };
 
