@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError } from "@/components/LoadError";
 import { PageHeader } from "@/components/PageHeader";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useUserAgencyConfigurationApi } from "@/hooks/api/agency/useUserAgencyConfigurationApi";
@@ -38,7 +39,7 @@ const EVENT_LABELS: Record<string, string> = {
 
 export function UserOrderDetail({ orderId }: { orderId: string }) {
   const { t } = useTranslation();
-  const { data: order, isLoading } = useUserOrderDetailApi(orderId);
+  const { data: order, isLoading, error, refetch } = useUserOrderDetailApi(orderId);
   const { data: activity } = useUserOrderActivityApi(orderId);
   const { data: agencyConfig } = useUserAgencyConfigurationApi();
   const taxInvoice = useUserTaxInvoiceApi(orderId, order?.status === "completed");
@@ -49,7 +50,7 @@ export function UserOrderDetail({ orderId }: { orderId: string }) {
   });
 
   if (isLoading) return <Skeleton className="h-96 w-full" />;
-  if (!order) return <p className="text-muted-foreground">{t("Order not found.")}</p>;
+  if (!order) return <LoadError error={error} notFound={t("Order not found.")} onRetry={refetch} />;
 
   return (
     <div className="space-y-4">

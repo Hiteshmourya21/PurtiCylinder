@@ -1896,4 +1896,5 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   "Go to the start page": "शुरू के पेज पर जाएँ",
   "This page does not exist": "यह पेज नहीं है",
   "The address may be old or mistyped.": "पता पुराना या गलत हो सकता है।",
+  "This could not load": "यह नहीं खुल सका",
 };

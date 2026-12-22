@@ -17,6 +17,7 @@ import {
 } from "@/hooks/api/orders/useOrdersApi";
 import { useAppSelector } from "@/redux/hooks";
 import { useLedgerStatementApi } from "@/hooks/api/ledger/useLedgerApi";
+import { LoadError } from "@/components/LoadError";
 import { PageHeader } from "@/components/PageHeader";
 import { Stars } from "@/components/Stars";
 import { NavigateButton } from "@/components/NavigateButton";
@@ -66,7 +67,7 @@ const EVENT_LABELS: Record<string, string> = {
 
 export function OrderDetail({ orderId }: { orderId: string }) {
   const { t } = useTranslation();
-  const { data: order, isLoading } = useOrderDetailApi(orderId);
+  const { data: order, isLoading, error, refetch } = useOrderDetailApi(orderId);
   const { data: activity } = useOrderActivityApi(orderId);
   const isActiveDelivery = order ? ["pickedup", "in-transit", "partial-delivery"].includes(order.status) : false;
   const { data: tracking } = useOrderTrackingApi(orderId, {
@@ -82,7 +83,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
   const { data: ledger } = useLedgerStatementApi(consumerId ?? undefined);
 
   if (isLoading) return <Skeleton className="h-96 w-full" />;
-  if (!order) return <p className="text-muted-foreground">{t("Order not found.")}</p>;
+  if (!order) return <LoadError error={error} notFound={t("Order not found.")} onRetry={refetch} />;
 
   const hasUdhar = agencyConfig?.features.udharManagement ?? true;
   const overUdharLimit = hasUdhar && ledger?.udharLimit != null && ledger.currentBalance > ledger.udharLimit;

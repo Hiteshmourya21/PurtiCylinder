@@ -168,3 +168,6 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 - [ ] Open `/admin/zzz`: "This page does not exist", and the button leads to the dashboard.
 - [ ] Open `/admin`, `/utility`, `/user` and `/delivery`, signed in and signed out.
 - [ ] On slow internet, a tap in the menu shows grey placeholders at once.
+
+## V2-51 Lists that could not load
+- [ ] Open Orders, turn the internet off, change a filter: "This could not load", not "No orders found". Internet on, "Try again": the list is back.

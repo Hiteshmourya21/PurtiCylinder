@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PageHeader } from "@/components/PageHeader";
+import { LoadError } from "@/components/LoadError";
 import { EmptyState } from "@/components/EmptyState";
 import { SearchInput } from "@/components/SearchInput";
 import { DataTablePagination } from "@/components/DataTablePagination";
@@ -40,7 +41,7 @@ export function CustomersTable() {
     [debouncedSearch, activeFilter, page],
   );
 
-  const { data, isLoading } = useUsersListApi("consumer", filters);
+  const { data, isLoading, refetch } = useUsersListApi("consumer", filters);
   const { data: agencyConfig } = useAgencyConfigurationApi();
   const hasUdhar = agencyConfig?.features.udharManagement ?? true;
   const hasAnalyticsExport = agencyConfig?.features.analyticsExport ?? false;
@@ -94,6 +95,8 @@ export function CustomersTable() {
 
       {isLoading ? (
         <Skeleton className="h-64 w-full" />
+      ) : !data ? (
+        <LoadError onRetry={refetch} />
       ) : data?.data.length === 0 ? (
         <EmptyState
           icon={Users}

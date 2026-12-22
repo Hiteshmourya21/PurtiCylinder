@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PageHeader } from "@/components/PageHeader";
+import { LoadError } from "@/components/LoadError";
 import { EmptyState } from "@/components/EmptyState";
 import { SearchInput } from "@/components/SearchInput";
 import { DateRangeFilter, type DateRange } from "@/components/DateRangeFilter";
@@ -65,7 +66,7 @@ export function OrdersTable({
     [debouncedSearch, status, paymentStatus, deliveryAgent, dateRange, page],
   );
 
-  const { data: orders, isLoading } = useOrdersListApi(filters);
+  const { data: orders, isLoading, refetch } = useOrdersListApi(filters);
   const { data: agents } = useUsersListApi("delivery_agent", { limit: 200 });
   const { data: agencyConfig } = useAgencyConfigurationApi();
   const hasAnalyticsExport = agencyConfig?.features.analyticsExport ?? false;
@@ -169,6 +170,8 @@ export function OrdersTable({
 
       {isLoading ? (
         <Skeleton className="h-64 w-full" />
+      ) : !orders ? (
+        <LoadError onRetry={refetch} />
       ) : orders?.data.length === 0 ? (
         <EmptyState
           icon={PackageSearch}
