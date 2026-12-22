@@ -23,5 +23,6 @@ import { MongoosePickupRequestRepository } from './repositories/pickup-request.r
     PickupRequestsService,
     { provide: PICKUP_REQUEST_REPOSITORY, useClass: MongoosePickupRequestRepository },
   ],
+  exports: [PickupRequestsService],
 })
 export class PickupRequestsModule {}

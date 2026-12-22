@@ -2,6 +2,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { axiosInstance } from "@/utils/api/axiosInstance";
+import { saveFile } from "@/utils/saveFile";
 
 // Export endpoints require the Bearer auth header, so a plain <a href> can't
 // hit them directly — fetch as a blob and trigger the save via a temporary
@@ -14,14 +15,7 @@ export function useCsvDownload() {
     setIsDownloading(true);
     try {
       const response = await axiosInstance.get(url, { responseType: "blob" });
-      const blobUrl = URL.createObjectURL(response.data);
-      const link = document.createElement("a");
-      link.href = blobUrl;
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(blobUrl);
+      saveFile(response.data, filename);
     } catch {
       toast.error(t("Could not export the file. Please try again."));
     } finally {

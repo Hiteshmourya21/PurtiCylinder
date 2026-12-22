@@ -45,3 +45,6 @@ export const LimitDeliveryOtp = () =>
 
 /** For a signed-in person typing their current password. */
 export const LimitPasswordCheck = () => Throttle({ default: { ttl: 15 * MINUTE, limit: 10 } });
+
+/** A copy of one's own data reads many records. */
+export const LimitDataCopy = () => Throttle({ default: { ttl: 15 * MINUTE, limit: 10 } });

@@ -199,6 +199,7 @@ export const API_URLS = {
     create: () => "/inventory-adjustments",
     list: () => "/inventory-adjustments",
   },
+  myData: () => "/my-data",
   managerActions: {
     pending: () => "/manager-actions",
     mine: () => "/manager-actions/mine",

@@ -17,6 +17,7 @@ import { ChangePasswordForm } from "@/components/ChangePasswordForm";
 import { LegalLinks } from "@/components/LegalLinks";
 import { ConsentNote } from "@/module/legal/component/ConsentNote";
 import { UserDeleteAccount } from "@/module/accountDeletion/component/UserDeleteAccount";
+import { UserDownloadMyData } from "@/module/myData/component/DownloadMyData";
 
 export function UserAccountForm() {
   const { t } = useTranslation();
@@ -102,6 +103,7 @@ export function UserAccountForm() {
       </Card>
 
       <ChangePasswordForm onSubmit={changePassword.mutate} isPending={changePassword.isPending} />
+      <UserDownloadMyData />
       <UserDeleteAccount />
       <ConsentNote user={self} />
       <LegalLinks />

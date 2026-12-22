@@ -15,6 +15,7 @@ import { ChangePasswordForm } from "@/components/ChangePasswordForm";
 import { LegalLinks } from "@/components/LegalLinks";
 import { ConsentNote } from "@/module/legal/component/ConsentNote";
 import { DeliveryDeleteAccount } from "@/module/accountDeletion/component/DeliveryDeleteAccount";
+import { DeliveryDownloadMyData } from "@/module/myData/component/DownloadMyData";
 
 export function DeliveryAccountForm() {
   const { t } = useTranslation();
@@ -66,6 +67,7 @@ export function DeliveryAccountForm() {
       </Card>
 
       <ChangePasswordForm onSubmit={changePassword.mutate} isPending={changePassword.isPending} />
+      <DeliveryDownloadMyData />
       <DeliveryDeleteAccount />
       <ConsentNote user={self} />
       <LegalLinks />
