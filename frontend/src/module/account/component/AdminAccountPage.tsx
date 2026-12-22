@@ -2,7 +2,7 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChangePasswordForm } from "@/components/ChangePasswordForm";
-import { LegalLinks } from "@/components/LegalLinks";
+import { AboutAndHelp } from "@/components/AboutAndHelp";
 import { PageHeader } from "@/components/PageHeader";
 import { useChangePasswordApi } from "@/hooks/api/users/useChangePasswordApi";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
@@ -33,7 +33,7 @@ export function AdminAccountPage() {
       <AdminDownloadMyData />
       <AdminDeleteAccount />
       <ConsentNote user={user} />
-      <LegalLinks />
+      <AboutAndHelp />
     </div>
   );
 }

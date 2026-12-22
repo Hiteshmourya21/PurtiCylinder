@@ -22,6 +22,9 @@ export const LEGAL = {
   effectiveDate: "",
 };
 
+/** Mobile number that answers "Contact support" on WhatsApp. Empty: people write to the email above. */
+export const SUPPORT_WHATSAPP = "";
+
 /**
  * The version people agree to (YYYY-MM-DD). Change it when the terms or privacy
  * pages change in a way that matters: everyone is then asked again at their
