@@ -30,6 +30,12 @@ export class AgentCashService {
     return this.orders.markCashCounted(agencyId, agentId, handoverId, ctx);
   }
 
+  /** Money customers really paid for orders. What went on udhar is not money yet. */
+  async moneyTaken(agencyId: string, from: Date, before: Date): Promise<number> {
+    const rows = await this.orders.sumCollectedByMethod(agencyId, from, before);
+    return rows.reduce((sum, row) => (row.method === PaymentMethod.CREDIT ? sum : sum + row.amount), 0);
+  }
+
   /** What was taken on one Indian calendar day: in total, and by each agent. */
   async collectedOn(agencyId: string, date: string) {
     const rows = await this.orders.sumCollectedByMethod(

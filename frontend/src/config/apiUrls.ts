@@ -114,6 +114,10 @@ export const API_URLS = {
     mine: () => "/day-close/mine",
   },
   moneyHistory: () => "/money-history",
+  expenses: {
+    list: () => "/expenses",
+    detail: (id: string) => `/expenses/${id}`,
+  },
   search: () => "/search",
   pickupRequests: {
     list: () => "/pickup-requests",

@@ -1481,6 +1481,7 @@ export class OrdersService {
             amount: pendingRepaymentAmount,
             note: `Overpayment on order #${order._id.toString().slice(-6).toUpperCase()} applied as repayment`,
             createdBy: adminUserId,
+            relatedOrderId: order._id,
           },
           ctx,
         );
@@ -1640,6 +1641,7 @@ export class OrdersService {
             amount: creditBack,
             note: `Order #${shortId} completed with fewer cylinders`,
             createdBy: actor.userId as string,
+            relatedOrderId: order._id,
           },
           ctx,
         );

@@ -135,6 +135,13 @@ describe.each(['2026-12-22T09:30:00Z', '2026-12-21T18:40:00Z', '2026-12-20T06:00
       );
     });
 
+    it('has expenses, and pays salaries once a month', () => {
+      const salaries = demo.expenses.filter((expense) => expense.category === 'salary');
+      expect(salaries.length).toBeGreaterThan(0);
+      expect(new Set(salaries.map((expense) => expense.date.slice(0, 7))).size).toBe(salaries.length);
+      expect(demo.expenses.some((expense) => expense.category === 'cylinders')).toBe(true);
+    });
+
     it('is the same every time', () => expect(generateDemo(input)).toEqual(demo));
   },
 );

@@ -86,3 +86,8 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 ## V2-19 Money history
 - [ ] Owner: menu, Money history. Take a payment, give udhar, count an agent's cash with a difference: each shows with the right name and amount.
 - [ ] Filter by one agent and by dates. Go to older pages and back.
+
+## V2-16 Expenses and what is left
+- [ ] Owner: menu, Expenses. Add cylinders bought, fuel, a salary. "Left over" is money in minus money out. Delete one.
+- [ ] Compare one real month with the owner's own notebook.
+- [ ] Look at an earlier month and back.

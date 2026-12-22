@@ -48,6 +48,8 @@ export interface LedgerRepository {
   ): Promise<LedgerEntryRecord[]>;
   /** Newest first, across all customers. */
   listByTypes(agencyId: string, types: LedgerEntryType[], query: FeedQuery): Promise<LedgerEntryWithNames[]>;
+  /** Udhar customers paid back themselves. `from` is included, `before` is not. */
+  sumRepayments(agencyId: string, from: Date, before: Date): Promise<number>;
   /** The customer's newest entry older than `date`: it holds the balance at that moment. */
   findLastBefore(agencyId: string, customerId: string, date: Date): Promise<LedgerEntryRecord | null>;
   list(

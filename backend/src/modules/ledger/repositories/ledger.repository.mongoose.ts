@@ -105,6 +105,24 @@ export class MongooseLedgerRepository implements LedgerRepository {
       .lean() as unknown as Promise<LedgerEntryWithNames[]>;
   }
 
+  async sumRepayments(agencyId: string, from: Date, before: Date): Promise<number> {
+    const [row] = await this.ledgerModel.aggregate<{ total: number }>([
+      {
+        $match: {
+          agency: agencyId,
+          type: LedgerEntryType.PAYMENT_RECEIVED,
+          createdAt: { $gte: from, $lt: before },
+          // An order's own entry moves money already counted, or never paid.
+          // Older ones have no `relatedOrder`, only the app's own note.
+          relatedOrder: null,
+          note: { $not: /^(Overpayment on order #|Order #\S+ completed with fewer cylinders)/ },
+        },
+      },
+      { $group: { _id: null, total: { $sum: '$amount' } } },
+    ]);
+    return row ? -row.total : 0;
+  }
+
   findLastBefore(agencyId: string, customerId: string, date: Date): Promise<LedgerEntryRecord | null> {
     return this.ledgerModel
       .findOne({ agency: agencyId, customer: customerId, createdAt: { $lt: date } })
