@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { adminTokenStorage, deliveryTokenStorage, userTokenStorage } from "@/utils/api/tokenStorage";
 import { isInNativeShell } from "@/utils/nativeBridge";
+import type { PublicOffers } from "../util/offers";
 import { AppIntro } from "./AppIntro";
 import { DemoRequestDialog } from "./DemoRequestDialog";
 import { WebLanding } from "./WebLanding";
@@ -23,7 +24,7 @@ function homeOfSignedInUser(): string {
 // One screen without scrolling in the app and on phones; a scrolling site with
 // prices on a desktop. The app never renders the site at any size, because
 // Google Play has rules on showing prices inside apps (D-13).
-export function LandingPage() {
+export function LandingPage({ offers }: { offers: PublicOffers }) {
   const router = useRouter();
   const [demoOpen, setDemoOpen] = useState(false);
   // null on the server and while hydrating: not known yet, so nothing is shown.
@@ -39,7 +40,7 @@ export function LandingPage() {
   return (
     <div className={cn("flex-1", home !== "" && "invisible")}>
       <AppIntro className={inApp ? undefined : "site:hidden"} paused={demoOpen} onRequestDemo={openDemo} />
-      {!inApp && <WebLanding className="hidden site:block" onRequestDemo={openDemo} />}
+      {!inApp && <WebLanding offers={offers} className="hidden site:block" onRequestDemo={openDemo} />}
       <DemoRequestDialog open={demoOpen} onOpenChange={setDemoOpen} source={inApp ? "app" : "web"} />
     </div>
   );

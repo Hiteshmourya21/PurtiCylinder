@@ -46,6 +46,10 @@ export class AddOn {
 
   @Prop({ default: true })
   isActive: boolean;
+
+  // On the public website. Off by default: a plan can be a private deal.
+  @Prop({ default: false })
+  isPublic: boolean;
 }
 
 export const AddOnSchema = SchemaFactory.createForClass(AddOn);

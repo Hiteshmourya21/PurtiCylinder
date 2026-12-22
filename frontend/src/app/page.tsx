@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { loadOffers } from "@/module/landing/util/loadOffers";
 import { LandingPage } from "@/module/landing/component/LandingPage";
 
 export const metadata: Metadata = {
@@ -7,6 +8,6 @@ export const metadata: Metadata = {
     "Orders, delivery agents, godown stock and udhar for LPG cylinder agencies, in Hindi and English.",
 };
 
-export default function RootPage() {
-  return <LandingPage />;
+export default async function RootPage() {
+  return <LandingPage offers={await loadOffers()} />;
 }

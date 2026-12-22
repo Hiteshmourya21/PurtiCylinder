@@ -24,6 +24,7 @@ export interface PlanFieldsPayload {
   maintenancePrice?: number;
   isDefault?: boolean;
   isActive?: boolean;
+  isPublic?: boolean;
 }
 
 export function useCreatePlanApi() {

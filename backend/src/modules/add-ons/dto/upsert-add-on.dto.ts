@@ -39,4 +39,9 @@ export class UpsertAddOnDto {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+
+  @ApiProperty({ required: false, description: 'Shown on the public website' })
+  @IsOptional()
+  @IsBoolean()
+  isPublic?: boolean;
 }

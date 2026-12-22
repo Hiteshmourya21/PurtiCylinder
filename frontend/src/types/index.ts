@@ -295,6 +295,7 @@ export interface Plan {
   features: Record<string, boolean>;
   isDefault: boolean;
   isActive: boolean;
+  isPublic?: boolean;
   billingPeriod: PlanBillingPeriod;
   price: number;
   maintenancePrice?: number;
@@ -312,6 +313,7 @@ export interface AddOn {
   price: number;
   billingPeriod: BillingPeriod;
   isActive: boolean;
+  isPublic?: boolean;
   createdAt: string;
 }
 

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Plus, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -81,6 +82,13 @@ export function PlanFormDialog({ plan }: { plan?: Plan }) {
           <DialogTitle>{plan ? t("Edit Plan") : t("Create Plan")}</DialogTitle>
         </DialogHeader>
         <PlanFieldsForm values={values} onChange={setValues} disableSlug={!!plan} />
+        <label className="flex items-center gap-2 text-sm">
+          <Checkbox
+            checked={values.isPublic ?? false}
+            onCheckedChange={(checked) => setValues({ ...values, isPublic: checked === true })}
+          />
+          {t("Show on the website")}
+        </label>
         <DialogFooter>
           <Button onClick={handleSave} disabled={isPending}>
             {t("Save")}

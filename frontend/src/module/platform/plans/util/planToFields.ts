@@ -13,5 +13,6 @@ export function planToFields(plan: Plan): PlanFieldsPayload {
     maintenancePrice: plan.maintenancePrice ?? 0,
     isDefault: plan.isDefault,
     isActive: plan.isActive,
+    isPublic: plan.isPublic ?? false,
   };
 }

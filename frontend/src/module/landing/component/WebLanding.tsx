@@ -8,12 +8,21 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { LanguageToggle } from "@/module/shell/component/LanguageToggle";
-import { FEATURES, LOGIN_HREF, OFFERS } from "../constant/landing";
+import { FEATURES, LOGIN_HREF } from "../constant/landing";
+import { toOfferCards, type PublicOffers } from "../util/offers";
 import { Cylinder } from "./Cylinder";
 
 const wide = "mx-auto w-full max-w-6xl px-6 lg:px-8";
 
-export function WebLanding({ className, onRequestDemo }: { className?: string; onRequestDemo: () => void }) {
+export function WebLanding({
+  offers,
+  className,
+  onRequestDemo,
+}: {
+  offers: PublicOffers;
+  className?: string;
+  onRequestDemo: () => void;
+}) {
   const { t } = useTranslation();
 
   return (
@@ -91,21 +100,21 @@ export function WebLanding({ className, onRequestDemo }: { className?: string; o
           <div className={cn(wide, "py-16 lg:py-20")}>
             <h2 className="text-3xl font-bold text-balance lg:text-4xl">{t("Start small, add what you need")}</h2>
             <div className="mt-8 grid gap-5 lg:grid-cols-3">
-              {OFFERS.map((offer) => (
+              {toOfferCards(t, offers).map((offer) => (
                 <div key={offer.name} className="flex flex-col gap-4 rounded-2xl border bg-card p-6">
                   <div>
-                    <h3 className="text-lg font-semibold">{t(offer.name)}</h3>
-                    <p className="mt-1 font-semibold">{t(offer.price)}</p>
-                    {offer.note && <p className="mt-0.5 text-sm text-muted-foreground">{t(offer.note)}</p>}
+                    <h3 className="text-lg font-semibold">{offer.name}</h3>
+                    <p className="mt-1 font-semibold">{offer.price}</p>
+                    {offer.note && <p className="mt-0.5 text-sm text-muted-foreground">{offer.note}</p>}
                   </div>
                   <ul className="flex-1 space-y-2">
                     {offer.points.map((point) => (
                       <li key={point.text} className="flex gap-2">
                         <Check className="mt-1 h-4 w-4 shrink-0 text-good" />
                         <span>
-                          {t(point.text)}
-                          {point.price && (
-                            <span className="block text-sm text-muted-foreground">{t(point.price)}</span>
+                          {point.text}
+                          {point.detail && (
+                            <span className="block text-sm text-muted-foreground">{point.detail}</span>
                           )}
                         </span>
                       </li>

@@ -42,6 +42,7 @@ function fromAddOn(addOn: AddOn): AddOnFieldsPayload {
     price: addOn.price,
     billingPeriod: addOn.billingPeriod,
     isActive: addOn.isActive,
+    isPublic: addOn.isPublic ?? false,
   };
 }
 
@@ -193,6 +194,16 @@ export function AddOnFormDialog({ addOn }: { addOn?: AddOn }) {
             />
             <Label htmlFor="addon-active" className="font-normal">
               {t("Active")}
+            </Label>
+          </div>
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id="addon-public"
+              checked={values.isPublic ?? false}
+              onCheckedChange={(checked) => setValues({ ...values, isPublic: checked === true })}
+            />
+            <Label htmlFor="addon-public" className="font-normal">
+              {t("Show on the website")}
             </Label>
           </div>
         </div>
