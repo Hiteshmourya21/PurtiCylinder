@@ -1880,6 +1880,13 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   // A copy of one's own data
   "Download my data": "मेरी जानकारी डाउनलोड करें",
   "A copy of what CylinderKhata holds about you, as a file.": "CylinderKhata में आपके बारे में जो जानकारी है, उसकी एक फ़ाइल।",
+  "About and help": "जानकारी और मदद",
+  "Hello, I need help with CylinderKhata.": "नमस्ते, मुझे CylinderKhata में मदद चाहिए।",
+  "App version {{version}}": "ऐप वर्शन {{version}}",
+  "Older app version": "पुराना ऐप वर्शन",
+  "For your orders, deliveries and udhar, please contact your gas agency.": "अपने ऑर्डर, डिलीवरी और उधार के लिए अपनी गैस एजेंसी से संपर्क करें।",
+  "Something in the app doesn't work, or you have a question? Write to us.": "ऐप में कुछ काम नहीं कर रहा, या कोई सवाल है? हमें लिखें।",
+  "Contact support": "मदद के लिए संपर्क करें",
   "Refreshing…": "रीफ़्रेश हो रहा है…",
   "Update the app to save files.": "फ़ाइल सेव करने के लिए ऐप अपडेट करें।",
   "Preparing…": "तैयार हो रही है…",

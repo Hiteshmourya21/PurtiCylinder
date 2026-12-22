@@ -12,7 +12,7 @@ import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useDeliverySelfApi, useDeliveryUpdateSelfApi } from "@/hooks/api/users/useDeliverySelfApi";
 import { useDeliveryChangePasswordApi } from "@/hooks/api/users/useDeliveryChangePasswordApi";
 import { ChangePasswordForm } from "@/components/ChangePasswordForm";
-import { LegalLinks } from "@/components/LegalLinks";
+import { AboutAndHelp } from "@/components/AboutAndHelp";
 import { ConsentNote } from "@/module/legal/component/ConsentNote";
 import { DeliveryDeleteAccount } from "@/module/accountDeletion/component/DeliveryDeleteAccount";
 import { DeliveryDownloadMyData } from "@/module/myData/component/DownloadMyData";
@@ -70,7 +70,7 @@ export function DeliveryAccountForm() {
       <DeliveryDownloadMyData />
       <DeliveryDeleteAccount />
       <ConsentNote user={self} />
-      <LegalLinks />
+      <AboutAndHelp />
     </div>
   );
 }

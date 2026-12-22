@@ -14,7 +14,7 @@ import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useUserSelfApi, useUserUpdateSelfApi } from "@/hooks/api/users/useUserSelfApi";
 import { useUserChangePasswordApi } from "@/hooks/api/users/useUserChangePasswordApi";
 import { ChangePasswordForm } from "@/components/ChangePasswordForm";
-import { LegalLinks } from "@/components/LegalLinks";
+import { AboutAndHelp } from "@/components/AboutAndHelp";
 import { ConsentNote } from "@/module/legal/component/ConsentNote";
 import { UserDeleteAccount } from "@/module/accountDeletion/component/UserDeleteAccount";
 import { UserDownloadMyData } from "@/module/myData/component/DownloadMyData";
@@ -106,7 +106,7 @@ export function UserAccountForm() {
       <UserDownloadMyData />
       <UserDeleteAccount />
       <ConsentNote user={self} />
-      <LegalLinks />
+      <AboutAndHelp isCustomer />
     </div>
   );
 }

@@ -35,6 +35,12 @@ export function appCan(feature: AppFeature): boolean {
   return features.split(".").includes(feature);
 }
 
+/** For example "1.1.0". Null in a browser, and in an app from before it was told (V2-62). */
+export function appVersion(): string | null {
+  if (!isInNativeShell()) return null;
+  return /CylinderKhataApp\/([\w.]+)/.exec(navigator.userAgent)?.[1] ?? null;
+}
+
 /** The one platform value the backend's single-session enforcement cares about — see backend.md's AuthService.login/refresh/logout. */
 export function currentPlatform(): "web" | "app" {
   return isInNativeShell() ? "app" : "web";

@@ -237,3 +237,7 @@ Release the website first, then the app. Bump the version (`npm run version:bump
 - [ ] Orders: pull down at the top. The circle turns, and an order placed on another phone appears.
 - [ ] Live map: dragging the map doesn't refresh. Scrolling the filters sideways doesn't either.
 - [ ] Without internet: the circle goes away by itself.
+
+### V2-66 About and help
+- [ ] Account page: "About and help" shows the right version, the same as in Android's app settings.
+- [ ] "Contact support" opens an email (or WhatsApp, once the number is in `legal.ts`) with the version filled in.

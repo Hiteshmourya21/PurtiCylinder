@@ -6,6 +6,8 @@ Deep reference: `app.md`. Deploy: `deploy.md` + `scripts/`.
   - token persistence
   - AppState
   - printing (`PrintModule.kt`)
+  - saving and sharing files (`FileModule.kt`)
+- **A new thing the page can ask for** needs a name in `FEATURES` (`src/config/appConfig.ts`), because installed apps are older than the website.
 - **Bridge protocol:** `src/bridge/nativeBridge.ts` must match `frontend/src/utils/nativeBridge.ts` by hand. Android delivers native→web messages on `document`, not `window`.
 - **Native modules** are legacy `ReactContextBaseJavaModule` classes registered in `AppConfigPackage.kt`. A native change needs a new app build; a web change doesn't.
 - **Secrets are gitignored**, and the build script needs them on disk:
