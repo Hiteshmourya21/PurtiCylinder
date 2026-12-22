@@ -24,6 +24,14 @@ function startOfDay(date: Date): Date {
   return d;
 }
 
+// Matches either the new `date` field or a legacy doc's `clockInAt` —
+// both are within the same calendar-day window.
+function onDay(date: Date) {
+  const dayStart = startOfDay(date);
+  const inDay = { $gte: dayStart, $lt: new Date(dayStart.getTime() + 24 * 60 * 60 * 1000) };
+  return { $or: [{ date: inDay }, { date: null, clockInAt: inDay }] };
+}
+
 // Pre-2026-09-18 documents have no `sessions`/`date` — they have the old
 // single clockInAt/clockOutAt pair instead. Synthesized here, at read time,
 // into the new shape, the same fallback-at-read pattern AddOnRepository
@@ -98,21 +106,34 @@ export class MongooseAttendanceRecordRepository implements AttendanceRecordRepos
   }
 
   async findForDate(agencyId: string, userId: string, date: Date): Promise<AttendanceRecordRecord | null> {
-    const dayStart = startOfDay(date);
-    const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
-    // Matches either the new `date` field or a legacy doc's `clockInAt` —
-    // both are within the same calendar-day window.
-    const doc = await this.model
-      .findOne({
-        agency: agencyId,
-        user: userId,
-        $or: [
-          { date: { $gte: dayStart, $lt: dayEnd } },
-          { date: null, clockInAt: { $gte: dayStart, $lt: dayEnd } },
-        ],
-      })
-      .lean();
+    const doc = await this.model.findOne({ agency: agencyId, user: userId, ...onDay(date) }).lean();
     return doc ? this.read(doc) : null;
+  }
+
+  async listForDate(agencyId: string, date: Date): Promise<AttendanceRecordRecord[]> {
+    const docs = await this.model
+      .find({ agency: agencyId, ...onDay(date) })
+      .select(
+        '-clockInLocation -clockOutLocation -sessions.clockInLocation -sessions.clockOutLocation -corrections',
+      )
+      .lean();
+    return docs.map((doc) => normalize(doc));
+  }
+
+  async createAbsences(agencyId: string, userIds: string[], date: Date): Promise<void> {
+    if (userIds.length === 0) return;
+    const ids = await this.idGenerator.generateIds(ENTITY_CODES.ATTENDANCE_RECORD, agencyId, userIds.length);
+    await this.model.insertMany(
+      userIds.map((user, i) => ({
+        _id: ids[i],
+        agency: agencyId,
+        user,
+        date,
+        sessions: [],
+        status: 'absent',
+        totalWorkingMinutes: 0,
+      })),
+    );
   }
 
   async create(data: CreateDayRecordData): Promise<AttendanceRecordRecord> {

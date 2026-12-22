@@ -33,6 +33,10 @@ export interface AttendanceRecordRepository {
   clearLocations(agencyId: string, userId: string): Promise<void>;
   /** The one record for this agency+user+calendar day, if any — the natural key the whole session model is built around. */
   findForDate(agencyId: string, userId: string, date: Date): Promise<AttendanceRecordRecord | null>;
+  /** Everybody's record of one day, without where they were. */
+  listForDate(agencyId: string, date: Date): Promise<AttendanceRecordRecord[]>;
+  /** One empty 'absent' record for each of them. */
+  createAbsences(agencyId: string, userIds: string[], date: Date): Promise<void>;
   /** Generates its own _id internally — callers never see or supply one. */
   create(data: CreateDayRecordData): Promise<AttendanceRecordRecord>;
   /** Appends one session to an existing day record (its `sessions` array must currently have no open session — the service enforces this, not the repository). */

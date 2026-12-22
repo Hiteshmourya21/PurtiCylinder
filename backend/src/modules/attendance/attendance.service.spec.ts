@@ -49,6 +49,8 @@ function makeFakeRecords(initial: AttendanceRecordRecord | null) {
     listForUser: jest.fn(),
     listForAgency: jest.fn(),
     listForCalendar: jest.fn(),
+    listForDate: jest.fn(async () => [] as any[]),
+    createAbsences: jest.fn(),
   };
 }
 
@@ -225,5 +227,35 @@ describe('AttendanceService session state machine', () => {
     await expect(service.manualClockIn('agency-1', 'user-1', null)).rejects.toThrow(
       'You are already clocked in.',
     );
+  });
+});
+
+describe('AttendanceService for a whole agency', () => {
+  const day = new Date(2026, 11, 21);
+  const agent = (id: string, shift: string | null) => ({ _id: id, shift });
+
+  it('marks absent only agents with a shift and without a record that day', async () => {
+    const records = makeFakeRecords(null);
+    records.listForDate.mockResolvedValue([{ user: 'came', sessions: [] }]);
+    fakeUsers.listByAgency.mockResolvedValueOnce([
+      agent('came', 's-1'),
+      agent('missing-1', 's-1'),
+      agent('missing-2', 's-1'),
+      agent('no-shift', null),
+    ] as never);
+    expect(await buildService(records).markAbsentees('ag', new Date(2026, 11, 21, 13))).toBe(2);
+    expect(records.createAbsences).toHaveBeenCalledWith('ag', ['missing-1', 'missing-2'], day);
+  });
+
+  it('counts as clocked in only an open last session', async () => {
+    const records = makeFakeRecords(null);
+    const open = { clockInAt: day, clockOutAt: null };
+    const closed = { clockInAt: day, clockOutAt: day };
+    records.listForDate.mockResolvedValue([
+      { user: 'working', sessions: [closed, open] },
+      { user: 'went-home', sessions: [closed] },
+      { user: 'on-leave', sessions: [] },
+    ]);
+    expect(await buildService(records).listClockedIn('ag')).toEqual(new Set(['working']));
   });
 });

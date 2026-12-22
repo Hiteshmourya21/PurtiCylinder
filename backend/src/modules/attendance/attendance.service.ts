@@ -199,6 +199,12 @@ export class AttendanceService {
     };
   }
 
+  /** The ids of everybody who is clocked in right now. */
+  async listClockedIn(agencyId: string): Promise<Set<string>> {
+    const records = await this.records.listForDate(agencyId, new Date());
+    return new Set(records.filter((r) => hasOpenSession(r.sessions)).map((r) => r.user));
+  }
+
   listForUser(agencyId: string, userId: string, opts: { page?: number; limit?: number }) {
     const page = opts.page ?? 1;
     const limit = Math.min(opts.limit ?? 20, 100);
@@ -252,20 +258,10 @@ export class AttendanceService {
     if (agents.length === 0) return 0;
 
     const dayStart = startOfDay(date);
-    let marked = 0;
-    for (const agent of agents) {
-      const existing = await this.records.findForDate(agencyId, agent._id, dayStart);
-      if (existing) continue;
-      await this.records.create({
-        agencyId,
-        userId: agent._id,
-        date: dayStart,
-        status: 'absent',
-        sessions: [],
-      });
-      marked += 1;
-    }
-    return marked;
+    const present = new Set((await this.records.listForDate(agencyId, dayStart)).map((r) => r.user));
+    const missing = agents.map((agent) => agent._id).filter((id) => !present.has(id));
+    await this.records.createAbsences(agencyId, missing, dayStart);
+    return missing.length;
   }
 
   /**
