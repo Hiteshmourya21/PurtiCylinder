@@ -1144,6 +1144,16 @@ export class OrdersService {
       }
     }
 
+    // Cylinders handed over while the order still owes must come with a payment,
+    // as money or as udhar. Otherwise the sale is written down nowhere.
+    const handedOver = Object.values(dto.deliveredQuantity).some((qty) => qty > 0);
+    if (handedOver && order.amountCollected < order.totalAmount && !((dto.payment?.amount ?? 0) > 0)) {
+      throw new ConflictAppException(
+        'DELIVERY_PAYMENT_REQUIRED',
+        'Enter what the customer paid or what goes on udhar.',
+      );
+    }
+
     let fullyDelivered = false;
     let exceededCreditLimit = false;
     const updated = await this.unitOfWork.runInTransaction(async (ctx) => {

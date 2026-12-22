@@ -106,3 +106,6 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 - [ ] With `MAIL_PROVIDER=brevo` set on the server: Settings, Daily summary by email, choose a language. After 7 AM the owner gets yesterday's numbers (within 10 minutes if it's already later). Compare them with Day close for that day.
 - [ ] Turned off, or after a day without work: no email. A second email never comes for the same day.
 - [ ] Check it isn't in spam, and reads well on a phone.
+
+## V2-21 Payment required at delivery
+- [ ] Deliver as an agent with money, and once on udhar: both work as before. The app already blocked ₹0; the server now does too.

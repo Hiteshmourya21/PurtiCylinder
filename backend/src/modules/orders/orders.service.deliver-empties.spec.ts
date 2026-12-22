@@ -1,5 +1,5 @@
 import { OrdersService } from './orders.service';
-import { OrderStatus } from '../../common/enums/order-status.enum';
+import { OrderStatus, PaymentMethod } from '../../common/enums/order-status.enum';
 
 function build(held: { empty?: number; filled?: number }) {
   const order: any = {
@@ -24,6 +24,7 @@ function build(held: { empty?: number; filled?: number }) {
     },
   };
   const ordersRepo = {
+    addPayment: jest.fn(async () => {}),
     findById: jest.fn(async () => order),
     update: jest.fn(async (_id: string, patch: any) => ({ ...order, ...patch })),
   };
@@ -46,12 +47,13 @@ function build(held: { empty?: number; filled?: number }) {
     { runInTransaction: jest.fn(async (fn: any) => fn('ctx')) } as any,
     { issueIfPossible: jest.fn(async () => null) } as any,
   );
-  const deliver = (delivered: number, collected: number) =>
+  const deliver = (delivered: number, collected: number, amount = 1000) =>
     service.deliver('agency-1', 'order-1', 'agent-1', {
       deliveredQuantity: { '19': delivered },
       collectedEmpties: { '19': collected },
+      payment: amount ? { amount, method: PaymentMethod.CASH } : undefined,
     });
-  return { deliver, usersService };
+  return { deliver, order, usersService };
 }
 
 const refused = (code: string) => ({ response: { code } });
@@ -103,5 +105,20 @@ describe('OrdersService.deliver: empties collected', () => {
     await expect(build({ empty: 10 }).deliver(delivered, collected)).rejects.toMatchObject(
       refused('INVALID_CYLINDER_QUANTITY'),
     );
+  });
+});
+
+describe('OrdersService.deliver: payment', () => {
+  it('refuses cylinders handed over without a payment while the order owes', async () => {
+    const { deliver, usersService } = build({});
+    await expect(deliver(3, 0, 0)).rejects.toMatchObject(refused('DELIVERY_PAYMENT_REQUIRED'));
+    expect(usersService.setInventory).not.toHaveBeenCalled();
+  });
+
+  it('allows no payment when nothing is handed over, or the order is already paid', async () => {
+    await expect(build({ empty: 1 }).deliver(0, 1, 0)).resolves.toBeDefined();
+    const paid = build({});
+    paid.order.amountCollected = paid.order.totalAmount;
+    await expect(paid.deliver(3, 0, 0)).resolves.toBeDefined();
   });
 });
