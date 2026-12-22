@@ -225,3 +225,10 @@ Release the website first, then the app. Bump the version (`npm run version:bump
 - [ ] Light and dark phone: no white flash between the start screen and the first page.
 - [ ] The strip behind the clock has the colour of the header, with readable icons; the strip at the bottom matches the menu. Try gesture and three-button navigation.
 - [ ] Switch the theme inside the app: both strips follow.
+
+### V2-64 Back button
+- [ ] Open "New", then Order, then press back: only the dialog closes.
+- [ ] Order page, back: the orders list. Again: Today. Again: "Press back again to exit". Twice quickly: the app closes.
+- [ ] Delivery steps: back goes one step back.
+- [ ] Open the app from a notification, press back: the start page.
+- [ ] The same with the back gesture (swipe from the edge), and with the keyboard open (back closes the keyboard first).
