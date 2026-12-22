@@ -91,6 +91,8 @@ type NativeToWebMessage =
 
 **What this build can do.** The website is always the newest, the app may be months old. `FEATURES` in `src/config/appConfig.ts` is added to the user agent (`CylinderKhataApp/1.0.0 Features/files`), and the web checks it with `appCan("files")` before it shows a button that needs the app. Add a name for every new thing the page can ask for.
 
+**Colours** (`LOOK` message, `src/session/lookStore.ts`, `NavigationBarModule.kt`): the page sends the colours at its top and bottom edge and its background. The app uses them for the strips behind Android's bars and keeps them for the next start. The start screen itself follows the phone's dark mode (`values/colors.xml`, `values-night/`).
+
 **Files** (`FILE` message, `src/bridge/files.ts`, `FileModule.kt`): the page sends name, type and base64. `save` writes to Downloads, without a permission (before Android 10 it opens the share sheet instead). `share` opens the share sheet from a cache folder that is emptied of files older than an hour. On the web, use `saveFile()` and `shareAsImage()`.
 
 ## 6. Build Flavors (UAT/PROD)

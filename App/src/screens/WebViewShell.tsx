@@ -9,6 +9,7 @@ import { APP_USER_AGENT, WEB_BASE_URL } from '../config/appConfig';
 import { isOwnPage, openExternal, trustHost } from '../links/externalLinks';
 import { handleBridgeMessage } from '../bridge/nativeBridge';
 import { registerPush } from '../push/registerPush';
+import { loadLook, useLook } from '../session/lookStore';
 import { readLastUserType, readTokens, type Portal } from '../session/tokenStore';
 import type { WebViewOpenWindowEvent } from 'react-native-webview/lib/WebViewTypes';
 import BootSplash from 'react-native-bootsplash';
@@ -30,6 +31,8 @@ export function WebViewShell() {
   // typing quirk without touching runtime behavior.
   const webViewRef = useRef<WebView<object>>(null);
   const canGoBackRef = useRef(false);
+  const { page: pageColor } = useLook();
+  const background = { backgroundColor: pageColor };
 
   // Resolved once on mount from native AsyncStorage — which portal's
   // dashboard/login to open, and the localStorage-seeding script that
@@ -44,6 +47,7 @@ export function WebViewShell() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      await loadLook();
       const lastUserType = await readLastUserType();
       if (!lastUserType) {
         if (!cancelled) setResolvedStartup(true);
@@ -187,19 +191,19 @@ export function WebViewShell() {
 
   if (!resolvedStartup) {
     return (
-      <View style={styles.loadingOverlay}>
+      <View style={[styles.loadingOverlay, background]}>
         <ActivityIndicator size="large" />
       </View>
     );
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, background]}>
       <WebView<object>
         key={webViewKey}
         ref={webViewRef}
         source={{ uri: startupUri ?? WEB_BASE_URL }}
-        style={styles.webview}
+        style={[styles.webview, background]}
         onNavigationStateChange={handleNavigationStateChange}
         onMessage={handleMessage}
         // Every kind of link goes through handleLink. By default the library asks
@@ -230,7 +234,7 @@ export function WebViewShell() {
         geolocationEnabled
       />
       {isLoading && (
-        <View style={styles.loadingOverlay} pointerEvents="none">
+        <View style={[styles.loadingOverlay, background]} pointerEvents="none">
           <ActivityIndicator size="large" />
         </View>
       )}
@@ -256,7 +260,6 @@ function buildSeedScript(portal: Portal, accessToken: string, refreshToken: stri
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#ffffff',
   },
   webview: {
     flex: 1,
@@ -265,6 +268,5 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#ffffff',
   },
 });
