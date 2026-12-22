@@ -39,6 +39,17 @@ export function udharReminderMessage(
   );
 }
 
+export function refillReminderMessage(
+  t: Translate,
+  { name, agencyName }: { name: string; agencyName?: string },
+): string {
+  return lines(
+    greeting(t, name),
+    t("Your gas cylinder may be due for a refill. Reply here to order, and we will deliver it."),
+    signature(t, agencyName),
+  );
+}
+
 /** What fits the order now: a confirmation before delivery, a receipt after it. Null once cancelled. */
 export function orderMessage(t: Translate, order: Order, agencyName?: string): string | null {
   if (order.status === "cancelled") return null;

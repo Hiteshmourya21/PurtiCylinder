@@ -387,6 +387,13 @@ export class MongooseOrderRepository implements OrderRepository {
     });
   }
 
+  listCustomersWaiting(agencyId: string): Promise<string[]> {
+    return this.orderModel.distinct('consumer', {
+      agency: agencyId,
+      status: { $nin: [OrderStatus.DELIVERED, OrderStatus.COMPLETED, OrderStatus.CANCELLED] },
+    });
+  }
+
   countOpenForCustomer(agencyId: string, customerId: string): Promise<number> {
     return this.orderModel.countDocuments({
       agency: agencyId,

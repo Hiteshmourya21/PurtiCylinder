@@ -8,6 +8,7 @@ import { AuthenticatedUser } from '../../common/interfaces/authenticated-user.in
 import { ConflictAppException } from '../../common/exceptions/app.exception';
 import { toCsv } from '../../common/utils/csv.util';
 import { OrdersService } from './orders.service';
+import { RefillDueService } from './services/refill-due.service';
 import { AgenciesService } from '../agencies/agencies.service';
 import { PlaceOrderDto } from './dto/place-order.dto';
 import { DeliverOrderDto } from './dto/deliver-order.dto';
@@ -24,6 +25,7 @@ export class OrdersController {
   constructor(
     private readonly ordersService: OrdersService,
     private readonly agenciesService: AgenciesService,
+    private readonly refillDueService: RefillDueService,
   ) {}
 
   @Get()
@@ -190,6 +192,13 @@ export class OrdersController {
     @Query('to') to?: string,
   ) {
     return this.ordersService.getAgentCylinderStats(user.agencyId as string, agentId, { from, to });
+  }
+
+  // The same people who can list customers and place an order for them.
+  @Get('refill-due')
+  @Roles(Role.ADMIN, Role.MANAGER)
+  refillDue(@CurrentUser() user: AuthenticatedUser, @Query('limit') limit?: string) {
+    return this.refillDueService.list(user.agencyId as string, Number(limit) || undefined);
   }
 
   @Get(':id')

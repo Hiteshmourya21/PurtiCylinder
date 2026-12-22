@@ -10,6 +10,7 @@ import type {
   PaginatedResult,
   PaymentRecord,
   PendingManagerActionResult,
+  RefillDue,
 } from "@/types";
 
 // A manager whose grant for this action has 2-step verification on gets
@@ -42,6 +43,13 @@ export function useOrdersListApi(filters: OrderFilters = {}) {
   return useApiQuery<PaginatedResult<Order>>(
     ["orders", "list", JSON.stringify(filters)],
     `${API_URLS.orders.list()}${query}`,
+  );
+}
+
+export function useRefillDueApi(limit: number) {
+  return useApiQuery<{ data: RefillDue[]; total: number }>(
+    ["orders", "refill-due", limit],
+    `${API_URLS.orders.refillDue()}${buildQuery({ limit })}`,
   );
 }
 

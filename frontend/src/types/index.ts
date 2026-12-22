@@ -522,6 +522,15 @@ export interface OrderTracking {
   destination: GeoPoint | null;
 }
 
+// GET /orders/refill-due: customers who usually order around now.
+export interface RefillDue {
+  customer: { _id: string; name: string; phone?: string };
+  lastDeliveredAt: string;
+  usualGapDays: number;
+  // Negative: the usual date is still ahead.
+  daysLate: number;
+}
+
 // Delivery Pro — assisted assignment (advisory ranking, not auto-assignment;
 // the admin still picks). Mirrors AgentSuggestion on the backend
 // (modules/orders/services/agent-suggestion.service.ts).
