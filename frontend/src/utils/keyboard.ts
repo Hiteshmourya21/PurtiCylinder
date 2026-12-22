@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from "react";
+
 // The Android app runs edge to edge, so its WebView is not made shorter when
 // the keyboard opens: anything in the bottom part of the screen stays under the
 // keyboard unless the page can scroll it up. These helpers, with the `in-app`
@@ -30,4 +32,33 @@ export function keepTypedFieldVisible(): () => void {
     clearTimeout(timer);
     document.removeEventListener("focusin", handleFocusIn);
   };
+}
+
+// Less than this is a browser bar moving, not a keyboard.
+const MIN_KEYBOARD_PX = 120;
+
+function subscribeToViewport(onChange: () => void): () => void {
+  const viewport = window.visualViewport;
+  viewport?.addEventListener("resize", onChange);
+  viewport?.addEventListener("scroll", onChange);
+  return () => {
+    viewport?.removeEventListener("resize", onChange);
+    viewport?.removeEventListener("scroll", onChange);
+  };
+}
+
+function readKeyboardHeight(): number {
+  const viewport = window.visualViewport;
+  if (!viewport) return 0;
+  const covered = Math.round(window.innerHeight - viewport.height - viewport.offsetTop);
+  return covered >= MIN_KEYBOARD_PX ? covered : 0;
+}
+
+/**
+ * How much of the bottom of the page the keyboard covers, in px, or 0 when the
+ * WebView does not say. Some app WebViews report it through visualViewport,
+ * others never do; callers fall back to a fixed layout on 0.
+ */
+export function useKeyboardHeight(): number {
+  return useSyncExternalStore(subscribeToViewport, readKeyboardHeight, () => 0);
 }
