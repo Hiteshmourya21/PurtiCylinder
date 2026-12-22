@@ -44,3 +44,4 @@ export class LedgerEntry {
 }
 
 export const LedgerEntrySchema = SchemaFactory.createForClass(LedgerEntry);
+LedgerEntrySchema.index({ agency: 1, createdAt: -1 });

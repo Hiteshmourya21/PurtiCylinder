@@ -113,6 +113,7 @@ export const API_URLS = {
     handovers: () => "/day-close/handovers",
     mine: () => "/day-close/mine",
   },
+  moneyHistory: () => "/money-history",
   search: () => "/search",
   pickupRequests: {
     list: () => "/pickup-requests",

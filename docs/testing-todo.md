@@ -82,3 +82,7 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 - [ ] Customer: open a delivered order, confirm it, rate it. Change the rating.
 - [ ] Owner: agent page, Performance tab, shows the average and the comment. The order page shows it too.
 - [ ] Agent: the rating is nowhere in their app.
+
+## V2-19 Money history
+- [ ] Owner: menu, Money history. Take a payment, give udhar, count an agent's cash with a difference: each shows with the right name and amount.
+- [ ] Filter by one agent and by dates. Go to older pages and back.

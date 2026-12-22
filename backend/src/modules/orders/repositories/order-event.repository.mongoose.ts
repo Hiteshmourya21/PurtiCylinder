@@ -1,17 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
+import { feedFilter, FeedQuery } from '../../../common/utils/feed.util';
 import { TransactionContext } from '../../../common/persistence/transaction.interface';
 import { unwrapSession } from '../../../common/persistence/mongoose/mongoose-transaction-context';
 import { IdGeneratorService } from '../../../common/identifiers/id-generator.service';
 import { ENTITY_CODES } from '../../../common/identifiers/id-format.util';
 import { normalizeDateRange } from '../../../common/utils/date-range.util';
-import { OrderEvent, OrderEventDocument } from '../schemas/order-event.schema';
+import { OrderEvent, OrderEventDocument, OrderEventType } from '../schemas/order-event.schema';
 import {
   CreateOrderEventData,
   OrderEventFilters,
   OrderEventRecord,
   OrderEventRepository,
+  OrderEventWithNames,
 } from './order-event.repository';
 
 @Injectable()
@@ -71,5 +73,20 @@ export class MongooseOrderEventRepository implements OrderEventRepository {
       this.model.countDocuments(filter),
     ]);
     return { data, total };
+  }
+
+  listByTypes(agencyId: string, types: OrderEventType[], query: FeedQuery): Promise<OrderEventWithNames[]> {
+    return this.model
+      .find({
+        agency: agencyId,
+        type: { $in: types },
+        ...(query.personId && { actor: query.personId }),
+        ...feedFilter('createdAt', query),
+      })
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(query.limit)
+      .populate('actor', 'name')
+      .populate({ path: 'order', select: 'consumer', populate: { path: 'consumer', select: 'name' } })
+      .lean() as unknown as Promise<OrderEventWithNames[]>;
   }
 }

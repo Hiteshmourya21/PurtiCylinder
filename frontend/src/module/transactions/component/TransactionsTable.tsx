@@ -16,15 +16,8 @@ import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { usePaymentsListApi, type PaymentFilters } from "@/hooks/api/orders/useOrdersApi";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { API_URLS, buildQuery } from "@/config/apiUrls";
+import { PAYMENT_METHOD_LABEL } from "@/constant/paymentMethod";
 import { formatDateTime, formatMoney } from "@/utils/format";
-import type { PaymentMethod } from "@/types";
-
-const METHOD_LABELS: Record<PaymentMethod, string> = {
-  cash: "Cash",
-  upi: "UPI",
-  card: "Card",
-  credit: "Credit (Udhar)",
-};
 
 export function TransactionsTable({
   initialFrom,
@@ -100,7 +93,7 @@ export function TransactionsTable({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">{t("All methods")}</SelectItem>
-            {Object.entries(METHOD_LABELS).map(([value, label]) => (
+            {Object.entries(PAYMENT_METHOD_LABEL).map(([value, label]) => (
               <SelectItem key={value} value={value}>
                 {t(label)}
               </SelectItem>
@@ -147,7 +140,7 @@ export function TransactionsTable({
                     </Link>
                   </TableCell>
                   <TableCell label={t("Method")}>
-                    <Badge variant="secondary">{t(METHOD_LABELS[entry.method] ?? entry.method)}</Badge>
+                    <Badge variant="secondary">{t(PAYMENT_METHOD_LABEL[entry.method] ?? entry.method)}</Badge>
                   </TableCell>
                   <TableCell label={t("Amount")} className="text-right">{formatMoney(entry.amount)}</TableCell>
                   <TableCell label={t("Status")}>

@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { FeedQuery } from '../../common/utils/feed.util';
 import { LedgerEntryType } from '../../common/enums/ledger.enum';
 import { ConflictAppException } from '../../common/exceptions/app.exception';
 import { assertSameAgency } from '../../common/utils/tenant.util';
@@ -35,6 +36,13 @@ export interface RecordLedgerEntryResult {
 
 /** About ten sheets of paper. */
 const STATEMENT_MAX_ENTRIES = 500;
+
+// An order put on udhar is left out: the order's own payment event already says so.
+const MONEY_HISTORY_TYPES: Partial<Record<LedgerEntryType, string>> = {
+  [LedgerEntryType.UDHAR_GIVEN]: 'udhar_given',
+  [LedgerEntryType.PAYMENT_RECEIVED]: 'repayment',
+  [LedgerEntryType.ADJUSTMENT]: 'adjustment',
+};
 
 @Injectable()
 export class LedgerService {
@@ -219,6 +227,28 @@ export class LedgerService {
   }
 
   /** Platform-wide (per-agency) "amount to receive" figure for the admin dashboard. */
+  async listForMoneyHistory(agencyId: string, query: FeedQuery) {
+    const entries = await this.ledger.listByTypes(
+      agencyId,
+      Object.keys(MONEY_HISTORY_TYPES) as LedgerEntryType[],
+      query,
+    );
+    return entries.map((entry) => ({
+      _id: entry._id,
+      at: entry.createdAt as Date,
+      type: MONEY_HISTORY_TYPES[entry.type]!,
+      actor: entry.createdBy,
+      customer: entry.customer,
+      agent: null,
+      order: entry.relatedOrder,
+      // The type says whether it was given or paid back; only a correction needs its sign.
+      amount: entry.type === LedgerEntryType.ADJUSTMENT ? entry.amount : Math.abs(entry.amount),
+      expected: null,
+      method: null,
+      note: entry.note ?? null,
+    }));
+  }
+
   getOutstandingTotal(agencyId: string) {
     return this.usersService.getUdharOutstandingSummary(agencyId);
   }

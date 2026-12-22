@@ -29,6 +29,7 @@ import { IntelligenceModule } from './modules/intelligence/intelligence.module';
 import { DeliverySlaModule } from './modules/delivery-sla/delivery-sla.module';
 import { InventoryAdjustmentsModule } from './modules/inventory-adjustments/inventory-adjustments.module';
 import { ManagerActionsModule } from './modules/manager-actions/manager-actions.module';
+import { MoneyHistoryModule } from './modules/money-history/money-history.module';
 import { DayCloseModule } from './modules/day-close/day-close.module';
 import { SearchModule } from './modules/search/search.module';
 import { AccountDeletionModule } from './modules/account-deletion/account-deletion.module';
@@ -74,6 +75,7 @@ import { ManagerApprovalsModule } from './modules/manager-approvals/manager-appr
     DemoRequestsModule,
     PublicOffersModule,
     DayCloseModule,
+    MoneyHistoryModule,
     SearchModule,
     AccountDeletionModule,
   ],

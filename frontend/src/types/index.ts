@@ -193,6 +193,30 @@ export interface PaginatedResult<T> {
   limit: number;
 }
 
+export type MoneyHistoryType =
+  | "payment"
+  | "udhar_given"
+  | "repayment"
+  | "adjustment"
+  | "cash_count"
+  | "order_closed"
+  | "order_closed_short"
+  | "order_cancelled";
+
+export interface MoneyHistoryRow {
+  _id: string;
+  at: string;
+  type: MoneyHistoryType;
+  actor: { _id: string; name: string } | null;
+  customer: { _id: string; name: string } | null;
+  agent: { _id: string; name: string } | null;
+  order: string | null;
+  amount: number | null;
+  expected: number | null;
+  method: PaymentMethod | null;
+  note: string | null;
+}
+
 export interface GstConfig {
   gstin: string;
   legalName: string;

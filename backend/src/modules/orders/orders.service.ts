@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { FeedQuery } from '../../common/utils/feed.util';
 import {
   ConflictAppException,
   NotFoundAppException,
@@ -64,6 +65,13 @@ const describeCylinders = (quantity: Record<string, number>) =>
   Object.entries(quantity)
     .map(([type, qty]) => `${qty} × ${type}kg`)
     .join(', ');
+
+const MONEY_EVENTS: Partial<Record<OrderEventType, string>> = {
+  [OrderEventType.PAYMENT_RECORDED]: 'payment',
+  [OrderEventType.ADMIN_VERIFIED]: 'order_closed',
+  [OrderEventType.COMPLETED_PARTIAL]: 'order_closed_short',
+  [OrderEventType.CANCELLED]: 'order_cancelled',
+};
 
 @Injectable()
 export class OrdersService {
@@ -393,6 +401,32 @@ export class OrdersService {
       return canViewOtp ? order : this.stripOtpForAgent(order);
     }
     return order;
+  }
+
+  /** Money taken for orders, and the closing or cancelling that settles their bill. */
+  async listMoneyEvents(agencyId: string, query: FeedQuery) {
+    const events = await this.orderEvents.listByTypes(
+      agencyId,
+      Object.keys(MONEY_EVENTS) as OrderEventType[],
+      query,
+    );
+    return events.map(({ _id, createdAt, type, actor, order, note, metadata }) => {
+      const isPayment = type === OrderEventType.PAYMENT_RECORDED;
+      return {
+        _id,
+        at: createdAt as Date,
+        type: MONEY_EVENTS[type]!,
+        actor,
+        customer: order?.consumer ?? null,
+        agent: null,
+        order: order?._id ?? null,
+        amount: isPayment ? Number(metadata.amount) : null,
+        expected: null,
+        method: isPayment ? String(metadata.method) : null,
+        // A payment's note only repeats its method and amount.
+        note: isPayment ? null : (note ?? null),
+      };
+    });
   }
 
   async getActivity(orderId: string, agencyId: string, user: AuthenticatedUser) {
