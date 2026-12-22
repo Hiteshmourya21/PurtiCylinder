@@ -68,3 +68,4 @@ export class OrderEvent {
 }
 
 export const OrderEventSchema = SchemaFactory.createForClass(OrderEvent);
+OrderEventSchema.index({ agency: 1, createdAt: -1 });

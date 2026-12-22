@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
+import { feedFilter, FeedQuery } from '../../../common/utils/feed.util';
 import { TransactionContext } from '../../../common/persistence/transaction.interface';
 import { unwrapSession } from '../../../common/persistence/mongoose/mongoose-transaction-context';
 import { IdGeneratorService } from '../../../common/identifiers/id-generator.service';
@@ -73,6 +74,21 @@ export class MongooseAgentHandoverRepository implements AgentHandoverRepository 
       })
       .sort({ settledAt: -1 })
       .limit(filters.limit)
+      .populate('agent', 'name')
+      .populate('settledBy', 'name')
+      .lean() as unknown as Promise<AgentHandoverWithNames[]>;
+  }
+
+  listCounted(agencyId: string, query: FeedQuery): Promise<AgentHandoverWithNames[]> {
+    return this.model
+      .find({
+        agency: agencyId,
+        status: HandoverStatus.SETTLED,
+        ...(query.personId && { $or: [{ agent: query.personId }, { settledBy: query.personId }] }),
+        ...feedFilter('settledAt', query),
+      })
+      .sort({ settledAt: -1, _id: -1 })
+      .limit(query.limit)
       .populate('agent', 'name')
       .populate('settledBy', 'name')
       .lean() as unknown as Promise<AgentHandoverWithNames[]>;

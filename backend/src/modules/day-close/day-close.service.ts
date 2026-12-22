@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { FeedQuery } from '../../common/utils/feed.util';
 import { AppException, ConflictAppException } from '../../common/exceptions/app.exception';
 import { Role } from '../../common/enums/role.enum';
 import { TransactionContext, UNIT_OF_WORK, UnitOfWork } from '../../common/persistence/transaction.interface';
@@ -221,6 +222,23 @@ export class DayCloseService {
 
   listHandovers(agencyId: string, filters: { date?: string; agentId?: string }) {
     return this.handovers.listSettled(agencyId, { ...filters, limit: 200 });
+  }
+
+  async listForMoneyHistory(agencyId: string, query: FeedQuery) {
+    const counts = await this.handovers.listCounted(agencyId, query);
+    return counts.map((count) => ({
+      _id: count._id,
+      at: count.settledAt as Date,
+      type: 'cash_count',
+      actor: count.settledBy,
+      customer: null,
+      agent: count.agent,
+      order: null,
+      amount: count.countedCash,
+      expected: count.expectedCash,
+      method: null,
+      note: count.reason,
+    }));
   }
 
   // The count is already saved, so a failed message must not look like a failed count.

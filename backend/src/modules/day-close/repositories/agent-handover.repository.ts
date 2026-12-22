@@ -1,3 +1,4 @@
+import { FeedQuery } from '../../../common/utils/feed.util';
 import { TransactionContext } from '../../../common/persistence/transaction.interface';
 import { AgentHandover } from '../schemas/agent-handover.schema';
 
@@ -45,6 +46,8 @@ export interface AgentHandoverRepository {
     agencyId: string,
     filters: { date?: string; agentId?: string; limit: number },
   ): Promise<AgentHandoverWithNames[]>;
+  /** Newest first. A person's are the ones they handed over or counted. */
+  listCounted(agencyId: string, query: FeedQuery): Promise<AgentHandoverWithNames[]>;
 }
 
 export const AGENT_HANDOVER_REPOSITORY = Symbol('AGENT_HANDOVER_REPOSITORY');

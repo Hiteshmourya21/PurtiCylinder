@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
+import { LedgerEntryType } from '../../../common/enums/ledger.enum';
+import { feedFilter, FeedQuery } from '../../../common/utils/feed.util';
 import { TransactionContext } from '../../../common/persistence/transaction.interface';
 import { unwrapSession } from '../../../common/persistence/mongoose/mongoose-transaction-context';
 import { IdGeneratorService } from '../../../common/identifiers/id-generator.service';
@@ -10,6 +12,7 @@ import { LedgerEntry, LedgerEntryDocument } from '../schemas/ledger-entry.schema
 import {
   CreateLedgerEntryData,
   LedgerEntryRecord,
+  LedgerEntryWithNames,
   LedgerRepository,
   LedgerTransactionFilters,
 } from './ledger.repository';
@@ -85,6 +88,21 @@ export class MongooseLedgerRepository implements LedgerRepository {
       .sort({ createdAt: 1, _id: 1 })
       .limit(limit)
       .lean();
+  }
+
+  listByTypes(agencyId: string, types: LedgerEntryType[], query: FeedQuery): Promise<LedgerEntryWithNames[]> {
+    return this.ledgerModel
+      .find({
+        agency: agencyId,
+        type: { $in: types },
+        ...(query.personId && { createdBy: query.personId }),
+        ...feedFilter('createdAt', query),
+      })
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(query.limit)
+      .populate('customer', 'name')
+      .populate('createdBy', 'name')
+      .lean() as unknown as Promise<LedgerEntryWithNames[]>;
   }
 
   findLastBefore(agencyId: string, customerId: string, date: Date): Promise<LedgerEntryRecord | null> {

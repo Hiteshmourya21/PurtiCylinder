@@ -1,3 +1,4 @@
+import { FeedQuery } from '../../../common/utils/feed.util';
 import { TransactionContext } from '../../../common/persistence/transaction.interface';
 import { LedgerEntryType } from '../../../common/enums/ledger.enum';
 import { LedgerEntry } from '../schemas/ledger-entry.schema';
@@ -24,6 +25,12 @@ export interface LedgerTransactionFilters {
   limit?: number;
 }
 
+/** `customer` and `createdBy` populated with their name. */
+export interface LedgerEntryWithNames extends Omit<LedgerEntryRecord, 'customer' | 'createdBy'> {
+  customer: { _id: string; name: string } | null;
+  createdBy: { _id: string; name: string } | null;
+}
+
 export interface LedgerRepository {
   /** Generates its own _id internally — callers never see or supply one. */
   create(data: CreateLedgerEntryData, ctx?: TransactionContext): Promise<LedgerEntryRecord>;
@@ -39,6 +46,8 @@ export interface LedgerRepository {
     to: Date,
     limit: number,
   ): Promise<LedgerEntryRecord[]>;
+  /** Newest first, across all customers. */
+  listByTypes(agencyId: string, types: LedgerEntryType[], query: FeedQuery): Promise<LedgerEntryWithNames[]>;
   /** The customer's newest entry older than `date`: it holds the balance at that moment. */
   findLastBefore(agencyId: string, customerId: string, date: Date): Promise<LedgerEntryRecord | null>;
   list(

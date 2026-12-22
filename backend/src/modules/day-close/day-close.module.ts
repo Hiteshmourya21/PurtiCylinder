@@ -32,5 +32,6 @@ import { BusinessDay, BusinessDaySchema } from './schemas/business-day.schema';
     { provide: AGENT_HANDOVER_REPOSITORY, useClass: MongooseAgentHandoverRepository },
     { provide: BUSINESS_DAY_REPOSITORY, useClass: MongooseBusinessDayRepository },
   ],
+  exports: [DayCloseService],
 })
 export class DayCloseModule {}
