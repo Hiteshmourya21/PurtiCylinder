@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 // The Android app runs edge to edge, so its WebView is not made shorter when
 // the keyboard opens: anything in the bottom part of the screen stays under the
@@ -61,4 +61,23 @@ function readKeyboardHeight(): number {
  */
 export function useKeyboardHeight(): number {
   return useSyncExternalStore(subscribeToViewport, readKeyboardHeight, () => 0);
+}
+
+// The keyboard reports several heights while it slides open.
+const KEYBOARD_SETTLE_MS = 400;
+
+/**
+ * The keyboard height once it has stopped changing, then fixed for as long as
+ * the calling component stays mounted: moving from a number field to a text
+ * field swaps the keyboard, and the layout must not jump with it. 0 until then.
+ */
+export function useSettledKeyboardHeight(): number {
+  const live = useKeyboardHeight();
+  const [settled, setSettled] = useState(0);
+  useEffect(() => {
+    if (settled || !live) return;
+    const timer = setTimeout(() => setSettled(live), KEYBOARD_SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [live, settled]);
+  return settled;
 }

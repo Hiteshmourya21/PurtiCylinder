@@ -6,7 +6,7 @@ import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
-import { isTextField, useKeyboardHeight } from "@/utils/keyboard"
+import { isTextField, useSettledKeyboardHeight } from "@/utils/keyboard"
 
 function Dialog({
   ...props
@@ -62,7 +62,9 @@ function DialogContent({
   // sheet back down when the field loses focus would shift Save under the
   // finger between the press and the click.
   const [isTyping, setIsTyping] = React.useState(false)
-  const keyboardHeight = useKeyboardHeight()
+  // Taken once and kept until the dialog closes, so switching between a
+  // number and a text field (two different keyboards) does not move it.
+  const keyboardHeight = useSettledKeyboardHeight()
 
   return (
     <DialogPortal>
