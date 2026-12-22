@@ -109,3 +109,6 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 
 ## V2-21 Payment required at delivery
 - [ ] Deliver as an agent with money, and once on udhar: both work as before. The app already blocked ₹0; the server now does too.
+
+## V2-22 Udhar really off
+- [ ] Untick "Udhar Management" on a test plan: agents see only cash, UPI and card, and giving udhar is refused. Recording a repayment still works.

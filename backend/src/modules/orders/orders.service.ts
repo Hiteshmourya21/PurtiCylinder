@@ -1154,6 +1154,10 @@ export class OrdersService {
       );
     }
 
+    if (dto.payment && (dto.payment.method ?? PaymentMethod.CREDIT) === PaymentMethod.CREDIT) {
+      await this.agenciesService.assertUdharAllowed(agencyId);
+    }
+
     let fullyDelivered = false;
     let exceededCreditLimit = false;
     const updated = await this.unitOfWork.runInTransaction(async (ctx) => {

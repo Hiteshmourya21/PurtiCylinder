@@ -33,27 +33,32 @@ function build(held: { empty?: number; filled?: number }) {
     setInventory: jest.fn(async () => {}),
     listByAgency: jest.fn(async () => []),
   };
+  const agencies = {
+    findByIdOrThrow: jest.fn(async () => ({ config: {} })),
+    assertUdharAllowed: jest.fn(async () => {}),
+  };
+  const ledger = { chargeOrderToCredit: jest.fn(async () => ({ exceededLimit: false })) };
   const service = new OrdersService(
     ordersRepo as any,
     { create: jest.fn(async () => ({})) } as any,
     { create: jest.fn(async () => ({})) } as any,
-    { findByIdOrThrow: jest.fn(async () => ({ config: {} })) } as any,
+    agencies as any,
     usersService as any,
     { getLowStockSummary: jest.fn(async () => []) } as any,
-    {} as any,
+    ledger as any,
     { create: jest.fn(async () => ({})), createMany: jest.fn(async () => {}) } as any,
     {} as any,
     {} as any,
     { runInTransaction: jest.fn(async (fn: any) => fn('ctx')) } as any,
     { issueIfPossible: jest.fn(async () => null) } as any,
   );
-  const deliver = (delivered: number, collected: number, amount = 1000) =>
+  const deliver = (delivered: number, collected: number, amount = 1000, method = PaymentMethod.CASH) =>
     service.deliver('agency-1', 'order-1', 'agent-1', {
       deliveredQuantity: { '19': delivered },
       collectedEmpties: { '19': collected },
-      payment: amount ? { amount, method: PaymentMethod.CASH } : undefined,
+      payment: amount ? { amount, method } : undefined,
     });
-  return { deliver, order, usersService };
+  return { deliver, order, usersService, agencies, ledger };
 }
 
 const refused = (code: string) => ({ response: { code } });
@@ -120,5 +125,16 @@ describe('OrdersService.deliver: payment', () => {
     const paid = build({});
     paid.order.amountCollected = paid.order.totalAmount;
     await expect(paid.deliver(3, 0, 0)).resolves.toBeDefined();
+  });
+
+  it('refuses udhar when it is not on the plan, and never asks about other money', async () => {
+    const off = build({});
+    off.agencies.assertUdharAllowed.mockRejectedValue(new Error('UDHAR_NOT_ON_PLAN'));
+    await expect(off.deliver(3, 0, 1000, PaymentMethod.CREDIT)).rejects.toThrow('UDHAR_NOT_ON_PLAN');
+    expect(off.usersService.setInventory).not.toHaveBeenCalled();
+    await expect(off.deliver(3, 0, 1000, PaymentMethod.CASH)).resolves.toBeDefined();
+    const on = build({});
+    await on.deliver(3, 0, 1000, PaymentMethod.CREDIT);
+    expect(on.ledger.chargeOrderToCredit).toHaveBeenCalled();
   });
 });

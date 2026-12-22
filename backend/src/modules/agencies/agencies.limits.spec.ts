@@ -31,3 +31,19 @@ describe('AgenciesService.assertWithinLimit', () => {
     expect(countUsed).not.toHaveBeenCalled();
   });
 });
+
+describe('AgenciesService.assertUdharAllowed', () => {
+  const check = (features: Record<string, boolean>) => {
+    const service = Object.create(AgenciesService.prototype) as AgenciesService;
+    jest.spyOn(service, 'getResolvedConfiguration').mockResolvedValue({ limits: {}, features } as never);
+    return service.assertUdharAllowed('ag1');
+  };
+
+  it('refuses only when the plan switches udhar off', async () => {
+    await expect(check({ udharManagement: false })).rejects.toMatchObject({
+      response: { code: 'UDHAR_NOT_ON_PLAN' },
+    });
+    await expect(check({ udharManagement: true })).resolves.toBeUndefined();
+    await expect(check({})).resolves.toBeUndefined();
+  });
+});

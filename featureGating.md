@@ -44,7 +44,7 @@ Use `AgenciesService.assertWithinLimit()` for a new limit.
 
 ### `udharManagement`
 - **What it should do**: hide everything related to udhar/credit tracking.
-- **Enforced** (frontend only), by surface:
+- **Enforced** (frontend), by surface:
   - Today and Reports: "Udhar Outstanding" KPI (`module/today/component/TodayPage.tsx`, `module/reports/component/ReportsOverview.tsx`).
   - Admin nav: "Transactions" (`/admin/transactions`) is **no longer gated by `udharManagement`** — it was repurposed from a udhar-only ledger view into a general payments feed (`GET /orders/payments`, sourced from `Order.paymentHistory` across every method: cash/UPI/card/credit) so agencies without credit management still see their actual cash/UPI/card collections. It defaults to payments on admin-verified/completed orders, with a filter to also see agent-collected-but-not-yet-admin-verified ones. Credit-method rows simply never occur for a `udharManagement`-off agency, since `CompleteDeliveryDialog` already hides that payment option.
   - Customer detail (`CustomerDetail.tsx`): "Udhar Balance" KPI, `LedgerStatementCard`, `UdharLimitForm` all hidden.
@@ -53,7 +53,8 @@ Use `AgenciesService.assertWithinLimit()` for a new limit.
   - Order detail (`OrderDetail.tsx`): the "over udhar limit, can't complete" warning is suppressed (the backend's actual completion-block check is untouched — see below).
   - Delivery portal (`DeliverySteps.tsx`): "Credit (Udhar)" payment-method option hidden; the method defaults to `cash` instead of `credit` once the agency's config resolves.
   - User portal: "Udhar Balance" KPI (`UserDashboard.tsx`) hidden; "Udhar & Payments" nav item hidden (`module/shell/constant/userNavigation.ts`); the `/user/udhar` page (`UdharStatement.tsx`) shows a locked-feature notice if reached directly.
-- **Not enforced / deliberately left alone**: the backend's ledger/credit machinery (`LedgerService`, `OrdersService.chargeOrderToCredit`, the udhar-limit check in `OrdersService.verifyAdmin`) keeps working exactly as before. If an agent picks "Cash"/"UPI"/"Card" (the only options left once this feature is off), no credit ever gets charged, so the dormant backend logic never actually fires in practice — but it has NOT been touched, and nothing prevents a raw API call from still using `method: "credit"`. If a future request wants udhar to be truly unavailable (not just hidden), that check needs to move server-side too.
+- **Also backend-enforced** (V2-22): `AgenciesService.assertUdharAllowed()` throws `UDHAR_NOT_ON_PLAN` when an agent records a delivery with `method: "credit"` (or with no method, which means credit) in `OrdersService.deliver`, and on `POST /ledger/customers/:id/udhar`. A plan without the key counts as on, as in the app.
+- **Left open on purpose**: repayments (`POST /ledger/customers/:id/repayment`), statements and the udhar-limit check still work when the feature is off, so customers can clear what they already owe.
 - **Payment-method breakdown chart** (`PaymentBreakdownChart` on the dashboard) is deliberately **not** gated — it reports on payment methods actually used historically, which is a different concern from whether the agency currently has udhar management turned on.
 
 ### `pushNotifications` (renamed from `smsNotifications`)
