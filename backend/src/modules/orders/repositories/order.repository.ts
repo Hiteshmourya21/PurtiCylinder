@@ -57,15 +57,9 @@ export interface RatingSummary {
 export interface OrderRepository {
   /** Generates its own _id internally — callers never see or supply one. */
   create(data: CreateOrderData): Promise<OrderRecord>;
-  /** `consumer`/`deliveryAgent` populated (name/phone[/address/location]) — for the plain (non-search) list path. */
+  /** `consumer`/`deliveryAgent` populated (name/phone[/address/location]). */
   list(
     filter: Record<string, unknown>,
-    opts: ListOptions,
-  ): Promise<{ data: OrderWithRelations[]; total: number }>;
-  /** The free-text-search list path — needs $lookup since it matches against the populated consumer's name/phone. */
-  searchWithLookup(
-    filter: Record<string, unknown>,
-    searchTerm: string,
     opts: ListOptions,
   ): Promise<{ data: OrderWithRelations[]; total: number }>;
   findById(id: string, ctx?: TransactionContext): Promise<OrderRecord | null>;

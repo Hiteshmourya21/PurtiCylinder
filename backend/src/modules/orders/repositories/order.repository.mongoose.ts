@@ -7,9 +7,8 @@ import { IdGeneratorService } from '../../../common/identifiers/id-generator.ser
 import { ENTITY_CODES } from '../../../common/identifiers/id-format.util';
 import { OrderStatus, PaymentMethod } from '../../../common/enums/order-status.enum';
 import { normalizeDateRange } from '../../../common/utils/date-range.util';
-import { escapeRegex } from '../../../common/utils/regex.util';
 import { Order, OrderDocument, PaymentHistoryEntry } from '../schemas/order.schema';
-import { PiiCipher, looksLikePhone } from '../../../common/crypto/pii-cipher';
+import { PiiCipher } from '../../../common/crypto/pii-cipher';
 import { decryptUserPii } from '../../users/schemas/user-pii.plugin';
 import {
   CreateOrderData,
@@ -70,72 +69,6 @@ export class MongooseOrderRepository implements OrderRepository {
     return { data, total };
   }
 
-  async searchWithLookup(
-    filter: Record<string, unknown>,
-    searchTerm: string,
-    opts: ListOptions,
-  ): Promise<{ data: OrderWithRelations[]; total: number }> {
-    const re = new RegExp(escapeRegex(searchTerm), 'i');
-    // "1042" or "#001042", the number people see and read out.
-    const orderNumber = /^#?0*(\d{1,9})$/.exec(searchTerm)?.[1];
-    const pipeline: any[] = [
-      { $match: filter },
-      {
-        $lookup: {
-          from: 'users',
-          localField: 'consumer',
-          foreignField: '_id',
-          // A bare $lookup pulls the *entire* foreign document — including
-          // passwordHash, since `select: false` is a Mongoose query-builder
-          // feature that raw aggregation pipelines never see. Project down
-          // to the same fields the non-search path's .populate() exposes.
-          pipeline: [{ $project: { name: 1, phone: 1, phoneHash: 1 } }],
-          as: 'consumer',
-        },
-      },
-      { $unwind: '$consumer' },
-      {
-        $lookup: {
-          from: 'users',
-          localField: 'deliveryAgent',
-          foreignField: '_id',
-          pipeline: [{ $project: { name: 1, phone: 1, phoneHash: 1 } }],
-          as: 'deliveryAgent',
-        },
-      },
-      { $unwind: { path: '$deliveryAgent', preserveNullAndEmptyArrays: true } },
-      {
-        $match: {
-          // consumer.phone is encrypted (user-pii.plugin.ts): only a full
-          // phone number matches, via its blind index.
-          $or: [
-            { 'consumer.name': re },
-            ...(looksLikePhone(searchTerm)
-              ? [{ 'consumer.phoneHash': this.cipher.blindIndex('phone', searchTerm) }]
-              : []),
-            { _id: searchTerm },
-            ...(orderNumber ? [{ _id: new RegExp(`-o-0*${orderNumber}$`) }] : []),
-          ],
-        },
-      },
-      { $sort: { createdAt: -1 } },
-    ];
-    const [data, countResult] = await Promise.all([
-      this.orderModel.aggregate([
-        ...pipeline,
-        { $skip: (opts.page - 1) * opts.limit },
-        { $limit: opts.limit },
-      ]),
-      this.orderModel.aggregate([...pipeline, { $count: 'total' }]),
-    ]);
-    // A raw $lookup bypasses the User schema plugin: decrypt explicitly.
-    for (const row of data) {
-      decryptUserPii(row.consumer, this.cipher);
-      decryptUserPii(row.deliveryAgent, this.cipher);
-    }
-    return { data, total: countResult[0]?.total ?? 0 };
-  }
-
   findById(id: string, ctx?: TransactionContext): Promise<OrderRecord | null> {
     return this.orderModel
       .findById(id)
@@ -144,13 +77,15 @@ export class MongooseOrderRepository implements OrderRepository {
   }
 
   findByIdWithFullRelations(id: string): Promise<OrderWithRelations | null> {
-    return this.orderModel
-      .findById(id)
-      // The inventories tell the agent how many empties can be collected.
-      .populate('consumer', 'name phone address location emptyInventory filledInventory')
-      .populate('deliveryAgent', 'name phone currentLocation')
-      .populate('sourceWarehouse', 'name address')
-      .lean() as unknown as Promise<OrderWithRelations | null>;
+    return (
+      this.orderModel
+        .findById(id)
+        // The inventories tell the agent how many empties can be collected.
+        .populate('consumer', 'name phone address location emptyInventory filledInventory')
+        .populate('deliveryAgent', 'name phone currentLocation')
+        .populate('sourceWarehouse', 'name address')
+        .lean() as unknown as Promise<OrderWithRelations | null>
+    );
   }
 
   async existsActiveForAgent(agencyId: string, agentId: string, excludeOrderId: string): Promise<boolean> {

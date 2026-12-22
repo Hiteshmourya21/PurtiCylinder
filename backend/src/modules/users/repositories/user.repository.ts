@@ -109,6 +109,8 @@ export interface UserRepository {
     role: Role | undefined,
     filters: ListUsersFilters,
   ): Promise<{ data: UserRecord[]; total: number }>;
+  /** Part of a name, or a whole phone number. Removed customers too: their orders stay. */
+  findCustomerIds(agencyId: string, search: string): Promise<string[]>;
   update(id: string, data: Record<string, unknown>): Promise<UserRecord | null>;
   updateLocation(id: string, location: { lat: number; lng: number }): Promise<UserRecord | null>;
   setDestination(id: string, location: { lat: number; lng: number }): Promise<UserRecord | null>;

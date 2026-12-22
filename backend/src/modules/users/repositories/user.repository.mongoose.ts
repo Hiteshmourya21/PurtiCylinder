@@ -222,6 +222,16 @@ export class MongooseUserRepository implements UserRepository {
     return { data, total };
   }
 
+  async findCustomerIds(agencyId: string, search: string): Promise<string[]> {
+    const or: Record<string, unknown>[] = [{ name: new RegExp(escapeRegex(search), 'i') }];
+    if (looksLikePhone(search)) or.push({ phoneHash: this.cipher.blindIndex('phone', search) });
+    const rows = await this.userModel
+      .find({ agency: agencyId, role: Role.CONSUMER, $or: or })
+      .select('_id')
+      .lean();
+    return rows.map((row) => row._id);
+  }
+
   update(id: string, data: Record<string, unknown>): Promise<UserRecord | null> {
     return this.userModel.findByIdAndUpdate(id, data, { new: true }).select('-passwordHash').lean();
   }
