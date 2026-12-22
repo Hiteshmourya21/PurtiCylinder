@@ -3,6 +3,28 @@ import { HydratedDocument, SchemaTypes } from 'mongoose';
 
 export type AgencyDocument = HydratedDocument<Agency>;
 
+// Printed on tax invoices. The rates are the agency's own: the app never
+// assumes one. Prices already include the tax.
+@Schema({ _id: false })
+export class GstConfig {
+  @Prop({ type: String, required: true })
+  gstin: string;
+
+  @Prop({ type: String, required: true })
+  legalName: string;
+
+  @Prop({ type: String, required: true })
+  address: string;
+
+  @Prop({ type: String, default: 'INV' })
+  invoicePrefix: string;
+
+  @Prop({ type: [Object], default: () => [] })
+  rates: { cylinderType: string; hsn: string; ratePercent: number }[];
+}
+
+export const GstConfigSchema = SchemaFactory.createForClass(GstConfig);
+
 // Per-agency configurable business rules — replaces the old backend's
 // hardcoded cylinder-type/pricing-formula constants so onboarding a new
 // agency never requires a code change.
@@ -27,6 +49,10 @@ export class AgencyConfig {
 
   @Prop({ default: 0 })
   defaultUdharLimit: number; // default per-customer credit ceiling (0 = udhar disabled by default)
+
+  // Null: the agency issues no tax invoices.
+  @Prop({ type: GstConfigSchema, default: null })
+  gst: GstConfig | null;
 
   @Prop({ default: 'INR' })
   currency: string;

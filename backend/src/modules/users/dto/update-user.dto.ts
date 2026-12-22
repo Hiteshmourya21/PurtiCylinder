@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsBoolean, IsNumber, IsObject, IsOptional, IsString, Min } from 'class-validator';
+import { IsBoolean, IsIn, IsNumber, IsObject, IsOptional, IsString, Min } from 'class-validator';
+import { GST_STATE_CODES, IsGstin } from '../../../common/utils/gst.util';
 import { ManagerPermissionKey } from '../../../common/enums/manager-permission.enum';
 import { ManagerPermissionSetting } from '../schemas/user.schema';
 
@@ -50,6 +51,18 @@ export class UpdateUserDto {
   @IsOptional()
   @IsBoolean()
   locationLocked?: boolean;
+
+  // Consumer-only, for tax invoices. Null removes it.
+  @ApiProperty({ required: false, nullable: true })
+  @IsOptional()
+  @IsGstin()
+  gstin?: string | null;
+
+  // Consumer-only — see User.gstStateCode.
+  @ApiProperty({ required: false, nullable: true, example: '27' })
+  @IsOptional()
+  @IsIn(GST_STATE_CODES)
+  gstStateCode?: string | null;
 
   // Manager role only — reassigning a manager to a different warehouse.
   @ApiProperty({ required: false })

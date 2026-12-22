@@ -44,6 +44,7 @@ export const API_URLS = {
     list: () => "/orders",
     export: () => "/orders/export",
     detail: (id: string) => `/orders/${id}`,
+    taxInvoice: (id: string) => `/orders/${id}/tax-invoice`,
     activity: (id: string) => `/orders/${id}/activity`,
     tracking: (id: string) => `/orders/${id}/tracking`,
     refillDue: () => "/orders/refill-due",

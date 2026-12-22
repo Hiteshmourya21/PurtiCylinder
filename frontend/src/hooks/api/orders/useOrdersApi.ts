@@ -2,6 +2,8 @@ import { useApiQuery } from "@/hooks/utilities/useApiQuery";
 import { useApiMutation } from "@/hooks/utilities/useApiMutation";
 import { API_URLS, buildQuery } from "@/config/apiUrls";
 import type {
+  TaxInvoice,
+  TaxInvoiceState,
   AssignmentSuggestions,
   ClosedShortReason,
   Order,
@@ -168,6 +170,21 @@ export function useDeliverOrderApi() {
     url: (variables) => API_URLS.orders.deliver(variables.orderId),
     body: ({ orderId: _orderId, ...rest }) => rest,
     invalidateKeys: [["orders"], ["admin", "dashboard"]],
+  });
+}
+
+export function useTaxInvoiceApi(orderId: string, enabled: boolean) {
+  return useApiQuery<TaxInvoiceState>(["orders", "tax-invoice", orderId], API_URLS.orders.taxInvoice(orderId), {
+    enabled,
+  });
+}
+
+/** For an order completed before GST was set up. The others get theirs on completion. */
+export function useIssueTaxInvoiceApi() {
+  return useApiMutation<TaxInvoice, { orderId: string }>({
+    method: "POST",
+    url: (variables) => API_URLS.orders.taxInvoice(variables.orderId),
+    invalidateKeys: [["orders", "tax-invoice"]],
   });
 }
 

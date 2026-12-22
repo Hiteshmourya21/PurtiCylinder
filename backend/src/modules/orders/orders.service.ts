@@ -30,6 +30,7 @@ import {
 } from './repositories/cylinder-transaction.repository';
 import { ORDER_EVENT_REPOSITORY, OrderEventRepository } from './repositories/order-event.repository';
 import { AgentSuggestionService, AgentSuggestionInput } from './services/agent-suggestion.service';
+import { TaxInvoiceService } from './services/tax-invoice.service';
 import { AttendanceService } from '../attendance/attendance.service';
 
 export interface OrderListFilters {
@@ -79,6 +80,7 @@ export class OrdersService {
     private readonly agentSuggestionService: AgentSuggestionService,
     private readonly attendanceService: AttendanceService,
     @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
+    private readonly taxInvoices: TaxInvoiceService,
   ) {}
 
   private async resolvePrice(agencyId: string, consumerId: string, cylinderType: string): Promise<number> {
@@ -1463,6 +1465,7 @@ export class OrdersService {
         { agencyId, orderId: order._id, type: OrderEventType.ADMIN_VERIFIED, actorId: adminUserId },
         ctx,
       );
+      await this.taxInvoices.issueIfPossible(agencyId, result, ctx);
       return result;
     });
 
@@ -1682,6 +1685,7 @@ export class OrdersService {
         },
         ctx,
       );
+      await this.taxInvoices.issueIfPossible(agencyId, result, ctx);
       return result;
     });
 

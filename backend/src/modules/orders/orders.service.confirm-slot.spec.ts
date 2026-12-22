@@ -47,6 +47,7 @@ function buildService(
     {} as any, // agentSuggestionService
     {} as any, // attendanceService
     {} as any, // unitOfWork
+    { issueIfPossible: jest.fn(async () => null) } as any,
   );
   return { service, ordersRepo, orderEvents, usersService, order };
 }

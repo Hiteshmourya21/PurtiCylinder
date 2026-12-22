@@ -44,6 +44,7 @@ function build(held: { empty?: number; filled?: number }) {
     {} as any,
     {} as any,
     { runInTransaction: jest.fn(async (fn: any) => fn('ctx')) } as any,
+    { issueIfPossible: jest.fn(async () => null) } as any,
   );
   const deliver = (delivered: number, collected: number) =>
     service.deliver('agency-1', 'order-1', 'agent-1', {

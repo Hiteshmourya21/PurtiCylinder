@@ -8,11 +8,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import {
+  useIssueTaxInvoiceApi,
+  useTaxInvoiceApi,
   useOrderDetailApi,
   useOrderActivityApi,
   useOrderTrackingApi,
   useAgentCashInHandApi,
 } from "@/hooks/api/orders/useOrdersApi";
+import { useAppSelector } from "@/redux/hooks";
 import { useLedgerStatementApi } from "@/hooks/api/ledger/useLedgerApi";
 import { PageHeader } from "@/components/PageHeader";
 import { NavigateButton } from "@/components/NavigateButton";
@@ -72,6 +75,9 @@ export function OrderDetail({ orderId }: { orderId: string }) {
   const agentId = order ? refId(order.deliveryAgent) : null;
   const consumerId = order ? refId(order.consumer) : null;
   const { data: cashInHand } = useAgentCashInHandApi(agentId ?? undefined);
+  const isOwner = useAppSelector((state) => state.adminUser.user?.role === "admin");
+  const taxInvoice = useTaxInvoiceApi(orderId, order?.status === "completed");
+  const issueTaxInvoice = useIssueTaxInvoiceApi();
   const { data: ledger } = useLedgerStatementApi(consumerId ?? undefined);
 
   if (isLoading) return <Skeleton className="h-96 w-full" />;
@@ -372,7 +378,13 @@ export function OrderDetail({ orderId }: { orderId: string }) {
             </Card>
           )}
 
-          <OrderInvoice order={order} agencyName={agencyConfig?.agency.name} />
+          <OrderInvoice
+            order={order}
+            agencyName={agencyConfig?.agency.name}
+            tax={order.status === "completed" ? taxInvoice : undefined}
+            onIssue={isOwner ? () => issueTaxInvoice.mutate({ orderId: order._id }) : undefined}
+            issuing={issueTaxInvoice.isPending}
+          />
         </div>
       </div>
     </div>

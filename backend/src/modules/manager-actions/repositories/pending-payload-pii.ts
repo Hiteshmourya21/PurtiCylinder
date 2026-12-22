@@ -5,7 +5,7 @@ import { PiiCipher } from '../../../common/crypto/pii-cipher';
 // phone/address/location would otherwise sit here in plaintext (DPDP). Only
 // those keys are encrypted: the rest of the payload keeps its BSON types
 // (Dates, quantity maps) for replay.
-const STRING_KEYS = ['phone', 'address'] as const;
+const STRING_KEYS = ['phone', 'address', 'gstin'] as const;
 type Payload = Record<string, unknown>;
 
 function mapDto(payload: Payload, str: (v: any) => unknown, json: (v: unknown) => unknown): Payload {

@@ -31,6 +31,7 @@ function buildService(consumerOverrides: Record<string, any> = {}) {
     {} as any, // agentSuggestionService
     {} as any, // attendanceService
     {} as any, // unitOfWork
+    { issueIfPossible: jest.fn(async () => null) } as any,
   );
   return { service, ordersRepo, agenciesService };
 }

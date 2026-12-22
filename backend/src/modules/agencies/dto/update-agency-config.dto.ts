@@ -1,3 +1,4 @@
+import { GstConfigDto, IsGstConfig } from './gst-config.dto';
 import { ApiProperty } from '@nestjs/swagger';
 import {
   IsArray,
@@ -33,6 +34,12 @@ export class UpdateAgencyConfigDto {
   @IsNumber()
   @Min(0)
   defaultUdharLimit?: number;
+
+  // Null turns tax invoices off. Issued ones stay.
+  @ApiProperty({ required: false, nullable: true, type: GstConfigDto })
+  @IsOptional()
+  @IsGstConfig()
+  gst?: GstConfigDto | null;
 
   @ApiProperty({ required: false, example: 'INR' })
   @IsOptional()

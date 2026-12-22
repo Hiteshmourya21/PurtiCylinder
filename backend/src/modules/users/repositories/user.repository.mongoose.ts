@@ -246,6 +246,8 @@ export class MongooseUserRepository implements UserRepository {
           email: `deleted-${id}@deleted.invalid`,
           phone: null,
           address: null,
+          gstin: null,
+          gstStateCode: null,
           area: null,
           location: null,
           currentLocation: null,

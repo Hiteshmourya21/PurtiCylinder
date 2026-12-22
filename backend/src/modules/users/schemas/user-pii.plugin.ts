@@ -17,7 +17,7 @@ import { PiiCipher, normalizeEmail } from '../../../common/crypto/pii-cipher';
 // blind index). A filter on the raw field throws, so a regression fails
 // loudly in dev instead of silently matching nothing.
 
-const STRING_FIELDS = ['email', 'phone', 'address'] as const;
+const STRING_FIELDS = ['email', 'phone', 'address', 'gstin'] as const;
 const JSON_FIELDS = ['location', 'currentLocation'] as const;
 const PII_FIELDS: readonly string[] = [...STRING_FIELDS, ...JSON_FIELDS];
 const HASH_OF: Record<string, { hash: string; kind: 'email' | 'phone' }> = {
