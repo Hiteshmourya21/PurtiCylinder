@@ -2,6 +2,8 @@ import { useApiQuery } from "@/hooks/utilities/useApiQuery";
 import { useApiMutation } from "@/hooks/utilities/useApiMutation";
 import { API_URLS, buildQuery } from "@/config/apiUrls";
 import type {
+  TaxInvoice,
+  TaxInvoiceState,
   AssignmentSuggestions,
   ClosedShortReason,
   Order,
@@ -10,8 +12,6 @@ import type {
   PaginatedResult,
   PaymentRecord,
   PendingManagerActionResult,
-  TaxInvoice,
-  TaxInvoiceState,
 } from "@/types";
 
 // A manager whose grant for this action has 2-step verification on gets

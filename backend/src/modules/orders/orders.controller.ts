@@ -8,7 +8,6 @@ import { AuthenticatedUser } from '../../common/interfaces/authenticated-user.in
 import { ConflictAppException } from '../../common/exceptions/app.exception';
 import { toCsv } from '../../common/utils/csv.util';
 import { OrdersService } from './orders.service';
-import { TaxInvoiceService } from './services/tax-invoice.service';
 import { AgenciesService } from '../agencies/agencies.service';
 import { PlaceOrderDto } from './dto/place-order.dto';
 import { DeliverOrderDto } from './dto/deliver-order.dto';
@@ -17,15 +16,16 @@ import { CancelOrderDto } from './dto/cancel-order.dto';
 import { DecideExtraLoadDto, RequestExtraLoadDto } from './dto/extra-load.dto';
 import { PickupOrderDto } from './dto/pickup-order.dto';
 import { CompletePartialDto } from './dto/complete-partial.dto';
+import { TaxInvoiceService } from './services/tax-invoice.service';
 
 @ApiTags('orders')
 @ApiBearerAuth()
 @Controller('orders')
 export class OrdersController {
   constructor(
+    private readonly taxInvoiceService: TaxInvoiceService,
     private readonly ordersService: OrdersService,
     private readonly agenciesService: AgenciesService,
-    private readonly taxInvoiceService: TaxInvoiceService,
   ) {}
 
   @Get()
