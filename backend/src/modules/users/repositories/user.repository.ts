@@ -91,6 +91,8 @@ export interface UserRepository {
     contacts: Contact[],
   ): Promise<{ phones: Set<string>; emails: Set<string> }>;
   findByEmailWithPassword(email: string): Promise<UserRecordWithPassword | null>;
+  /** Active customers of any agency with this phone; at most five. */
+  findCustomersByPhoneWithPassword(phone: string): Promise<UserRecordWithPassword[]>;
   findByIdWithPassword(id: string): Promise<UserRecordWithPassword | null>;
   findById(id: string, ctx?: TransactionContext): Promise<UserRecord | null>;
   /** Plain array, no pagination — internal callers (notification fan-out, etc.) that need "all of them". Like every list and count here, it skips deleted accounts. */

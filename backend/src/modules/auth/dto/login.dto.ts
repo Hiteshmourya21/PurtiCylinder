@@ -1,10 +1,18 @@
 import { ApiPropertyOptional, ApiProperty } from '@nestjs/swagger';
-import { IsEmail, IsIn, IsOptional, IsString } from 'class-validator';
+import { IsEmail, IsIn, IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator';
 
 export class LoginDto {
-  @ApiProperty()
+  // One of the two. Only customers can sign in with their phone.
+  @ApiPropertyOptional()
+  @ValidateIf((dto: LoginDto) => !dto.phone)
   @IsEmail()
-  email: string;
+  email?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  phone?: string;
 
   @ApiProperty()
   @IsString()

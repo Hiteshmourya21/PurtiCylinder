@@ -64,6 +64,14 @@ export function useCreateUserApi(role: "consumer" | "delivery_agent" | "manager"
   });
 }
 
+export function useSetCustomerPasswordApi() {
+  return useApiMutation<{ success: true }, { id: string; password: string }>({
+    method: "PUT",
+    url: ({ id }) => API_URLS.users.password(id),
+    body: ({ password }) => ({ password }),
+  });
+}
+
 interface UpdateUserPayload {
   id: string;
   name?: string;

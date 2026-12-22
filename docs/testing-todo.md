@@ -41,3 +41,8 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 - [ ] Lines with a problem are explained; fix the file and choose it again: only the new ones are added.
 - [ ] A customer imported with udhar shows it on their page and in Khata as "Opening balance".
 - [ ] Phone: the file button in the Android app opens the phone's files.
+
+## V2-12 Invite customers
+- [ ] Phone: open a customer, Invite, Make the password, Send on WhatsApp. The message reaches them with a working link.
+- [ ] Sign in at `/user/login` with that phone number and password, then change the password.
+- [ ] Signing in with an email still works for customers, agents and owners.

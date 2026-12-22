@@ -21,6 +21,7 @@ export const API_URLS = {
     list: () => "/users",
     create: () => "/users",
     detail: (id: string) => `/users/${id}`,
+    password: (id: string) => `/users/${id}/password`,
     me: () => "/users/me",
     changePassword: () => "/users/me/password",
     deviceToken: () => "/users/me/device-token",

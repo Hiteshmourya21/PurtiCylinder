@@ -259,7 +259,7 @@ function ImportDone({ result, onAgain }: { result: CustomerImportResult; onAgain
           <CircleCheck className="mx-auto h-10 w-10 text-good" />
           <p className="text-lg font-semibold">{t("{{count}} customers added", { count: result.imported })}</p>
           <p className="text-sm text-muted-foreground">
-            {t("They can order through you right away. They can't sign in to the app themselves yet.")}
+            {t("You can take orders for them right away. To let someone order in the app, open their page and press Invite.")}
           </p>
           <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
             <Button asChild>

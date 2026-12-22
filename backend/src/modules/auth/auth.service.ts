@@ -146,8 +146,8 @@ export class AuthService {
   }
 
   async login(dto: LoginDto) {
-    const user = await this.usersService.findByEmailWithPassword(dto.email);
-    if (!user || !user.isActive) {
+    const user = await this.findByCredentials(dto);
+    if (!user) {
       throw new UnauthorizedAppException('AUTH_INVALID_CREDENTIALS', 'Invalid email or password.');
     }
     if (user.agency && (await this.agenciesService.isSuspended(user.agency.toString()))) {
@@ -156,12 +156,21 @@ export class AuthService {
         'This agency has been suspended. Contact support.',
       );
     }
-    const matches = await bcrypt.compare(dto.password, user.passwordHash);
-    if (!matches) {
-      throw new UnauthorizedAppException('AUTH_INVALID_CREDENTIALS', 'Invalid email or password.');
-    }
     const session = await this.claimSession(user, dto.platform ?? 'web');
     return { ...this.issueTokens(user, session), user };
+  }
+
+  private async findByCredentials({ email, phone, password }: LoginDto) {
+    if (!phone) {
+      const user = await this.usersService.findByEmailWithPassword(email!);
+      return user?.isActive && (await bcrypt.compare(password, user.passwordHash)) ? user : null;
+    }
+    // The same person can be a customer of more than one agency, so the
+    // password decides. Two matches would be a guess: nobody is signed in.
+    const customers = await this.usersService.findCustomersByPhoneWithPassword(phone);
+    const matches = await Promise.all(customers.map((user) => bcrypt.compare(password, user.passwordHash)));
+    const signedIn = customers.filter((_, i) => matches[i]);
+    return signedIn.length === 1 ? signedIn[0] : null;
   }
 
   async refresh(refreshToken: string) {

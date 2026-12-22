@@ -8,8 +8,10 @@ interface LoginResponse {
   user: User;
 }
 
+// One of email and phone.
 interface LoginPayload {
-  email: string;
+  email?: string;
+  phone?: string;
   password: string;
   platform?: "web" | "app";
 }

@@ -19,6 +19,7 @@ import { useUsersListApi } from "@/hooks/api/users/useUsersApi";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { API_URLS, buildQuery } from "@/config/apiUrls";
 import { formatMoney } from "@/utils/format";
+import { InviteCustomerDialog } from "./InviteCustomerDialog";
 import { CreateTenantUserDialog } from "@/module/users/component/CreateTenantUserDialog";
 
 export function CustomersTable() {
@@ -134,7 +135,8 @@ export function CustomersTable() {
                       {customer.isActive ? t("Active") : t("Inactive")}
                     </Badge>
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="space-x-3 text-right">
+                    {!customer.legalConsent && <InviteCustomerDialog customer={customer} compact />}
                     <Link href={`/admin/customers/${customer._id}`} className="text-sm text-link hover:underline">
                       {t("View")}
                     </Link>
