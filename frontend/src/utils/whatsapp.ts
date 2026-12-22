@@ -1,0 +1,101 @@
+import { totalCylinders, deliveredSoFar } from "@/module/orders/util/partialOrder";
+import type { Order, PaymentMethod } from "@/types";
+import { formatCylinderMap, formatMoney, refName } from "./format";
+
+type Translate = (source: string, params?: Record<string, string | number>) => string;
+
+const INDIA_CODE = "91";
+
+/** Digits with the country code, as wa.me wants them. Null when it isn't an Indian mobile number. */
+export function whatsAppNumber(phone: string | null | undefined): string | null {
+  const digits = (phone ?? "").replace(/\D/g, "").replace(/^0+/, "");
+  const local = digits.length === 12 && digits.startsWith(INDIA_CODE) ? digits.slice(2) : digits;
+  return /^[6-9]\d{9}$/.test(local) ? `${INDIA_CODE}${local}` : null;
+}
+
+/** Opens a chat with the text filled in. Nothing is sent until the person presses Send. */
+export function whatsAppUrl(phone: string | null | undefined, text: string): string | null {
+  const number = whatsAppNumber(phone);
+  return number && `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
+}
+
+// The messages below go out in the language the sender uses the app in.
+// Blank parts are left out, so a message never shows an empty label.
+const lines = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join("\n");
+
+const greeting = (t: Translate, name: string) => t("Hello {{name}},", { name });
+const signature = (t: Translate, agencyName: string | undefined) => agencyName && `- ${agencyName}`;
+const orderNumber = (order: Order) => `#${order._id.slice(-6).toUpperCase()}`;
+
+export function udharReminderMessage(
+  t: Translate,
+  { name, balance, agencyName }: { name: string; balance: number; agencyName?: string },
+): string {
+  return lines(
+    greeting(t, name),
+    t("Your udhar balance is {{amount}}. Please pay it when you can.", { amount: formatMoney(balance) }),
+    t("If you have already paid, please ignore this message."),
+    signature(t, agencyName),
+  );
+}
+
+/** What fits the order now: a confirmation before delivery, a receipt after it. Null once cancelled. */
+export function orderMessage(t: Translate, order: Order, agencyName?: string): string | null {
+  if (order.status === "cancelled") return null;
+  const name = refName(order.consumer, "");
+  const delivered = deliveredSoFar(order);
+
+  if (totalCylinders(delivered) === 0) {
+    return lines(
+      greeting(t, name),
+      t("We have received your order {{order}}.", { order: orderNumber(order) }),
+      `${t("Cylinders")}: ${formatCylinderMap(order.originQuantity)}`,
+      `${t("Total")}: ${formatMoney(order.totalAmount)}`,
+      signature(t, agencyName),
+    );
+  }
+
+  // Udhar counts as "collected" on the order, but the customer hasn't paid it yet.
+  const sum = (isUdhar: boolean) =>
+    order.paymentHistory
+      .filter((payment) => (payment.method === "credit") === isUdhar)
+      .reduce((total, payment) => total + payment.amount, 0);
+  const onUdhar = sum(true);
+  return lines(
+    greeting(t, name),
+    t(
+      totalCylinders(order.quantity) > 0
+        ? "Part of your order {{order}} has been delivered."
+        : "Your order {{order}} has been delivered.",
+      { order: orderNumber(order) },
+    ),
+    `${t("Delivered")}: ${formatCylinderMap(delivered)}`,
+    `${t("Total")}: ${formatMoney(order.totalAmount)}`,
+    `${t("Paid")}: ${formatMoney(sum(false))}`,
+    onUdhar > 0 && `${t("Added to udhar")}: ${formatMoney(onUdhar)}`,
+    order.amountRemaining > 0 && `${t("Balance Due")}: ${formatMoney(order.amountRemaining)}`,
+    signature(t, agencyName),
+  );
+}
+
+/** One visit, from what the agent just saved: the order itself may not have reloaded yet. */
+export function visitReceiptMessage(
+  t: Translate,
+  order: Order,
+  visit: {
+    delivered: Record<string, number>;
+    empties: Record<string, number>;
+    payment?: { amount: number; method: PaymentMethod };
+  },
+  agencyName?: string,
+): string {
+  const { delivered, empties, payment } = visit;
+  return lines(
+    greeting(t, refName(order.consumer, "")),
+    t("Delivery receipt for your order {{order}}.", { order: orderNumber(order) }),
+    totalCylinders(delivered) > 0 && `${t("Delivered")}: ${formatCylinderMap(delivered)}`,
+    totalCylinders(empties) > 0 && `${t("Empties collected")}: ${formatCylinderMap(empties)}`,
+    payment && `${t(payment.method === "credit" ? "Added to udhar" : "Paid")}: ${formatMoney(payment.amount)}`,
+    signature(t, agencyName),
+  );
+}

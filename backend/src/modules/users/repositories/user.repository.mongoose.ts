@@ -125,6 +125,7 @@ export class MongooseUserRepository implements UserRepository {
     const filter: Record<string, unknown> = { agency: agencyId, deletedAt: null };
     if (role) filter.role = role;
     if (filters.isActive != null) filter.isActive = filters.isActive;
+    if (filters.owesUdhar) filter.udharBalanceCache = { $gt: 0 };
     if (filters.search) {
       // Names are plaintext (register D-2) and keep partial matching;
       // phone/email are encrypted, so they only match a *full* value via
@@ -142,7 +143,7 @@ export class MongooseUserRepository implements UserRepository {
       this.userModel
         .find(filter)
         .select('-passwordHash')
-        .sort({ createdAt: -1 })
+        .sort(filters.owesUdhar ? { udharBalanceCache: -1, createdAt: -1 } : { createdAt: -1 })
         .skip((page - 1) * limit)
         .limit(limit)
         .lean(),

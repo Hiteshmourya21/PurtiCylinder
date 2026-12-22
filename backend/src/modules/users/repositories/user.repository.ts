@@ -40,6 +40,8 @@ export interface CreateTenantUserData {
 export interface ListUsersFilters {
   search?: string;
   isActive?: boolean;
+  /** Only people with an udhar balance, highest first. */
+  owesUdhar?: boolean;
   page?: number;
   limit?: number;
 }

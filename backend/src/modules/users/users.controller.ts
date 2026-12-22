@@ -32,6 +32,7 @@ export class UsersController {
     @Query('role') role?: Role,
     @Query('search') search?: string,
     @Query('isActive') isActive?: string,
+    @Query('owesUdhar') owesUdhar?: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
   ) {
@@ -49,6 +50,7 @@ export class UsersController {
     return this.usersService.searchByAgency(user.agencyId as string, effectiveRole, {
       search,
       isActive: isActive != null ? isActive === 'true' : undefined,
+      owesUdhar: owesUdhar === 'true',
       page: page ? Number(page) : undefined,
       limit: limit ? Number(limit) : undefined,
     });

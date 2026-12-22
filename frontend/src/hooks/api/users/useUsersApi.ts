@@ -6,6 +6,8 @@ import type { ManagerPermissions, PaginatedResult, PendingManagerActionResult, R
 export interface UserListFilters {
   search?: string;
   isActive?: boolean;
+  // Only people with an udhar balance, highest first.
+  owesUdhar?: boolean;
   page?: number;
   limit?: number;
 }

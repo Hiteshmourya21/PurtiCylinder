@@ -16,6 +16,8 @@ import {
 import { useLedgerStatementApi } from "@/hooks/api/ledger/useLedgerApi";
 import { PageHeader } from "@/components/PageHeader";
 import { NavigateButton } from "@/components/NavigateButton";
+import { WhatsAppButton } from "@/components/WhatsAppButton";
+import { orderMessage } from "@/utils/whatsapp";
 import {
   formatCylinderMap,
   formatDateTime,
@@ -143,7 +145,16 @@ export function OrderDetail({ orderId }: { orderId: string }) {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>{t("Order details")}</CardTitle>
-              <NavigateButton destination={refField<GeoPoint>(order.consumer, "location")} />
+              <div className="flex gap-2">
+                {agencyConfig && (
+                  <WhatsAppButton
+                    size="sm"
+                    phone={refField<string>(order.consumer, "phone")}
+                    message={orderMessage(t, order, agencyConfig.agency.name)}
+                  />
+                )}
+                <NavigateButton destination={refField<GeoPoint>(order.consumer, "location")} />
+              </div>
             </CardHeader>
             <CardContent className="grid gap-4 sm:grid-cols-2">
               <div>

@@ -10,13 +10,15 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Skeleton } from "@/components/ui/skeleton";
 import { QuantityStepper } from "@/components/QuantityStepper";
+import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useDeliveryDeliverOrderApi, useDeliveryOrderDetailApi } from "@/hooks/api/orders/useDeliveryOrdersApi";
 import { useDeliverySelfApi } from "@/hooks/api/users/useDeliverySelfApi";
 import { useDeliveryAgencyConfigurationApi } from "@/hooks/api/agency/useDeliveryAgencyConfigurationApi";
 import { deliveredSoFar, totalCylinders } from "@/module/orders/util/partialOrder";
-import { formatCylinderMap, formatMoney, refName } from "@/utils/format";
+import { formatCylinderMap, formatMoney, refField, refName } from "@/utils/format";
+import { visitReceiptMessage } from "@/utils/whatsapp";
 import type { Order, PaymentMethod } from "@/types";
 import { isBeingDelivered, suggestAmount } from "../util/agentRun";
 
@@ -33,16 +35,22 @@ export function DeliverySteps({ orderId }: { orderId: string }) {
   const { data: self, isLoading: isSelfLoading } = useDeliverySelfApi();
   // Set on success: the order's own status changes then, and must not swap the
   // "done" screen for the "nothing to deliver" one.
-  const [doneMessage, setDoneMessage] = useState<string | null>(null);
+  const [done, setDone] = useState<{ message: string; phone?: string; receipt: string } | null>(null);
 
-  if (doneMessage) {
+  if (done) {
     return (
       <Frame>
         <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center" role="status">
           <CircleCheck className="h-16 w-16 text-good" strokeWidth={1.5} />
           <h1 className="text-2xl font-bold">{t("Saved")}</h1>
-          <p className="max-w-xs text-muted-foreground">{t(doneMessage)}</p>
+          <p className="max-w-xs text-muted-foreground">{t(done.message)}</p>
         </div>
+        <WhatsAppButton
+          label="Send receipt on WhatsApp"
+          className="h-12 text-base"
+          phone={done.phone}
+          message={done.receipt}
+        />
         <Button asChild className="h-12 text-base">
           <Link href="/delivery/orders" replace>
             {t("Back to my deliveries")}
@@ -72,7 +80,7 @@ export function DeliverySteps({ orderId }: { orderId: string }) {
       </Frame>
     );
   }
-  return <StepForm order={order} truck={self.filledInventory ?? {}} onDone={setDoneMessage} />;
+  return <StepForm order={order} truck={self.filledInventory ?? {}} onDone={setDone} />;
 }
 
 // Covers the whole screen on a phone, so nothing else can be tapped mid-delivery.
@@ -91,7 +99,7 @@ function StepForm({
 }: {
   order: Order;
   truck: Record<string, number>;
-  onDone: (message: string) => void;
+  onDone: (done: { message: string; phone?: string; receipt: string }) => void;
 }) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -158,27 +166,33 @@ function StepForm({
 
   function save() {
     const restNotNeeded = restCount > 0 && restPlan === "not_needed";
+    const paid = owes && amount > 0 ? { amount, method } : undefined;
     deliver.mutate(
       {
         orderId: order._id,
         deliveredQuantity: delivered,
         collectedEmpties: empties,
-        payment:
-          owes && amount > 0
-            ? { amount, method, receiptNumber: receiptNumber.trim() || undefined }
-            : undefined,
+        payment: paid && { ...paid, receiptNumber: receiptNumber.trim() || undefined },
         otp: otp.trim(),
         restNotNeeded: restNotNeeded || undefined,
       },
       {
         onSuccess: () =>
-          onDone(
-            restCount === 0
-              ? "Delivered — waiting on customer and admin verification."
-              : restNotNeeded
-                ? "Saved. Your agency will complete this order."
-                : "Partial delivery recorded.",
-          ),
+          onDone({
+            message:
+              restCount === 0
+                ? "Delivered — waiting on customer and admin verification."
+                : restNotNeeded
+                  ? "Saved. Your agency will complete this order."
+                  : "Partial delivery recorded.",
+            phone: refField<string>(order.consumer, "phone"),
+            receipt: visitReceiptMessage(
+              t,
+              order,
+              { delivered, empties, payment: paid },
+              agencyConfig?.agency.name,
+            ),
+          }),
         onError: (error) => {
           if (error.code !== "INVALID_DELIVERY_OTP") return;
           setOtpError(error.message);
