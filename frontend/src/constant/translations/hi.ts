@@ -1880,6 +1880,7 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   // A copy of one's own data
   "Download my data": "मेरी जानकारी डाउनलोड करें",
   "A copy of what CylinderKhata holds about you, as a file.": "CylinderKhata में आपके बारे में जो जानकारी है, उसकी एक फ़ाइल।",
+  "Refreshing…": "रीफ़्रेश हो रहा है…",
   "Update the app to save files.": "फ़ाइल सेव करने के लिए ऐप अपडेट करें।",
   "Preparing…": "तैयार हो रही है…",
 
