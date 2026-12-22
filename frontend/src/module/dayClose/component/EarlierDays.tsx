@@ -41,7 +41,9 @@ export function EarlierDays({ today }: { today: string }) {
             <TableHead className="text-right">{t("Counted")}</TableHead>
             <TableHead>{t("Difference")}</TableHead>
             <TableHead>{t("Status")}</TableHead>
-            <TableHead />
+            <TableHead>
+              <span className="sr-only">{t("Actions")}</span>
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>

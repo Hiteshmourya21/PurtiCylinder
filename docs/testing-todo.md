@@ -187,3 +187,7 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 
 ## V2-55 While loading
 - [ ] On slow internet, open a customer: the numbers are grey first, never 0 and then something else.
+
+## V2-56 Tapping and screen readers
+- [ ] On a phone: "View" in Customers, "Back to orders", the tabs and the page arrows are easy to hit.
+- [ ] Optional: turn on TalkBack and go through Orders. Every filter and button says what it is.

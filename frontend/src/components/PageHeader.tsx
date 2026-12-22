@@ -31,7 +31,7 @@ export function PageHeader({
         {back && (
           <Link
             href={back.href}
-            className="mb-1 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+            className="tap inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
           >
             <ArrowLeft className="h-3.5 w-3.5" /> {back.label}
           </Link>

@@ -13,7 +13,7 @@ export function LegalLinks({ className }: { className?: string }) {
       className={cn("flex flex-wrap items-center justify-center gap-x-5 text-sm text-muted-foreground", className)}
     >
       {LEGAL_PAGES.map((page) => (
-        <Link key={page.href} href={page.href} className="py-2 underline-offset-4 hover:underline">
+        <Link key={page.href} href={page.href} className="py-3 underline-offset-4 hover:underline">
           {t(page.label)}
         </Link>
       ))}

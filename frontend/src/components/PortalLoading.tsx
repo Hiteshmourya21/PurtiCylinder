@@ -16,8 +16,8 @@ export function PortalLoading({
 }) {
   const isSignedOut = error?.statusCode === 401 || error?.statusCode === 403;
   return (
-    <div className="mx-auto w-full max-w-5xl p-4 pt-20">
+    <main className="mx-auto w-full max-w-5xl p-4 pt-20">
       {isStuck && !isSignedOut ? <LoadError onRetry={onRetry} /> : <PageLoading />}
-    </div>
+    </main>
   );
 }

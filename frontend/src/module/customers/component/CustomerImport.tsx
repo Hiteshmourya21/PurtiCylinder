@@ -114,7 +114,7 @@ function PrepareFile() {
             "Each customer is one line. Only the name and phone are needed; leave the rest empty if you don't have it.",
           )}
         </p>
-        <div className="overflow-x-auto rounded-lg border">
+        <div className="overflow-x-auto rounded-lg border" tabIndex={0} role="region" aria-label={t("Example")}>
           <table className="w-full whitespace-nowrap text-left text-xs">
             <tbody className="divide-y">
               {SAMPLE.map(([name, ...cells], i) => (

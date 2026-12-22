@@ -36,7 +36,7 @@ export function DemoRequestsPage() {
       >
         <TabsList>
           {TABS.map((item) => (
-            <TabsTrigger key={item.value} value={item.value}>
+            <TabsTrigger key={item.value} value={item.value} aria-controls={undefined}>
               {t(item.label)}
             </TabsTrigger>
           ))}

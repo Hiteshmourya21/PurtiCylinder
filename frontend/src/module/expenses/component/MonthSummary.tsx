@@ -29,19 +29,19 @@ export function MonthSummary({ data: { moneyIn, moneyOut, left } }: { data: Expe
             {formatMoney(Math.abs(left))}
           </p>
         </div>
-        <dl className="grid gap-4 sm:grid-cols-2 sm:gap-8">
-          <div className="space-y-1">
+        <div className="grid gap-4 sm:grid-cols-2 sm:gap-8">
+          <dl className="space-y-1">
             <Line label={t("Money in")} amount={moneyIn.total} isTotal />
             <Line label={t("Paid for orders")} amount={moneyIn.orders} />
             <Line label={t("Udhar paid back")} amount={moneyIn.udhar} />
-          </div>
-          <div className="space-y-1">
+          </dl>
+          <dl className="space-y-1">
             <Line label={t("Money out")} amount={moneyOut.total} isTotal />
             {moneyOut.byCategory.map(({ category, amount }) => (
               <Line key={category} label={t(EXPENSE_CATEGORY_LABEL[category])} amount={amount} />
             ))}
-          </div>
-        </dl>
+          </dl>
+        </div>
         {!hasCylinderCost && (
           <p className="rounded-lg bg-warn-bg p-3 text-warn">
             {t("Add what you paid for cylinders this month, or the amount left over looks too high.")}

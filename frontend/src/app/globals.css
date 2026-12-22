@@ -199,3 +199,11 @@ html[data-shell="app"]
     inset: 0;
   }
 }
+
+/* For a text link on its own line: 44px to tap on phones, without moving anything around it. */
+@utility tap {
+  @media (width < 48rem) {
+    padding-block: calc(var(--spacing) * 3);
+    margin-block: calc(var(--spacing) * -3);
+  }
+}

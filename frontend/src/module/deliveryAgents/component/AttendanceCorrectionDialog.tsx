@@ -81,7 +81,7 @@ export function AttendanceCorrectionDialog({ record }: { record: AttendanceRecor
           <div className="space-y-1.5">
             <Label>{t("Status")}</Label>
             <Select value={status} onValueChange={(v) => setStatus(v as AttendanceRecordStatus)}>
-              <SelectTrigger className="w-full">
+              <SelectTrigger aria-label={t("Status")} className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

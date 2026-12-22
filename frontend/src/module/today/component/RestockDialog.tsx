@@ -183,7 +183,7 @@ export function RestockDialog({ cylinderType }: { cylinderType: string }) {
                 <Label>{t("Warehouse")}</Label>
 
                 <Select value={warehouseId} onValueChange={setWarehouseId}>
-                  <SelectTrigger className="h-11 w-full">
+                  <SelectTrigger aria-label={t("Warehouse")} className="h-11 w-full">
                     <SelectValue placeholder={t("Select a warehouse")} />
                   </SelectTrigger>
 
@@ -221,7 +221,7 @@ export function RestockDialog({ cylinderType }: { cylinderType: string }) {
                     }
                   }}
                 >
-                  <SelectTrigger className="h-11 w-full">
+                  <SelectTrigger aria-label={t("From warehouse")} className="h-11 w-full">
                     <SelectValue placeholder={t("Select a warehouse")} />
                   </SelectTrigger>
 
@@ -248,7 +248,7 @@ export function RestockDialog({ cylinderType }: { cylinderType: string }) {
                 <Label>{t("To warehouse")}</Label>
 
                 <Select value={warehouseId} onValueChange={setWarehouseId}>
-                  <SelectTrigger className="h-11 w-full">
+                  <SelectTrigger aria-label={t("To warehouse")} className="h-11 w-full">
                     <SelectValue placeholder={t("Select a warehouse")} />
                   </SelectTrigger>
 

@@ -165,7 +165,7 @@ export function AddOnFormDialog({ addOn }: { addOn?: AddOn }) {
                 value={values.billingPeriod}
                 onValueChange={(v) => setValues({ ...values, billingPeriod: v as AddOnFieldsPayload["billingPeriod"] })}
               >
-                <SelectTrigger className="w-full">
+                <SelectTrigger aria-label={t("Billing Period")} className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

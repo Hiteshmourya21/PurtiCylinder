@@ -75,7 +75,7 @@ export function ReportGenerator() {
                   setCustomer(null);
                 }}
               >
-                <SelectTrigger className="w-48">
+                <SelectTrigger aria-label={t("Report Type")} className="w-48">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -104,7 +104,7 @@ export function ReportGenerator() {
               <div className="space-y-1.5">
                 <label className="text-sm font-medium">{t("Delivery Agent")}</label>
                 <Select value={entityId} onValueChange={setEntityId}>
-                  <SelectTrigger className="w-56">
+                  <SelectTrigger aria-label={t("Delivery Agent")} className="w-56">
                     <SelectValue placeholder={t("Select an agent")} />
                   </SelectTrigger>
                   <SelectContent>
