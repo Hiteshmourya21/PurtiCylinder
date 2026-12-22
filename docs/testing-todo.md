@@ -112,3 +112,7 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 
 ## V2-22 Udhar really off
 - [ ] Untick "Udhar Management" on a test plan: agents see only cash, UPI and card, and giving udhar is refused. Recording a repayment still works.
+
+## V2-23 Push follows the plan
+- [ ] In the platform portal, tick "Push Notifications" on every plan that should have it (the Free plan has it off).
+- [ ] With it on, a phone gets the push. With it off, only the bell in the app shows it.

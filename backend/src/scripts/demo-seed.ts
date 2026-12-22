@@ -51,6 +51,7 @@ const PLAN_OVERRIDES = {
     udharManagement: true,
     analyticsExport: true,
     whiteLabel: true,
+    pushNotifications: true,
     liveTracking: true,
     deliveryPro: true,
     intelligencePro: true,

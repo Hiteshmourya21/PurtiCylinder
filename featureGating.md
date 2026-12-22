@@ -58,7 +58,10 @@ Use `AgenciesService.assertWithinLimit()` for a new limit.
 - **Payment-method breakdown chart** (`PaymentBreakdownChart` on the dashboard) is deliberately **not** gated — it reports on payment methods actually used historically, which is a different concern from whether the agency currently has udhar management turned on.
 
 ### `pushNotifications` (renamed from `smsNotifications`)
-- **What it should do**: nothing yet — enforcement is deferred until the mobile app exists to receive push tokens (per explicit instruction). Renamed now so the key/label are correct going forward; existing agencies whose Plan document still has the old `smsNotifications` key are unaffected (that key is just ignored — `resolveEffectiveConfig` returns whatever keys are present, and nothing reads `smsNotifications` anymore).
+- **What it does**: decides whether a notification also goes to the phone (FCM push). The bell inside the app and live updates work on every plan.
+- **Backend-enforced** (V2-23): `NotificationsService.push()` skips sending when the resolved feature is `false`. A plan without the key counts as on. There is nothing to hide in the frontend.
+- **The seeded Free plan has it off.** Tick "Push Notifications" on every plan that should have it.
+- An old `smsNotifications` key is ignored.
 - **Related, NOT plan features**:
   - Onboarding email — planned via Brevo, not a feature flag.
   - WhatsApp transactional messaging — planned as a future **add-on** (see below), not a plan feature.
