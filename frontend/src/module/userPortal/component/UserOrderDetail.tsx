@@ -1,6 +1,7 @@
 "use client";
 
 import { toast } from "sonner";
+import { SectionPending } from "@/components/SectionPending";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -40,7 +41,8 @@ const EVENT_LABELS: Record<string, string> = {
 export function UserOrderDetail({ orderId }: { orderId: string }) {
   const { t } = useTranslation();
   const { data: order, isLoading, error, refetch } = useUserOrderDetailApi(orderId);
-  const { data: activity } = useUserOrderActivityApi(orderId);
+  const activityQuery = useUserOrderActivityApi(orderId);
+  const activity = activityQuery.data;
   const { data: agencyConfig } = useUserAgencyConfigurationApi();
   const taxInvoice = useUserTaxInvoiceApi(orderId, order?.status === "completed");
   const verifyDelivery = useUserVerifyOrderApi();
@@ -158,7 +160,9 @@ export function UserOrderDetail({ orderId }: { orderId: string }) {
               <CardTitle>{t("Order status")}</CardTitle>
             </CardHeader>
             <CardContent>
-              {!activity || activity.length === 0 ? (
+              {!activity ? (
+                <SectionPending query={activityQuery} />
+              ) : activity.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{t("No activity recorded yet.")}</p>
               ) : (
                 <ol className="space-y-4 border-l pl-4">

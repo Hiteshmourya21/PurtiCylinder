@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { SectionPending } from "@/components/SectionPending";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
 import { CylinderQuantityFields } from "@/components/CylinderQuantityFields";
@@ -30,7 +30,7 @@ const EXTRA_LOAD_OPTIONS: { value: ExtraLoadMode; label: string; description: st
 
 export function AgencyConfigForm() {
   const { t } = useTranslation();
-  const { data, isLoading } = useAgencyConfigurationApi();
+  const { data, isLoading, refetch } = useAgencyConfigurationApi();
   const updateConfig = useApiMutation<AgencyConfiguration["businessConfig"], Record<string, unknown>>({
     method: "PATCH",
     url: API_URLS.agency.updateConfig(),
@@ -63,8 +63,7 @@ export function AgencyConfigForm() {
     }
   }, [data]);
 
-  if (isLoading) return <Skeleton className="h-96 w-full" />;
-  if (!data) return null;
+  if (!data) return <SectionPending query={{ isLoading, refetch }} />;
 
   const hasUdhar = data.features.udharManagement ?? true;
   const hasDeliveryPro = data.features.deliveryPro ?? false;

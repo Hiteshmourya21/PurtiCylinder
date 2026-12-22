@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
+import { SectionPending } from "@/components/SectionPending";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { CylinderQuantityFields } from "@/components/CylinderQuantityFields";
@@ -12,11 +13,11 @@ import type { User } from "@/types";
 
 export function PriceOverridesForm({ customer }: { customer: User }) {
   const { t } = useTranslation();
-  const { data: agencyConfig } = useAgencyConfigurationApi();
+  const { data: agencyConfig, isLoading, refetch } = useAgencyConfigurationApi();
   const updateUser = useUpdateUserApi("consumer");
   const [prices, setPrices] = useState<Record<string, number>>(customer.cylinderPrices ?? {});
 
-  if (!agencyConfig) return null;
+  if (!agencyConfig) return <SectionPending query={{ isLoading, refetch }} />;
 
   const defaults = agencyConfig.businessConfig.defaultCylinderPrices;
   // Prefilled with the agency's default price so the admin sees the actual

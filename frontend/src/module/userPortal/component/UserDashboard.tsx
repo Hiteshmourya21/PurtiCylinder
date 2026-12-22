@@ -85,14 +85,14 @@ export function UserDashboard() {
         {hasUdhar && (
           <KpiCard
             label={t("Udhar Balance")}
-            value={formatMoney(self?.udharBalanceCache ?? 0)}
+            value={self && formatMoney(self.udharBalanceCache ?? 0)}
             icon={Wallet}
             tone={self?.udharBalanceCache ? "destructive" : "default"}
           />
         )}
         <KpiCard
           label={t("Cylinders at Home")}
-          value={formatCylinderMap(sumCylinderMaps(self?.filledInventory, self?.emptyInventory))}
+          value={self && formatCylinderMap(sumCylinderMaps(self.filledInventory, self.emptyInventory))}
           icon={Flame}
         />
       </div>

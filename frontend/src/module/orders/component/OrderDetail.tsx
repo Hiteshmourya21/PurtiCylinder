@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { CalendarClock, KeyRound, ShieldCheck } from "lucide-react";
+import { SectionPending } from "@/components/SectionPending";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -68,7 +69,8 @@ const EVENT_LABELS: Record<string, string> = {
 export function OrderDetail({ orderId }: { orderId: string }) {
   const { t } = useTranslation();
   const { data: order, isLoading, error, refetch } = useOrderDetailApi(orderId);
-  const { data: activity } = useOrderActivityApi(orderId);
+  const activityQuery = useOrderActivityApi(orderId);
+  const activity = activityQuery.data;
   const isActiveDelivery = order ? ["pickedup", "in-transit", "partial-delivery"].includes(order.status) : false;
   const { data: tracking } = useOrderTrackingApi(orderId, {
     refetchInterval: isActiveDelivery ? 60_000 : undefined,
@@ -257,7 +259,9 @@ export function OrderDetail({ orderId }: { orderId: string }) {
               <CardTitle>{t("Activity timeline")}</CardTitle>
             </CardHeader>
             <CardContent>
-              {!activity || activity.length === 0 ? (
+              {!activity ? (
+                <SectionPending query={activityQuery} />
+              ) : activity.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{t("No activity recorded yet.")}</p>
               ) : (
                 <ol className="space-y-4 border-l pl-4">

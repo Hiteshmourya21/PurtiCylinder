@@ -184,3 +184,6 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 
 ## V2-54 Page headers
 - [ ] Agent: open an order. The header looks like the other pages.
+
+## V2-55 While loading
+- [ ] On slow internet, open a customer: the numbers are grey first, never 0 and then something else.
