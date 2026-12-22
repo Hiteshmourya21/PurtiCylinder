@@ -1,7 +1,8 @@
 "use client";
 
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ChevronRight, CircleCheck } from "lucide-react";
+import { ArrowUpDown, ChevronRight, CircleCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -18,13 +19,16 @@ import { OrderStatusBadge } from "@/module/orders/component/StatusBadge";
 import { formatCylinderMap, formatDateTime, formatMoney, refField, refName } from "@/utils/format";
 import { logNavigationStarted } from "@/utils/activityEventBatcher";
 import type { GeoPoint, Order } from "@/types";
-import { isDoneForAgent, sortStops } from "../util/agentRun";
+import { useOwnStopOrder } from "../hooks/useOwnStopOrder";
+import { isBeingDelivered, isDoneForAgent } from "../util/agentRun";
+import { planRoute, type Stop } from "../util/route";
 import { CallButton } from "@/components/CallButton";
 import { CashLink } from "./CashLink";
 import { ClockInOutCard } from "./ClockInOutCard";
 import { DutyCard } from "./DutyCard";
 import { MyTargetsCard } from "./MyTargetsCard";
 import { OrderActionButton } from "./OrderActionButton";
+import { ReorderStops } from "./ReorderStops";
 
 export function DeliveryRun() {
   const { t } = useTranslation();
@@ -35,7 +39,11 @@ export function DeliveryRun() {
   const { data: nearby } = useDeliveryActiveByProximityApi(hasDeliveryPro);
 
   const orders = data?.data ?? [];
-  const stops = sortStops(orders, nearby);
+  const { ownOrder, save } = useOwnStopOrder();
+  const [isReordering, setIsReordering] = useState(false);
+  const stops = planRoute(orders, nearby, ownOrder);
+  const movable = stops.map((stop) => stop.order).filter((order) => !isBeingDelivered(order));
+  const hasOwnOrder = movable.some((order) => ownOrder.includes(order._id));
   const done = orders.filter(isDoneForAgent);
   const [next, ...later] = stops;
 
@@ -56,8 +64,10 @@ export function DeliveryRun() {
           description={t("Check your internet connection and try again.")}
           action={<Button onClick={() => refetch()}>{t("Try again")}</Button>}
         />
+      ) : isReordering && movable.length > 1 ? (
+        <ReorderStops orders={movable} onChange={save} onDone={() => setIsReordering(false)} />
       ) : next ? (
-        <NextStopCard order={next.order} distanceKm={next.distanceKm} myOrders={orders} />
+        <NextStopCard stop={next} myOrders={orders} />
       ) : (
         <EmptyState
           icon={CircleCheck}
@@ -69,14 +79,28 @@ export function DeliveryRun() {
       {/* Below the next stop: the cash matters once the run is over. */}
       <CashLink />
 
-      {later.length > 0 && (
+      {!isReordering && later.length > 0 && (
         <StopList
           title={t("After this")}
-          stops={later.map(({ order, distanceKm }) => ({
-            order,
+          action={
+            <div className="flex flex-wrap justify-end gap-2">
+              {hasOwnOrder && (
+                <Button variant="ghost" size="sm" onClick={() => save([])}>
+                  {hasDeliveryPro ? t("Nearest first") : t("Oldest first")}
+                </Button>
+              )}
+              {movable.length > 1 && (
+                <Button variant="outline" size="sm" onClick={() => setIsReordering(true)}>
+                  <ArrowUpDown className="mr-1 h-4 w-4" /> {t("Change order")}
+                </Button>
+              )}
+            </div>
+          }
+          stops={later.map((stop) => ({
+            order: stop.order,
             detail: [
-              formatCylinderMap(order.quantity),
-              distanceKm != null ? t("{{km}} km away", { km: distanceKm.toFixed(1) }) : refField<string>(order.consumer, "address"),
+              formatCylinderMap(stop.order.quantity),
+              distanceText(stop, t) ?? refField<string>(stop.order.consumer, "address"),
             ]
               .filter(Boolean)
               .join(" · "),
@@ -104,16 +128,15 @@ export function DeliveryRun() {
   );
 }
 
-function NextStopCard({
-  order,
-  distanceKm,
-  myOrders,
-}: {
-  order: Order;
-  distanceKm: number | null;
-  myOrders: Order[];
-}) {
+function distanceText({ km, isFromStopBefore }: Stop, t: ReturnType<typeof useTranslation>["t"]): string | null {
+  if (km === null) return null;
+  return isFromStopBefore ? t("{{km}} km further", { km: km.toFixed(1) }) : t("{{km}} km away", { km: km.toFixed(1) });
+}
+
+function NextStopCard({ stop, myOrders }: { stop: Stop; myOrders: Order[] }) {
   const { t } = useTranslation();
+  const { order } = stop;
+  const distance = distanceText(stop, t);
   const phone = refField<string>(order.consumer, "phone");
   const address = refField<string>(order.consumer, "address");
 
@@ -123,7 +146,7 @@ function NextStopCard({
         <div className="flex items-center justify-between gap-2">
           <p className="font-medium text-muted-foreground">
             {t("Next stop")}
-            {distanceKm != null && ` · ${t("{{km}} km away", { km: distanceKm.toFixed(1) })}`}
+            {distance && ` · ${distance}`}
           </p>
           <OrderStatusBadge status={order.status} />
         </div>
@@ -168,11 +191,20 @@ function NextStopCard({
   );
 }
 
-function StopList({ title, stops }: { title: string; stops: { order: Order; detail: string }[] }) {
+function StopList({
+  title,
+  action,
+  stops,
+}: {
+  title: string;
+  action?: ReactNode;
+  stops: { order: Order; detail: string }[];
+}) {
   return (
     <Card className="pb-0">
-      <CardHeader>
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
         <CardTitle>{title}</CardTitle>
+        {action}
       </CardHeader>
       <ul className="divide-y border-t">
         {stops.map(({ order, detail }) => (
