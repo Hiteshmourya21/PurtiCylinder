@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
-import { ArrowLeft, MapPin, Phone } from "lucide-react";
+import { MapPin, Phone } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LoadError } from "@/components/LoadError";
+import { PageHeader } from "@/components/PageHeader";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { NavigateButton } from "@/components/NavigateButton";
@@ -50,21 +50,16 @@ export function DeliveryOrderDetail({ orderId }: { orderId: string }) {
 
   return (
     <div className="space-y-6">
-      <div>
-        <Link
-          href="/delivery/orders"
-          className="mb-1 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" /> {t("Back to my deliveries")}
-        </Link>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <h1 className="text-2xl font-bold">{refName(order.consumer)}</h1>
-          <div className="flex items-center gap-2">
+      <PageHeader
+        back={{ href: "/delivery/orders", label: t("Back to my deliveries") }}
+        title={refName(order.consumer)}
+        actions={
+          <>
             <OrderStatusBadge status={order.status} />
             <PaymentStatusBadge status={order.paymentStatus} />
-          </div>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       <OrderActionButton order={order} myOrders={allMyOrders?.data ?? []} />
 
