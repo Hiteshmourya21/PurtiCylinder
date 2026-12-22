@@ -47,7 +47,7 @@ export class Notification {
   @Prop({ type: SchemaTypes.String, ref: 'Agency', required: true, index: true })
   agency: string;
 
-  @Prop({ type: SchemaTypes.String, ref: 'User', required: true, index: true })
+  @Prop({ type: SchemaTypes.String, ref: 'User', required: true })
   recipient: string;
 
   @Prop({ enum: NotificationType, required: true })
@@ -65,8 +65,11 @@ export class Notification {
   @Prop({ type: SchemaTypes.String, ref: 'User', default: null })
   relatedCustomer: string | null;
 
-  @Prop({ default: false, index: true })
+  @Prop({ default: false })
   isRead: boolean;
 }
 
 export const NotificationSchema = SchemaFactory.createForClass(Notification);
+
+// Counting the unread ones uses it too: a person keeps at most 200.
+NotificationSchema.index({ recipient: 1, createdAt: -1 });

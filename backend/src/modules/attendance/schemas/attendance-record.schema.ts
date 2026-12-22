@@ -84,17 +84,17 @@ export class AttendanceRecord {
   @Prop({ type: String })
   _id: string;
 
-  @Prop({ type: SchemaTypes.String, ref: 'Agency', required: true, index: true })
+  @Prop({ type: SchemaTypes.String, ref: 'Agency', required: true })
   agency: string;
 
-  @Prop({ type: SchemaTypes.String, ref: 'User', required: true, index: true })
+  @Prop({ type: SchemaTypes.String, ref: 'User', required: true })
   user: string;
 
   // Midnight (server-local time, same convention as the rest of this
   // codebase — see backend.md) of the calendar day this record represents.
   // The natural key alongside (agency, user) — at most one record per
   // agent per day, enforced in the service via findForDate.
-  @Prop({ required: true, index: true })
+  @Prop({ required: true })
   date: Date;
 
   @Prop({ type: [AttendanceSessionSchema], default: () => [] })
@@ -132,3 +132,6 @@ export class AttendanceRecord {
 }
 
 export const AttendanceRecordSchema = SchemaFactory.createForClass(AttendanceRecord);
+
+AttendanceRecordSchema.index({ agency: 1, user: 1, date: -1 });
+AttendanceRecordSchema.index({ agency: 1, date: -1 });

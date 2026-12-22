@@ -134,3 +134,6 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 
 ## V2-24 Error reports
 - [ ] After setting both DSNs (`manualSetup.md`), look at Sentry after a day of testing: errors show there without any email or phone number.
+
+## V2-40 Faster lists
+- [ ] After the first start on the live database: Orders, Payments, Day close and an agent's page open as before, with the same rows.
