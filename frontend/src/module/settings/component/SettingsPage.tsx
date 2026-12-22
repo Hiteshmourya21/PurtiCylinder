@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/PageHeader";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
@@ -18,7 +20,15 @@ export function SettingsPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title={t("Settings")} description={t("How your agency works.")} />
+      <PageHeader
+        title={t("Settings")}
+        description={t("How your agency works.")}
+        actions={
+          <Button asChild variant="outline">
+            <Link href="/admin/setup">{t("Setup guide")}</Link>
+          </Button>
+        }
+      />
       <Tabs defaultValue="general">
         <TabsList>
           <TabsTrigger value="general">{t("General")}</TabsTrigger>

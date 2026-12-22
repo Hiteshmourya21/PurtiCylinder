@@ -9,6 +9,7 @@ interface CylinderQuantityFieldsProps {
   onChange: (next: Record<string, number>) => void;
   unitLabel?: string; // e.g. "kg" for quantity forms, "₹" for price forms
   allowNegative?: boolean; // manual stock adjustments (recounts, breakage) need signed deltas
+  idPrefix?: string; // when one page shows these fields twice
   hintFor?: (type: string) => string | undefined; // small helper text under each field, e.g. "12 in truck"
 }
 
@@ -23,6 +24,7 @@ export function CylinderQuantityFields({
   unitLabel,
   allowNegative,
   hintFor,
+  idPrefix = "cylinder",
 }: CylinderQuantityFieldsProps) {
   return (
     <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
@@ -30,11 +32,11 @@ export function CylinderQuantityFields({
         const hint = hintFor?.(type);
         return (
           <div key={type} className="space-y-1.5">
-            <Label htmlFor={`cylinder-${type}`}>
+            <Label htmlFor={`${idPrefix}-${type}`}>
               {type}kg {unitLabel ? `(${unitLabel})` : ""}
             </Label>
             <Input
-              id={`cylinder-${type}`}
+              id={`${idPrefix}-${type}`}
               type="number"
               min={allowNegative ? undefined : 0}
               value={values[type] ?? ""}

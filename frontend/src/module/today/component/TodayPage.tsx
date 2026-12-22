@@ -26,6 +26,7 @@ import { ConfirmSlotDialog } from "@/module/orders/component/ConfirmSlotDialog";
 import { ExtraLoadDialog } from "@/module/orders/component/ExtraLoadDialog";
 import { VerifyOrderButton } from "@/module/orders/component/VerifyOrderButton";
 import { deliveredSoFar, totalCylinders } from "@/module/orders/util/partialOrder";
+import { SetupCard } from "@/module/setup/component/SetupCard";
 import { insightDrillDownUrl } from "@/utils/insightLinks";
 import { formatCylinderMap, formatDateTime, formatMoney, refName } from "@/utils/format";
 import type { Order } from "@/types";
@@ -266,6 +267,8 @@ export function TodayPage() {
         description={t("Everything waiting for you, most urgent first.")}
         actions={<NewMenu canAddPeople={isAdmin} />}
       />
+
+      {isAdmin && agencyConfig && <SetupCard agencyId={agencyConfig.agency.id} />}
 
       {isAdmin &&
         (dashboard ? (
