@@ -18,11 +18,14 @@ export function IntelligencePage() {
   // hidden when this add-on isn't active (see ADMIN_NAV_ITEMS).
   if (agencyConfig && !hasIntelligencePro) {
     return (
-      <EmptyState
-        icon={Lock}
-        title={t("Intelligence Pro isn't enabled for your agency")}
-        description={t("Ask your platform administrator to add the Intelligence Pro add-on.")}
-      />
+      <div className="space-y-4">
+        <PageHeader title={t("Intelligence Pro")} />
+        <EmptyState
+          icon={Lock}
+          title={t("Intelligence Pro isn't enabled for your agency")}
+          description={t("Ask your platform administrator to add the Intelligence Pro add-on.")}
+        />
+      </div>
     );
   }
 

@@ -36,11 +36,14 @@ export function ManagersTable() {
 
   if (agencyConfig && !hasManagingPro) {
     return (
-      <EmptyState
-        icon={Lock}
-        title={t("Managing Pro isn't enabled for your agency")}
-        description={t("Ask your platform administrator to add the Managing Pro add-on.")}
-      />
+      <div className="space-y-4">
+        <PageHeader title={t("Warehouse Managers")} />
+        <EmptyState
+          icon={Lock}
+          title={t("Managing Pro isn't enabled for your agency")}
+          description={t("Ask your platform administrator to add the Managing Pro add-on.")}
+        />
+      </div>
     );
   }
 

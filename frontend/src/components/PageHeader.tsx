@@ -18,6 +18,7 @@ export function PageHeader({
   // The list this page belongs to.
   back?: { href: string; label: string };
 }) {
+  const Heading = inline ? "h2" : "h1";
   return (
     <div
       className={cn(
@@ -35,7 +36,7 @@ export function PageHeader({
             <ArrowLeft className="h-3.5 w-3.5" /> {back.label}
           </Link>
         )}
-        <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{title}</h1>
+        <Heading className="text-xl font-bold tracking-tight sm:text-2xl">{title}</Heading>
         {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}

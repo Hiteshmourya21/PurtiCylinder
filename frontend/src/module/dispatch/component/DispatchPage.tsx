@@ -33,11 +33,14 @@ export function DispatchPage({ initialTab = "board" }: { initialTab?: string }) 
   );
   if (tabs.length === 0) {
     return (
-      <EmptyState
-        icon={Lock}
-        title={t("Delivery Pro isn't enabled for your agency")}
-        description={t("Ask your platform administrator to add the Delivery Pro add-on.")}
-      />
+      <div className="space-y-4">
+        <PageHeader title={t("Dispatch")} />
+        <EmptyState
+          icon={Lock}
+          title={t("Delivery Pro isn't enabled for your agency")}
+          description={t("Ask your platform administrator to add the Delivery Pro add-on.")}
+        />
+      </div>
     );
   }
   const active = tabs.find((key) => key === tab) ?? tabs[0];
