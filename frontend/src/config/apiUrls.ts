@@ -27,6 +27,8 @@ export const API_URLS = {
     legalConsent: () => "/users/me/legal-consent",
     destination: () => "/users/me/destination",
     export: () => "/users/export",
+    importPreview: () => "/customers/import/preview",
+    import: () => "/customers/import",
   },
   warehouses: {
     list: () => "/warehouses",

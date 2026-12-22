@@ -24,10 +24,10 @@ export class IdGeneratorService {
     @InjectModel(Agency.name) private readonly agencyModel: Model<AgencyDocument>,
   ) {}
 
-  private async next(scopeKey: string, session?: ClientSession): Promise<number> {
+  private async next(scopeKey: string, session?: ClientSession, count = 1): Promise<number> {
     const counter = await this.counterModel.findOneAndUpdate(
       { _id: scopeKey },
-      { $inc: { seq: 1 } },
+      { $inc: { seq: count } },
       { upsert: true, new: true, session },
     );
     return counter!.seq;
@@ -37,6 +37,15 @@ export class IdGeneratorService {
   async generateId(entityCode: EntityCode, agencyId: string, session?: ClientSession): Promise<string> {
     const seq = await this.next(`${agencyId}:${entityCode}`, session);
     return `${agencyId}-${entityCode}-${padSequence(seq)}`;
+  }
+
+  /** Many ids with one write. Not part of any transaction, so parallel ones never wait for each other. */
+  async generateIds(entityCode: EntityCode, agencyId: string, count: number): Promise<string[]> {
+    const last = await this.next(`${agencyId}:${entityCode}`, undefined, count);
+    return Array.from(
+      { length: count },
+      (_, i) => `${agencyId}-${entityCode}-${padSequence(last - count + 1 + i)}`,
+    );
   }
 
   /** The next number of an agency's own series, starting at 1. Without gaps only if `session` is a transaction. */
@@ -65,7 +74,10 @@ export class IdGeneratorService {
       }
       const taken = await this.agencyModel.exists({ _id: customId }).session(session ?? null);
       if (taken) {
-        throw new ConflictAppException('AGENCY_ID_ALREADY_IN_USE', `Agency ID "${customId}" is already in use.`);
+        throw new ConflictAppException(
+          'AGENCY_ID_ALREADY_IN_USE',
+          `Agency ID "${customId}" is already in use.`,
+        );
       }
       return customId;
     }

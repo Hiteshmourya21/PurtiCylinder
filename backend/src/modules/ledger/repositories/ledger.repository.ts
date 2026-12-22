@@ -27,9 +27,14 @@ export interface LedgerTransactionFilters {
 export interface LedgerRepository {
   /** Generates its own _id internally — callers never see or supply one. */
   create(data: CreateLedgerEntryData, ctx?: TransactionContext): Promise<LedgerEntryRecord>;
+  /** Saves all of them together, and generates the ids. */
+  createMany(agencyId: string, entries: CreateLedgerEntryData[], ctx: TransactionContext): Promise<void>;
   /** Most-recent-first, capped at 200 — for a customer's statement page. */
   listByCustomer(agencyId: string, customerId: string): Promise<LedgerEntryRecord[]>;
-  list(agencyId: string, filters: LedgerTransactionFilters): Promise<{ data: LedgerEntryRecord[]; total: number }>;
+  list(
+    agencyId: string,
+    filters: LedgerTransactionFilters,
+  ): Promise<{ data: LedgerEntryRecord[]; total: number }>;
 }
 
 export const LEDGER_REPOSITORY = Symbol('LEDGER_REPOSITORY');

@@ -35,3 +35,9 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 - [ ] `npm run db:setup` in `backend/` with the live URL: add your platform admin, then sign in at `/utility`.
 - [ ] Turn off `hitesh@cylinderkhata.internal` and `admin@demo-agency.test` when it offers.
 - [ ] Say yes to the demo agency only if you want it in that database.
+
+## V2-15 Import customers
+- [ ] Customers, Import list: import a real list saved from Excel as "CSV UTF-8". Try Hindi names.
+- [ ] Lines with a problem are explained; fix the file and choose it again: only the new ones are added.
+- [ ] A customer imported with udhar shows it on their page and in Khata as "Opening balance".
+- [ ] Phone: the file button in the Android app opens the phone's files.

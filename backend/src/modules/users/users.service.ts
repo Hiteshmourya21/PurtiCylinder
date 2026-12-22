@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { TransactionContext } from '../../common/persistence/transaction.interface';
 import {
   AppException,
@@ -9,6 +9,7 @@ import {
   NotFoundAppException,
   UnauthorizedAppException,
 } from '../../common/exceptions/app.exception';
+import { placeholderEmail } from '../../common/utils/placeholder-email.util';
 import { assertSameAgency } from '../../common/utils/tenant.util';
 import { Role } from '../../common/enums/role.enum';
 import { ManagerPermissionKey } from '../../common/enums/manager-permission.enum';
@@ -17,7 +18,7 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import { UpdateSelfDto } from './dto/update-self.dto';
 import { LegalConsentDto } from './dto/legal-consent.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
-import { InventoryUpdate, USER_REPOSITORY, UserRepository } from './repositories/user.repository';
+import { Contact, InventoryUpdate, USER_REPOSITORY, UserRepository } from './repositories/user.repository';
 import { MailService } from '../../common/mail/mail.service';
 import { AgenciesService } from '../agencies/agencies.service';
 import { AuthenticatedUser } from '../../common/interfaces/authenticated-user.interface';
@@ -128,6 +129,48 @@ export class UsersService {
       .catch(() => undefined); // MailService already logs internally
 
     return safe;
+  }
+
+  countCustomers(agencyId: string): Promise<number> {
+    return this.users.countByRole(agencyId, Role.CONSUMER);
+  }
+
+  findTakenContacts(agencyId: string, contacts: Contact[]) {
+    return this.users.findTakenContacts(agencyId, contacts);
+  }
+
+  /** Nobody knows the password behind it, so the account can't sign in until it gets a real one. */
+  unusablePasswordHash(): Promise<string> {
+    return bcrypt.hash(randomBytes(32).toString('base64'), 10);
+  }
+
+  /** No welcome emails: a list can be longer than a day's email allowance. */
+  async createImportedCustomers(
+    agencyId: string,
+    customers: { name: string; phone: string; email: string; address: string; area: string; udhar: number }[],
+    passwordHash: string,
+    ctx: TransactionContext,
+  ): Promise<string[]> {
+    const placeholders = customers.map(({ phone }) => placeholderEmail(agencyId, phone));
+    // Still held by a customer whose phone was changed later.
+    const { emails: taken } = await this.users.findTakenContacts(
+      agencyId,
+      customers.map(({ phone }, i) => ({ phone, email: placeholders[i] })),
+    );
+    return this.users.createCustomers(
+      agencyId,
+      customers.map(({ name, phone, email, address, area, udhar }, i) => ({
+        name,
+        phone,
+        email:
+          email || (taken.has(placeholders[i]) ? placeholderEmail(agencyId, phone, true) : placeholders[i]),
+        address: address || undefined,
+        area: area || undefined,
+        udharBalance: udhar,
+      })),
+      passwordHash,
+      ctx,
+    );
   }
 
   private async assertEmailAvailable(email: string) {

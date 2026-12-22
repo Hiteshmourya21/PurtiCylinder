@@ -37,6 +37,21 @@ export interface CreateTenantUserData {
   managerPermissions?: Partial<Record<ManagerPermissionKey, ManagerPermissionSetting>>;
 }
 
+/** A customer from an imported list. `email` may be a placeholder. */
+export interface ImportedCustomerData {
+  name: string;
+  phone: string;
+  email: string;
+  address?: string;
+  area?: string;
+  udharBalance: number;
+}
+
+export interface Contact {
+  phone: string;
+  email: string | null;
+}
+
 export interface ListUsersFilters {
   search?: string;
   isActive?: boolean;
@@ -63,6 +78,18 @@ export interface UserRepository {
   createPlatformAdmin(data: CreatePlatformAdminData): Promise<UserRecord>;
   /** Generates its own _id internally (agency-scoped). */
   createTenantUser(data: CreateTenantUserData): Promise<UserRecord>;
+  /** Generates the ids and returns them in the order of `customers`. */
+  createCustomers(
+    agencyId: string,
+    customers: ImportedCustomerData[],
+    passwordHash: string,
+    ctx: TransactionContext,
+  ): Promise<string[]>;
+  /** Phones used by this agency's customers, and emails used by anyone (an email is one login). As given. */
+  findTakenContacts(
+    agencyId: string,
+    contacts: Contact[],
+  ): Promise<{ phones: Set<string>; emails: Set<string> }>;
   findByEmailWithPassword(email: string): Promise<UserRecordWithPassword | null>;
   findByIdWithPassword(id: string): Promise<UserRecordWithPassword | null>;
   findById(id: string, ctx?: TransactionContext): Promise<UserRecord | null>;
