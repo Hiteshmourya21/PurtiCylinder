@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PageHeader } from "@/components/PageHeader";
+import { LoadError } from "@/components/LoadError";
 import { EmptyState } from "@/components/EmptyState";
 import { DateRangeFilter, type DateRange } from "@/components/DateRangeFilter";
 import { DataTablePagination } from "@/components/DataTablePagination";
@@ -62,7 +63,7 @@ export function MovementsTable() {
     [type, warehouseId, dateRange, page],
   );
 
-  const { data, isLoading } = useMovementsListApi(filters);
+  const { data, isLoading, refetch } = useMovementsListApi(filters);
   const { data: warehouses } = useWarehousesListApi();
   const { data: agencyConfig } = useAgencyConfigurationApi();
   const hasAnalyticsExport = agencyConfig?.features.analyticsExport ?? false;
@@ -131,6 +132,8 @@ export function MovementsTable() {
 
       {isLoading ? (
         <Skeleton className="h-64 w-full" />
+      ) : !data ? (
+        <LoadError onRetry={refetch} />
       ) : data?.data.length === 0 ? (
         <EmptyState
           icon={History}

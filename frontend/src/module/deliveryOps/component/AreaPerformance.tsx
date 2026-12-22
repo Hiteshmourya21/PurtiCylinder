@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError } from "@/components/LoadError";
 import { EmptyState } from "@/components/EmptyState";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAreaPerformanceApi } from "@/hooks/api/delivery/useDeliveryOpsApi";
@@ -18,9 +19,10 @@ import { useAreaPerformanceApi } from "@/hooks/api/delivery/useDeliveryOpsApi";
 // there, which is expected, not a bug.
 export function AreaPerformance() {
   const { t } = useTranslation();
-  const { data, isLoading } = useAreaPerformanceApi();
+  const { data, isLoading, refetch } = useAreaPerformanceApi();
 
   if (isLoading) return <Skeleton className="h-48 w-full" />;
+  if (!data) return <LoadError onRetry={refetch} />;
   if (!data || data.length === 0) {
     return (
       <EmptyState

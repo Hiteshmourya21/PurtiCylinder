@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { LoadError } from "@/components/LoadError";
 import { PageHeader } from "@/components/PageHeader";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import {
@@ -29,13 +30,13 @@ import { MaintenanceCard } from "@/module/platform/maintenance/component/Mainten
 // deliberately not built here, per the deferred scope for this pass.
 export function AgencyDetail({ agencyId }: { agencyId: string }) {
   const { t } = useTranslation();
-  const { data: detail, isLoading } = usePlatformAgencyDetailApi(agencyId);
+  const { data: detail, isLoading, error, refetch } = usePlatformAgencyDetailApi(agencyId);
   const suspend = useSuspendAgencyApi();
   const reactivate = useReactivateAgencyApi();
   const deleteAgency = useDeleteAgencyApi();
 
   if (isLoading) return <Skeleton className="h-96 w-full" />;
-  if (!detail) return <p className="text-muted-foreground">{t("Agency not found.")}</p>;
+  if (!detail) return <LoadError error={error} notFound={t("Agency not found.")} onRetry={refetch} />;
 
   const isSuspended = detail.agency.subscriptionStatus === "suspended";
 

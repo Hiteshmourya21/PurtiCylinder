@@ -8,6 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CallButton } from "@/components/CallButton";
 import { DisableLoginToggle } from "@/components/DisableLoginToggle";
 import { KpiCard } from "@/components/KpiCard";
+import { LoadError } from "@/components/LoadError";
 import { PageHeader } from "@/components/PageHeader";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
@@ -31,14 +32,14 @@ const ORDERS_LOADED = 100;
 
 export function CustomerDetail({ customerId }: { customerId: string }) {
   const { t } = useTranslation();
-  const { data: customer, isLoading } = useUserDetailApi(customerId);
+  const { data: customer, isLoading, error, refetch } = useUserDetailApi(customerId);
   const { data: orders } = useOrdersListApi({ consumer: customerId, limit: ORDERS_LOADED });
   const { data: agencyConfig } = useAgencyConfigurationApi();
   const hasUdhar = agencyConfig?.features.udharManagement ?? true;
   const hasDeliveryPro = agencyConfig?.features.deliveryPro ?? false;
 
   if (isLoading) return <Skeleton className="h-96 w-full" />;
-  if (!customer) return <p className="text-muted-foreground">{t("Customer not found.")}</p>;
+  if (!customer) return <LoadError error={error} notFound={t("Customer not found.")} onRetry={refetch} />;
 
   const isDeleted = !!customer.deletedAt;
   const udharBalance = customer.udharBalanceCache ?? 0;

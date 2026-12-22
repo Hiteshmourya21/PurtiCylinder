@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PageHeader } from "@/components/PageHeader";
+import { LoadError } from "@/components/LoadError";
 import { EmptyState } from "@/components/EmptyState";
 import { DateRangeFilter, type DateRange } from "@/components/DateRangeFilter";
 import { DataTablePagination } from "@/components/DataTablePagination";
@@ -46,7 +47,7 @@ export function TransactionsTable({
     [method, verified, dateRange, page],
   );
 
-  const { data, isLoading } = usePaymentsListApi(filters);
+  const { data, isLoading, refetch } = usePaymentsListApi(filters);
   const { data: agencyConfig } = useAgencyConfigurationApi();
   const hasAnalyticsExport = agencyConfig?.features.analyticsExport ?? false;
   const exportUrl = `${API_URLS.orders.paymentsExport()}${buildQuery({
@@ -110,6 +111,8 @@ export function TransactionsTable({
 
       {isLoading ? (
         <Skeleton className="h-64 w-full" />
+      ) : !data ? (
+        <LoadError onRetry={refetch} />
       ) : data?.data.length === 0 ? (
         <EmptyState
           icon={Receipt}

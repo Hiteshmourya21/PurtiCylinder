@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/PageHeader";
+import { LoadError } from "@/components/LoadError";
 import { EmptyState } from "@/components/EmptyState";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useUsersListApi } from "@/hooks/api/users/useUsersApi";
@@ -21,7 +22,7 @@ export function ManagersTable() {
   const [editing, setEditing] = useState<User | null>(null);
   const { data: agencyConfig } = useAgencyConfigurationApi();
   const hasManagingPro = agencyConfig?.features.managingPro ?? false;
-  const { data, isLoading } = useUsersListApi("manager", { limit: 200 });
+  const { data, isLoading, refetch } = useUsersListApi("manager", { limit: 200 });
   const { data: warehouses } = useWarehousesListApi();
 
   const warehouseNames = useMemo(() => {
@@ -53,6 +54,8 @@ export function ManagersTable() {
 
       {isLoading ? (
         <Skeleton className="h-64 w-full" />
+      ) : !data ? (
+        <LoadError onRetry={refetch} />
       ) : data?.data.length === 0 ? (
         <EmptyState
           icon={UserCog}

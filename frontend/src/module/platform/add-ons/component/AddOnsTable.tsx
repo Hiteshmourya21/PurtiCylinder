@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/PageHeader";
+import { LoadError } from "@/components/LoadError";
 import { EmptyState } from "@/components/EmptyState";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAddOnsListApi, useDeleteAddOnApi } from "@/hooks/api/platform/useAddOnsApi";
@@ -16,7 +17,7 @@ import { AddOnFormDialog } from "./AddOnFormDialog";
 
 export function AddOnsTable() {
   const { t } = useTranslation();
-  const { data: addOns, isLoading } = useAddOnsListApi(true);
+  const { data: addOns, isLoading, refetch } = useAddOnsListApi(true);
   const deactivateAddOn = useDeleteAddOnApi();
 
   return (
@@ -29,6 +30,8 @@ export function AddOnsTable() {
 
       {isLoading ? (
         <Skeleton className="h-64 w-full" />
+      ) : !addOns ? (
+        <LoadError onRetry={refetch} />
       ) : !addOns || addOns.length === 0 ? (
         <EmptyState
           icon={PackagePlus}

@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CallButton } from "@/components/CallButton";
+import { LoadError } from "@/components/LoadError";
 import { PageHeader } from "@/components/PageHeader";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useUserDetailApi } from "@/hooks/api/users/useUsersApi";
@@ -41,12 +42,12 @@ const TARGET_LINK: Record<string, (id: string) => string> = {
 export function ManagerDetail({ managerId }: { managerId: string }) {
   const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
-  const { data: manager, isLoading } = useUserDetailApi(managerId, { refetchInterval: 15_000 });
+  const { data: manager, isLoading, error, refetch } = useUserDetailApi(managerId, { refetchInterval: 15_000 });
   const { data: warehouses } = useWarehousesListApi();
   const { data: auditLog, isLoading: isAuditLoading } = useAuditLogApi(managerId);
 
   if (isLoading) return <Skeleton className="h-96 w-full" />;
-  if (!manager) return <p className="text-muted-foreground">{t("Manager not found.")}</p>;
+  if (!manager) return <LoadError error={error} notFound={t("Manager not found.")} onRetry={refetch} />;
 
   const warehouseName = warehouses?.find((w) => w._id === manager.warehouse)?.name ?? manager.warehouse ?? "—";
   const grantedPermissions = Object.entries(manager.managerPermissions ?? {}).filter(([, v]) => v?.enabled);

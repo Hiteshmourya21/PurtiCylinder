@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ArrowLeft, MapPin, Phone } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { LoadError } from "@/components/LoadError";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { NavigateButton } from "@/components/NavigateButton";
@@ -37,12 +38,12 @@ const EVENT_LABELS: Record<string, string> = {
 
 export function DeliveryOrderDetail({ orderId }: { orderId: string }) {
   const { t } = useTranslation();
-  const { data: order, isLoading } = useDeliveryOrderDetailApi(orderId);
+  const { data: order, isLoading, error, refetch } = useDeliveryOrderDetailApi(orderId);
   const { data: activity } = useDeliveryOrderActivityApi(orderId);
   const { data: allMyOrders } = useDeliveryOrdersListApi({ limit: 100 });
 
   if (isLoading) return <Skeleton className="h-96 w-full" />;
-  if (!order) return <p className="text-muted-foreground">{t("Order not found.")}</p>;
+  if (!order) return <LoadError error={error} notFound={t("Order not found.")} onRetry={refetch} />;
 
   const consumerPhone = refField<string>(order.consumer, "phone");
   const consumerAddress = refField<string>(order.consumer, "address");

@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CallButton } from "@/components/CallButton";
+import { LoadError } from "@/components/LoadError";
 import { PageHeader } from "@/components/PageHeader";
 import { KpiCard } from "@/components/KpiCard";
 import { DateRangeFilter, type DateRange } from "@/components/DateRangeFilter";
@@ -47,7 +48,7 @@ export function DeliveryAgentDetail({ agentId }: { agentId: string }) {
   const { t } = useTranslation();
   const [tab, setTab] = useState("overview");
   const [dateRange, setDateRange] = useState<DateRange | null>(null);
-  const { data: agent, isLoading } = useUserDetailApi(agentId, { refetchInterval: 15_000 });
+  const { data: agent, isLoading, error, refetch } = useUserDetailApi(agentId, { refetchInterval: 15_000 });
   const { data: orders } = useOrdersListApi({
     deliveryAgent: agentId,
     from: dateRange?.from,
@@ -61,7 +62,7 @@ export function DeliveryAgentDetail({ agentId }: { agentId: string }) {
   const hasDeliveryPro = agencyConfig?.features.deliveryPro ?? false;
 
   if (isLoading) return <Skeleton className="h-96 w-full" />;
-  if (!agent) return <p className="text-muted-foreground">{t("Delivery agent not found.")}</p>;
+  if (!agent) return <LoadError error={error} notFound={t("Delivery agent not found.")} onRetry={refetch} />;
 
   const assignedOrders = orders?.data ?? [];
   const isDeleted = !!agent.deletedAt;

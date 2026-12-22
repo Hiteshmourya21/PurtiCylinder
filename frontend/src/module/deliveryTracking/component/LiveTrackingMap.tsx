@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadError } from "@/components/LoadError";
 import { EmptyState } from "@/components/EmptyState";
 import { MapPinned, X } from "lucide-react";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
@@ -28,10 +29,10 @@ const QUEUE_STATUSES = ["assigned", "pickedup", ...ACTIVE_STATUSES];
 // Dispatch's "Live map" tab. The page checks the liveTracking feature.
 export function LiveTrackingMap() {
   const { t } = useTranslation();
-  const { data: agents, isLoading: isAgentsLoading } = useActiveAgentsApi();
+  const { data: agents, isLoading: isAgentsLoading, refetch: refetchAgents } = useActiveAgentsApi();
   // Only what agents still have to deliver: the newest 100 of all orders
   // would leave out older open ones on a busy day.
-  const { data: orders, isLoading: isOrdersLoading } = useOrdersListApi({
+  const { data: orders, isLoading: isOrdersLoading, refetch: refetchOrders } = useOrdersListApi({
     status: QUEUE_STATUSES.join(","),
     limit: 100,
   });
@@ -131,6 +132,8 @@ export function LiveTrackingMap() {
     <div className="space-y-4">
       {isLoading ? (
         <Skeleton className="h-96 w-full" />
+      ) : !agents || !orders ? (
+        <LoadError onRetry={() => Promise.all([refetchAgents(), refetchOrders()])} />
       ) : agentsWithLocation.length === 0 ? (
         <EmptyState
           icon={MapPinned}

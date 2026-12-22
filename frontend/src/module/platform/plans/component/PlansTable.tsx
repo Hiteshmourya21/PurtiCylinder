@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/PageHeader";
+import { LoadError } from "@/components/LoadError";
 import { EmptyState } from "@/components/EmptyState";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { usePlansListApi, useDeletePlanApi } from "@/hooks/api/platform/usePlansApi";
@@ -15,7 +16,7 @@ import { PlanFormDialog } from "./PlanFormDialog";
 
 export function PlansTable() {
   const { t } = useTranslation();
-  const { data: plans, isLoading } = usePlansListApi(true);
+  const { data: plans, isLoading, refetch } = usePlansListApi(true);
   const deactivatePlan = useDeletePlanApi();
 
   return (
@@ -28,6 +29,8 @@ export function PlansTable() {
 
       {isLoading ? (
         <Skeleton className="h-64 w-full" />
+      ) : !plans ? (
+        <LoadError onRetry={refetch} />
       ) : !plans || plans.length === 0 ? (
         <EmptyState icon={CreditCard} title={t("No plans yet")} description={t("Create your first plan to get started.")} />
       ) : (
