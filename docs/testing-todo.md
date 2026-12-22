@@ -131,3 +131,6 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 ## V2-25 Waking up
 - [ ] Leave the live site alone for 20 minutes, then sign in: "Getting things ready" shows, and the sign-in finishes by itself without an error.
 - [ ] Turn the internet off and open a list: an error comes, not an endless wait.
+
+## V2-24 Error reports
+- [ ] After setting both DSNs (`manualSetup.md`), look at Sentry after a day of testing: errors show there without any email or phone number.

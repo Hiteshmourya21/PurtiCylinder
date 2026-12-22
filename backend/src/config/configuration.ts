@@ -21,6 +21,8 @@ export default () => ({
     demoRequestTo: process.env.DEMO_REQUEST_EMAIL,
     dailySummaryLimit: parseInt(process.env.DAILY_SUMMARY_EMAIL_LIMIT || '200', 10),
   },
+  // Unset: errors are only in the log.
+  sentryDsn: process.env.SENTRY_DSN,
   firebase: {
     serviceAccountJson: process.env.FIREBASE_SERVICE_ACCOUNT_JSON,
   },

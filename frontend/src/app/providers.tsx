@@ -11,6 +11,7 @@ import { store } from "@/redux/store";
 import { LocaleProvider } from "@/providers/LocaleProvider";
 import { ThemeProvider } from "@/providers/ThemeProvider";
 import { keepTypedFieldVisible } from "@/utils/keyboard";
+import { reportUncaughtErrors } from "@/utils/errorReporting/reportError";
 import { captureNativeMessagesGlobally, isInNativeShell } from "@/utils/nativeBridge";
 
 // Single composition root, matching the reference project's pattern: one
@@ -32,6 +33,8 @@ export function Providers({ children }: { children: ReactNode }) {
   // captureNativeMessagesGlobally's own comment for why this can't live
   // inside a per-portal AuthWrapper instead.
   useEffect(() => captureNativeMessagesGlobally(), []);
+
+  useEffect(() => reportUncaughtErrors(), []);
 
   // Turns on the `in-app` CSS variant. A browser makes the page shorter for
   // the keyboard by itself; the app doesn't (utils/keyboard.ts).
