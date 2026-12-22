@@ -13,6 +13,7 @@ type NativeBridgeMessage =
   | { type: 'LOGGED_OUT'; portal?: string }
   | { type: 'PRINT_HTML'; html: string; title: string; baseUrl: string }
   | { type: 'LOOK'; top: string; bottom: string; page: string }
+  | { type: 'BACK_RESULT'; exit: boolean }
   | FileMessage;
 
 // Backed by PrintModule.kt — Android WebView can't print or open popups on its
@@ -21,7 +22,7 @@ const PrintNative = NativeModules.Print as
   | { printHtml: (html: string, title: string, baseUrl: string) => void }
   | undefined;
 
-export function handleBridgeMessage(rawData: string): void {
+export function handleBridgeMessage(rawData: string, on?: { backResult: (exit: boolean) => void }): void {
   let message: NativeBridgeMessage;
   try {
     message = JSON.parse(rawData) as NativeBridgeMessage;
@@ -49,6 +50,9 @@ export function handleBridgeMessage(rawData: string): void {
       break;
     case 'LOOK':
       saveLook(message);
+      break;
+    case 'BACK_RESULT':
+      on?.backResult(message.exit === true);
       break;
     case 'FILE':
       handleFile(message);

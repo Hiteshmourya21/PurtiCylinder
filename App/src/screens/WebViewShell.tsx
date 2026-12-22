@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, BackHandler, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, AppState, StyleSheet, View } from 'react-native';
 import {
   WebView,
   type WebViewNavigation,
@@ -14,6 +14,7 @@ import { readLastUserType, readTokens, type Portal } from '../session/tokenStore
 import type { WebViewOpenWindowEvent } from 'react-native-webview/lib/WebViewTypes';
 import BootSplash from 'react-native-bootsplash';
 import { ConnectionScreen } from './ConnectionScreen';
+import { useBackButton } from './useBackButton';
 import { usePageLoad } from './usePageLoad';
 
 const ANY_LINK = ['*'];
@@ -140,29 +141,22 @@ export function WebViewShell() {
     }
   }, []);
 
-  const handleMessage = useCallback((event: WebViewMessageEvent) => {
-    handleBridgeMessage(event.nativeEvent.data);
+  const askPage = useCallback(() => {
+    webViewRef.current?.postMessage(JSON.stringify({ type: 'BACK_PRESSED' }));
   }, []);
+  const goBack = useCallback(() => {
+    if (!canGoBackRef.current) return false;
+    webViewRef.current?.goBack();
+    return true;
+  }, []);
+  const handleBackResult = useBackButton({ isPageShown: !isLoading && !failure, askPage, goBack });
 
-  // Hardware back button: let the WebView navigate back through its own
-  // history first; only fall through to the OS default (exit the app) once
-  // there's nowhere left for the web app to go. This is the app's only
-  // screen and stays mounted for its whole lifetime, so a plain mount/
-  // unmount effect is all that's needed — no navigator/focus concept exists
-  // here to hook into.
-  useEffect(() => {
-    const subscription = BackHandler.addEventListener(
-      'hardwareBackPress',
-      () => {
-        if (canGoBackRef.current) {
-          webViewRef.current?.goBack();
-          return true;
-        }
-        return false;
-      },
-    );
-    return () => subscription.remove();
-  }, []);
+  const handleMessage = useCallback(
+    (event: WebViewMessageEvent) => {
+      handleBridgeMessage(event.nativeEvent.data, { backResult: handleBackResult });
+    },
+    [handleBackResult],
+  );
 
   // The FCM token / a tapped notification can only reach the backend/router
   // through the WebView (it owns the authenticated API calls and routing) —

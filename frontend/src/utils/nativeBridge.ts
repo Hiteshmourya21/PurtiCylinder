@@ -47,6 +47,8 @@ type NativeBridgeMessage =
   // Android WebView has no window.print()/popup support — the shell prints
   // this full HTML document natively instead. See utils/printReport.ts.
   | { type: "PRINT_HTML"; html: string; title: string; baseUrl: string }
+  // The answer to BACK_PRESSED. See providers/AppBackButton.tsx.
+  | { type: "BACK_RESULT"; exit: boolean }
   // The colours around the page, for the strips behind Android's bars. See providers/AppLook.tsx.
   | { type: "LOOK"; top: string; bottom: string; page: string }
   // Android WebView can't save or share a file made on the page. See utils/saveFile.ts.
@@ -85,7 +87,9 @@ type NativeToWebMessage =
   // the 2026-09-18 attendance-redesign brief §7/§8). Only ever fires
   // inside the native shell; a plain browser tab never receives these.
   | { type: "APP_FOREGROUND"; at: string }
-  | { type: "APP_BACKGROUND"; at: string };
+  | { type: "APP_BACKGROUND"; at: string }
+  // The phone's back button. The app waits for a BACK_RESULT.
+  | { type: "BACK_PRESSED" };
 
 function isNativeToWebMessage(value: unknown): value is NativeToWebMessage {
   if (typeof value !== "object" || value === null) return false;
@@ -94,6 +98,7 @@ function isNativeToWebMessage(value: unknown): value is NativeToWebMessage {
     const v = value as { token?: unknown; previousToken?: unknown };
     return typeof v.token === "string" && (v.previousToken === undefined || typeof v.previousToken === "string");
   }
+  if (type === "BACK_PRESSED") return true;
   if (type === "NOTIFICATION_TAPPED") return typeof (value as { data?: unknown }).data === "object";
   if (type === "APP_FOREGROUND" || type === "APP_BACKGROUND") {
     return typeof (value as { at?: unknown }).at === "string";

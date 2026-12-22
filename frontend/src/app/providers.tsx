@@ -8,6 +8,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { WakingUpScreen } from "@/components/WakingUpScreen";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { store } from "@/redux/store";
+import { AppBackButton } from "@/providers/AppBackButton";
 import { AppLook } from "@/providers/AppLook";
 import { LocaleProvider } from "@/providers/LocaleProvider";
 import { ThemeProvider } from "@/providers/ThemeProvider";
@@ -54,6 +55,7 @@ export function Providers({ children }: { children: ReactNode }) {
           </LocaleProvider>
           <WakingUpScreen />
           <AppLook />
+          <AppBackButton />
           <Toaster richColors position="top-right" />
         </ThemeProvider>
         {process.env.NODE_ENV !== "production" && <ReactQueryDevtools initialIsOpen={false} />}
