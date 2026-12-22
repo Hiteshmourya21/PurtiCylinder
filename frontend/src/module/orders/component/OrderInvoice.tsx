@@ -14,6 +14,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { ShareImageButton } from "@/components/ShareImageButton";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { formatDate, formatDateTime, formatMoney, refField, refName } from "@/utils/format";
@@ -268,6 +269,9 @@ export function OrderInvoice({
             <Button variant="outline" size="sm" onClick={handlePrint}>
               <Printer className="mr-1 h-4 w-4" /> {t("Print / Save as PDF")}
             </Button>
+            <ShareImageButton filename={`invoice-${(invoice?.number ?? order._id.slice(-6)).replace(/[^\w-]/g, "-")}`}>
+              {page}
+            </ShareImageButton>
           </>
         )}
       </CardContent>

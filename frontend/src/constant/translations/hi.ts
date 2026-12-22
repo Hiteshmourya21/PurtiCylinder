@@ -967,6 +967,10 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   "Latest": "सबसे देर",
   "The agency will confirm or adjust this window before delivery.": "डिलीवरी से पहले एजेंसी इस समय की पुष्टि करेगी या इसे बदलेगी।",
   // Admin portal
+  "Share as picture": "तस्वीर के रूप में शेयर करें",
+  "Download as picture": "तस्वीर डाउनलोड करें",
+  "Preparing...": "तैयार हो रहा है...",
+  "The picture could not be made. Try Print / Save as PDF.": "तस्वीर नहीं बन सकी। प्रिंट / PDF सेव करें आज़माएँ।",
   "Back to customers": "ग्राहकों पर वापस जाएँ",
   "Import list": "सूची इम्पोर्ट करें",
   "Import customers": "ग्राहक इम्पोर्ट करें",
