@@ -28,6 +28,7 @@ import { PendingManagerActionTargetType } from '../manager-actions/schemas/pendi
 export interface ListUsersFilters {
   search?: string;
   isActive?: boolean;
+  owesUdhar?: boolean;
   page?: number;
   limit?: number;
 }

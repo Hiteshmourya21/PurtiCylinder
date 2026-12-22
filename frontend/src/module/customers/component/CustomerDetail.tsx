@@ -9,11 +9,13 @@ import { CallButton } from "@/components/CallButton";
 import { DisableLoginToggle } from "@/components/DisableLoginToggle";
 import { KpiCard } from "@/components/KpiCard";
 import { PageHeader } from "@/components/PageHeader";
+import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useUserDetailApi } from "@/hooks/api/users/useUsersApi";
 import { useOrdersListApi } from "@/hooks/api/orders/useOrdersApi";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { formatCylinderMap, formatDate, formatMoney, sumCylinderMaps } from "@/utils/format";
+import { udharReminderMessage } from "@/utils/whatsapp";
 import { OrderHistoryTable } from "@/module/orders/component/OrderHistoryTable";
 import { ProfileEditForm } from "@/module/users/component/ProfileEditForm";
 import { InventoryAdjustmentDialog } from "@/module/inventoryAdjustments/component/InventoryAdjustmentDialog";
@@ -38,6 +40,7 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
   if (!customer) return <p className="text-muted-foreground">{t("Customer not found.")}</p>;
 
   const isDeleted = !!customer.deletedAt;
+  const udharBalance = customer.udharBalanceCache ?? 0;
   const recentOrders = orders?.data ?? [];
   const totalOrders = orders?.total ?? 0;
   // amountCollected reflects real money already taken, regardless of
@@ -57,6 +60,17 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
               {customer.isActive ? t("Active") : t("Inactive")}
             </Badge>
             {customer.phone && <CallButton phone={customer.phone} />}
+            {agencyConfig && hasUdhar && udharBalance > 0 && (
+              <WhatsAppButton
+                label="Udhar reminder"
+                phone={customer.phone}
+                message={udharReminderMessage(t, {
+                  name: customer.name,
+                  balance: udharBalance,
+                  agencyName: agencyConfig.agency.name,
+                })}
+              />
+            )}
             {!isDeleted && <DisableLoginToggle user={customer} role="consumer" />}
           </>
         }

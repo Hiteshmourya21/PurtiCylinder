@@ -33,6 +33,7 @@ import { ManagerApprovalRow } from "./ManagerApprovalRow";
 import { NewMenu } from "./NewMenu";
 import { QueueRow } from "./QueueRow";
 import { RestockDialog } from "./RestockDialog";
+import { UdharRemindersCard } from "./UdharRemindersCard";
 
 const TAB_LABELS = {
   approvals: "Approvals",
@@ -360,6 +361,9 @@ export function TodayPage() {
           />
         )
       )}
+
+      {/* Owner only, like the udhar figures at the top. */}
+      {isAdmin && agencyConfig && hasUdhar && <UdharRemindersCard agencyName={agencyConfig.agency.name} />}
     </div>
   );
 }
