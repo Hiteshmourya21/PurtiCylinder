@@ -44,8 +44,8 @@ export function DeliveryAccountForm() {
             <Input id="name" value={name} onChange={(e) => setDraft((prev) => ({ ...prev, name: e.target.value }))} />
           </div>
           <div className="space-y-1.5">
-            <Label>{t("Email address")}</Label>
-            <Input value={self?.email ?? ""} disabled />
+            <Label htmlFor="email">{t("Email address")}</Label>
+            <Input id="email" value={self?.email ?? ""} disabled />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="phone">{t("Phone")}</Label>

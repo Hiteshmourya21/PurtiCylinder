@@ -102,6 +102,8 @@ function TableCell({
       className={cn(
         "px-3 py-2.5 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0",
         "max-md:flow-root max-md:px-0 max-md:py-1 max-md:whitespace-normal",
+        // A link in a cell is one line high. The padding makes it easy to tap and moves nothing.
+        "max-md:[&_a[class*=underline]:not([data-slot=button])]:py-3.5",
         label &&
           "max-md:text-right max-md:before:float-left max-md:before:mr-4 max-md:before:text-sm max-md:before:font-normal max-md:before:text-muted-foreground max-md:before:content-[attr(data-label)]",
         className

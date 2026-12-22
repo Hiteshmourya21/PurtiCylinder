@@ -63,7 +63,7 @@ export function AgentLane({
         <div className="min-w-0">
           <Link
             href={`/admin/delivery-agents/${agent._id}`}
-            className="block truncate font-heading text-base font-bold hover:underline"
+            className="tap block truncate font-heading text-base font-bold hover:underline"
           >
             {agent.name}
           </Link>

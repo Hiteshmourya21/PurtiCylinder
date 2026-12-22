@@ -51,7 +51,7 @@ export function DateRangeFilter({ onChange }: { onChange: (range: DateRange) => 
       className={`flex flex-wrap items-center gap-2 max-md:min-w-36 max-md:flex-1 ${preset === "custom" ? "max-md:basis-full" : ""}`}
     >
       <Select value={preset} onValueChange={(v) => handlePresetChange(v as DateRangePreset)}>
-        <SelectTrigger className="w-40 max-md:min-w-36 max-md:flex-1">
+        <SelectTrigger aria-label={t("Dates")} className="w-40 max-md:min-w-36 max-md:flex-1">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

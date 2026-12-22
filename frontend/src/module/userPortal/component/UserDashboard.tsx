@@ -101,7 +101,7 @@ export function UserDashboard() {
         <Card className={orders.length > 0 ? "pb-0" : undefined}>
           <CardHeader className="flex items-center justify-between">
             <CardTitle>{t("Recent Orders")}</CardTitle>
-            <Link href="/user/orders" className="text-sm text-link hover:underline">
+            <Link href="/user/orders" className="tap text-sm text-link hover:underline">
               {t("View all")}
             </Link>
           </CardHeader>

@@ -64,7 +64,7 @@ export function PlatformOverview() {
           <CardHeader>
             <div className="flex items-center justify-between gap-3">
               <CardTitle className="text-base">{t("Demo requests")}</CardTitle>
-              <Link href="/utility/demo-requests" className="text-sm text-link hover:underline">
+              <Link href="/utility/demo-requests" className="tap text-sm text-link hover:underline">
                 {t("See all")}
               </Link>
             </div>

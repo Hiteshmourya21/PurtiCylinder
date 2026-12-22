@@ -62,7 +62,7 @@ export function AttendanceHistoryCard({ agentId }: { agentId: string }) {
                   );
                 }}
               >
-                <SelectTrigger className="w-48">
+                <SelectTrigger aria-label={t("Shift")} className="w-48">
                   <SelectValue placeholder={t("No shift")} />
                 </SelectTrigger>
                 <SelectContent>

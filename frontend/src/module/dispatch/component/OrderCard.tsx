@@ -46,7 +46,7 @@ export function OrderCard({
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Link href={`/admin/orders/${order._id}`} draggable={false} className="font-semibold text-link hover:underline">
+        <Link href={`/admin/orders/${order._id}`} draggable={false} className="tap font-semibold text-link hover:underline">
           #{order._id.slice(-6).toUpperCase()}
         </Link>
         <span className="flex flex-wrap gap-1.5">

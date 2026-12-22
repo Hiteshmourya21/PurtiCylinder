@@ -310,11 +310,11 @@ export function TodayPage() {
       {tabs.length > 1 && (
         <Tabs value={activeTab} onValueChange={(next) => setTab(next as QueueKey | "all")}>
           <TabsList aria-label={t("Show")}>
-            <TabsTrigger value="all">
+            <TabsTrigger value="all" aria-controls={undefined}>
               {t("All")} <span className="tabular-nums opacity-70">{queue.length}</span>
             </TabsTrigger>
             {tabs.map((key) => (
-              <TabsTrigger key={key} value={key}>
+              <TabsTrigger key={key} value={key} aria-controls={undefined}>
                 {t(TAB_LABELS[key])} <span className="tabular-nums opacity-70">{count(key)}</span>
               </TabsTrigger>
             ))}

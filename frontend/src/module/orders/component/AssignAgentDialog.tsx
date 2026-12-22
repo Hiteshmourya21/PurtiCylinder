@@ -157,7 +157,7 @@ export function AssignAgentDialog({
           <div className="space-y-1.5">
             <p className="text-xs font-medium text-muted-foreground">{t("Priority")}</p>
             <Select value={priority} onValueChange={(v) => setPriority(v as Priority)}>
-              <SelectTrigger className="w-full">
+              <SelectTrigger aria-label={t("Priority")} className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -202,7 +202,7 @@ export function AssignAgentDialog({
         <div className="space-y-1.5">
           {hasSuggestions && <p className="text-xs text-muted-foreground">{t("Or pick manually")}</p>}
           <Select value={agentId} onValueChange={setAgentId}>
-            <SelectTrigger className="w-full">
+            <SelectTrigger aria-label={t("Select an agent")} className="w-full">
               <SelectValue placeholder={t("Select an agent")} />
             </SelectTrigger>
             <SelectContent>

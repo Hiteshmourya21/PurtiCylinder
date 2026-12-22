@@ -33,7 +33,7 @@ export function GlobalSearch({ pages, canAddPeople }: { pages: NavItem[]; canAdd
         onClick={() => setOpen(true)}
         aria-label={t("Search")}
         aria-keyshortcuts="Control+K Meta+K"
-        className="flex size-10 items-center justify-center gap-2 rounded-lg text-sm text-muted-foreground outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-3 focus-visible:ring-ring/50 lg:h-9 lg:w-72 lg:justify-start lg:border lg:px-3"
+        className="flex size-11 items-center justify-center gap-2 rounded-lg text-sm text-muted-foreground outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-3 focus-visible:ring-ring/50 lg:h-9 lg:w-72 lg:justify-start lg:border lg:px-3"
       >
         <Search className="h-4 w-4 shrink-0" />
         <span className="hidden flex-1 truncate text-left lg:block">{t("Search orders, customers, agents")}</span>

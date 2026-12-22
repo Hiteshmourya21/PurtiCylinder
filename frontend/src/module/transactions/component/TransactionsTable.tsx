@@ -73,7 +73,7 @@ export function TransactionsTable({
             setPage(1);
           }}
         >
-          <SelectTrigger className="w-64 max-md:min-w-36 max-md:flex-1">
+          <SelectTrigger aria-label={t("Status")} className="w-64 max-md:min-w-36 max-md:flex-1">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -89,7 +89,7 @@ export function TransactionsTable({
             setPage(1);
           }}
         >
-          <SelectTrigger className="w-48 max-md:min-w-36 max-md:flex-1">
+          <SelectTrigger aria-label={t("Method")} className="w-48 max-md:min-w-36 max-md:flex-1">
             <SelectValue placeholder={t("Method")} />
           </SelectTrigger>
           <SelectContent>

@@ -33,7 +33,7 @@ export function DataTablePagination({
           size="sm"
           disabled={page <= 1}
           onClick={() => onPageChange(page - 1)}
-          aria-label="Previous page"
+          aria-label={t("Previous page")}
         >
           <ChevronLeft className="h-4 w-4" />
         </Button>
@@ -45,7 +45,7 @@ export function DataTablePagination({
           size="sm"
           disabled={page >= totalPages}
           onClick={() => onPageChange(page + 1)}
-          aria-label="Next page"
+          aria-label={t("Next page")}
         >
           <ChevronRight className="h-4 w-4" />
         </Button>

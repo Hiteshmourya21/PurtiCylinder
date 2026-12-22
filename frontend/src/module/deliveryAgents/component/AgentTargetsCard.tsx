@@ -96,7 +96,7 @@ export function AgentTargetsCard({ agentId }: { agentId: string }) {
           <div className="space-y-1.5">
             <Label>{t("Metric")}</Label>
             <Select value={metricKey} onValueChange={setMetricKey}>
-              <SelectTrigger className="w-full">
+              <SelectTrigger aria-label={t("Metric")} className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -111,7 +111,7 @@ export function AgentTargetsCard({ agentId }: { agentId: string }) {
           <div className="space-y-1.5">
             <Label>{t("Period")}</Label>
             <Select value={period} onValueChange={(v) => setPeriod(v as PerformanceTargetPeriod)}>
-              <SelectTrigger className="w-full">
+              <SelectTrigger aria-label={t("Period")} className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

@@ -76,7 +76,7 @@ export function PlanAssignmentCard({ agencyId, currentPlanId }: { agencyId: stri
               assignPlan.mutate({ agencyId, planId }, { onSuccess: () => toast.success(t("Plan assigned.")) })
             }
           >
-            <SelectTrigger className="w-full">
+            <SelectTrigger aria-label={t("Assigned Plan")} className="w-full">
               <SelectValue placeholder={t("No plan assigned")} />
             </SelectTrigger>
             <SelectContent>

@@ -116,6 +116,7 @@ export function AgentsMapInner({
           key={marker.id}
           position={[marker.lat, marker.lng]}
           icon={iconFor(marker)}
+          title={marker.popup}
           eventHandlers={onMarkerClick ? { click: () => onMarkerClick(marker.id) } : undefined}
         >
           <Popup>{marker.popup}</Popup>

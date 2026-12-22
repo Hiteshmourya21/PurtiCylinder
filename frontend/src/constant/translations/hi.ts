@@ -1903,4 +1903,10 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   "Search by customer, full phone, or order ID...": "ग्राहक, पूरा फ़ोन या ऑर्डर नंबर...",
   "Search by name, full phone, or email...": "नाम, पूरा फ़ोन या ईमेल से खोजें...",
   "No internet. Keep the app open: what you save is sent when it is back.": "इंटरनेट नहीं है। ऐप खुला रखें: आप जो सेव करेंगे, वह इंटरनेट आने पर भेजा जाएगा।",
+  "Previous page": "पिछला पेज",
+  "Next page": "अगला पेज",
+  "Dates": "तारीखें",
+  "Notifications, {{count}} new": "सूचनाएँ, {{count}} नई",
+  "Example": "उदाहरण",
+  "Toggle theme": "हल्का या गहरा रंग",
 };

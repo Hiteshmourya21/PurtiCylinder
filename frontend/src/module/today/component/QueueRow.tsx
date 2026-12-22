@@ -28,7 +28,7 @@ export function QueueRow({
         <div className="min-w-48 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             {href ? (
-              <Link href={href} className="font-semibold hover:underline">
+              <Link href={href} className="tap font-semibold hover:underline">
                 {title}
               </Link>
             ) : (

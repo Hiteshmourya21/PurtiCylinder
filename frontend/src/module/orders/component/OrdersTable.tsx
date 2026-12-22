@@ -109,7 +109,7 @@ export function OrdersTable({
             setPage(1);
           }}
         >
-          <SelectTrigger className="w-40 max-md:min-w-36 max-md:flex-1">
+          <SelectTrigger aria-label={t("Status")} className="w-40 max-md:min-w-36 max-md:flex-1">
             <SelectValue placeholder={t("Status")} />
           </SelectTrigger>
           <SelectContent>
@@ -128,7 +128,7 @@ export function OrdersTable({
             setPage(1);
           }}
         >
-          <SelectTrigger className="w-40 max-md:min-w-36 max-md:flex-1">
+          <SelectTrigger aria-label={t("Payment")} className="w-40 max-md:min-w-36 max-md:flex-1">
             <SelectValue placeholder={t("Payment")} />
           </SelectTrigger>
           <SelectContent>
@@ -147,7 +147,7 @@ export function OrdersTable({
             setPage(1);
           }}
         >
-          <SelectTrigger className="w-44 max-md:min-w-36 max-md:flex-1">
+          <SelectTrigger aria-label={t("Agent")} className="w-44 max-md:min-w-36 max-md:flex-1">
             <SelectValue placeholder={t("Agent")} />
           </SelectTrigger>
           <SelectContent>

@@ -91,7 +91,7 @@ export function MovementsTable() {
             setPage(1);
           }}
         >
-          <SelectTrigger className="w-56 max-md:min-w-36 max-md:flex-1">
+          <SelectTrigger aria-label={t("Movement type")} className="w-56 max-md:min-w-36 max-md:flex-1">
             <SelectValue placeholder={t("Movement type")} />
           </SelectTrigger>
           <SelectContent>
@@ -110,7 +110,7 @@ export function MovementsTable() {
             setPage(1);
           }}
         >
-          <SelectTrigger className="w-56 max-md:min-w-36 max-md:flex-1">
+          <SelectTrigger aria-label={t("Warehouse")} className="w-56 max-md:min-w-36 max-md:flex-1">
             <SelectValue placeholder={t("Warehouse")} />
           </SelectTrigger>
           <SelectContent>

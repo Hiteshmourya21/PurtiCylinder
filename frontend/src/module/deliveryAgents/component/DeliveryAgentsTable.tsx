@@ -71,7 +71,7 @@ export function DeliveryAgentsTable() {
             setPage(1);
           }}
         >
-          <SelectTrigger className="w-36 max-md:min-w-36 max-md:flex-1">
+          <SelectTrigger aria-label={t("Status")} className="w-36 max-md:min-w-36 max-md:flex-1">
             <SelectValue placeholder={t("Status")} />
           </SelectTrigger>
           <SelectContent>

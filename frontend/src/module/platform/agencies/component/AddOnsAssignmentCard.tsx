@@ -65,7 +65,7 @@ export function AddOnsAssignmentCard({
           <div className="flex-1 space-y-1.5">
             <Label>{t("Assign an add-on")}</Label>
             <Select value={selected} onValueChange={setSelected}>
-              <SelectTrigger className="w-full">
+              <SelectTrigger aria-label={t("Assign an add-on")} className="w-full">
                 <SelectValue placeholder={t("Select an add-on")} />
               </SelectTrigger>
               <SelectContent>

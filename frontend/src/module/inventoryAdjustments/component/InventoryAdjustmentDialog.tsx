@@ -179,7 +179,7 @@ export function InventoryAdjustmentDialog({
             </div>
             {adjustWarehouse ? (
               <Select value={warehouseId} onValueChange={setWarehouseId}>
-                <SelectTrigger className="w-full">
+                <SelectTrigger aria-label={t("Select a warehouse")} className="w-full">
                   <SelectValue placeholder={t("Select a warehouse")} />
                 </SelectTrigger>
                 <SelectContent>

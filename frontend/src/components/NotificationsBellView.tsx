@@ -36,10 +36,10 @@ export function NotificationsBellView({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button type="button" variant="ghost" size="icon" className="relative" aria-label="Notifications">
+        <Button type="button" variant="ghost" size="icon" className="relative" aria-label={unreadCount > 0 ? t("Notifications, {{count}} new", { count: unreadCount }) : t("Notifications")}>
           <Bell className="h-4 w-4" />
           {unreadCount > 0 && (
-            <span className="absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-medium text-white">
+            <span className="absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-700 px-1 text-[10px] font-medium text-white">
               {unreadCount > 99 ? "99+" : unreadCount}
             </span>
           )}

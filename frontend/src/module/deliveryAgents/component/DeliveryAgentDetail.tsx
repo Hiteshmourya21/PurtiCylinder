@@ -150,7 +150,7 @@ export function DeliveryAgentDetail({ agentId }: { agentId: string }) {
                         {event.order && (
                           <>
                             {" · "}
-                            <Link href={`/admin/orders/${event.order._id}`} className="hover:underline">
+                            <Link href={`/admin/orders/${event.order._id}`} className="tap hover:underline">
                               #{event.order._id.slice(-6).toUpperCase()}
                             </Link>
                           </>
