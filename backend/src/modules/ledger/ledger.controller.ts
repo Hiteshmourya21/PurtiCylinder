@@ -109,6 +109,7 @@ export class LedgerController {
     @Param('id') customerId: string,
     @Body() dto: LedgerAmountDto,
   ) {
+    await this.agenciesService.assertUdharAllowed(user.agencyId as string);
     const { entry } = await this.ledgerService.giveUdhar({
       agencyId: user.agencyId as string,
       customerId,

@@ -33,6 +33,7 @@ export const HI_ERRORS: Record<string, string> = {
 
   // Delivering
   DELIVERY_PAYMENT_REQUIRED: "लिखें कि ग्राहक ने कितना दिया या कितना उधार में जाएगा।",
+  UDHAR_NOT_ON_PLAN: "आपकी एजेंसी के प्लान में उधार नहीं है। नकद, UPI या कार्ड चुनें।",
 
   // Signing in and accounts
   AUTH_INVALID_REFRESH_TOKEN: "दोबारा लॉग इन करें।",

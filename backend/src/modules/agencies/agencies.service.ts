@@ -198,6 +198,25 @@ export class AgenciesService {
   }
 
   /**
+   * For features an agency has unless its plan says no (`udharManagement`,
+   * `pushNotifications`). A plan without the key leaves them on, as in the app.
+   */
+  async isSwitchedOff(agencyId: string, featureKey: string): Promise<boolean> {
+    const { features } = await this.getResolvedConfiguration(agencyId);
+    return features[featureKey] === false;
+  }
+
+  /** Refuses new udhar. Paying back what is already owed always works. */
+  async assertUdharAllowed(agencyId: string): Promise<void> {
+    if (await this.isSwitchedOff(agencyId, 'udharManagement')) {
+      throw new ConflictAppException(
+        'UDHAR_NOT_ON_PLAN',
+        "Udhar is not on your agency's plan. Choose cash, UPI or card.",
+      );
+    }
+  }
+
+  /**
    * Blocks a create once a Plan limit is used up. Existing records above a
    * lowered limit are never touched; only new ones are refused. The count is
    * not locked, so two simultaneous creates can pass the limit by one.
