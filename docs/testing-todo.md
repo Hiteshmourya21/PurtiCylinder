@@ -205,3 +205,10 @@ Release the website first, then the app. Bump the version (`npm run version:bump
 - [ ] Turn data on from Android's settings, return to the app: it opens by itself.
 - [ ] Look at that screen in light and dark mode, and with large text.
 - [ ] A notification tapped while the app is closed still opens the right order.
+
+### V2-61 Links
+- [ ] Pay by UPI opens the list of UPI apps, with name and amount filled in. Back returns to the same page.
+- [ ] WhatsApp buttons (receipt, reminder, order link) open WhatsApp with the text.
+- [ ] Call opens the dialler. Navigate opens Google Maps with the address.
+- [ ] Privacy, terms and account deletion open inside the app.
+- [ ] On a phone without WhatsApp, the button opens the browser or shows a message.
