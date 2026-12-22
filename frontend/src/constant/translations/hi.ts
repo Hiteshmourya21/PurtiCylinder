@@ -1890,4 +1890,10 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   "Part of the name, or the whole phone number": "नाम का हिस्सा, या पूरा फ़ोन नंबर",
   "Customers could not load.": "ग्राहक नहीं दिखे।",
   "Showing {{shown}} of {{total}}. Search to find the others.": "{{total}} में से {{shown}} दिख रहे हैं। बाकी के लिए खोजें।",
+  "This page stopped working": "यह पेज रुक गया",
+  "Nothing you saved is lost. Open the page again.": "सेव किया हुआ कुछ नहीं खोया। पेज फिर खोलें।",
+  "Open again": "फिर खोलें",
+  "Go to the start page": "शुरू के पेज पर जाएँ",
+  "This page does not exist": "यह पेज नहीं है",
+  "The address may be old or mistyped.": "पता पुराना या गलत हो सकता है।",
 };

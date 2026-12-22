@@ -163,3 +163,8 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 ## V2-43 Customer search in forms
 - [ ] Place an order, request a pickup (agent) and make a customer report: find the customer by name and by whole phone number.
 - [ ] On a phone: the list stays usable with the keyboard open.
+
+## V2-50 Error and loading pages
+- [ ] Open `/admin/zzz`: "This page does not exist", and the button leads to the dashboard.
+- [ ] Open `/admin`, `/utility`, `/user` and `/delivery`, signed in and signed out.
+- [ ] On slow internet, a tap in the menu shows grey placeholders at once.
