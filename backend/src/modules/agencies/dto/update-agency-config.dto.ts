@@ -1,5 +1,15 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsArray, IsIn, IsNumber, IsObject, IsOptional, IsString, Min } from 'class-validator';
+import {
+  IsArray,
+  IsIn,
+  IsNumber,
+  IsObject,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  Min,
+} from 'class-validator';
 
 export class UpdateAgencyConfigDto {
   @ApiProperty({ required: false, example: ['14.2', '19', '5'] })
@@ -44,6 +54,19 @@ export class UpdateAgencyConfigDto {
   @IsOptional()
   @IsIn(['off', 'approval', 'allowed'])
   extraLoadMode?: 'off' | 'approval' | 'allowed';
+
+  // The same rule as the frontend's utils/upi.ts. Null removes it.
+  @ApiProperty({ required: false, nullable: true, example: 'agency@okhdfcbank' })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[A-Za-z0-9._-]{2,256}@[A-Za-z][A-Za-z0-9]{1,63}$/, { message: 'upiId must look like name@bank' })
+  upiId?: string | null;
+
+  @ApiProperty({ required: false, nullable: true, example: 'Purti Gas Agency' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  upiPayeeName?: string | null;
 
   @ApiProperty({ required: false, example: { enabled: true, normal: 240, high: 120, urgent: 60 } })
   @IsOptional()

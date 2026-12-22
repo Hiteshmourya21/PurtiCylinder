@@ -46,6 +46,15 @@ export class AgencyConfig {
   @Prop({ type: String, enum: ['off', 'approval', 'allowed'], default: 'off' })
   extraLoadMode: 'off' | 'approval' | 'allowed';
 
+  // Where customers pay by UPI, shown as a QR to the agency's own agents and
+  // customers. Business details, not PII. Null until the owner adds one.
+  @Prop({ type: String, default: null })
+  upiId: string | null;
+
+  // The name on that account. Null: the agency's name is used.
+  @Prop({ type: String, default: null })
+  upiPayeeName: string | null;
+
   // Delivery Pro SLA — whether a promisedDeliveryBy deadline gets computed
   // at all for a priority-only order (an explicit expectedDeliveryBy on the
   // order always takes precedence regardless of this flag — see

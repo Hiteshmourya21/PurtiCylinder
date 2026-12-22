@@ -10,6 +10,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
 import { CylinderQuantityFields } from "@/components/CylinderQuantityFields";
+import { UpiPayment } from "@/components/UpiPayment";
+import { UPI_ID_PATTERN } from "@/utils/upi";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { useApiMutation } from "@/hooks/utilities/useApiMutation";
@@ -42,6 +44,9 @@ export function AgencyConfigForm() {
 
   const [extraLoadMode, setExtraLoadMode] = useState<ExtraLoadMode>("off");
 
+  const [upiId, setUpiId] = useState("");
+  const [upiPayeeName, setUpiPayeeName] = useState("");
+
   useEffect(() => {
     // Deliberate: seeding editable local form state once server data arrives
     // isn't avoidable without a full remount-by-key, and there's no infinite
@@ -51,6 +56,8 @@ export function AgencyConfigForm() {
       setCylinderTypesInput(data.businessConfig.cylinderTypes.join(", "));
       setDefaultPrices(data.businessConfig.defaultCylinderPrices);
       setDefaultUdharLimit(data.businessConfig.defaultUdharLimit);
+      setUpiId(data.businessConfig.upiId ?? "");
+      setUpiPayeeName(data.businessConfig.upiPayeeName ?? "");
       setExtraLoadMode(data.businessConfig.extraLoadMode ?? "off");
       setSlaMinutes(data.businessConfig.defaultSlaMinutes ?? { enabled: true, normal: 240, high: 120, urgent: 60 });
     }
@@ -67,13 +74,22 @@ export function AgencyConfigForm() {
     .map((t) => t.trim())
     .filter(Boolean);
 
+  const cleanUpiId = upiId.trim();
+  const isUpiIdValid = cleanUpiId === "" || UPI_ID_PATTERN.test(cleanUpiId);
+
   function handleSave() {
+    if (!isUpiIdValid) {
+      toast.error(t("Check the UPI ID. It looks like name@bank."));
+      return;
+    }
     updateConfig.mutate(
       {
         cylinderTypes,
         defaultCylinderPrices: defaultPrices,
         defaultUdharLimit,
         extraLoadMode,
+        upiId: cleanUpiId || null,
+        upiPayeeName: upiPayeeName.trim() || null,
         ...(hasDeliveryPro ? { defaultSlaMinutes: slaMinutes } : {}),
       },
       { onSuccess: () => toast.success(t("Settings saved.")) },
@@ -121,6 +137,52 @@ export function AgencyConfigForm() {
             />
           </div>
         )}
+
+        <fieldset className="space-y-3">
+          <legend className="font-medium">{t("Collect payments by UPI")}</legend>
+          <p className="text-sm text-muted-foreground">
+            {t("Agents and customers see a QR code that pays straight into your account. CylinderKhata charges nothing and can't see if a payment went through.")}
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="upi-id">{t("Your UPI ID")}</Label>
+              <Input
+                id="upi-id"
+                value={upiId}
+                onChange={(e) => setUpiId(e.target.value)}
+                placeholder="name@bank"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                aria-invalid={!isUpiIdValid || undefined}
+                aria-describedby={isUpiIdValid ? undefined : "upi-id-hint"}
+              />
+              {!isUpiIdValid && (
+                <p id="upi-id-hint" className="text-sm text-destructive">
+                  {t("Check the UPI ID. It looks like name@bank.")}
+                </p>
+              )}
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="upi-name">{t("Name on the account (optional)")}</Label>
+              <Input
+                id="upi-name"
+                value={upiPayeeName}
+                maxLength={50}
+                onChange={(e) => setUpiPayeeName(e.target.value)}
+                placeholder={data.agency.name}
+              />
+            </div>
+          </div>
+          {cleanUpiId && isUpiIdValid && (
+            <div className="max-w-xs space-y-3 rounded-xl border p-4">
+              <UpiPayment upiId={cleanUpiId} payeeName={upiPayeeName.trim() || data.agency.name} />
+              <p className="text-center text-sm text-muted-foreground">
+                {t("Before you save, scan this with your phone and check that it shows your own account.")}
+              </p>
+            </div>
+          )}
+        </fieldset>
 
         <div className="space-y-2">
           <Label>{t("When an agent loads more than the order")}</Label>
