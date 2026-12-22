@@ -119,3 +119,7 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 
 ## V2-27 Owner hears about approval requests
 - [ ] As a manager whose permission needs approval, cancel an order. The owner's bell (and phone, if push is on) says "A manager needs your approval"; tapping it opens Today, where the request already waits.
+
+## V2-28 Download my data
+- [ ] As a customer, an agent, a manager and the owner: Account, Download my data. The file holds your own details and records, and nobody else's.
+- [ ] In the Android app the card says to use the browser (until V2-62).

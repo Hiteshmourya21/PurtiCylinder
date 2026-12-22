@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { useChangePasswordApi } from "@/hooks/api/users/useChangePasswordApi";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { AdminDeleteAccount } from "@/module/accountDeletion/component/AdminDeleteAccount";
+import { AdminDownloadMyData } from "@/module/myData/component/DownloadMyData";
 import { ConsentNote } from "@/module/legal/component/ConsentNote";
 import { useAppSelector } from "@/redux/hooks";
 
@@ -29,6 +30,7 @@ export function AdminAccountPage() {
         </CardContent>
       </Card>
       <ChangePasswordForm onSubmit={changePassword.mutate} isPending={changePassword.isPending} />
+      <AdminDownloadMyData />
       <AdminDeleteAccount />
       <ConsentNote user={user} />
       <LegalLinks />

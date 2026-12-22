@@ -1876,4 +1876,10 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   "In English": "अंग्रेज़ी में",
   "In Hindi": "हिंदी में",
   "It goes to the owner's email address.": "यह मालिक के ईमेल पते पर जाता है।",
+
+  // A copy of one's own data
+  "Download my data": "मेरी जानकारी डाउनलोड करें",
+  "A copy of what CylinderKhata holds about you, as a file.": "CylinderKhata में आपके बारे में जो जानकारी है, उसकी एक फ़ाइल।",
+  "The app can't save files yet. Sign in on the website in your phone's browser to download it.": "ऐप अभी फ़ाइल सेव नहीं कर सकता। डाउनलोड करने के लिए फ़ोन के ब्राउज़र में वेबसाइट पर लॉग इन करें।",
+  "Preparing…": "तैयार हो रही है…",
 };

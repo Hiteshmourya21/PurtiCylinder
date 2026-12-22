@@ -112,6 +112,7 @@ export const PRIVACY: LegalContent = {
           {
             list: [
               "See and correct your details on the Account page, or ask your agency.",
+              "Download a copy of your data on the Account page.",
               "Delete your account: see the link below.",
               "Turn off location or notifications in your phone settings. Deliveries and tracking may then not work fully.",
               "Take back the agreement you gave at your first sign-in by deleting your account. Your agency may still keep records that the law requires or allows.",
@@ -245,6 +246,7 @@ export const PRIVACY: LegalContent = {
           {
             list: [
               "अकाउंट पेज पर अपनी जानकारी देखें और ठीक करें, या अपनी एजेंसी से कहें।",
+              "अकाउंट पेज से अपनी जानकारी की कॉपी डाउनलोड करें।",
               "अपना खाता डिलीट करें: नीचे का लिंक देखें।",
               "फ़ोन की सेटिंग में लोकेशन या नोटिफिकेशन बंद करें। तब हो सकता है कि डिलीवरी और ट्रैकिंग पूरी तरह काम न करे।",
               "पहली बार लॉग इन करते समय दी गई सहमति वापस लेने के लिए अपना खाता डिलीट करें। जो रिकॉर्ड रखना कानून ज़रूरी मानता है या जिसकी अनुमति देता है, एजेंसी उन्हें रख सकती है।",

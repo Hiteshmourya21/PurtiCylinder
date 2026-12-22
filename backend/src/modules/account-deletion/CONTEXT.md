@@ -16,7 +16,7 @@ Erases a person's personal data on request (DPDP, Google Play) and keeps the age
 - `erase` does the user last, so a failure half-way is safe to run again.
 - Asking for your own deletion needs the password. A wrong one returns 400, not 401, so the app doesn't sign the person out.
 - An admin can't delete another admin here.
-- New personal data anywhere needs an erase step here and a line on `/privacy`.
+- New personal data anywhere needs an erase step here, a field in `my-data`, and a line on `/privacy`.
 
 ## Gates
 None. Every plan has it.
