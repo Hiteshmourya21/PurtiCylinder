@@ -745,7 +745,6 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   "Saved": "सेव हो गया",
   "This order is not out for delivery.": "यह ऑर्डर अभी डिलीवरी पर नहीं है।",
   "Could not load this order. Try again.": "ऑर्डर लोड नहीं हुआ। फिर कोशिश करें।",
-  "Do not record a payment": "पेमेंट दर्ज न करें",
   "Step {{step}} of {{total}}": "{{total}} में से स्टेप {{step}}",
   "The customer can see it on their order. It proves you reached them.": "ग्राहक को यह अपने ऑर्डर में दिखता है। इससे साबित होता है कि आप उन तक पहुँचे।",
   "{{ordered}} to deliver, {{truck}} on your truck": "{{ordered}} देने हैं, आपके ट्रक में {{truck}}",

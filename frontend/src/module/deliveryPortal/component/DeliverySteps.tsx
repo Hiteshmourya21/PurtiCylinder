@@ -115,7 +115,7 @@ function StepForm({
   const [typedAmount, setTypedAmount] = useState<string | null>(null);
   // Starts on udhar, like the backend's own default: an agent who skips past
   // this step records the amount as owed instead of losing it.
-  const [chosenMethod, setChosenMethod] = useState<PaymentMethod | "none" | null>(null);
+  const [chosenMethod, setChosenMethod] = useState<PaymentMethod | null>(null);
   const [receiptNumber, setReceiptNumber] = useState("");
 
   const customer = typeof order.consumer === "string" ? null : order.consumer;
@@ -140,12 +140,12 @@ function StepForm({
   const step = otp.trim() ? Math.min(Math.max(requested, 1), STEP_TITLES.length) : 1;
   const isLast = step === STEP_TITLES.length;
 
-  const methods: { value: PaymentMethod | "none"; label: string }[] = [
+  // No "don't record" choice: what the customer paid, or owes, is always written down.
+  const methods: { value: PaymentMethod; label: string }[] = [
     { value: "cash", label: "Cash" },
     { value: "upi", label: "UPI" },
     { value: "card", label: "Card" },
     ...(hasUdhar ? [{ value: "credit" as const, label: "Credit (Udhar)" }] : []),
-    { value: "none", label: "Do not record a payment" },
   ];
 
   function goBack() {
@@ -161,7 +161,7 @@ function StepForm({
         deliveredQuantity: delivered,
         collectedEmpties: empties,
         payment:
-          owes && method !== "none" && amount > 0
+          owes && amount > 0
             ? { amount, method, receiptNumber: receiptNumber.trim() || undefined }
             : undefined,
         otp: otp.trim(),
@@ -317,27 +317,25 @@ function StepForm({
                     <legend className="mb-2 font-semibold">{t("How did they pay?")}</legend>
                     <Choices idPrefix="pay" twoColumns value={method} onChange={setChosenMethod} options={methods} />
                   </fieldset>
-                  {method !== "none" && (
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="space-y-1.5">
-                        <Label htmlFor="amount">{t("Amount")} (₹)</Label>
-                        <Input
-                          id="amount"
-                          type="number"
-                          inputMode="decimal"
-                          min={0}
-                          step="any"
-                          value={typedAmount ?? amount}
-                          onChange={(e) => setTypedAmount(e.target.value)}
-                          className="text-lg font-bold md:text-lg"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="receipt">{t("Receipt number (optional)")}</Label>
-                        <Input id="receipt" value={receiptNumber} onChange={(e) => setReceiptNumber(e.target.value)} />
-                      </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="amount">{t("Amount")} (₹)</Label>
+                      <Input
+                        id="amount"
+                        type="number"
+                        inputMode="decimal"
+                        min={0}
+                        step="any"
+                        value={typedAmount ?? amount}
+                        onChange={(e) => setTypedAmount(e.target.value)}
+                        className="text-lg font-bold md:text-lg"
+                      />
                     </div>
-                  )}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="receipt">{t("Receipt number (optional)")}</Label>
+                      <Input id="receipt" value={receiptNumber} onChange={(e) => setReceiptNumber(e.target.value)} />
+                    </div>
+                  </div>
                 </>
               ) : (
                 <p className="rounded-lg bg-good-bg p-3 text-good">{t("This order is already paid.")}</p>
