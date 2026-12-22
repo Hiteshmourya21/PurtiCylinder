@@ -50,3 +50,8 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 ## V2-26 Limits on passwords and OTP
 - [ ] Type a wrong password 11 times: "Too many tries". Signing in works again after 15 minutes.
 - [ ] A normal delivery with one or two wrong OTPs still goes through.
+
+## V2-03 Share an invoice as a picture
+- [ ] Phone browser (Chrome): order page, Share as picture, choose WhatsApp. The picture is readable.
+- [ ] Computer: Download as picture saves a PNG.
+- [ ] Not in the Android app yet: the button is hidden there until V2-62.
