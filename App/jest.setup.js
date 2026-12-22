@@ -16,7 +16,7 @@ jest.mock('react-native-webview', () => {
   const React = require('react');
   const { View } = require('react-native');
   // Tests read its props to play the part of the web page.
-  const webView = { reload: jest.fn(), goBack: jest.fn(), postMessage: jest.fn() };
+  const webView = { reload: jest.fn(), goBack: jest.fn(), postMessage: jest.fn(), injectJavaScript: jest.fn() };
   const WebView = React.forwardRef((props, ref) => {
     React.useImperativeHandle(ref, () => webView);
     return React.createElement(View, props);

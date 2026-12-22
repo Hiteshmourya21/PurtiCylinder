@@ -6,12 +6,16 @@ import {
   type WebViewMessageEvent,
 } from 'react-native-webview';
 import { WEB_BASE_URL } from '../config/appConfig';
+import { isOwnPage, openExternal, trustHost } from '../links/externalLinks';
 import { handleBridgeMessage } from '../bridge/nativeBridge';
 import { registerPush } from '../push/registerPush';
 import { readLastUserType, readTokens, type Portal } from '../session/tokenStore';
+import type { WebViewOpenWindowEvent } from 'react-native-webview/lib/WebViewTypes';
 import BootSplash from 'react-native-bootsplash';
 import { ConnectionScreen } from './ConnectionScreen';
 import { usePageLoad } from './usePageLoad';
+
+const ANY_LINK = ['*'];
 
 // The entire app, business-logic-wise, is this one screen: a full-bleed
 // WebView pointed at the existing Next.js web app. Everything else in this
@@ -74,7 +78,11 @@ export function WebViewShell() {
     }
   }, []);
 
+  const currentUrlRef = useRef('');
+  const hasOpenedRef = useRef(false);
   const handleOpened = useCallback(() => {
+    if (!hasOpenedRef.current) trustHost(currentUrlRef.current);
+    hasOpenedRef.current = true;
     isWebReadyRef.current = true;
     pendingMessagesRef.current.forEach(message => webViewRef.current?.postMessage(message));
     pendingMessagesRef.current = [];
@@ -103,9 +111,30 @@ export function WebViewShell() {
   const handleNavigationStateChange = useCallback(
     (navState: WebViewNavigation) => {
       canGoBackRef.current = navState.canGoBack;
+      currentUrlRef.current = navState.url;
     },
     [],
   );
+
+  // Our own pages stay here. Phone, UPI, WhatsApp, maps and other websites open
+  // in their own app. Until the first page is there, every web address may be a
+  // redirect of our own, so it stays too.
+  const handleLink = useCallback(({ url }: { url: string }) => {
+    if (isOwnPage(url) || (!hasOpenedRef.current && /^https?:/i.test(url))) return true;
+    openExternal(url);
+    return false;
+  }, []);
+
+  // Links that ask for a new tab. Without this, Android loads them in a window
+  // that is never shown.
+  const handleOpenWindow = useCallback((event: WebViewOpenWindowEvent) => {
+    const url = event.nativeEvent.targetUrl;
+    if (isOwnPage(url)) {
+      webViewRef.current?.injectJavaScript(`window.location.assign(${JSON.stringify(url)});true;`);
+    } else {
+      openExternal(url);
+    }
+  }, []);
 
   const handleMessage = useCallback((event: WebViewMessageEvent) => {
     handleBridgeMessage(event.nativeEvent.data);
@@ -173,6 +202,11 @@ export function WebViewShell() {
         style={styles.webview}
         onNavigationStateChange={handleNavigationStateChange}
         onMessage={handleMessage}
+        // Every kind of link goes through handleLink. By default the library asks
+        // canOpenURL about the ones that aren't http, and drops most of them.
+        originWhitelist={ANY_LINK}
+        onShouldStartLoadWithRequest={handleLink}
+        onOpenWindow={handleOpenWindow}
         {...webViewProps}
         onRenderProcessGone={handleRenderProcessGone}
         // The web app's own login/session/token-refresh logic runs entirely
