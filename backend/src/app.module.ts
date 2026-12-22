@@ -17,6 +17,7 @@ import { AddOnsModule } from './modules/add-ons/add-ons.module';
 import { WarehousesModule } from './modules/warehouses/warehouses.module';
 import { UsersModule } from './modules/users/users.module';
 import { OrdersModule } from './modules/orders/orders.module';
+import { CustomerImportModule } from './modules/customer-import/customer-import.module';
 import { LedgerModule } from './modules/ledger/ledger.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
@@ -56,6 +57,7 @@ import { ManagerApprovalsModule } from './modules/manager-approvals/manager-appr
     UsersModule,
     OrdersModule,
     LedgerModule,
+    CustomerImportModule,
     AnalyticsModule,
     NotificationsModule,
     DeliveryModule,

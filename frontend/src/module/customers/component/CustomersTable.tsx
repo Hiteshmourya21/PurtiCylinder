@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Users } from "lucide-react";
+import { Upload, Users } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -52,6 +53,11 @@ export function CustomersTable() {
         actions={
           <>
             {hasAnalyticsExport && <ExportCsvButton url={exportUrl} filename="customers.csv" />}
+            <Button variant="outline" asChild>
+              <Link href="/admin/customers/import">
+                <Upload className="mr-1 h-4 w-4" /> {t("Import list")}
+              </Link>
+            </Button>
             <CreateTenantUserDialog role="consumer" triggerLabel="Add Customer" dialogTitle="Add a new customer" />
           </>
         }

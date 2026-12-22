@@ -13,7 +13,9 @@ import { PiiCipher, looksLikeEmail, looksLikePhone } from '../../../common/crypt
 import {
   CreateAgencyAdminData,
   CreatePlatformAdminData,
+  Contact,
   CreateTenantUserData,
+  ImportedCustomerData,
   InventoryUpdate,
   ListUsersFilters,
   UserRecord,
@@ -87,6 +89,53 @@ export class MongooseUserRepository implements UserRepository {
       managerPermissions: data.managerPermissions ?? {},
     });
     return created.toObject();
+  }
+
+  async createCustomers(
+    agencyId: string,
+    customers: ImportedCustomerData[],
+    passwordHash: string,
+    ctx: TransactionContext,
+  ): Promise<string[]> {
+    const ids = await this.idGenerator.generateIds(ENTITY_CODES.USER, agencyId, customers.length);
+    const docs = customers.map(({ udharBalance, ...customer }, i) => ({
+      ...customer,
+      _id: ids[i],
+      passwordHash,
+      role: Role.CONSUMER,
+      agency: agencyId,
+      udharBalanceCache: udharBalance,
+    }));
+    // create(), never insertMany(): only save() encrypts the personal data.
+    await this.userModel.create(docs, { session: unwrapSession(ctx), ordered: true });
+    return ids;
+  }
+
+  async findTakenContacts(
+    agencyId: string,
+    contacts: Contact[],
+  ): Promise<{ phones: Set<string>; emails: Set<string> }> {
+    const byHash = (kind: 'phone' | 'email') =>
+      new Map(
+        contacts.flatMap((contact) => {
+          const hash = this.cipher.blindIndex(kind, contact[kind]);
+          return hash ? [[hash, contact[kind] as string] as const] : [];
+        }),
+      );
+    const phones = byHash('phone');
+    const emails = byHash('email');
+    const [phoneHashes, emailHashes] = await Promise.all([
+      this.userModel.distinct('phoneHash', {
+        phoneHash: { $in: [...phones.keys()] },
+        agency: agencyId,
+        role: Role.CONSUMER,
+        deletedAt: null,
+      }),
+      this.userModel.distinct('emailHash', { emailHash: { $in: [...emails.keys()] } }),
+    ]);
+    const given = (hashes: (string | null | undefined)[], values: Map<string, string>) =>
+      new Set(hashes.flatMap((hash) => (hash && values.get(hash)) || []));
+    return { phones: given(phoneHashes, phones), emails: given(emailHashes, emails) };
   }
 
   findByEmailWithPassword(email: string): Promise<UserRecordWithPassword | null> {

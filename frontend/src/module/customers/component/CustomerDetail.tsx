@@ -14,7 +14,7 @@ import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useUserDetailApi } from "@/hooks/api/users/useUsersApi";
 import { useOrdersListApi } from "@/hooks/api/orders/useOrdersApi";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
-import { formatCylinderMap, formatDate, formatMoney, sumCylinderMaps } from "@/utils/format";
+import { formatCylinderMap, formatDate, formatMoney, realEmail, sumCylinderMaps } from "@/utils/format";
 import { udharReminderMessage } from "@/utils/whatsapp";
 import { OrderHistoryTable } from "@/module/orders/component/OrderHistoryTable";
 import { ProfileEditForm } from "@/module/users/component/ProfileEditForm";
@@ -53,7 +53,7 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
       <PageHeader
         back={{ href: "/admin/customers", label: t("Back to customers") }}
         title={customer.name}
-        description={isDeleted ? undefined : [customer.phone, customer.address, customer.email].filter(Boolean).join(" · ")}
+        description={isDeleted ? undefined : [customer.phone, customer.address, realEmail(customer.email)].filter(Boolean).join(" · ")}
         actions={
           <>
             <Badge variant={customer.isActive ? "default" : "secondary"}>

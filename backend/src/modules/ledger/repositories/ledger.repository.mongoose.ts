@@ -43,6 +43,28 @@ export class MongooseLedgerRepository implements LedgerRepository {
     return entry.toObject();
   }
 
+  async createMany(
+    agencyId: string,
+    entries: CreateLedgerEntryData[],
+    ctx: TransactionContext,
+  ): Promise<void> {
+    const ids = await this.idGenerator.generateIds(ENTITY_CODES.LEDGER_ENTRY, agencyId, entries.length);
+    await this.ledgerModel.insertMany(
+      entries.map((data, i) => ({
+        _id: ids[i],
+        agency: agencyId,
+        customer: data.customerId,
+        type: data.type,
+        amount: data.amount,
+        relatedOrder: null,
+        note: data.note,
+        createdBy: data.createdBy,
+        balanceAfter: data.balanceAfter,
+      })),
+      { session: unwrapSession(ctx) },
+    );
+  }
+
   listByCustomer(agencyId: string, customerId: string): Promise<LedgerEntryRecord[]> {
     return this.ledgerModel
       .find({ agency: agencyId, customer: customerId })

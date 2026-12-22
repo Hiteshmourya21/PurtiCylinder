@@ -6,6 +6,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Role } from '../../common/enums/role.enum';
 import { AuthenticatedUser } from '../../common/interfaces/authenticated-user.interface';
 import { ConflictAppException, ForbiddenAppException } from '../../common/exceptions/app.exception';
+import { isPlaceholderEmail } from '../../common/utils/placeholder-email.util';
 import { toCsv } from '../../common/utils/csv.util';
 import { UsersService } from './users.service';
 import { AgenciesService } from '../agencies/agencies.service';
@@ -69,7 +70,7 @@ export class UsersController {
     const list = await this.usersService.listByAgency(user.agencyId as string, role);
     const rows = list.map((u: any) => ({
       Name: u.name,
-      Email: u.email,
+      Email: isPlaceholderEmail(u.email) ? '' : u.email,
       Phone: u.phone ?? '',
       Address: u.address ?? '',
       Role: u.role,

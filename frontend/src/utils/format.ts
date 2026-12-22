@@ -92,3 +92,8 @@ export function refField<T extends string | number | boolean | object>(
 export function isPendingManagerAction(value: unknown): value is { pending: true; pendingActionId: string } {
   return typeof value === "object" && value !== null && (value as { pending?: unknown }).pending === true;
 }
+
+/** Null for the stand-in address of a customer who was imported without an email. */
+export function realEmail(email: string | null | undefined): string | null {
+  return email && !email.endsWith(".invalid") ? email : null;
+}

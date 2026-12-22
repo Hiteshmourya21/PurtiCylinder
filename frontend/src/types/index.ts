@@ -1156,3 +1156,42 @@ export interface AreaPerformanceRow {
   onTimeDeliveryRate: number | null;
   avgCompletionMinutes: number | null;
 }
+
+export type CustomerImportProblem =
+  | "NAME_MISSING"
+  | "PHONE_MISSING"
+  | "PHONE_INVALID"
+  | "PHONE_REPEATED"
+  | "PHONE_EXISTS"
+  | "EMAIL_INVALID"
+  | "EMAIL_REPEATED"
+  | "EMAIL_EXISTS"
+  | "UDHAR_INVALID"
+  | "TEXT_TOO_LONG"
+  | "TEXT_UNREADABLE"
+  | "NOT_SAVED";
+
+export interface CustomerImportRow {
+  line: number;
+  name: string;
+  phone: string;
+  address: string;
+  area: string;
+  email: string;
+  udhar: number;
+  problems: CustomerImportProblem[];
+}
+
+export interface CustomerImportPreview {
+  rows: CustomerImportRow[];
+  ready: number;
+  // Null: the plan has no limit.
+  freePlaces: number | null;
+  ignoredColumns: string[];
+  udharIgnored: boolean;
+}
+
+export interface CustomerImportResult {
+  imported: number;
+  skipped: CustomerImportRow[];
+}

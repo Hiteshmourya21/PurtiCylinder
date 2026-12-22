@@ -159,6 +159,32 @@ export class LedgerService {
     );
   }
 
+  /**
+   * What brand-new customers already owed before the agency used the app. The
+   * caller has just created them with this balance, in the same transaction.
+   */
+  async recordOpeningBalances(
+    agencyId: string,
+    createdBy: string,
+    balances: { customerId: string; amount: number }[],
+    ctx: TransactionContext,
+  ): Promise<void> {
+    if (balances.length === 0) return;
+    await this.ledger.createMany(
+      agencyId,
+      balances.map(({ customerId, amount }) => ({
+        agencyId,
+        customerId,
+        type: LedgerEntryType.UDHAR_GIVEN,
+        amount,
+        note: 'Opening balance',
+        createdBy,
+        balanceAfter: amount,
+      })),
+      ctx,
+    );
+  }
+
   async getCustomerStatement(agencyId: string, customerId: string) {
     const [entries, customer] = await Promise.all([
       this.ledger.listByCustomer(agencyId, customerId),
@@ -179,7 +205,14 @@ export class LedgerService {
   /** Agency-wide transaction/payment ledger for the admin Transactions page. */
   async listTransactions(
     agencyId: string,
-    params: { customerId?: string; type?: string; from?: string; to?: string; page?: number; limit?: number } = {},
+    params: {
+      customerId?: string;
+      type?: string;
+      from?: string;
+      to?: string;
+      page?: number;
+      limit?: number;
+    } = {},
   ) {
     const page = params.page ?? 1;
     const limit = Math.min(params.limit ?? 50, 200);
