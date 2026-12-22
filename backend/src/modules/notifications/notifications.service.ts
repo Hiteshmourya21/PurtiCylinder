@@ -1,5 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
+import { PushMessage } from '../../common/push/push.interface';
+import { AgenciesService } from '../agencies/agencies.service';
 import { PushService } from '../../common/push/push.service';
 import {
   CreateNotificationData,
@@ -22,6 +24,7 @@ export class NotificationsService {
     @Inject(NOTIFICATION_REPOSITORY) private readonly notifications: NotificationRepository,
     private readonly realtimeGateway: RealtimeGateway,
     private readonly pushService: PushService,
+    private readonly agenciesService: AgenciesService,
   ) {}
 
   async create(input: CreateNotificationInput) {
@@ -57,7 +60,7 @@ export class NotificationsService {
     // can resolve to the exact same in-portal route the in-app bell uses
     // (frontend's resolveNotificationLink) — must stay in sync with what
     // NotificationsBellView / resolveNotificationLink expect.
-    this.pushService.sendToUser(input.recipientId, {
+    void this.push(input.agencyId, input.recipientId, {
       title: doc.title,
       body: doc.message,
       data: {
@@ -69,6 +72,16 @@ export class NotificationsService {
     });
 
     return doc;
+  }
+
+  /** To the phone, unless the agency's plan has it off. The bell in the app always works. */
+  private async push(agencyId: string, userId: string, message: PushMessage): Promise<void> {
+    try {
+      if (await this.agenciesService.isSwitchedOff(agencyId, 'pushNotifications')) return;
+      await this.pushService.sendToUser(userId, message);
+    } catch (error) {
+      this.logger.warn(`Failed to push to user ${userId}: ${(error as Error).message}`);
+    }
   }
 
   /** Convenience for notifying several people about the same event at once. */

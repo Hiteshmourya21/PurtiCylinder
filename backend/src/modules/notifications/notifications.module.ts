@@ -6,6 +6,7 @@ import { NotificationsController } from './notifications.controller';
 import { IdentifiersModule } from '../../common/identifiers/identifiers.module';
 import { RealtimeModule } from '../realtime/realtime.module';
 import { PushModule } from '../../common/push/push.module';
+import { AgenciesModule } from '../agencies/agencies.module';
 import { NOTIFICATION_REPOSITORY } from './repositories/notification.repository';
 import { MongooseNotificationRepository } from './repositories/notification.repository.mongoose';
 
@@ -15,6 +16,7 @@ import { MongooseNotificationRepository } from './repositories/notification.repo
     IdentifiersModule,
     RealtimeModule,
     PushModule,
+    AgenciesModule,
   ],
   controllers: [NotificationsController],
   providers: [
