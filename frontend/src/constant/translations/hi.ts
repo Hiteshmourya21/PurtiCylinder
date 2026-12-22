@@ -755,6 +755,7 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   "None on record. Ask your agency to correct the count.": "रिकॉर्ड में कोई नहीं। गिनती ठीक करवाने के लिए अपनी एजेंसी से कहें।",
   "How did they pay?": "पेमेंट कैसे किया?",
   "This order is already paid.": "इस ऑर्डर का भुगतान हो चुका है।",
+  "Enter an amount above ₹0.": "₹0 से ज़्यादा रकम डालें।",
   "Saving...": "सेव हो रहा है...",
   "Save delivery": "डिलीवरी सेव करें",
   "Next": "आगे",

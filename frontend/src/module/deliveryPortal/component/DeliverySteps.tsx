@@ -133,6 +133,9 @@ function StepForm({
   // Nothing handed over on any visit means there is nothing to record.
   const deliveredAny = totalCylinders(delivered) > 0 || totalCylinders(deliveredSoFar(order)) > 0;
   const owes = order.amountRemaining > 0;
+  // Cylinders handed over on this visit must come with a payment above ₹0, as
+  // money or as udhar. A visit that only closes out the rest can record nothing.
+  const amountMissing = owes && totalCylinders(delivered) > 0 && !(amount > 0);
 
   // The step is in the URL so the phone's back button goes back one step. After
   // a reload the answers are gone, so it starts again from the OTP.
@@ -328,8 +331,15 @@ function StepForm({
                         step="any"
                         value={typedAmount ?? amount}
                         onChange={(e) => setTypedAmount(e.target.value)}
+                        aria-invalid={amountMissing || undefined}
+                        aria-describedby={amountMissing ? "amount-hint" : undefined}
                         className="text-lg font-bold md:text-lg"
                       />
+                      {amountMissing && (
+                        <p id="amount-hint" className="text-sm text-destructive">
+                          {t("Enter an amount above ₹0.")}
+                        </p>
+                      )}
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="receipt">{t("Receipt number (optional)")}</Label>
@@ -347,7 +357,7 @@ function StepForm({
         <Button
           type="submit"
           className="h-12 shrink-0 text-base"
-          disabled={deliver.isPending || (step === 1 && !otp.trim()) || (step === 2 && !deliveredAny)}
+          disabled={deliver.isPending || (step === 1 && !otp.trim()) || (step === 2 && !deliveredAny) || (isLast && amountMissing)}
         >
           {isLast ? (deliver.isPending ? t("Saving...") : t("Save delivery")) : t("Next")}
         </Button>
