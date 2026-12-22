@@ -5,7 +5,7 @@ import {
   type WebViewNavigation,
   type WebViewMessageEvent,
 } from 'react-native-webview';
-import { WEB_BASE_URL } from '../config/appConfig';
+import { APP_USER_AGENT, WEB_BASE_URL } from '../config/appConfig';
 import { isOwnPage, openExternal, trustHost } from '../links/externalLinks';
 import { handleBridgeMessage } from '../bridge/nativeBridge';
 import { registerPush } from '../push/registerPush';
@@ -215,6 +215,7 @@ export function WebViewShell() {
         // seedScript (when set) restores the last-known session's tokens
         // into localStorage before any of the page's own JS runs.
         injectedJavaScriptBeforeContentLoaded={seedScript ?? undefined}
+        applicationNameForUserAgent={APP_USER_AGENT}
         javaScriptEnabled
         domStorageEnabled
         sharedCookiesEnabled

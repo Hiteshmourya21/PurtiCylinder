@@ -89,6 +89,10 @@ type NativeToWebMessage =
 
 **Tokens now DO cross this bridge, as of 2026-09-15 — this replaces the original "tokens never leave the WebView" design** (see `superpower/2026-09-14-2200-rn-shell-and-realtime-architecture.md` §C/E for that original rationale, and `superpower/2026-09-15-*-login-persistence-and-bug-fixes.md` for why it changed). The web app is still the source of truth for the actual session lifecycle (login, refresh, logout, every API call) — native's copy is a *durable mirror* purely so `WebViewShell` can re-seed `localStorage` on a cold start, surviving cases where the WebView's own storage gets reset. `lastUserType` is deliberately never cleared on logout, so a logged-out return visit still opens the right portal's login page instead of always defaulting to admin.
 
+**What this build can do.** The website is always the newest, the app may be months old. `FEATURES` in `src/config/appConfig.ts` is added to the user agent (`CylinderKhataApp/1.0.0 Features/files`), and the web checks it with `appCan("files")` before it shows a button that needs the app. Add a name for every new thing the page can ask for.
+
+**Files** (`FILE` message, `src/bridge/files.ts`, `FileModule.kt`): the page sends name, type and base64. `save` writes to Downloads, without a permission (before Android 10 it opens the share sheet instead). `share` opens the share sheet from a cache folder that is emptied of files older than an hour. On the web, use `saveFile()` and `shareAsImage()`.
+
 ## 6. Build Flavors (UAT/PROD)
 
 Environment separation is **build-time**, not runtime, via Gradle product flavors in `android/app/build.gradle`:

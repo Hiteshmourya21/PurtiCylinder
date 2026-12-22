@@ -10,7 +10,7 @@ import { KpiCard } from "@/components/KpiCard";
 import { PageHeader } from "@/components/PageHeader";
 import { useCustomerImportApi, useCustomerImportPreviewApi } from "@/hooks/api/users/useCustomerImportApi";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
-import { isInNativeShell } from "@/utils/nativeBridge";
+import { canSaveFiles, saveFile } from "@/utils/saveFile";
 import type { CustomerImportPreview, CustomerImportResult } from "@/types";
 import { ImportRowList } from "./ImportRowList";
 
@@ -26,11 +26,7 @@ const SAMPLE = [
 function downloadSample() {
   // The mark at the start makes Excel read Hindi correctly.
   const blob = new Blob(["\uFEFF" + SAMPLE.map((row) => row.join(",")).join("\r\n")], { type: "text/csv" });
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
-  link.download = "customers-sample.csv";
-  link.click();
-  URL.revokeObjectURL(link.href);
+  saveFile(blob, "customers-sample.csv");
 }
 
 export function CustomerImport() {
@@ -131,8 +127,7 @@ function PrepareFile() {
         </div>
         <p>{t("Udhar is what the customer owes you today. It becomes their opening balance.")}</p>
         <p>{t('In Excel, choose File, Save As, and then "CSV UTF-8".')}</p>
-        {/* The Android app can't save a file made on the page yet (V2-62). */}
-        {!isInNativeShell() && (
+        {canSaveFiles() && (
           <Button variant="outline" onClick={downloadSample}>
             <Download className="mr-1 h-4 w-4" /> {t("Download sample file")}
           </Button>

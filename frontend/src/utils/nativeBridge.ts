@@ -22,6 +22,19 @@ export function isInNativeShell(): boolean {
   return typeof window !== "undefined" && !!window.ReactNativeWebView;
 }
 
+/**
+ * What the installed app can do. Someone may use an app that is months older than
+ * this page, so check it before showing a button that needs the app.
+ * The list is FEATURES in App/src/config/appConfig.ts.
+ */
+export type AppFeature = "files";
+
+export function appCan(feature: AppFeature): boolean {
+  if (!isInNativeShell()) return false;
+  const features = / Features\/([\w.]+)/.exec(navigator.userAgent)?.[1] ?? "";
+  return features.split(".").includes(feature);
+}
+
 /** The one platform value the backend's single-session enforcement cares about — see backend.md's AuthService.login/refresh/logout. */
 export function currentPlatform(): "web" | "app" {
   return isInNativeShell() ? "app" : "web";
@@ -33,7 +46,9 @@ type NativeBridgeMessage =
   | { type: "LOGGED_OUT"; portal?: string }
   // Android WebView has no window.print()/popup support — the shell prints
   // this full HTML document natively instead. See utils/printReport.ts.
-  | { type: "PRINT_HTML"; html: string; title: string; baseUrl: string };
+  | { type: "PRINT_HTML"; html: string; title: string; baseUrl: string }
+  // Android WebView can't save or share a file made on the page. See utils/saveFile.ts.
+  | { type: "FILE"; action: "save" | "share"; name: string; mimeType: string; base64: string };
 
 export function notifyNative(message: NativeBridgeMessage): void {
   if (!isInNativeShell()) return;

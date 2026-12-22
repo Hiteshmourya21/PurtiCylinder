@@ -5,6 +5,7 @@
 require('react-native').NativeModules.AppConfig = {
   webBaseUrl: 'https://test.cylinderkhata.app',
   environment: 'test',
+  version: '1.2.3',
 };
 
 // Official mock shipped by the package itself.

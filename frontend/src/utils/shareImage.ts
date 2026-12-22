@@ -1,4 +1,5 @@
-import { isInNativeShell } from "./nativeBridge";
+import { appCan } from "./nativeBridge";
+import { canSaveFiles, saveFile, sendFileToApp } from "./saveFile";
 
 // Browsers refuse a canvas much taller than this.
 const MAX_PIXELS_HIGH = 16_000;
@@ -9,13 +10,14 @@ const canShareFiles = () =>
 
 /**
  * "share": the phone's own share sheet, with WhatsApp in it. "download": on a
- * computer, where a file is more useful. Null: the Android app, which can do
- * neither until V2-62.
+ * computer, where a file is more useful. Null: an old Android app, which can do
+ * neither.
  */
 export function imageSharing(): "share" | "download" | null {
   if (typeof window === "undefined") return null;
+  if (appCan("files")) return "share";
   if (window.matchMedia("(pointer: coarse)").matches && canShareFiles()) return "share";
-  return isInNativeShell() ? null : "download";
+  return canSaveFiles() ? "download" : null;
 }
 
 /** Made in the browser and never stored. */
@@ -30,23 +32,15 @@ async function toPng(element: HTMLElement, name: string): Promise<File> {
   return new File([blob], `${name}.png`, { type: "image/png" });
 }
 
-function download(file: File) {
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(file);
-  link.download = file.name;
-  link.click();
-  // Not at once: some browsers read the file a moment after the click.
-  setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
-}
-
 export async function shareAsImage(element: HTMLElement, name: string): Promise<void> {
   const file = await toPng(element, name);
-  if (imageSharing() !== "share") return download(file);
+  if (appCan("files")) return sendFileToApp(file, file.name, "share");
+  if (imageSharing() !== "share") return saveFile(file, file.name);
   try {
     await navigator.share({ files: [file] });
   } catch (error) {
     // Closing the share sheet is not a failure.
     if (error instanceof DOMException && error.name === "AbortError") return;
-    download(file);
+    await saveFile(file, file.name);
   }
 }
