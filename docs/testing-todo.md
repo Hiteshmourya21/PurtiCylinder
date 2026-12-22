@@ -151,3 +151,8 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 
 ## V2-41 Plan cache
 - [ ] In `/utility`, remove an add-on from a test agency. The agency loses it on its next action, and gets it back when you add it again.
+
+## V2-44 Live updates
+- [ ] Two phones: agent's Deliveries open on one. Assign an order from the other: it appears without a reload.
+- [ ] Customer's Orders open: the status changes by itself when the agent starts the trip and delivers.
+- [ ] Leave the app in the background for 20 minutes, open it again, and assign another order: it still appears.
