@@ -77,9 +77,11 @@ describe('OrdersService.deliver: empties collected', () => {
     );
   });
 
-  it('allows a one-for-one swap when nothing is on record, and no more', async () => {
-    await expect(build({}).deliver(3, 3)).resolves.toBeDefined();
-    await expect(build({}).deliver(3, 4)).rejects.toMatchObject(refused('INSUFFICIENT_CUSTOMER_EMPTIES'));
+  it('never takes more than the record, even as a swap for what was delivered', async () => {
+    await expect(build({ empty: 2 }).deliver(3, 3)).rejects.toMatchObject(refused('INSUFFICIENT_CUSTOMER_EMPTIES'));
+    await expect(build({ empty: 2 }).deliver(3, 2)).resolves.toBeDefined();
+    await expect(build({}).deliver(3, 1)).rejects.toMatchObject(refused('INSUFFICIENT_CUSTOMER_EMPTIES'));
+    await expect(build({}).deliver(3, 0)).resolves.toBeDefined();
   });
 
   it('counts older records that hold cylinders as filled', async () => {

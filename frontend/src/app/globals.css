@@ -7,6 +7,9 @@
    on a phone, including a phone held sideways. */
 @custom-variant site (@media (min-width: 768px) and (min-height: 481px));
 @custom-variant short (@media (max-height: 480px));
+/* Inside the Android app, which doesn't shrink the page for the keyboard
+   (utils/keyboard.ts). */
+@custom-variant in-app (html[data-shell="app"] &);
 
 @theme inline {
   --color-background: var(--background);
@@ -145,6 +148,20 @@
   --warn-bg: #38290c;
   --bad: #ff9c9c;
   --bad-bg: #421a1c;
+}
+
+/* Room to scroll the field being typed in above the keyboard, even on a page
+   that is shorter than the screen. App only. */
+html[data-shell="app"]
+  body:has(:is(input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="range"]), textarea):focus) {
+  padding-bottom: 50dvh;
+}
+
+/* Leaflet's layers carry z-index 400 to 1000. Kept inside the map's own box,
+   they can't cover the top bar, the bottom bar or dialogs. */
+.leaflet-container {
+  isolation: isolate;
+  z-index: 0;
 }
 
 @layer base {

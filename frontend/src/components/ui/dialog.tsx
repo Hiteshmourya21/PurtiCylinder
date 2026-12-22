@@ -6,6 +6,7 @@ import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
+import { isTextField } from "@/utils/keyboard"
 
 function Dialog({
   ...props
@@ -51,20 +52,34 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  onFocusCapture,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
 }) {
+  // Set once a field is tapped, and kept until the dialog closes: moving the
+  // sheet back down when the field loses focus would shift Save under the
+  // finger between the press and the click.
+  const [isTyping, setIsTyping] = React.useState(false)
+
   return (
     <DialogPortal>
       <DialogOverlay />
       <DialogPrimitive.Content
         data-slot="dialog-content"
+        data-typing={isTyping || undefined}
+        onFocusCapture={(event) => {
+          if (isTextField(event.target)) setIsTyping(true)
+          onFocusCapture?.(event)
+        }}
         className={cn(
           // Phones: a sheet from the bottom edge, as tall as its content and
           // scrolling inside itself past 92% of the screen. sm: and up: a
           // centered modal.
           "fixed inset-x-0 bottom-0 z-50 grid max-h-[92dvh] w-full gap-4 overflow-y-auto rounded-t-2xl bg-popover p-4 text-sm text-popover-foreground outline-none duration-200 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 max-sm:data-open:slide-in-from-bottom-10 max-sm:data-closed:slide-out-to-bottom-10",
+          // In the app the keyboard covers the bottom of the screen, so while
+          // typing the sheet sits at the top instead (utils/keyboard.ts).
+          "in-app:max-sm:data-typing:top-[max(0.5rem,env(safe-area-inset-top))] in-app:max-sm:data-typing:bottom-auto in-app:max-sm:data-typing:max-h-[55dvh] in-app:max-sm:data-typing:rounded-2xl",
           "sm:inset-auto sm:top-1/2 sm:left-1/2 sm:max-h-[85vh] sm:w-full sm:max-w-[calc(100%-2rem)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border sm:data-open:zoom-in-95 sm:data-closed:zoom-out-95 sm:max-w-sm",
           className
         )}

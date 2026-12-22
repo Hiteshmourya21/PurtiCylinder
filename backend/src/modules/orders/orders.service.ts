@@ -1146,15 +1146,14 @@ export class OrdersService {
       }
       for (const [type, qty] of Object.entries(dto.collectedEmpties ?? {})) {
         if (qty <= 0) continue;
-        // What they held before this visit: the cylinders just handed over
-        // are full. A one-for-one swap always passes, because a new
-        // customer's old cylinders may not be on record yet.
+        // Only what they held before this visit: the cylinders just handed
+        // over are full. More than the record goes through a pickup request
+        // or an admin's correction (register D-21).
         const heldBefore = (consumer.emptyInventory?.[type] ?? 0) + (consumer.filledInventory?.[type] ?? 0);
-        const limit = Math.max(heldBefore, dto.deliveredQuantity[type] ?? 0);
-        if (qty > limit) {
+        if (qty > heldBefore) {
           throw new ConflictAppException(
             'INSUFFICIENT_CUSTOMER_EMPTIES',
-            `You can collect at most ${limit} × ${type}kg empties from this customer.`,
+            `This customer has ${heldBefore} × ${type}kg on record. Ask your agency to correct the count to collect more.`,
           );
         }
         const fromEmpty = Math.min(qty, consumerEmpty[type] ?? 0);
