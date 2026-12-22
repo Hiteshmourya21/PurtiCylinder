@@ -40,6 +40,11 @@ export class UpsertPlanDto {
   @IsBoolean()
   isActive?: boolean;
 
+  @ApiProperty({ required: false, description: 'Shown on the public website' })
+  @IsOptional()
+  @IsBoolean()
+  isPublic?: boolean;
+
   @ApiProperty({ enum: ['monthly', 'quarterly', 'annual', 'one-time'], example: 'monthly' })
   @IsEnum(['monthly', 'quarterly', 'annual', 'one-time'])
   billingPeriod: 'monthly' | 'quarterly' | 'annual' | 'one-time';

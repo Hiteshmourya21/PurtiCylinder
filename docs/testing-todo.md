@@ -69,3 +69,7 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 ## V2-11 Hindi
 - [ ] In Hindi, make an error happen (wrong password, wrong OTP): the message is in Hindi.
 - [ ] Someone who speaks Hindi well reads through the reports and error messages.
+
+## V2-08 Website prices
+- [ ] Platform portal: edit each plan and add-on you sell, tick "Show on the website". Within about an hour the website shows them.
+- [ ] A plan without the tick is not on the website.

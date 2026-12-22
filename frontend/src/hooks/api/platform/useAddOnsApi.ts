@@ -24,6 +24,7 @@ export interface AddOnFieldsPayload {
   price: number;
   billingPeriod: BillingPeriod;
   isActive?: boolean;
+  isPublic?: boolean;
 }
 
 export function useCreateAddOnApi() {

@@ -34,6 +34,10 @@ export class Plan {
   @Prop({ default: true })
   isActive: boolean;
 
+  // On the public website. Off by default: a plan can be a private deal.
+  @Prop({ default: false })
+  isPublic: boolean;
+
   // Billing metadata only — no payment gateway/invoicing wired up yet.
   @Prop({ enum: ['monthly', 'quarterly', 'annual', 'one-time'], default: 'monthly' })
   billingPeriod: 'monthly' | 'quarterly' | 'annual' | 'one-time';
