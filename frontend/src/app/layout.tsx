@@ -41,6 +41,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   userScalable: false,
+  // The browser's bar matches the dark header.
+  themeColor: "#111318",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

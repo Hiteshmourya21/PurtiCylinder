@@ -73,3 +73,7 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 ## V2-08 Website prices
 - [ ] Platform portal: edit each plan and add-on you sell, tick "Show on the website". Within about an hour the website shows them.
 - [ ] A plan without the tick is not on the website.
+
+## V2-09 Install the website as an app
+- [ ] Android Chrome: open the website, menu, "Install app" or "Add to Home screen". It opens without the browser bar, in the person's own portal.
+- [ ] iPhone Safari: Share, "Add to Home Screen".
