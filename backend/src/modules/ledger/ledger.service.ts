@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { LedgerEntryType } from '../../common/enums/ledger.enum';
 import { ConflictAppException } from '../../common/exceptions/app.exception';
+import { assertSameAgency } from '../../common/utils/tenant.util';
 import { TransactionContext, UNIT_OF_WORK, UnitOfWork } from '../../common/persistence/transaction.interface';
 import { UsersService } from '../users/users.service';
 import { LEDGER_REPOSITORY, LedgerEntryRecord, LedgerRepository } from './repositories/ledger.repository';
@@ -56,6 +57,8 @@ export class LedgerService {
 
     const runBody = async (ctx: TransactionContext) => {
       const customer = await this.usersService.findByIdOrThrow(input.customerId, ctx);
+      // Every ledger write passes through here, so one agency can never touch another's khata.
+      assertSameAgency(customer.agency, input.agencyId, 'USER_NOT_IN_AGENCY');
 
       const nextBalance = (customer.udharBalanceCache ?? 0) + input.amount;
       let exceededLimit = false;
