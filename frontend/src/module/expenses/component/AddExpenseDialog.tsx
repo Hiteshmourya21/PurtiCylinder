@@ -73,7 +73,7 @@ export function AddExpenseDialog({ onAdded }: { onAdded: (month: string) => void
               </SelectContent>
             </Select>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid gap-4 sm:grid-cols-2 sm:gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="expense-amount">{t("Amount")}</Label>
               <Input

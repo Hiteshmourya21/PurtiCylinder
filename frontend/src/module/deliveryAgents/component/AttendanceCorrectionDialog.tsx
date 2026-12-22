@@ -81,7 +81,7 @@ export function AttendanceCorrectionDialog({ record }: { record: AttendanceRecor
           <div className="space-y-1.5">
             <Label>{t("Status")}</Label>
             <Select value={status} onValueChange={(v) => setStatus(v as AttendanceRecordStatus)}>
-              <SelectTrigger>
+              <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -94,7 +94,7 @@ export function AttendanceCorrectionDialog({ record }: { record: AttendanceRecor
           </div>
 
           {sessions.map((session, i) => (
-            <div key={i} className="grid grid-cols-2 gap-3 rounded-md border p-3">
+            <div key={i} className="grid gap-3 rounded-md sm:grid-cols-2 border p-3">
               <div className="space-y-1.5">
                 <Label>{t("Clock In")}</Label>
                 <Input

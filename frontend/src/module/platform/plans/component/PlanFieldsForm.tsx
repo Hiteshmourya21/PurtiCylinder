@@ -49,7 +49,7 @@ export function PlanFieldsForm({
             value={values.billingPeriod}
             onValueChange={(v) => onChange({ ...values, billingPeriod: v as PlanFieldsPayload["billingPeriod"] })}
           >
-            <SelectTrigger>
+            <SelectTrigger className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

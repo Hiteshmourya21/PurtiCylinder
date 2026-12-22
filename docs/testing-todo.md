@@ -171,3 +171,8 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 
 ## V2-51 Lists that could not load
 - [ ] Open Orders, turn the internet off, change a filter: "This could not load", not "No orders found". Internet on, "Try again": the list is back.
+
+## V2-52 Forms on a phone
+- [ ] Place an order, receive stock, add an expense, correct attendance, complete a delivery: every field is full width.
+- [ ] Orders, "Custom range": both dates can be read.
+- [ ] Manual stock adjustment: a minus sign can be typed.

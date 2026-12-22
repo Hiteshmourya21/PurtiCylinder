@@ -336,7 +336,7 @@ function StepForm({
                     <legend className="mb-2 font-semibold">{t("How did they pay?")}</legend>
                     <Choices idPrefix="pay" twoColumns value={method} onChange={setChosenMethod} options={methods} />
                   </fieldset>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid gap-3 sm:grid-cols-2">
                     <div className="space-y-1.5">
                       <Label htmlFor="amount">{t("Amount")} (₹)</Label>
                       <Input
