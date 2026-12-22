@@ -5,6 +5,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Role } from '../../common/enums/role.enum';
 import { AuthenticatedUser } from '../../common/interfaces/authenticated-user.interface';
+import { LimitDeliveryOtp } from '../../common/throttling/limits';
 import { ConflictAppException } from '../../common/exceptions/app.exception';
 import { toCsv } from '../../common/utils/csv.util';
 import { OrdersService } from './orders.service';
@@ -329,6 +330,7 @@ export class OrdersController {
   }
 
   @Patch(':id/deliver')
+  @LimitDeliveryOtp()
   @Roles(Role.DELIVERY_AGENT)
   deliver(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: DeliverOrderDto) {
     return this.ordersService.deliver(user.agencyId as string, id, user.userId as string, dto);

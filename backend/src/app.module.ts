@@ -33,6 +33,7 @@ import { DayCloseModule } from './modules/day-close/day-close.module';
 import { SearchModule } from './modules/search/search.module';
 import { AccountDeletionModule } from './modules/account-deletion/account-deletion.module';
 import { DemoRequestsModule } from './modules/demo-requests/demo-requests.module';
+import { THROTTLERS } from './common/throttling/limits';
 import { ManagerApprovalsModule } from './modules/manager-approvals/manager-approvals.module';
 
 @Module({
@@ -43,7 +44,7 @@ import { ManagerApprovalsModule } from './modules/manager-approvals/manager-appr
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({ uri: config.get<string>('mongoUrl') }),
     }),
-    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100 }]),
+    ThrottlerModule.forRoot(THROTTLERS),
     // No Redis/Bull — a single backend instance, matching the rest of the
     // architecture (see the realtime sockets architecture doc). Cron jobs
     // live in the module that owns the domain (delivery-sla, attendance,

@@ -17,6 +17,7 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   "Email address": "ईमेल पता",
   "Log in to your agency": "अपनी एजेंसी में लॉग इन करें",
   "Invalid email or password.": "गलत ईमेल या पासवर्ड।",
+  "Too many tries. Wait a few minutes, then try again.": "बहुत बार कोशिश हो गई। कुछ मिनट रुककर दोबारा कोशिश करें।",
   "Something went wrong. Please try again.": "कुछ गड़बड़ हो गई। कृपया दोबारा कोशिश करें।",
   Orders: "ऑर्डर",
   Customers: "ग्राहक",
