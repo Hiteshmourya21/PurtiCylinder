@@ -4,6 +4,7 @@ import { ValidationPipe } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import helmet from 'helmet';
+import * as compression from 'compression';
 import * as cookieParser from 'cookie-parser';
 import { ReportingLogger } from './common/error-reporting/reporting-logger';
 import { parseDsn, SentryReporter } from './common/error-reporting/sentry-reporter';
@@ -35,6 +36,8 @@ async function bootstrap() {
 
   app.set('trust proxy', config.get<number>('trustProxyHops') ?? 0);
   app.use(helmet());
+  // Lists are JSON and shrink to about a tenth. Agents often have a weak signal.
+  app.use(compression());
   app.use(cookieParser());
   app.enableCors({
     origin: config.get<string[]>('corsOrigins')?.length ? config.get<string[]>('corsOrigins') : true,

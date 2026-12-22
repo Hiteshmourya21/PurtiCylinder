@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
 import { Inter, Noto_Sans_Devanagari, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { Providers } from "./providers";
@@ -14,6 +15,26 @@ const notoSansDevanagari = Noto_Sans_Devanagari({
   variable: "--font-noto-devanagari",
   subsets: ["devanagari"],
   weight: ["400", "500", "600", "700"],
+  // 118 KB that an English page never needs. Hindi text loads it by itself.
+  preload: false,
+});
+
+// Google keeps the rupee sign in files of 83 and 21 KB, with other rare signs.
+// These two hold only that sign, cut from the same fonts (SIL Open Font License).
+const interRupee = localFont({
+  src: "./fonts/inter-rupee.woff2",
+  weight: "100 900",
+  variable: "--font-inter-rupee",
+  adjustFontFallback: false,
+  declarations: [{ prop: "unicode-range", value: "U+20B9" }],
+});
+
+const jakartaRupee = localFont({
+  src: "./fonts/jakarta-rupee.woff2",
+  weight: "200 800",
+  variable: "--font-jakarta-rupee",
+  adjustFontFallback: false,
+  declarations: [{ prop: "unicode-range", value: "U+20B9" }],
 });
 
 export const metadata: Metadata = {
@@ -50,7 +71,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${inter.variable} ${jakarta.variable} ${notoSansDevanagari.variable} h-full antialiased`}
+      className={`${inter.variable} ${jakarta.variable} ${notoSansDevanagari.variable} ${interRupee.variable} ${jakartaRupee.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col font-sans">
         <Providers>{children}</Providers>

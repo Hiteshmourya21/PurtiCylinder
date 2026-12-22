@@ -39,7 +39,7 @@ export function PortalSwitchLinks({ current }: { current: "admin" | "user" | "de
             <div
               key={portal.key}
               aria-current="page"
-              className="flex flex-col items-center gap-1 rounded-md border border-primary bg-primary/10 px-2 py-2 text-primary"
+              className="flex flex-col items-center gap-1 rounded-md border border-primary bg-primary/10 px-2 py-2 text-foreground [&_svg]:text-primary"
             >
               {content}
             </div>

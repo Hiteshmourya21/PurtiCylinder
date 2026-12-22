@@ -67,8 +67,8 @@
   /* Dual font strategy: a Latin font and Noto Sans Devanagari stacked, so the
      browser substitutes per glyph and a label can mix English and Hindi with
      no per-locale switching. Set by next/font in app/layout.tsx. */
-  --font-sans: var(--font-inter), var(--font-noto-devanagari), system-ui, sans-serif;
-  --font-display: var(--font-jakarta), var(--font-noto-devanagari), system-ui, sans-serif;
+  --font-sans: var(--font-inter-rupee), var(--font-inter), var(--font-noto-devanagari), system-ui, sans-serif;
+  --font-display: var(--font-jakarta-rupee), var(--font-jakarta), var(--font-noto-devanagari), system-ui, sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", monospace;
   /* These mirror backend/src/common/theme/default-theme.ts, which overrides
      them after login. Change both in the same release. */
