@@ -12,7 +12,7 @@ export interface DateRange {
   to: string;
 }
 
-function presetToRange(preset: DateRangePreset): DateRange {
+export function presetToRange(preset: DateRangePreset): DateRange {
   const to = new Date();
   const from = new Date();
   if (preset === "today") {

@@ -1,32 +1,32 @@
 "use client";
 
+import { useState } from "react";
 import { Lock, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/EmptyState";
+import { presetToRange } from "@/components/DateRangeFilter";
+import { StatementDialog } from "@/components/StatementDialog";
 import { upiAccountOf } from "@/components/UpiPayment";
+import { LEDGER_ENTRY_LABEL } from "@/constant/ledger";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useUserSelfApi } from "@/hooks/api/users/useUserSelfApi";
-import { useUserLedgerStatementApi } from "@/hooks/api/ledger/useUserLedgerApi";
+import { useUserLedgerStatementApi, useUserPeriodStatementApi } from "@/hooks/api/ledger/useUserLedgerApi";
 import { useUserAgencyConfigurationApi } from "@/hooks/api/agency/useUserAgencyConfigurationApi";
 import { cn } from "@/lib/utils";
 import { formatDate, formatMoney } from "@/utils/format";
 import { PayUdharCard } from "./PayUdharCard";
-
-const ENTRY_TYPE_LABEL: Record<string, string> = {
-  udhar_given: "Udhar Given",
-  payment_received: "Payment Received",
-  order_credit_charge: "Order (Credit)",
-  adjustment: "Adjustment",
-};
 
 export function UdharStatement() {
   const { t } = useTranslation();
   const { data: self } = useUserSelfApi();
   const { data, isError, refetch } = useUserLedgerStatementApi(self?._id);
   const { data: agencyConfig } = useUserAgencyConfigurationApi();
+  const [isSharing, setIsSharing] = useState(false);
+  const [range, setRange] = useState(() => presetToRange("30d"));
+  const period = useUserPeriodStatementApi(self?._id ?? "", range, isSharing && !!self);
   const hasUdhar = agencyConfig?.features.udharManagement ?? true;
   const upi = upiAccountOf(agencyConfig);
 
@@ -54,8 +54,18 @@ export function UdharStatement() {
           <BalanceCard balance={data.currentBalance} limit={data.udharLimit} />
           {upi && data.currentBalance > 0 && <PayUdharCard {...upi} balance={data.currentBalance} />}
           <Card className={data.entries.length > 0 ? "pb-0" : undefined}>
-            <CardHeader>
+            <CardHeader className="flex flex-row items-center justify-between gap-2">
               <CardTitle>{t("Entries")}</CardTitle>
+              <StatementDialog
+                query={period}
+                range={range}
+                onRangeChange={setRange}
+                open={isSharing}
+                onOpenChange={setIsSharing}
+                agencyName={agencyConfig?.agency.name ?? ""}
+                customerName={self?.name ?? ""}
+                customerPhone={self?.phone}
+              />
             </CardHeader>
             {data.entries.length === 0 ? (
               <CardContent className="text-muted-foreground">{t("No ledger entries yet.")}</CardContent>
@@ -64,7 +74,7 @@ export function UdharStatement() {
                 {data.entries.map((entry) => (
                   <li key={entry._id} className="flex items-start justify-between gap-4 px-4 py-3">
                     <div className="min-w-0">
-                      <p className="font-semibold">{t(ENTRY_TYPE_LABEL[entry.type] ?? entry.type)}</p>
+                      <p className="font-semibold">{t(LEDGER_ENTRY_LABEL[entry.type])}</p>
                       <p className="text-muted-foreground">
                         {formatDate(entry.createdAt)}
                         {entry.note && ` · ${entry.note}`}

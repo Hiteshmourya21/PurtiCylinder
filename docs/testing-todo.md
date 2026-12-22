@@ -55,3 +55,8 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 - [ ] Phone browser (Chrome): order page, Share as picture, choose WhatsApp. The picture is readable.
 - [ ] Computer: Download as picture saves a PNG.
 - [ ] Not in the Android app yet: the button is hidden there until V2-62.
+
+## V2-13 Udhar statement to share
+- [ ] Customer page, Khata tab, Share statement: change the dates and check that the opening and closing balances are right.
+- [ ] Share or print it from a phone browser.
+- [ ] A customer can do the same for their own udhar at `/user/udhar`.

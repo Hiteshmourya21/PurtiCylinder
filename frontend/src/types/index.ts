@@ -757,6 +757,13 @@ export interface LedgerEntry {
   createdAt: string;
 }
 
+/** Oldest entry first. */
+export interface PeriodStatement {
+  openingBalance: number;
+  closingBalance: number;
+  entries: LedgerEntry[];
+}
+
 export interface LedgerStatement {
   currentBalance: number;
   udharLimit: number | null;

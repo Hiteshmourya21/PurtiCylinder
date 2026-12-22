@@ -129,7 +129,7 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
 
         {hasUdhar && (
           <TabsContent value="khata" className="space-y-4 pt-2">
-            <LedgerStatementCard customerId={customerId} />
+            <LedgerStatementCard customer={customer} />
             {!isDeleted && <UdharLimitForm customer={customer} />}
           </TabsContent>
         )}
