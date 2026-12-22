@@ -148,3 +148,6 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 ## V2-42c Attendance
 - [ ] With Managing Pro and Delivery Pro on: open "Assign agent" on an order. Agents who are clocked in rank above those who are not.
 - [ ] The morning after: agents with a shift who never clocked in show as absent.
+
+## V2-41 Plan cache
+- [ ] In `/utility`, remove an add-on from a test agency. The agency loses it on its next action, and gets it back when you add it again.

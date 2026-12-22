@@ -33,6 +33,9 @@ export const DEFAULT_PLAN_SEED: UpsertPlanDto = {
 
 @Injectable()
 export class PlansService {
+  /** Goes up with each edit, so AgenciesService knows when its cached limits are old. */
+  revision = 0;
+
   constructor(@Inject(PLAN_REPOSITORY) private readonly plans: PlanRepository) {}
 
   findAll(opts?: { includeInactive?: boolean }) {
@@ -58,6 +61,7 @@ export class PlansService {
   async update(id: string, dto: Partial<UpsertPlanDto>) {
     const plan = await this.plans.update(id, dto);
     if (!plan) throw new NotFoundAppException('PLAN_NOT_FOUND', 'Plan not found.');
+    this.revision += 1;
     return plan;
   }
 
@@ -65,6 +69,7 @@ export class PlansService {
   async deactivate(id: string) {
     const plan = await this.plans.setActive(id, false);
     if (!plan) throw new NotFoundAppException('PLAN_NOT_FOUND', 'Plan not found.');
+    this.revision += 1;
     return plan;
   }
 
