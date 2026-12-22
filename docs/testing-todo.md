@@ -96,3 +96,8 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 - [ ] Agent with Delivery Pro and several assigned orders, location on: each stop is the nearest to the one before, with its distance. Customers need a saved location.
 - [ ] Change order: move a stop up, Done, close and open the app. The order stays. "Nearest first" undoes it.
 - [ ] Agency without Delivery Pro: oldest order first, no distances, Change order still works.
+
+## V2-07 Setup guide
+- [ ] Make a new agency in the platform portal and sign in as its owner: Today shows "Set up your agency". Go through prices, stock, agent and UPI, then place and deliver one order.
+- [ ] Skip a step, leave, come back: it opens at the first step that isn't done.
+- [ ] Settings, Setup guide opens it again. Agencies already working don't see the card.
