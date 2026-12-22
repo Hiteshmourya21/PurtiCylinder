@@ -30,7 +30,6 @@ function buildService(
   const ordersRepo = {
     findByIdWithFullRelations: jest.fn(async () => order),
     list: jest.fn(async () => listResult),
-    searchWithLookup: jest.fn(async () => listResult),
   };
 
   const service = new OrdersService(
@@ -38,7 +37,7 @@ function buildService(
     {} as any, // cylinderTransactions
     {} as any, // orderEvents
     {} as any, // agenciesService
-    {} as any, // usersService
+    { findCustomerIds: jest.fn(async () => ['consumer-1', 'consumer-2']) } as any, // usersService
     {} as any, // warehousesService
     {} as any, // ledgerService
     {} as any, // notificationsService
@@ -142,6 +141,25 @@ describe('OrdersService.listForUser — delivery-agent scoping', () => {
     await service.listForUser('agency-1', asUser(Role.ADMIN, 'admin-1'), { deliveryAgent: 'unassigned' });
     expect(ordersRepo.list).toHaveBeenCalledWith(
       expect.objectContaining({ deliveryAgent: null }),
+      expect.anything(),
+    );
+  });
+
+  it('searches by customer and order number, and only inside what the caller may see', async () => {
+    const { service, ordersRepo } = buildService();
+    await service.listForUser('agency-1', asUser(Role.CONSUMER, 'consumer-1'), { search: ' #42 ' });
+    expect(ordersRepo.list).toHaveBeenCalledWith(
+      {
+        $and: [
+          { agency: 'agency-1', consumer: 'consumer-1' },
+          {
+            $or: [
+              { consumer: { $in: ['consumer-1', 'consumer-2'] } },
+              { _id: { $in: ['#42', 'agency-1-o-000042'] } },
+            ],
+          },
+        ],
+      },
       expect.anything(),
     );
   });

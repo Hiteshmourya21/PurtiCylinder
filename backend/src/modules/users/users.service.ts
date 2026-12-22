@@ -418,6 +418,11 @@ export class UsersService {
     return ids.length > 0 ? this.users.listActiveCustomersByIds(agencyId, ids) : Promise.resolve([]);
   }
 
+  /** Whose orders a search on the order list should find. */
+  findCustomerIds(agencyId: string, search: string): Promise<string[]> {
+    return this.users.findCustomerIds(agencyId, search);
+  }
+
   /** Paginated + searchable — for the admin list UI. */
   async searchByAgency(agencyId: string, role: Role | undefined, filters: ListUsersFilters) {
     const page = filters.page ?? 1;

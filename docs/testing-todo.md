@@ -137,3 +137,6 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 
 ## V2-40 Faster lists
 - [ ] After the first start on the live database: Orders, Payments, Day close and an agent's page open as before, with the same rows.
+
+## V2-42a Fast order search
+- [ ] Orders and the search box at the top: find an order by part of a name, a whole phone number, and an order number ("42" and "#000042").

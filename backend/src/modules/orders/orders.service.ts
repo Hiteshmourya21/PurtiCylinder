@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { ENTITY_CODES, padSequence } from '../../common/identifiers/id-format.util';
 import { FeedQuery } from '../../common/utils/feed.util';
 import {
   ConflictAppException,
@@ -347,13 +348,12 @@ export class OrdersService {
     const page = filters.page ?? 1;
     const limit = Math.min(filters.limit ?? 20, 100);
 
-    // Free-text search needs $lookup since it matches against the populated
-    // consumer's name/phone (or the order's own id) — a plain find() can't
-    // reach into a ref'd collection, so this path only runs when searching.
     const searchTerm = filters.search?.trim();
-    const { data, total } = searchTerm
-      ? await this.orders.searchWithLookup(filter, searchTerm, { page, limit })
-      : await this.orders.list(filter, { page, limit });
+    const { data, total } = await this.orders.list(
+      // $and, so that a search can never undo the "only my own orders" above.
+      searchTerm ? { $and: [filter, await this.searchFilter(agencyId, searchTerm)] } : filter,
+      { page, limit },
+    );
 
     const hideOtp =
       user.role === Role.DELIVERY_AGENT ||
@@ -365,6 +365,15 @@ export class OrdersService {
       page,
       limit,
     };
+  }
+
+  /** The customer's name or phone, or the order's number: "1042" or "#001042", as people see and read it out. */
+  private async searchFilter(agencyId: string, term: string): Promise<Record<string, unknown>> {
+    const customerIds = await this.usersService.findCustomerIds(agencyId, term);
+    const orderIds = [term];
+    const number = /^#?0*(\d{1,9})$/.exec(term)?.[1];
+    if (number) orderIds.push(`${agencyId}-${ENTITY_CODES.ORDER}-${padSequence(Number(number))}`);
+    return { $or: [{ consumer: { $in: customerIds } }, { _id: { $in: orderIds } }] };
   }
 
   async findByIdScopedOrThrow(id: string, agencyId: string) {
