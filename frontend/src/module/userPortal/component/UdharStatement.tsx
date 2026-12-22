@@ -6,12 +6,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/EmptyState";
+import { upiAccountOf } from "@/components/UpiPayment";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useUserSelfApi } from "@/hooks/api/users/useUserSelfApi";
 import { useUserLedgerStatementApi } from "@/hooks/api/ledger/useUserLedgerApi";
 import { useUserAgencyConfigurationApi } from "@/hooks/api/agency/useUserAgencyConfigurationApi";
 import { cn } from "@/lib/utils";
 import { formatDate, formatMoney } from "@/utils/format";
+import { PayUdharCard } from "./PayUdharCard";
 
 const ENTRY_TYPE_LABEL: Record<string, string> = {
   udhar_given: "Udhar Given",
@@ -26,6 +28,7 @@ export function UdharStatement() {
   const { data, isError, refetch } = useUserLedgerStatementApi(self?._id);
   const { data: agencyConfig } = useUserAgencyConfigurationApi();
   const hasUdhar = agencyConfig?.features.udharManagement ?? true;
+  const upi = upiAccountOf(agencyConfig);
 
   return (
     <div className="space-y-4">
@@ -49,6 +52,7 @@ export function UdharStatement() {
       ) : (
         <>
           <BalanceCard balance={data.currentBalance} limit={data.udharLimit} />
+          {upi && data.currentBalance > 0 && <PayUdharCard {...upi} balance={data.currentBalance} />}
           <Card className={data.entries.length > 0 ? "pb-0" : undefined}>
             <CardHeader>
               <CardTitle>{t("Entries")}</CardTitle>

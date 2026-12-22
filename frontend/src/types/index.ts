@@ -204,6 +204,9 @@ export interface AgencyConfiguration {
     lowStockThreshold: number;
     // May an agent load more than the order? Absent on older cached responses.
     extraLoadMode?: ExtraLoadMode;
+    // Where customers pay by UPI. Null or absent until the owner adds one.
+    upiId?: string | null;
+    upiPayeeName?: string | null;
     // Delivery Pro SLA — minutes from assignment to promised delivery, per priority.
     defaultSlaMinutes: { enabled: boolean; normal: number; high: number; urgent: number };
   };

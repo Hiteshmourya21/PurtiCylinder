@@ -16,6 +16,7 @@ import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useDeliveryDeliverOrderApi, useDeliveryOrderDetailApi } from "@/hooks/api/orders/useDeliveryOrdersApi";
 import { useDeliverySelfApi } from "@/hooks/api/users/useDeliverySelfApi";
 import { useDeliveryAgencyConfigurationApi } from "@/hooks/api/agency/useDeliveryAgencyConfigurationApi";
+import { UpiPayment, upiAccountOf } from "@/components/UpiPayment";
 import { deliveredSoFar, totalCylinders } from "@/module/orders/util/partialOrder";
 import { formatCylinderMap, formatMoney, refField, refName } from "@/utils/format";
 import { visitReceiptMessage } from "@/utils/whatsapp";
@@ -108,6 +109,7 @@ function StepForm({
   const deliver = useDeliveryDeliverOrderApi();
   const { data: agencyConfig } = useDeliveryAgencyConfigurationApi();
   const hasUdhar = agencyConfig?.features.udharManagement ?? true;
+  const upi = upiAccountOf(agencyConfig);
 
   const types = Object.keys(order.quantity).filter((type) => order.quantity[type] > 0);
   const canGive = (type: string) => Math.min(order.quantity[type], truck[type] ?? 0);
@@ -360,6 +362,14 @@ function StepForm({
                       <Input id="receipt" value={receiptNumber} onChange={(e) => setReceiptNumber(e.target.value)} />
                     </div>
                   </div>
+                  {method === "upi" && upi && amount > 0 && (
+                    <div className="space-y-3 rounded-xl border bg-card p-4">
+                      <UpiPayment {...upi} amount={amount} note={`Order ${order._id.slice(-6).toUpperCase()}`} />
+                      <p className="text-center text-sm text-muted-foreground">
+                        {t("Ask the customer to scan this. Save only after they show you the payment went through.")}
+                      </p>
+                    </div>
+                  )}
                 </>
               ) : (
                 <p className="rounded-lg bg-good-bg p-3 text-good">{t("This order is already paid.")}</p>
