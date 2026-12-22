@@ -65,3 +65,7 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 - [ ] Settings, Order QR and link: print a sheet from the live site and scan a sticker with a phone.
 - [ ] A signed-out customer signs in and lands on the order page with their last order filled in. A signed-in one lands there at once.
 - [ ] Customer home: "Order the same again".
+
+## V2-11 Hindi
+- [ ] In Hindi, make an error happen (wrong password, wrong OTP): the message is in Hindi.
+- [ ] Someone who speaks Hindi well reads through the reports and error messages.

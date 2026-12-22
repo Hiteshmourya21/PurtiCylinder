@@ -33,7 +33,7 @@ export function StatementDialog({
   customerName: string;
   customerPhone?: string;
 }) {
-  const { t } = useTranslation();
+  const { t, tError } = useTranslation();
   const { data, isError, error, refetch } = query;
   const page = data && <StatementLayout statement={data} range={range} {...people} />;
 
@@ -51,7 +51,7 @@ export function StatementDialog({
         <DateRangeFilter onChange={onRangeChange} />
         {isError ? (
           <div className="space-y-3">
-            <p className="text-destructive">{t(error.message)}</p>
+            <p className="text-destructive">{tError(error)}</p>
             <Button variant="outline" size="sm" onClick={() => refetch()}>
               {t("Try again")}
             </Button>

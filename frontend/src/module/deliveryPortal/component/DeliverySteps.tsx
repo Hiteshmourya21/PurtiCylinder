@@ -102,7 +102,7 @@ function StepForm({
   truck: Record<string, number>;
   onDone: (done: { message: string; phone?: string; receipt: string }) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, tError } = useTranslation();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -197,7 +197,7 @@ function StepForm({
           }),
         onError: (error) => {
           if (error.code !== "INVALID_DELIVERY_OTP") return;
-          setOtpError(error.message);
+          setOtpError(tError(error));
           router.push(pathname);
         },
       },
