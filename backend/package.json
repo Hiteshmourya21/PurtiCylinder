@@ -18,6 +18,7 @@
     "test:cov": "jest --coverage",
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "seed": "ts-node -r tsconfig-paths/register src/seed/seed.ts",
+    "demo:seed": "ts-node src/scripts/demo-seed.ts",
     "pii:migrate": "ts-node src/scripts/pii-migrate.ts"
   },
   "dependencies": {
