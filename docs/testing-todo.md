@@ -1,0 +1,32 @@
+# Testing to-do: flows to try before `v2-new-feature` goes to `main`
+_Each pull request adds its own section. Tick a line when it works; write what went wrong next to it when it doesn't. "Phone" means the real Android app._
+
+## Before you start
+- [ ] Load the demo agency (`npm run demo:seed` in `backend/`) and sign in as owner, agent1 and customer1.
+
+## Khata safety (fix/ledger tenancy)
+- [ ] Give udhar and record a repayment for one of your own customers: both still work.
+- [ ] Deliver an order on udhar: the customer's balance goes up.
+
+## V2-01 WhatsApp buttons
+- [ ] Phone: the udhar reminder on a customer page opens WhatsApp with the right number and text.
+- [ ] Phone: order confirmation, delivered receipt and the agent's done screen do the same.
+- [ ] Change the language to Hindi: the message is in Hindi.
+
+## V2-04 Refill due
+- [ ] Today shows customers who are due. The WhatsApp button opens the right chat.
+- [ ] A customer who orders leaves the list.
+
+## V2-02 UPI QR
+- [ ] Settings: save your UPI ID and name. A wrong ID is refused.
+- [ ] Phone: the agent's payment step shows a QR. Scan it with another phone: name and amount are right. **Pay ₹1 for real.**
+- [ ] Customer udhar page: the pay button opens a UPI app.
+
+## V2-14 GST invoice
+- [ ] Settings: turn GST on, enter GSTIN, HSN and rates.
+- [ ] Complete an order: the invoice has a number, and CGST/SGST (same state) or IGST (other state).
+- [ ] Print it. **Show a sample to your accountant.**
+- [ ] Turn GST off: old invoices stay.
+
+## V2-06 Demo agency
+- [ ] Run it, look through owner, agent and customer screens, then run it again with `-- --reset`.
