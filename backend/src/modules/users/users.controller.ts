@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -14,6 +14,7 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UpdateSelfDto } from './dto/update-self.dto';
 import { LegalConsentDto } from './dto/legal-consent.dto';
+import { SetPasswordDto } from './dto/set-password.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { RegisterDeviceTokenDto } from './dto/register-device-token.dto';
 
@@ -138,6 +139,17 @@ export class UsersController {
   @Roles(Role.ADMIN, Role.MANAGER)
   update(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: UpdateUserDto) {
     return this.usersService.update(id, user.agencyId as string, dto, user);
+  }
+
+  @Put(':id/password')
+  @Roles(Role.ADMIN)
+  async setCustomerPassword(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() dto: SetPasswordDto,
+  ) {
+    await this.usersService.setCustomerPassword(user.agencyId as string, id, dto.password);
+    return { success: true };
   }
 
   // Real (not just UI-hidden) gate — CSV export is a plan feature, and

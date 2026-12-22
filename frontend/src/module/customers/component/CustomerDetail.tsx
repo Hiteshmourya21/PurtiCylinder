@@ -21,6 +21,7 @@ import { ProfileEditForm } from "@/module/users/component/ProfileEditForm";
 import { InventoryAdjustmentDialog } from "@/module/inventoryAdjustments/component/InventoryAdjustmentDialog";
 import { InventoryAdjustmentHistory } from "@/module/inventoryAdjustments/component/InventoryAdjustmentHistory";
 import { DeletePersonCard, DeletionNotice } from "@/module/accountDeletion/component/PersonDeletion";
+import { InviteCustomerDialog } from "./InviteCustomerDialog";
 import { LedgerStatementCard } from "./LedgerStatementCard";
 import { PriceOverridesForm } from "./PriceOverridesForm";
 import { UdharLimitForm } from "./UdharLimitForm";
@@ -71,6 +72,7 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
                 })}
               />
             )}
+            {!customer.legalConsent && <InviteCustomerDialog customer={customer} />}
             {!isDeleted && <DisableLoginToggle user={customer} role="consumer" />}
           </>
         }
@@ -165,6 +167,7 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
 
         <TabsContent value="profile" className="space-y-4 pt-2">
           <ProfileEditForm user={customer} role="consumer" showLocation showGst={!!agencyConfig?.businessConfig.gst} />
+          {customer.legalConsent && <InviteCustomerDialog customer={customer} />}
           <DeletePersonCard user={customer} />
         </TabsContent>
 

@@ -50,6 +50,21 @@ export function refillReminderMessage(
   );
 }
 
+export function inviteMessage(
+  t: Translate,
+  invite: { name: string; phone: string; password: string; signInUrl: string; agencyName?: string },
+): string {
+  return lines(
+    greeting(t, invite.name),
+    t("You can now order your gas cylinders and see your khata online."),
+    `${t("Open")}: ${invite.signInUrl}`,
+    `${t("Phone")}: ${invite.phone}`,
+    `${t("Password")}: ${invite.password}`,
+    t("Please change the password after you sign in, and don't share it."),
+    signature(t, invite.agencyName),
+  );
+}
+
 /** What fits the order now: a confirmation before delivery, a receipt after it. Null once cancelled. */
 export function orderMessage(t: Translate, order: Order, agencyName?: string): string | null {
   if (order.status === "cancelled") return null;

@@ -145,6 +145,17 @@ export class MongooseUserRepository implements UserRepository {
       .lean();
   }
 
+  async findCustomersByPhoneWithPassword(phone: string): Promise<UserRecordWithPassword[]> {
+    const phoneHash = this.cipher.blindIndex('phone', phone);
+    // No digits at all: a null hash would match everyone without a phone.
+    if (!phoneHash) return [];
+    return this.userModel
+      .find({ phoneHash, role: Role.CONSUMER, isActive: true, deletedAt: null })
+      .select('+passwordHash')
+      .limit(5)
+      .lean();
+  }
+
   findByIdWithPassword(id: string): Promise<UserRecordWithPassword | null> {
     return this.userModel.findById(id).select('+passwordHash').lean();
   }

@@ -13,7 +13,7 @@ import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useUserLoginApi } from "@/hooks/api/auth/useUserLoginApi";
 import { userTokenStorage } from "@/utils/api/tokenStorage";
 import { currentPlatform, notifyNative } from "@/utils/nativeBridge";
-import { loginSchema, type LoginFormValues } from "../util/loginSchema";
+import { customerLoginSchema, loginField, type CustomerLoginFormValues } from "../util/loginSchema";
 import { PortalSwitchLinks } from "./PortalSwitchLinks";
 
 export function UserLoginForm() {
@@ -26,15 +26,15 @@ export function UserLoginForm() {
     handleSubmit,
     setError,
     formState: { errors },
-  } = useForm<LoginFormValues>({ resolver: zodResolver(loginSchema) });
+  } = useForm<CustomerLoginFormValues>({ resolver: zodResolver(customerLoginSchema) });
 
-  const onSubmit = handleSubmit((values) => {
+  const onSubmit = handleSubmit(({ login, password }) => {
     loginMutation.mutate(
-      { ...values, platform: currentPlatform() },
+      { ...loginField(login), password, platform: currentPlatform() },
       {
         onSuccess: (data) => {
           if (data.user.role !== "consumer") {
-            setError("email", { message: "This login is for customers only." });
+            setError("login", { message: "This login is for customers only." });
             return;
           }
           userTokenStorage.save(data.accessToken, data.refreshToken);
@@ -56,9 +56,9 @@ export function UserLoginForm() {
       <CardContent>
         <form onSubmit={onSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="email">{t("Email address")}</Label>
-            <Input id="email" type="email" autoComplete="email" {...register("email")} />
-            {errors.email && <p className="text-sm text-destructive">{t(errors.email.message ?? "")}</p>}
+            <Label htmlFor="login">{t("Phone number or email")}</Label>
+            <Input id="login" autoComplete="username" autoCapitalize="none" {...register("login")} />
+            {errors.login && <p className="text-sm text-destructive">{t(errors.login.message ?? "")}</p>}
           </div>
           <div className="space-y-2">
             <Label htmlFor="password">{t("Password")}</Label>

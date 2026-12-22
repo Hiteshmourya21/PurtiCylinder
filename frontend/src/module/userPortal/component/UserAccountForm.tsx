@@ -1,5 +1,6 @@
 "use client";
 
+import { realEmail } from "@/utils/format";
 import { useState } from "react";
 import { toast } from "sonner";
 import { MapPin } from "lucide-react";
@@ -68,7 +69,7 @@ export function UserAccountForm() {
           </div>
           <div className="space-y-1.5">
             <Label>{t("Email address")}</Label>
-            <Input value={self?.email ?? ""} disabled />
+            <Input value={realEmail(self?.email) ?? "—"} disabled />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="phone">{t("Phone")}</Label>

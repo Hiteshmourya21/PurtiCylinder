@@ -325,6 +325,22 @@ export class UsersService {
     });
   }
 
+  findCustomersByPhoneWithPassword(phone: string) {
+    return this.users.findCustomersByPhoneWithPassword(phone);
+  }
+
+  /** For an invite: the owner passes the new password on, and the customer can change it. */
+  async setCustomerPassword(agencyId: string, customerId: string, password: string): Promise<void> {
+    const customer = await this.findByIdScopedOrThrow(customerId, agencyId);
+    if (customer.role !== Role.CONSUMER) {
+      throw new ConflictAppException('NOT_A_CUSTOMER', 'This user is not a customer.');
+    }
+    if (customer.deletedAt || !customer.isActive) {
+      throw new ConflictAppException('CUSTOMER_INACTIVE', 'Turn this customer’s login on first.');
+    }
+    await this.users.setPasswordHash(customerId, await bcrypt.hash(password, 10));
+  }
+
   async changePassword(userId: string, dto: ChangePasswordDto) {
     const user = await this.users.findByIdWithPassword(userId);
     if (!user) throw new NotFoundAppException('USER_NOT_FOUND', 'User not found.');
