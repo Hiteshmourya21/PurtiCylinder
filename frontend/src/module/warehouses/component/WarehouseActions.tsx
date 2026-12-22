@@ -104,7 +104,7 @@ function TransferStockDialog({ warehouse }: { warehouse: Warehouse }) {
           <div className="space-y-1.5">
             <Label>{t("To warehouse")}</Label>
             <Select value={toWarehouseId} onValueChange={setToWarehouseId}>
-              <SelectTrigger>
+              <SelectTrigger className="w-full">
                 <SelectValue placeholder={t("Select a warehouse")} />
               </SelectTrigger>
               <SelectContent>

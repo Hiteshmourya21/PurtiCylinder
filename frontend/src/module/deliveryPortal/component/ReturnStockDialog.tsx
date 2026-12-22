@@ -63,7 +63,7 @@ export function ReturnStockDialog({
           <div className="space-y-1.5">
             <Label>{t("Warehouse")}</Label>
             <Select value={warehouseId} onValueChange={setWarehouseId}>
-              <SelectTrigger>
+              <SelectTrigger className="w-full">
                 <SelectValue placeholder={t("Select a warehouse")} />
               </SelectTrigger>
               <SelectContent>

@@ -27,7 +27,7 @@ export function CylinderQuantityFields({
   idPrefix = "cylinder",
 }: CylinderQuantityFieldsProps) {
   return (
-    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+    <div className="grid gap-3 sm:grid-cols-3 sm:gap-4">
       {cylinderTypes.map((type) => {
         const hint = hintFor?.(type);
         return (
@@ -38,6 +38,7 @@ export function CylinderQuantityFields({
             <Input
               id={`${idPrefix}-${type}`}
               type="number"
+              inputMode={allowNegative ? undefined : "decimal"}
               min={allowNegative ? undefined : 0}
               value={values[type] ?? ""}
               onChange={(e) => onChange({ ...values, [type]: Number(e.target.value) || 0 })}

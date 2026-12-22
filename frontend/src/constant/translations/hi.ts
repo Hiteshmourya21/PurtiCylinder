@@ -1897,4 +1897,9 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   "This page does not exist": "यह पेज नहीं है",
   "The address may be old or mistyped.": "पता पुराना या गलत हो सकता है।",
   "This could not load": "यह नहीं खुल सका",
+  "From": "कब से",
+  "To": "कब तक",
+  "Search by agency name...": "एजेंसी के नाम से खोजें...",
+  "Search by customer, full phone, or order ID...": "ग्राहक, पूरा फ़ोन या ऑर्डर नंबर...",
+  "Search by name, full phone, or email...": "नाम, पूरा फ़ोन या ईमेल से खोजें...",
 };
