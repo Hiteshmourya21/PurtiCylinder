@@ -463,6 +463,18 @@ export interface ExtraLoad {
   decidedBy: string | null;
 }
 
+export interface OrderRating {
+  stars: number;
+  note: string | null;
+  ratedAt: string;
+}
+
+export interface AgentRatings {
+  average: number | null;
+  count: number;
+  latest: (OrderRating & { order: string; customerName: string })[];
+}
+
 export interface Order {
   _id: string;
   agency: string;
@@ -523,6 +535,8 @@ export interface Order {
   // adjusted is derived by comparing `expectedDeliveryBy` to
   // `requestedSlot.windowEnd`, not stored as its own field — see backend
   // OrdersService.confirmSlot.
+  // The customer's opinion of the delivery. Always null for a delivery agent.
+  rating?: OrderRating | null;
   requestedSlot: { windowStart: string; windowEnd: string } | null;
   slotConfirmedAt: string | null;
   // The agent reported at the door that the customer doesn't want the rest

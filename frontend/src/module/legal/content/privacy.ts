@@ -27,11 +27,11 @@ export const PRIVACY: LegalContent = {
               ],
               [
                 "Customers",
-                "Delivery address, area, delivery location if it is saved, GST number if you gave one, prices, orders, payments, udhar, and the cylinders you hold.",
+                "Delivery address, area, delivery location if it is saved, GST number if you gave one, prices, orders, payments, udhar, the cylinders you hold, and the ratings you give.",
               ],
               [
                 "Delivery agents",
-                "Current location while location sharing is on and the app is open, duty status, deliveries, cash collected, cylinders on the truck and targets. If the agency uses attendance: when and where you clock in and out, and when you open or close the app.",
+                "Current location while location sharing is on and the app is open, duty status, deliveries, cash collected, cylinders on the truck, targets, and the ratings customers give your deliveries (only the agency sees them). If the agency uses attendance: when and where you clock in and out, and when you open or close the app.",
               ],
               [
                 "Managers",
@@ -166,11 +166,11 @@ export const PRIVACY: LegalContent = {
               ],
               [
                 "ग्राहक",
-                "डिलीवरी का पता, इलाका, सेव की हुई लोकेशन, GST नंबर अगर आपने दिया हो, दाम, ऑर्डर, भुगतान, उधार और आपके पास रखे सिलेंडर।",
+                "डिलीवरी का पता, इलाका, सेव की हुई लोकेशन, GST नंबर अगर आपने दिया हो, दाम, ऑर्डर, भुगतान, उधार, आपके पास रखे सिलेंडर और आपकी दी हुई रेटिंग।",
               ],
               [
                 "डिलीवरी एजेंट",
-                "ऐप खुला हो और लोकेशन शेयरिंग चालू हो तब की मौजूदा लोकेशन, ड्यूटी की स्थिति, डिलीवरी, लिया हुआ नकद, ट्रक के सिलेंडर और लक्ष्य। अगर एजेंसी हाज़िरी इस्तेमाल करती है: आपने कब और कहाँ हाज़िरी लगाई, और ऐप कब खोला या बंद किया।",
+                "ऐप खुला हो और लोकेशन शेयरिंग चालू हो तब की मौजूदा लोकेशन, ड्यूटी की स्थिति, डिलीवरी, लिया हुआ नकद, ट्रक के सिलेंडर, लक्ष्य, और आपकी डिलीवरी पर ग्राहकों की रेटिंग (इसे सिर्फ़ एजेंसी देखती है)। अगर एजेंसी हाज़िरी इस्तेमाल करती है: आपने कब और कहाँ हाज़िरी लगाई, और ऐप कब खोला या बंद किया।",
               ],
               ["मैनेजर", "आप कौन सा गोदाम देखते हैं, आपको क्या करने की अनुमति है, और आपके किए कामों का रिकॉर्ड।"],
               ["ऐप वाले फ़ोन", "Google से मिला एक नोटिफिकेशन कोड, ताकि हम आपको सूचना भेज सकें।"],

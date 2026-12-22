@@ -2,6 +2,7 @@ import { useApiQuery } from "@/hooks/utilities/useApiQuery";
 import { useApiMutation } from "@/hooks/utilities/useApiMutation";
 import { API_URLS, buildQuery } from "@/config/apiUrls";
 import type {
+  AgentRatings,
   TaxInvoice,
   TaxInvoiceState,
   AssignmentSuggestions,
@@ -262,6 +263,13 @@ export interface AgentCylinderStats {
   deliveredByType: Record<string, number>;
   collectedByType: Record<string, number>;
   overTime: { date: string; delivered: number; collected: number }[];
+}
+
+export function useAgentRatingsApi(agentId: string, filters: { from?: string; to?: string }) {
+  return useApiQuery<AgentRatings>(
+    ["admin", "agent-ratings", agentId, JSON.stringify(filters)],
+    `${API_URLS.orders.agentRatings(agentId)}${buildQuery({ ...filters })}`,
+  );
 }
 
 export function useAgentCylinderStatsApi(agentId: string | undefined, filters: { from?: string; to?: string } = {}) {

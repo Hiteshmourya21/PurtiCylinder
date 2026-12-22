@@ -10,6 +10,7 @@ import { TaxInvoiceService } from './services/tax-invoice.service';
 import { AgentSuggestionService } from './services/agent-suggestion.service';
 import { AgentCashService } from './services/agent-cash.service';
 import { DispatchBoardService } from './services/dispatch-board.service';
+import { OrderRatingService } from './services/order-rating.service';
 import { RefillDueService } from './services/refill-due.service';
 import { AgenciesModule } from '../agencies/agencies.module';
 import { UsersModule } from '../users/users.module';
@@ -52,6 +53,7 @@ import { MongooseTaxInvoiceRepository } from './repositories/tax-invoice.reposit
     AgentCashService,
     DispatchBoardService,
     RefillDueService,
+    OrderRatingService,
     { provide: ORDER_REPOSITORY, useClass: MongooseOrderRepository },
     { provide: CYLINDER_TRANSACTION_REPOSITORY, useClass: MongooseCylinderTransactionRepository },
     { provide: ORDER_EVENT_REPOSITORY, useClass: MongooseOrderEventRepository },

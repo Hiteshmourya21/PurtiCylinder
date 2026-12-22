@@ -1,7 +1,7 @@
 import { useApiQuery } from "@/hooks/utilities/user/useApiQuery";
 import { useApiMutation } from "@/hooks/utilities/user/useApiMutation";
 import { API_URLS, buildQuery } from "@/config/apiUrls";
-import type { Order, OrderEvent, OrderTracking, PaginatedResult, TaxInvoiceState } from "@/types";
+import type { Order, OrderEvent, OrderRating, OrderTracking, PaginatedResult, TaxInvoiceState } from "@/types";
 import type { OrderFilters } from "./useOrdersApi";
 
 export function useUserOrdersListApi(filters: OrderFilters = {}) {
@@ -48,6 +48,15 @@ export function useUserPlaceOrderApi() {
   >({
     method: "POST",
     url: API_URLS.orders.place(),
+    invalidateKeys: [["user", "orders"]],
+  });
+}
+
+export function useUserRateOrderApi() {
+  return useApiMutation<OrderRating, { orderId: string; stars: number; note: string }>({
+    method: "PATCH",
+    url: ({ orderId }) => API_URLS.orders.rating(orderId),
+    body: ({ stars, note }) => ({ stars, note }),
     invalidateKeys: [["user", "orders"]],
   });
 }

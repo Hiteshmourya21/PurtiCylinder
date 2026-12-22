@@ -9,6 +9,8 @@ import { LimitDeliveryOtp } from '../../common/throttling/limits';
 import { ConflictAppException } from '../../common/exceptions/app.exception';
 import { toCsv } from '../../common/utils/csv.util';
 import { OrdersService } from './orders.service';
+import { OrderRatingService } from './services/order-rating.service';
+import { RateOrderDto } from './dto/rate-order.dto';
 import { RefillDueService } from './services/refill-due.service';
 import { AgenciesService } from '../agencies/agencies.service';
 import { PlaceOrderDto } from './dto/place-order.dto';
@@ -29,6 +31,7 @@ export class OrdersController {
     private readonly ordersService: OrdersService,
     private readonly agenciesService: AgenciesService,
     private readonly refillDueService: RefillDueService,
+    private readonly orderRatingService: OrderRatingService,
   ) {}
 
   @Get()
@@ -197,6 +200,17 @@ export class OrdersController {
     return this.ordersService.getAgentCylinderStats(user.agencyId as string, agentId, { from, to });
   }
 
+  @Get('agent/:agentId/ratings')
+  @Roles(Role.ADMIN, Role.MANAGER)
+  agentRatings(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('agentId') agentId: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ) {
+    return this.orderRatingService.listForAgent(user.agencyId as string, agentId, { from, to });
+  }
+
   // The same people who can list customers and place an order for them.
   @Get('refill-due')
   @Roles(Role.ADMIN, Role.MANAGER)
@@ -346,6 +360,18 @@ export class OrdersController {
       user,
       false,
       dto.reason,
+    );
+  }
+
+  @Patch(':id/rating')
+  @Roles(Role.CONSUMER)
+  rate(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: RateOrderDto) {
+    return this.orderRatingService.rate(
+      user.agencyId as string,
+      id,
+      user.userId as string,
+      dto.stars,
+      dto.note,
     );
   }
 

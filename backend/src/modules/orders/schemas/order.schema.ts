@@ -18,6 +18,19 @@ export class RequestedSlot {
   windowEnd: Date;
 }
 
+/** The customer's opinion of the delivery. Never sent to a delivery agent. */
+@Schema({ _id: false })
+export class OrderRating {
+  @Prop({ required: true, min: 1, max: 5 })
+  stars: number;
+
+  @Prop({ type: String, default: null })
+  note: string | null;
+
+  @Prop({ required: true })
+  ratedAt: Date;
+}
+
 export class PaymentHistoryEntry {
   @Prop({ required: true })
   amount: number;
@@ -220,6 +233,9 @@ export class Order {
 
   @Prop({ type: Object, default: null })
   extraLoad: ExtraLoad | null;
+
+  @Prop({ type: OrderRating, default: null })
+  rating: OrderRating | null;
 }
 
 export const OrderSchema = SchemaFactory.createForClass(Order);

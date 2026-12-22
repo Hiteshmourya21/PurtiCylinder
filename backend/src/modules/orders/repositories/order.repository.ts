@@ -47,6 +47,13 @@ export interface PaymentsFilter {
   limit?: number;
 }
 
+export interface RatingSummary {
+  /** Null without ratings. */
+  average: number | null;
+  count: number;
+  latest: { order: string; customerName: string; stars: number; note: string | null; ratedAt: Date }[];
+}
+
 export interface OrderRepository {
   /** Generates its own _id internally — callers never see or supply one. */
   create(data: CreateOrderData): Promise<OrderRecord>;
@@ -74,6 +81,12 @@ export interface OrderRepository {
   ): Promise<Record<string, number>[]>;
   /** Partial field update — caller (OrdersService) computes the new field values and every business-rule check itself. */
   update(id: string, patch: Partial<OrderRecord>, ctx?: TransactionContext): Promise<OrderRecord | null>;
+  /** Ratings of this agent's deliveries, with the newest few. */
+  summarizeRatings(
+    agencyId: string,
+    agentId: string,
+    ratedAt?: { $gte?: Date; $lte?: Date },
+  ): Promise<RatingSummary>;
   listPaymentsAggregate(
     agencyId: string,
     filters: PaymentsFilter,

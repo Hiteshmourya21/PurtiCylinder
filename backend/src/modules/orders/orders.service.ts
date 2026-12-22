@@ -121,6 +121,11 @@ export class OrdersService {
     return plain;
   }
 
+  /** Customers are told that the agent never sees their rating. */
+  private hideRatingFromAgent<T extends Record<string, any>>(order: T, user: AuthenticatedUser): T {
+    return user.role === Role.DELIVERY_AGENT ? { ...order, rating: null } : order;
+  }
+
   private logEvent(
     params: {
       agencyId: string;
@@ -347,7 +352,7 @@ export class OrdersService {
       (user.role === Role.MANAGER &&
         !(await this.usersService.hasManagerPermission(user, ManagerPermissionKey.VIEW_DELIVERY_OTP)));
     return {
-      data: hideOtp ? data.map((o) => this.stripOtpForAgent(o)) : data,
+      data: data.map((o) => this.hideRatingFromAgent(hideOtp ? this.stripOtpForAgent(o) : o, user)),
       total,
       page,
       limit,
@@ -378,7 +383,8 @@ export class OrdersService {
     // A manager is warehouse-scoped, not agent-scoped — unlike a delivery
     // agent, they can see any order in their agency (same as admin); the
     // OTP is what's gated behind a specific permission, not the order itself.
-    if (user.role === Role.DELIVERY_AGENT) return this.stripOtpForAgent(order);
+    if (user.role === Role.DELIVERY_AGENT)
+      return this.hideRatingFromAgent(this.stripOtpForAgent(order), user);
     if (user.role === Role.MANAGER) {
       const canViewOtp = await this.usersService.hasManagerPermission(
         user,
