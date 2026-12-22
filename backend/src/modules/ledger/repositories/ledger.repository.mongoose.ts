@@ -15,6 +15,7 @@ import {
   LedgerEntryWithNames,
   LedgerRepository,
   LedgerTransactionFilters,
+  OPENING_BALANCE_NOTE,
 } from './ledger.repository';
 
 @Injectable()
@@ -121,6 +122,21 @@ export class MongooseLedgerRepository implements LedgerRepository {
       { $group: { _id: null, total: { $sum: '$amount' } } },
     ]);
     return row ? -row.total : 0;
+  }
+
+  async sumNewUdhar(agencyId: string, from: Date, before: Date): Promise<number> {
+    const [row] = await this.ledgerModel.aggregate<{ total: number }>([
+      {
+        $match: {
+          agency: agencyId,
+          type: { $in: [LedgerEntryType.UDHAR_GIVEN, LedgerEntryType.ORDER_CREDIT_CHARGE] },
+          createdAt: { $gte: from, $lt: before },
+          note: { $ne: OPENING_BALANCE_NOTE },
+        },
+      },
+      { $group: { _id: null, total: { $sum: '$amount' } } },
+    ]);
+    return row?.total ?? 0;
   }
 
   findLastBefore(agencyId: string, customerId: string, date: Date): Promise<LedgerEntryRecord | null> {

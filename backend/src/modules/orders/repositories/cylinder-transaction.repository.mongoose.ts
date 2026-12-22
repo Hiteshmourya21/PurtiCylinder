@@ -60,6 +60,29 @@ export class MongooseCylinderTransactionRepository implements CylinderTransactio
     return { delivered, collected };
   }
 
+  async sumDelivered(
+    agencyId: string,
+    from: Date,
+    before: Date,
+  ): Promise<{ orders: number; cylinders: number }> {
+    const [row] = await this.model.aggregate<{ orders: number; cylinders: number }>([
+      {
+        $match: { agency: agencyId, type: CylinderMovementType.DROP, createdAt: { $gte: from, $lt: before } },
+      },
+      {
+        $project: {
+          order: { $ifNull: ['$order', '$_id'] },
+          count: { $sum: { $map: { input: { $objectToArray: '$cylinders' }, in: '$$this.v' } } },
+        },
+      },
+      // A visit that only collected empties or money is written as a drop of 0.
+      { $match: { count: { $gt: 0 } } },
+      { $group: { _id: '$order', cylinders: { $sum: '$count' } } },
+      { $group: { _id: null, orders: { $sum: 1 }, cylinders: { $sum: '$cylinders' } } },
+    ]);
+    return { orders: row?.orders ?? 0, cylinders: row?.cylinders ?? 0 };
+  }
+
   async listDeliveryDates(agencyId: string, since: Date): Promise<{ customerId: string; dates: Date[] }[]> {
     const rows = await this.model.aggregate<{ _id: string; dates: Date[] }>([
       { $match: { agency: agencyId, type: CylinderMovementType.DROP, createdAt: { $gte: since } } },

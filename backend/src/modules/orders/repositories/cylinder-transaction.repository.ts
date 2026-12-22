@@ -22,6 +22,8 @@ export interface CylinderTransactionRepository {
     agentId: string,
     dateRange?: { from?: string; to?: string },
   ): Promise<{ delivered: CylinderTransactionRecord[]; collected: CylinderTransactionRecord[] }>;
+  /** What customers received in [from, before): different orders, and cylinders in all. */
+  sumDelivered(agencyId: string, from: Date, before: Date): Promise<{ orders: number; cylinders: number }>;
   /** When each customer last got cylinders: one date per order, newest first, at most 15 each. */
   listDeliveryDates(agencyId: string, since: Date): Promise<{ customerId: string; dates: Date[] }[]>;
 }

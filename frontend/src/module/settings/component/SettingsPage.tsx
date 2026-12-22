@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { AgencyConfigForm } from "./AgencyConfigForm";
+import { DailySummarySettings } from "./DailySummarySettings";
 import { GstSettings } from "./GstSettings";
 import { BrandingSettings } from "./BrandingSettings";
 import { OrderQrCard } from "./OrderQrCard";
@@ -38,6 +39,7 @@ export function SettingsPage() {
         <TabsContent value="general" className="space-y-4 pt-4">
           <AgencyConfigForm />
           {agencyConfig && <GstSettings config={agencyConfig} />}
+          {agencyConfig && <DailySummarySettings config={agencyConfig} />}
           {agencyConfig && <OrderQrCard agencyName={agencyConfig.agency.name} />}
         </TabsContent>
         {hasWhiteLabel && (

@@ -101,3 +101,8 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 - [ ] Make a new agency in the platform portal and sign in as its owner: Today shows "Set up your agency". Go through prices, stock, agent and UPI, then place and deliver one order.
 - [ ] Skip a step, leave, come back: it opens at the first step that isn't done.
 - [ ] Settings, Setup guide opens it again. Agencies already working don't see the card.
+
+## V2-10 Daily summary email
+- [ ] With `MAIL_PROVIDER=brevo` set on the server: Settings, Daily summary by email, choose a language. After 7 AM the owner gets yesterday's numbers (within 10 minutes if it's already later). Compare them with Day close for that day.
+- [ ] Turned off, or after a day without work: no email. A second email never comes for the same day.
+- [ ] Check it isn't in spam, and reads well on a phone.

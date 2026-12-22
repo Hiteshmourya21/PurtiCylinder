@@ -46,6 +46,13 @@ export interface AgencyWithRelations extends Omit<AgencyRecord, 'plan' | 'active
   owner: { _id: string; name: string; email: string } | string;
 }
 
+export interface DailySummaryAgency {
+  id: string;
+  name: string;
+  ownerId: string;
+  language: 'en' | 'hi';
+}
+
 export interface AgencyRepository {
   /** Generates no id itself — `_id` (the agency's own ID prefix) is allocated
    * by the caller (AuthService) before this runs. */
@@ -69,6 +76,11 @@ export interface AgencyRepository {
   search(filters: AgencySearchFilters): Promise<{ data: AgencyWithRelations[]; total: number }>;
   /** Every non-archived, non-suspended agency id — for cron jobs that need to sweep all tenants (SLA delay checks, absent-marking, proactive insight generation), not the paginated utility-portal listing. */
   listActiveIds(): Promise<string[]>;
+  /** Active agencies that want the daily summary email and have none for `date` yet. */
+  listDailySummaryDue(date: string): Promise<DailySummaryAgency[]>;
+  countDailySummaries(date: string): Promise<number>;
+  /** False when another run already took this agency and day. */
+  claimDailySummary(id: string, date: string): Promise<boolean>;
   suspend(id: string): Promise<AgencyRecord | null>;
   reactivate(id: string): Promise<AgencyRecord | null>;
   archive(id: string): Promise<AgencyRecord | null>;

@@ -75,6 +75,12 @@ export class UpdateAgencyConfigDto {
   @MaxLength(50)
   upiPayeeName?: string | null;
 
+  // Null turns the email off.
+  @ApiProperty({ required: false, nullable: true, enum: ['en', 'hi'] })
+  @IsOptional()
+  @IsIn(['en', 'hi'])
+  dailySummaryEmail?: 'en' | 'hi' | null;
+
   @ApiProperty({ required: false, example: { enabled: true, normal: 240, high: 120, urgent: 60 } })
   @IsOptional()
   @IsObject()

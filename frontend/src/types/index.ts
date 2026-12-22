@@ -293,6 +293,8 @@ export interface AgencyConfiguration {
     // Where customers pay by UPI. Null or absent until the owner adds one.
     upiId?: string | null;
     upiPayeeName?: string | null;
+    // The language of the owner's daily summary email. Null or absent: off.
+    dailySummaryEmail?: Locale | null;
     // Delivery Pro SLA — minutes from assignment to promised delivery, per priority.
     defaultSlaMinutes: { enabled: boolean; normal: number; high: number; urgent: number };
   };

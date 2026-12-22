@@ -5,7 +5,12 @@ import { ConflictAppException } from '../../common/exceptions/app.exception';
 import { assertSameAgency } from '../../common/utils/tenant.util';
 import { TransactionContext, UNIT_OF_WORK, UnitOfWork } from '../../common/persistence/transaction.interface';
 import { UsersService } from '../users/users.service';
-import { LEDGER_REPOSITORY, LedgerEntryRecord, LedgerRepository } from './repositories/ledger.repository';
+import {
+  LEDGER_REPOSITORY,
+  LedgerEntryRecord,
+  LedgerRepository,
+  OPENING_BALANCE_NOTE,
+} from './repositories/ledger.repository';
 
 export interface RecordLedgerEntryInput {
   agencyId: string;
@@ -196,7 +201,7 @@ export class LedgerService {
         customerId,
         type: LedgerEntryType.UDHAR_GIVEN,
         amount,
-        note: 'Opening balance',
+        note: OPENING_BALANCE_NOTE,
         createdBy,
         balanceAfter: amount,
       })),
@@ -260,6 +265,10 @@ export class LedgerService {
   /** Udhar customers paid back, apart from what was taken on an order. */
   sumRepayments(agencyId: string, from: Date, before: Date): Promise<number> {
     return this.ledger.sumRepayments(agencyId, from, before);
+  }
+
+  sumNewUdhar(agencyId: string, from: Date, before: Date): Promise<number> {
+    return this.ledger.sumNewUdhar(agencyId, from, before);
   }
 
   getOutstandingTotal(agencyId: string) {

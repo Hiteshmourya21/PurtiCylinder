@@ -32,6 +32,7 @@ import { ManagerActionsModule } from './modules/manager-actions/manager-actions.
 import { MoneyHistoryModule } from './modules/money-history/money-history.module';
 import { ExpensesModule } from './modules/expenses/expenses.module';
 import { DayCloseModule } from './modules/day-close/day-close.module';
+import { DailySummaryModule } from './modules/daily-summary/daily-summary.module';
 import { SearchModule } from './modules/search/search.module';
 import { AccountDeletionModule } from './modules/account-deletion/account-deletion.module';
 import { PublicOffersModule } from './modules/public-offers/public-offers.module';
@@ -78,6 +79,7 @@ import { ManagerApprovalsModule } from './modules/manager-approvals/manager-appr
     DayCloseModule,
     MoneyHistoryModule,
     ExpensesModule,
+    DailySummaryModule,
     SearchModule,
     AccountDeletionModule,
   ],

@@ -219,6 +219,18 @@ export class AgenciesService {
     return this.agencies.listActiveIds();
   }
 
+  listDailySummaryDue(date: string) {
+    return this.agencies.listDailySummaryDue(date);
+  }
+
+  countDailySummaries(date: string): Promise<number> {
+    return this.agencies.countDailySummaries(date);
+  }
+
+  claimDailySummary(agencyId: string, date: string): Promise<boolean> {
+    return this.agencies.claimDailySummary(agencyId, date);
+  }
+
   async search(filters: AgencySearchFilters = {}) {
     const page = filters.page ?? 1;
     const limit = Math.min(filters.limit ?? 20, 100);
