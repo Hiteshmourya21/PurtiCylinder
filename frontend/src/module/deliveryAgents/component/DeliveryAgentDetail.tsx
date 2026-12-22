@@ -22,7 +22,7 @@ import { ProfileEditForm } from "@/module/users/component/ProfileEditForm";
 import { InventoryAdjustmentDialog } from "@/module/inventoryAdjustments/component/InventoryAdjustmentDialog";
 import { InventoryAdjustmentHistory } from "@/module/inventoryAdjustments/component/InventoryAdjustmentHistory";
 import { DeletePersonCard, DeletionNotice } from "@/module/accountDeletion/component/PersonDeletion";
-import { AgentPerformance } from "./AgentPerformance";
+import { AgentPerformance } from "@/components/LazyCharts";
 import { AttendanceHistoryCard } from "./AttendanceHistoryCard";
 import { AgentTargetsCard } from "./AgentTargetsCard";
 

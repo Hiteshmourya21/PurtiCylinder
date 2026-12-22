@@ -1886,4 +1886,5 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   // While the server starts
   "Getting things ready": "तैयारी हो रही है",
   "This can take up to a minute after a quiet time. Keep this page open.": "कुछ देर बाद खोलने पर एक मिनट तक लग सकता है। यह पेज खुला रखें।",
+  "The chart could not load. Check your internet and open this page again.": "चार्ट नहीं खुला। इंटरनेट देखें और यह पेज फिर खोलें।",
 };

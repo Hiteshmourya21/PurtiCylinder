@@ -25,7 +25,7 @@ import { InviteCustomerDialog } from "./InviteCustomerDialog";
 import { LedgerStatementCard } from "./LedgerStatementCard";
 import { PriceOverridesForm } from "./PriceOverridesForm";
 import { UdharLimitForm } from "./UdharLimitForm";
-import { CustomerTrends } from "./CustomerTrends";
+import { CustomerTrends } from "@/components/LazyCharts";
 
 const ORDERS_LOADED = 100;
 

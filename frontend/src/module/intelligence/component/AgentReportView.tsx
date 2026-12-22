@@ -8,7 +8,7 @@ import { formatDate, formatMoney } from "@/utils/format";
 import type { AgentReport } from "@/types";
 import { MetricTile } from "./MetricTile";
 import { InsightsList } from "./InsightsList";
-import { IntelligenceTrendChart } from "./IntelligenceTrendChart";
+import { IntelligenceTrendChart } from "@/components/LazyCharts";
 
 export function AgentReportView({ report }: { report: AgentReport }) {
   const { t } = useTranslation();

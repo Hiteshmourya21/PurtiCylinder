@@ -15,7 +15,7 @@ import {
   OrdersByStatusChart,
   CylinderDemandChart,
   PaymentBreakdownChart,
-} from "./ReportCharts";
+} from "@/components/LazyCharts";
 import { TopCustomersCard, AgentPerformanceCard } from "./ReportTables";
 import { AdvancedAnalytics } from "./AdvancedAnalytics";
 

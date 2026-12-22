@@ -8,8 +8,7 @@ import { formatDate, formatMoney } from "@/utils/format";
 import type { CustomerReport } from "@/types";
 import { MetricTile } from "./MetricTile";
 import { InsightsList } from "./InsightsList";
-import { IntelligenceTrendChart } from "./IntelligenceTrendChart";
-import { CylinderDemandChart } from "@/module/reports/component/ReportCharts";
+import { CylinderDemandChart, IntelligenceTrendChart } from "@/components/LazyCharts";
 
 export function CustomerReportView({ report }: { report: CustomerReport }) {
   const { t } = useTranslation();
