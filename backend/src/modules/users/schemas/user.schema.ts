@@ -177,6 +177,15 @@ export class User {
   @Prop({ default: false })
   locationLocked: boolean;
 
+  // Consumer-only — a business customer's GST number, printed on their tax
+  // invoices. PII: for a sole owner it contains their PAN. Encrypted like phone.
+  @Prop({ type: String, default: null })
+  gstin?: string | null;
+
+  // Consumer-only — GST state their cylinders are delivered in. Null: the agency's own.
+  @Prop({ type: String, default: null })
+  gstStateCode?: string | null;
+
   // Warehouse-manager role only — see manager-permission.enum.ts. Admin-set,
   // editable at any time; the ~13 gated service methods each check this via
   // UsersService.assertManagerAllowed before doing anything, never rely on

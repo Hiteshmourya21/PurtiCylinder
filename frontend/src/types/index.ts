@@ -48,6 +48,9 @@ export interface User {
   // Consumer-only — when true, the customer can't self-update their own
   // location (admin-locked, see featureGating.md-adjacent notes).
   locationLocked?: boolean;
+  // Consumer-only, for tax invoices.
+  gstin?: string | null;
+  gstStateCode?: string | null;
   // Manager role only — which Warehouse this manager is scoped to.
   warehouse?: string | null;
   // Manager role only — see ManagerPermissionKey/ManagerPermissions below.
@@ -190,6 +193,45 @@ export interface PaginatedResult<T> {
   limit: number;
 }
 
+export interface GstConfig {
+  gstin: string;
+  legalName: string;
+  address: string;
+  invoicePrefix: string;
+  rates: { cylinderType: string; hsn: string; ratePercent: number }[];
+}
+
+export interface TaxTotals {
+  taxableValue: number;
+  cgst: number;
+  sgst: number;
+  igst: number;
+  total: number;
+}
+
+export interface TaxInvoice {
+  _id: string;
+  number: string;
+  issuedAt: string;
+  seller: { legalName: string; gstin: string; address: string; stateCode: string };
+  buyerGstin: string | null;
+  buyerStateCode: string;
+  lines: (TaxTotals & {
+    cylinderType: string;
+    hsn: string;
+    ratePercent: number;
+    quantity: number;
+    unitPrice: number;
+  })[];
+  totals: TaxTotals;
+}
+
+export interface TaxInvoiceState {
+  invoice: TaxInvoice | null;
+  // Why there is none. Null with no invoice: the owner can issue it now.
+  blockedBy: "gst_off" | "not_completed" | "rate_missing" | "no_prices" | "nothing_charged" | null;
+}
+
 export type ExtraLoadMode = "off" | "approval" | "allowed";
 
 export interface AgencyConfiguration {
@@ -200,6 +242,8 @@ export interface AgencyConfiguration {
     defaultCylinderPrices: Record<string, number>;
     defaultUdharLimit: number;
     currency: string;
+    // Null: the agency issues no tax invoices.
+    gst?: GstConfig | null;
     defaultLocale: Locale;
     lowStockThreshold: number;
     // May an agent load more than the order? Absent on older cached responses.

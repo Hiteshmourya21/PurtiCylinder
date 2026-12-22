@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { AgencyConfigForm } from "./AgencyConfigForm";
+import { GstSettings } from "./GstSettings";
 import { BrandingSettings } from "./BrandingSettings";
 import { ShiftsSettings } from "./ShiftsSettings";
 
@@ -23,8 +24,9 @@ export function SettingsPage() {
           {hasWhiteLabel && <TabsTrigger value="branding">{t("Branding")}</TabsTrigger>}
           {hasManagingPro && <TabsTrigger value="shifts">{t("Shifts")}</TabsTrigger>}
         </TabsList>
-        <TabsContent value="general" className="pt-4">
+        <TabsContent value="general" className="space-y-4 pt-4">
           <AgencyConfigForm />
+          {agencyConfig && <GstSettings config={agencyConfig} />}
         </TabsContent>
         {hasWhiteLabel && (
           <TabsContent value="branding" className="pt-4">

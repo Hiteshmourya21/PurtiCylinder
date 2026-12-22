@@ -68,6 +68,7 @@ function build(
     {} as any,
     {} as any,
     { runInTransaction: jest.fn(async (fn: any) => fn('ctx')) } as any,
+    { issueIfPossible: jest.fn(async () => null) } as any,
   );
   return { service, ordersRepo, orderEvents, usersService, warehousesService, notificationsService };
 }

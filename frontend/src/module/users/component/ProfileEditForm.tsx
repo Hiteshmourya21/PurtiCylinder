@@ -6,8 +6,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { LocationPickerMap } from "@/components/LocationPickerMap";
+import { GSTIN_PATTERN, GST_STATES } from "@/constant/gst";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useUpdateUserApi } from "@/hooks/api/users/useUsersApi";
 import { isPendingManagerAction } from "@/utils/format";
@@ -22,10 +24,13 @@ export function ProfileEditForm({
   user,
   role,
   showLocation = false,
+  showGst = false,
 }: {
   user: User;
   role: "consumer" | "delivery_agent";
   showLocation?: boolean;
+  // The agency issues tax invoices, so a business customer needs their GSTIN on them.
+  showGst?: boolean;
 }) {
   const { t } = useTranslation();
   const updateUser = useUpdateUserApi(role);
@@ -36,7 +41,14 @@ export function ProfileEditForm({
   const [location, setLocation] = useState<GeoPoint | null>(user.location ?? null);
   const [locationLocked, setLocationLocked] = useState(user.locationLocked ?? false);
 
+  const [gstin, setGstin] = useState(user.gstin ?? "");
+  const [gstStateCode, setGstStateCode] = useState(user.gstStateCode ?? "");
+
   function handleSave() {
+    if (showGst && gstin && !GSTIN_PATTERN.test(gstin)) {
+      toast.error(t("Check the GST number. It has 15 letters and digits."));
+      return;
+    }
     if (!name.trim()) {
       toast.error(t("Name is required."));
       return;
@@ -48,6 +60,7 @@ export function ProfileEditForm({
         phone: phone.trim(),
         address: address.trim(),
         ...(showLocation ? { area: area.trim(), locationLocked } : {}),
+        ...(showGst ? { gstin: gstin || null, gstStateCode: gstStateCode || null } : {}),
         ...(showLocation && location ? { location } : {}),
       },
       {
@@ -103,6 +116,41 @@ export function ProfileEditForm({
               </p>
             </div>
             <Switch id="profile-location-locked" checked={locationLocked} onCheckedChange={setLocationLocked} />
+          </div>
+        )}
+        {showGst && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="profile-gstin">{t("Customer's GST number (optional)")}</Label>
+              <Input
+                id="profile-gstin"
+                value={gstin}
+                maxLength={15}
+                autoCapitalize="characters"
+                autoCorrect="off"
+                spellCheck={false}
+                onChange={(e) => setGstin(e.target.value.toUpperCase().trim())}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="profile-gst-state">{t("State where cylinders are delivered")}</Label>
+              <Select value={gstStateCode || "same"} onValueChange={(v) => setGstStateCode(v === "same" ? "" : v)}>
+                <SelectTrigger id="profile-gst-state" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="same">{t("Same state as the agency")}</SelectItem>
+                  {/* An object with keys like "10" would put those first. */}
+                  {Object.keys(GST_STATES)
+                    .sort()
+                    .map((code) => (
+                      <SelectItem key={code} value={code}>
+                        {code} {t(GST_STATES[code])}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
         )}
         <Button onClick={handleSave} disabled={updateUser.isPending}>

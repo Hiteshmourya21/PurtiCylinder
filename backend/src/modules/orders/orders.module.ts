@@ -3,11 +3,13 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { Order, OrderSchema } from './schemas/order.schema';
 import { CylinderTransaction, CylinderTransactionSchema } from './schemas/cylinder-transaction.schema';
 import { OrderEvent, OrderEventSchema } from './schemas/order-event.schema';
+import { TaxInvoice, TaxInvoiceSchema } from './schemas/tax-invoice.schema';
 import { OrdersService } from './orders.service';
 import { OrdersController } from './orders.controller';
 import { AgentSuggestionService } from './services/agent-suggestion.service';
 import { AgentCashService } from './services/agent-cash.service';
 import { DispatchBoardService } from './services/dispatch-board.service';
+import { TaxInvoiceService } from './services/tax-invoice.service';
 import { AgenciesModule } from '../agencies/agencies.module';
 import { UsersModule } from '../users/users.module';
 import { WarehousesModule } from '../warehouses/warehouses.module';
@@ -22,6 +24,8 @@ import { CYLINDER_TRANSACTION_REPOSITORY } from './repositories/cylinder-transac
 import { MongooseCylinderTransactionRepository } from './repositories/cylinder-transaction.repository.mongoose';
 import { ORDER_EVENT_REPOSITORY } from './repositories/order-event.repository';
 import { MongooseOrderEventRepository } from './repositories/order-event.repository.mongoose';
+import { TAX_INVOICE_REPOSITORY } from './repositories/tax-invoice.repository';
+import { MongooseTaxInvoiceRepository } from './repositories/tax-invoice.repository.mongoose';
 
 @Module({
   imports: [
@@ -29,6 +33,7 @@ import { MongooseOrderEventRepository } from './repositories/order-event.reposit
       { name: Order.name, schema: OrderSchema },
       { name: CylinderTransaction.name, schema: CylinderTransactionSchema },
       { name: OrderEvent.name, schema: OrderEventSchema },
+      { name: TaxInvoice.name, schema: TaxInvoiceSchema },
     ]),
     AgenciesModule,
     UsersModule,
@@ -48,7 +53,9 @@ import { MongooseOrderEventRepository } from './repositories/order-event.reposit
     { provide: ORDER_REPOSITORY, useClass: MongooseOrderRepository },
     { provide: CYLINDER_TRANSACTION_REPOSITORY, useClass: MongooseCylinderTransactionRepository },
     { provide: ORDER_EVENT_REPOSITORY, useClass: MongooseOrderEventRepository },
+    TaxInvoiceService,
+    { provide: TAX_INVOICE_REPOSITORY, useClass: MongooseTaxInvoiceRepository },
   ],
-  exports: [OrdersService, AgentCashService, DispatchBoardService],
+  exports: [TaxInvoiceService, OrdersService, AgentCashService, DispatchBoardService],
 })
 export class OrdersModule {}

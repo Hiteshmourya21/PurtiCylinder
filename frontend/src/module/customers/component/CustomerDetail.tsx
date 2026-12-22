@@ -150,7 +150,7 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
         </TabsContent>
 
         <TabsContent value="profile" className="space-y-4 pt-2">
-          <ProfileEditForm user={customer} role="consumer" showLocation />
+          <ProfileEditForm user={customer} role="consumer" showLocation showGst={!!agencyConfig?.businessConfig.gst} />
           <DeletePersonCard user={customer} />
         </TabsContent>
 

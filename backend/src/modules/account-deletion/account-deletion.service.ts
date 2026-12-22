@@ -16,6 +16,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationType } from '../notifications/schemas/notification.schema';
 import { OrdersService } from '../orders/orders.service';
 import { AgentCashService } from '../orders/services/agent-cash.service';
+import { TaxInvoiceService } from '../orders/services/tax-invoice.service';
 import { UserRecord } from '../users/repositories/user.repository';
 import { UsersService } from '../users/users.service';
 import {
@@ -69,6 +70,7 @@ export class AccountDeletionService {
     private readonly auditLog: AuditLogService,
     private readonly insights: IntelligenceActionsService,
     private readonly mail: MailService,
+    private readonly taxInvoices: TaxInvoiceService,
   ) {}
 
   async getOwnState(actor: AuthenticatedUser): Promise<DeletionState> {
@@ -227,6 +229,7 @@ export class AccountDeletionService {
     await this.pendingManagerActions.eraseUser(agencyId, user._id);
     await this.auditLog.eraseUser(agencyId, user._id);
     await this.insights.deleteForEntity(agencyId, user._id);
+    if (user.role === Role.CONSUMER) await this.taxInvoices.eraseBuyer(agencyId, user._id);
     await this.users.erasePersonalData(user._id);
     await this.requests.finish(user._id, 'done');
   }

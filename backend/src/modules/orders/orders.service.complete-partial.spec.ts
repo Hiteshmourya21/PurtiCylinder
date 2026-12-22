@@ -72,6 +72,7 @@ function build(
     {} as any,
     {} as any,
     unitOfWork as any,
+    { issueIfPossible: jest.fn(async () => null) } as any,
   );
   return { service, ordersRepo, orderEvents, usersService, warehousesService, ledgerService };
 }

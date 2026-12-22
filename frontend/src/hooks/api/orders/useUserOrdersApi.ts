@@ -1,7 +1,7 @@
 import { useApiQuery } from "@/hooks/utilities/user/useApiQuery";
 import { useApiMutation } from "@/hooks/utilities/user/useApiMutation";
 import { API_URLS, buildQuery } from "@/config/apiUrls";
-import type { Order, OrderEvent, OrderTracking, PaginatedResult } from "@/types";
+import type { Order, OrderEvent, OrderTracking, PaginatedResult, TaxInvoiceState } from "@/types";
 import type { OrderFilters } from "./useOrdersApi";
 
 export function useUserOrdersListApi(filters: OrderFilters = {}) {
@@ -26,6 +26,12 @@ export function useUserOrderTrackingApi(id: string | undefined, options?: { refe
   return useApiQuery<OrderTracking>(["user", "orders", "tracking", id], API_URLS.orders.tracking(id ?? ""), {
     enabled: !!id,
     refetchInterval: options?.refetchInterval,
+  });
+}
+
+export function useUserTaxInvoiceApi(orderId: string, enabled: boolean) {
+  return useApiQuery<TaxInvoiceState>(["user", "orders", "tax-invoice", orderId], API_URLS.orders.taxInvoice(orderId), {
+    enabled,
   });
 }
 

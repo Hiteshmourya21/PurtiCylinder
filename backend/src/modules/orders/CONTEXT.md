@@ -27,8 +27,10 @@ Owns the order lifecycle from placement to completion: assignment, pickup, deliv
 - Never send `deliveryOtp` to an agent, to a manager without `viewDeliveryOtp`, or on the dispatch board.
 - Payments carry `collectedBy` (who took the money, even if the order moves to another agent) and `handover` (null until counted). Append them with the repository's `addPayment`, never by saving the whole array: two payments at once would lose one.
 - `AgentCashService` is the only reader of uncounted cash. `DispatchBoardService` builds the board in one request.
+- A GST invoice (`TaxInvoiceService`) is issued inside the completion transaction, so its number has no gap. No GST setup or no rate for a size: no invoice, and the order still completes. Issued invoices are never changed; the page is drawn on demand.
 
 ## Gates
+- GST invoices: every plan, off until the agency adds `config.gst`.
 - Orders, completing a part delivery, cancelling and extra cylinders: every plan. Extra loading also follows the agency setting `extraLoadMode` (`off` by default). Slots and priority: `deliveryPro`. Manager approval: `managingPro`.
 
 ## Open items
@@ -42,3 +44,4 @@ Owns the order lifecycle from placement to completion: assignment, pickup, deliv
 | 2026-12-22 | Empties at delivery limited strictly to the record | D-21 |
 | 2026-12-20 | Cylinders just delivered no longer count as empties to collect; delivery counts must be whole and not negative | user test |
 | 2026-12-20 | Cash is tracked per collector until counted; dispatch board; manager order filters; search by order number | D-7 |
+| 2026-12-22 | GST tax invoices: number series, CGST/SGST or IGST, frozen at issue | V2-14 |

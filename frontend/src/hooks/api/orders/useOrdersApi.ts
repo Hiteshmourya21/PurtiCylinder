@@ -10,6 +10,8 @@ import type {
   PaginatedResult,
   PaymentRecord,
   PendingManagerActionResult,
+  TaxInvoice,
+  TaxInvoiceState,
 } from "@/types";
 
 // A manager whose grant for this action has 2-step verification on gets
@@ -160,6 +162,21 @@ export function useDeliverOrderApi() {
     url: (variables) => API_URLS.orders.deliver(variables.orderId),
     body: ({ orderId: _orderId, ...rest }) => rest,
     invalidateKeys: [["orders"], ["admin", "dashboard"]],
+  });
+}
+
+export function useTaxInvoiceApi(orderId: string, enabled: boolean) {
+  return useApiQuery<TaxInvoiceState>(["orders", "tax-invoice", orderId], API_URLS.orders.taxInvoice(orderId), {
+    enabled,
+  });
+}
+
+/** For an order completed before GST was set up. The others get theirs on completion. */
+export function useIssueTaxInvoiceApi() {
+  return useApiMutation<TaxInvoice, { orderId: string }>({
+    method: "POST",
+    url: (variables) => API_URLS.orders.taxInvoice(variables.orderId),
+    invalidateKeys: [["orders", "tax-invoice"]],
   });
 }
 

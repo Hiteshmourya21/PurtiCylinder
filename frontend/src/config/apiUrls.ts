@@ -46,6 +46,7 @@ export const API_URLS = {
     detail: (id: string) => `/orders/${id}`,
     activity: (id: string) => `/orders/${id}/activity`,
     tracking: (id: string) => `/orders/${id}/tracking`,
+    taxInvoice: (id: string) => `/orders/${id}/tax-invoice`,
     assignmentSuggestions: (id: string) => `/orders/${id}/assignment-suggestions`,
     place: () => "/orders",
     assign: (id: string) => `/orders/${id}/assign`,

@@ -11,6 +11,7 @@ import {
   useUserOrderDetailApi,
   useUserOrderActivityApi,
   useUserOrderTrackingApi,
+  useUserTaxInvoiceApi,
   useUserVerifyOrderApi,
 } from "@/hooks/api/orders/useUserOrdersApi";
 import { formatCylinderMap, formatDateTime, formatMoney, refName } from "@/utils/format";
@@ -39,6 +40,7 @@ export function UserOrderDetail({ orderId }: { orderId: string }) {
   const { data: order, isLoading } = useUserOrderDetailApi(orderId);
   const { data: activity } = useUserOrderActivityApi(orderId);
   const { data: agencyConfig } = useUserAgencyConfigurationApi();
+  const taxInvoice = useUserTaxInvoiceApi(orderId, order?.status === "completed");
   const verifyDelivery = useUserVerifyOrderApi();
   const isActiveDelivery = order ? ["pickedup", "in-transit", "partial-delivery"].includes(order.status) : false;
   const { data: tracking } = useUserOrderTrackingApi(orderId, {
@@ -169,7 +171,11 @@ export function UserOrderDetail({ orderId }: { orderId: string }) {
         </div>
 
         <div className="space-y-6">
-          <OrderInvoice order={order} agencyName={agencyConfig?.agency.name} />
+          <OrderInvoice
+            order={order}
+            agencyName={agencyConfig?.agency.name}
+            tax={order.status === "completed" ? taxInvoice : undefined}
+          />
         </div>
       </div>
     </div>

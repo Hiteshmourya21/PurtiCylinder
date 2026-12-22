@@ -65,6 +65,7 @@ function build({
     { eraseUser: log('audit') } as any,
     { deleteForEntity: log('insights') } as any,
     { sendOwnerDeletionAlert: log('mail') } as any,
+    { eraseBuyer: log('invoices') } as any,
   );
   return { service, calls, requests, users, agencies, notifications, attendance };
 }
@@ -81,6 +82,7 @@ describe('AccountDeletionService', () => {
       'pending',
       'audit',
       'insights',
+      'invoices',
       'user:c1',
       'done:c1',
     ]);

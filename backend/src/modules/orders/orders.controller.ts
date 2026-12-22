@@ -8,6 +8,7 @@ import { AuthenticatedUser } from '../../common/interfaces/authenticated-user.in
 import { ConflictAppException } from '../../common/exceptions/app.exception';
 import { toCsv } from '../../common/utils/csv.util';
 import { OrdersService } from './orders.service';
+import { TaxInvoiceService } from './services/tax-invoice.service';
 import { AgenciesService } from '../agencies/agencies.service';
 import { PlaceOrderDto } from './dto/place-order.dto';
 import { DeliverOrderDto } from './dto/deliver-order.dto';
@@ -24,6 +25,7 @@ export class OrdersController {
   constructor(
     private readonly ordersService: OrdersService,
     private readonly agenciesService: AgenciesService,
+    private readonly taxInvoiceService: TaxInvoiceService,
   ) {}
 
   @Get()
@@ -357,6 +359,22 @@ export class OrdersController {
     @Body() dto: CompletePartialDto,
   ) {
     return this.ordersService.completePartial(user.agencyId as string, id, user, dto);
+  }
+
+  @Get(':id/tax-invoice')
+  @Roles(Role.ADMIN, Role.MANAGER, Role.CONSUMER)
+  async taxInvoice(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    const agencyId = user.agencyId as string;
+    // Checks that this person may see the order.
+    const order = await this.ordersService.getDetailForUser(id, agencyId, user);
+    return this.taxInvoiceService.getForOrder(agencyId, order);
+  }
+
+  // Only for orders completed before GST was set up. The rest get theirs on completion.
+  @Post(':id/tax-invoice')
+  @Roles(Role.ADMIN)
+  issueTaxInvoice(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.taxInvoiceService.issue(user.agencyId as string, id);
   }
 
   // Real (not just UI-hidden) gate — see UsersController's identical helper.

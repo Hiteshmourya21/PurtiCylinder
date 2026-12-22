@@ -37,6 +37,7 @@ export const ENTITY_CODES = {
   // Platform-level: a "request a demo" form submission.
   DEMO_REQUEST: 'dr',
   ACCOUNT_DELETION_REQUEST: 'adr',
+  TAX_INVOICE: 'inv',
 } as const;
 
 export type EntityCode = (typeof ENTITY_CODES)[keyof typeof ENTITY_CODES];

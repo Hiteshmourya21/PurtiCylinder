@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import type { UseQueryResult } from "@tanstack/react-query";
 import { FileText, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,11 +14,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { formatDate, formatDateTime, formatMoney, refField, refName } from "@/utils/format";
-import type { Order } from "@/types";
+import type { Order, TaxInvoiceState } from "@/types";
 import { isInNativeShell } from "@/utils/nativeBridge";
 import { printHtmlInNativeShell } from "@/utils/printReport";
+import { TaxInvoiceLayout } from "./TaxInvoiceLayout";
 
 function InvoiceLayout({ order, agencyName }: { order: Order; agencyName: string }) {
   const { t } = useTranslation();
@@ -155,8 +158,29 @@ function InvoiceLayout({ order, agencyName }: { order: Order; agencyName: string
 // Invoices are never stored on the backend — this renders the same order data
 // the page already has, on demand, and hands the browser's own print dialog
 // (Save as PDF) the job of producing a file.
-export function OrderInvoice({ order, agencyName = "" }: { order: Order; agencyName?: string }) {
+export function OrderInvoice({
+  order,
+  agencyName = "",
+  tax,
+  onIssue,
+  issuing = false,
+}: {
+  order: Order;
+  agencyName?: string;
+  // For a completed order: its GST invoice, or why there is none.
+  tax?: Pick<UseQueryResult<TaxInvoiceState>, "data" | "isPending" | "isError" | "refetch">;
+  // Owner only: gives an older order its invoice.
+  onIssue?: () => void;
+  issuing?: boolean;
+}) {
   const { t } = useTranslation();
+  const invoice = tax?.data?.invoice;
+  const blockedBy = tax?.data?.blockedBy;
+  const page = invoice ? (
+    <TaxInvoiceLayout invoice={invoice} order={order} />
+  ) : (
+    <InvoiceLayout order={order} agencyName={agencyName} />
+  );
   const [previewOpen, setPreviewOpen] = useState(false);
   const [printing, setPrinting] = useState(false);
 
@@ -193,38 +217,65 @@ export function OrderInvoice({ order, agencyName = "" }: { order: Order; agencyN
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">{t("Invoice / Receipt")}</CardTitle>
+        <CardTitle className="text-base">
+          {invoice ? `${t("Tax invoice")} ${invoice.number}` : t("Invoice / Receipt")}
+        </CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-2">
-        <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-          <DialogTrigger asChild>
-            <Button variant="outline" size="sm">
-              <FileText className="mr-1 h-4 w-4" /> {t("Preview")}
+        {onIssue && tax?.data && !invoice && !blockedBy && (
+          <>
+            <p className="text-sm text-muted-foreground">
+              {t("This order was completed before GST was set up. A tax invoice issued now gets today's date.")}
+            </p>
+            <Button size="sm" onClick={onIssue} disabled={issuing}>
+              {t("Issue tax invoice")}
             </Button>
-          </DialogTrigger>
-          <DialogContent className="max-w-3xl">
-            <DialogHeader>
-              <DialogTitle>{t("Invoice preview")}</DialogTitle>
-            </DialogHeader>
-            <div className="max-h-[70vh] overflow-y-auto rounded border">
-              <InvoiceLayout order={order} agencyName={agencyName} />
-            </div>
-            <DialogFooter>
-              <Button onClick={handlePrint}>
-                <Printer className="mr-1 h-4 w-4" /> {t("Print / Save as PDF")}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-        <Button variant="outline" size="sm" onClick={handlePrint}>
-          <Printer className="mr-1 h-4 w-4" /> {t("Print / Save as PDF")}
-        </Button>
+          </>
+        )}
+        {onIssue && blockedBy === "rate_missing" && (
+          <p className="text-sm text-warn">
+            {t("No tax invoice: a cylinder size on this order has no GST rate. Add it in Settings, then come back here.")}
+          </p>
+        )}
+        {tax?.isPending ? (
+          <Skeleton className="h-20 w-full" />
+        ) : tax?.isError ? (
+          <Button variant="outline" size="sm" onClick={() => tax.refetch()}>
+            {t("The invoice did not load. Try again")}
+          </Button>
+        ) : (
+          <>
+            <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+              <DialogTrigger asChild>
+                <Button variant="outline" size="sm">
+                  <FileText className="mr-1 h-4 w-4" /> {t("Preview")}
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-3xl">
+                <DialogHeader>
+                  <DialogTitle>{t("Invoice preview")}</DialogTitle>
+                </DialogHeader>
+                <div className="max-h-[70vh] overflow-auto rounded border">
+                  {page}
+                </div>
+                <DialogFooter>
+                  <Button onClick={handlePrint}>
+                    <Printer className="mr-1 h-4 w-4" /> {t("Print / Save as PDF")}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+            <Button variant="outline" size="sm" onClick={handlePrint}>
+              <Printer className="mr-1 h-4 w-4" /> {t("Print / Save as PDF")}
+            </Button>
+          </>
+        )}
       </CardContent>
 
       {printing &&
         createPortal(
           <div id="invoice-print-root" className="hidden">
-            <InvoiceLayout order={order} agencyName={agencyName} />
+            {page}
           </div>,
           document.body,
         )}

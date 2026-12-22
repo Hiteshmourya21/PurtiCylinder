@@ -39,6 +39,11 @@ export class IdGeneratorService {
     return `${agencyId}-${entityCode}-${padSequence(seq)}`;
   }
 
+  /** The next number of an agency's own series, starting at 1. Without gaps only if `session` is a transaction. */
+  nextInSeries(agencyId: string, series: string, session?: ClientSession): Promise<number> {
+    return this.next(`${agencyId}:${series}`, session);
+  }
+
   /** Platform-level entity with no owning agency, e.g. generatePlatformId('p') -> "p-000001". */
   async generatePlatformId(entityCode: EntityCode, session?: ClientSession): Promise<string> {
     const seq = await this.next(`global:${entityCode}`, session);
