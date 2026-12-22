@@ -166,7 +166,7 @@ function assertRoundTrip(target: (typeof TARGETS)[number], doc: Doc, patch: Patc
 }
 
 /** Every encrypted value must decrypt with these keys, and every hash must match its value. */
-async function assertKeysMatch(db: mongoose.mongo.Db, cipher: PiiCipher): Promise<number> {
+export async function assertKeysMatch(db: mongoose.mongo.Db, cipher: PiiCipher): Promise<number> {
   let checked = 0;
   for (const target of TARGETS) {
     const projection = target.name === 'users' ? { passwordHash: 0 } : {};

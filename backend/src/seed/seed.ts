@@ -1,20 +1,24 @@
 import { NestFactory } from '@nestjs/core';
-import { getModelToken } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { getConnectionToken, getModelToken } from '@nestjs/mongoose';
+import { randomBytes } from 'node:crypto';
+import { Connection, Model } from 'mongoose';
 import { AppModule } from '../app.module';
 import { PlansService } from '../modules/plans/plans.service';
 import { AuthService } from '../modules/auth/auth.service';
 import { UsersService } from '../modules/users/users.service';
 import { Agency, AgencyDocument } from '../modules/agencies/schemas/agency.schema';
+import { assertDemoDatabase } from '../scripts/demo-seed/target';
 import * as dns from 'node:dns';
 
 dns.setServers(['8.8.8.8', '1.1.1.1']);
 // One-time / idempotent seed: ensures a default Plan exists and creates a demo
 // agency + admin so the freshly-scaffolded backend can be exercised end to
 // end (Swagger UI, a manual walkthrough) without needing the frontend yet.
-// Run with: npm run seed
+// Run with: npm run seed (development databases only; SEED_PASSWORD sets the password)
 async function seed() {
   const app = await NestFactory.createApplicationContext(AppModule);
+
+  assertDemoDatabase(app.get<Connection>(getConnectionToken()).name);
 
   const plansService = app.get(PlansService);
   const authService = app.get(AuthService);
@@ -31,13 +35,14 @@ async function seed() {
     console.log('Demo agency admin already exists, skipping creation.');
     agencyId = existing.agency!.toString();
   } else {
+    const password = process.env.SEED_PASSWORD?.trim() || randomBytes(6).toString('hex');
     const { user } = await authService.registerAgency({
       agencyName: 'Demo Gas Agency',
       adminName: 'Demo Admin',
       adminEmail: demoEmail,
-      adminPassword: 'ChangeMe123!',
+      adminPassword: password,
     });
-    console.log(`Created demo agency + admin: ${demoEmail} / ChangeMe123! (agency: ${user.agency})`);
+    console.log(`Created demo agency + admin: ${demoEmail} / ${password} (agency: ${user.agency})`);
     agencyId = user.agency!.toString();
   }
 
@@ -51,18 +56,7 @@ async function seed() {
   });
   console.log('Ensured demo agency multiWarehouse + whiteLabel overrides for testing.');
 
-  const platformEmail = 'hitesh@cylinderkhata.internal';
-  const existingPlatformAdmin = await usersService.findByEmailWithPassword(platformEmail);
-  if (existingPlatformAdmin) {
-    console.log('Platform admin already exists, skipping creation.');
-  } else {
-    await usersService.createPlatformAdmin({
-      name: 'Platform Admin',
-      email: platformEmail,
-      password: 'Hitesh123!',
-    });
-    console.log(`Created platform admin: ${platformEmail} / Hitesh123!`);
-  }
+  console.log('Platform admin: run "npm run db:setup" to add one.');
 
   await app.close();
 }

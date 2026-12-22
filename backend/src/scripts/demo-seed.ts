@@ -7,6 +7,8 @@
 // Optional: DEMO_PASSWORD (otherwise one is made up and printed) and
 // DEMO_PHONE (your own number, so WhatsApp buttons in a demo write to you).
 //
+// For the live database use `npm run db:setup`, which asks first.
+//
 // Runs without the Nest app on purpose: no emails, no alerts, no timers.
 import { randomBytes } from 'node:crypto';
 import * as dns from 'node:dns';
@@ -55,7 +57,7 @@ const PLAN_OVERRIDES = {
 };
 
 /** Indexes are the app's job, so a script never builds one. */
-const modelOf = (db: Connection, { name }: { name: string }, schema: Schema) =>
+export const modelOf = (db: Connection, { name }: { name: string }, schema: Schema) =>
   db.models[name] ?? db.model(name, schema.clone().set('autoIndex', false));
 
 /** Written straight to the collection, so the made-up dates stay. The schema still fills defaults. */
@@ -113,6 +115,38 @@ async function seed(db: Connection, password: string, phone?: string): Promise<v
   ]);
 }
 
+export const demoExists = async (db: Connection): Promise<boolean> =>
+  (await db.db!.collection('users').findOne({ agency: AGENCY_ID })) !== null;
+
+export interface DemoOptions {
+  /** Made up when empty. */
+  password?: string;
+  phone?: string;
+  reset: boolean;
+}
+
+/** Returns the password every demo login has. */
+export async function buildDemo(db: Connection, options: DemoOptions): Promise<string> {
+  const password = options.password?.trim() || randomBytes(6).toString('hex');
+  if (password.length < 8) throw new Error('The demo password needs at least 8 characters.');
+  if (options.reset) {
+    await deleteDemo(db);
+    console.log(`Deleted the demo agency in ${db.name}.`);
+  } else if (await demoExists(db)) {
+    throw new Error('The demo agency is already there. Add "-- --reset" to build it again.');
+  }
+  console.log(`Building the demo agency in ${db.name}:`);
+  await seed(db, password, options.phone?.trim() || undefined);
+  return password;
+}
+
+export function printDemoLogins(password: string, chosen: boolean): void {
+  console.log(`\nDone. Everyone has the password ${chosen ? 'you chose' : password}`);
+  console.log(`  Owner:    ${OWNER_EMAIL}`);
+  console.log(`  Agent:    agent1@${EMAIL_DOMAIN}   (1 to 4)`);
+  console.log(`  Customer: customer1@${EMAIL_DOMAIN}   (1 to 80; 61 to 80 are businesses)`);
+}
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const unknown = args.find((arg) => arg !== '--reset');
@@ -122,8 +156,7 @@ async function main(): Promise<void> {
   const envFile = path.resolve(__dirname, '../../.env');
   if (existsSync(envFile)) process.loadEnvFile(envFile);
   const url = process.env.MONGO_URL?.trim();
-  const target = databaseName(url);
-  assertDemoDatabase(target);
+  assertDemoDatabase(databaseName(url));
   setPiiCipher(
     buildPiiCipher({
       keysJson: process.env.PII_ENCRYPTION_KEYS,
@@ -131,30 +164,19 @@ async function main(): Promise<void> {
       blindIndexKey: process.env.PII_BLIND_INDEX_KEY,
     }),
   );
-  const password = process.env.DEMO_PASSWORD?.trim() || randomBytes(6).toString('hex');
-  if (password.length < 8) throw new Error('DEMO_PASSWORD needs at least 8 characters.');
-
   // Same as seed.ts: some networks refuse the SRV lookup mongodb+srv:// needs.
   if (url!.startsWith('mongodb+srv:')) dns.setServers(['8.8.8.8', '1.1.1.1']);
   const db = await mongoose.createConnection(url!, { autoIndex: false, autoCreate: false }).asPromise();
   try {
-    if (args.includes('--reset')) {
-      await deleteDemo(db);
-      console.log(`Deleted the demo agency in ${target}.`);
-    } else if (await db.db!.collection('users').findOne({ agency: AGENCY_ID })) {
-      throw new Error('The demo agency is already there. Add "-- --reset" to build it again.');
-    }
-    console.log(`Building the demo agency in ${target}:`);
-    await seed(db, password, process.env.DEMO_PHONE?.trim() || undefined);
+    const password = await buildDemo(db, {
+      password: process.env.DEMO_PASSWORD,
+      phone: process.env.DEMO_PHONE,
+      reset: args.includes('--reset'),
+    });
+    printDemoLogins(password, Boolean(process.env.DEMO_PASSWORD?.trim()));
   } finally {
     await db.close();
   }
-  console.log(
-    `\nDone. Everyone has the password ${process.env.DEMO_PASSWORD ? 'in DEMO_PASSWORD' : password}`,
-  );
-  console.log(`  Owner:    ${OWNER_EMAIL}`);
-  console.log(`  Agent:    agent1@${EMAIL_DOMAIN}   (1 to 4)`);
-  console.log(`  Customer: customer1@${EMAIL_DOMAIN}   (1 to 80; 61 to 80 are businesses)`);
 }
 
 if (require.main === module) {

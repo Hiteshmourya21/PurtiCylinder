@@ -30,3 +30,8 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 
 ## V2-06 Demo agency
 - [ ] Run it, look through owner, agent and customer screens, then run it again with `-- --reset`.
+
+## Database setup script
+- [ ] `npm run db:setup` in `backend/` with the live URL: add your platform admin, then sign in at `/utility`.
+- [ ] Turn off `hitesh@cylinderkhata.internal` and `admin@demo-agency.test` when it offers.
+- [ ] Say yes to the demo agency only if you want it in that database.
