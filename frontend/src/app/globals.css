@@ -175,6 +175,10 @@ html[data-shell="app"]
     @apply font-sans;
     scrollbar-width: thin;
   }
+  /* The page must not stretch while it is pulled (PullToRefresh). */
+  html[data-shell="app"] {
+    overscroll-behavior-y: none;
+  }
   aside {
     scrollbar-width: thin;
     scrollbar-color: var(--sidebar-border) transparent;

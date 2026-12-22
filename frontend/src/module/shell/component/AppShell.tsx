@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { Brand } from "@/components/Brand";
+import { PullToRefresh } from "@/components/PullToRefresh";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
@@ -109,7 +110,7 @@ export function AppShell({
         </SheetContent>
       </Sheet>
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <PullToRefresh className="flex min-w-0 flex-1 flex-col">
         {/* `dark` gives the controls inside their dark-surface colours in both themes. */}
         <header className="dark sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-sidebar-border bg-sidebar px-4 text-foreground md:h-16 md:px-6">
           <div className="min-w-0 md:hidden">
@@ -136,7 +137,7 @@ export function AppShell({
         >
           {children}
         </main>
-      </div>
+      </PullToRefresh>
       <BottomNav items={bottomNavItems} onMenuClick={() => setMenuOpen(true)} />
     </div>
   );

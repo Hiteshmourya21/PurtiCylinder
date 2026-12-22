@@ -232,3 +232,8 @@ Release the website first, then the app. Bump the version (`npm run version:bump
 - [ ] Delivery steps: back goes one step back.
 - [ ] Open the app from a notification, press back: the start page.
 - [ ] The same with the back gesture (swipe from the edge), and with the keyboard open (back closes the keyboard first).
+
+### V2-65 Pull to refresh (works in the old app version too)
+- [ ] Orders: pull down at the top. The circle turns, and an order placed on another phone appears.
+- [ ] Live map: dragging the map doesn't refresh. Scrolling the filters sideways doesn't either.
+- [ ] Without internet: the circle goes away by itself.
