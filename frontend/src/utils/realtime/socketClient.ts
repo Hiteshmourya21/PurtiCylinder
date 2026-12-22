@@ -9,9 +9,10 @@ function getSocketOrigin(): string {
   return API_BASE_URL.replace(/\/api\/?$/, "");
 }
 
-export function createRealtimeSocket(token: string): Socket {
+/** `getToken` is asked at each connect: the first token has expired by the time of a later one. */
+export function createRealtimeSocket(getToken: () => string | null): Socket {
   return io(getSocketOrigin(), {
-    auth: { token },
+    auth: (send) => send({ token: getToken() }),
     transports: ["websocket"],
     autoConnect: true,
   });
