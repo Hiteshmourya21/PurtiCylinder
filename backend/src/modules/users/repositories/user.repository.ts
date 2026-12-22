@@ -68,6 +68,11 @@ export interface UserRepository {
   findById(id: string, ctx?: TransactionContext): Promise<UserRecord | null>;
   /** Plain array, no pagination — internal callers (notification fan-out, etc.) that need "all of them". Like every list and count here, it skips deleted accounts. */
   listByAgency(agencyId: string, role?: Role): Promise<UserRecord[]>;
+  /** Only those of this agency that are active customers and not deleted. Name and phone only. */
+  listActiveCustomersByIds(
+    agencyId: string,
+    ids: string[],
+  ): Promise<Pick<UserRecord, '_id' | 'name' | 'phone'>[]>;
   /** Active and inactive: what the plan's agent and customer limits count. */
   countByRole(agencyId: string, role: Role): Promise<number>;
   searchByAgency(

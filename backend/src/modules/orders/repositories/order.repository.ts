@@ -120,6 +120,8 @@ export interface OrderRepository {
   countDeliveredForAgent(agencyId: string, agentId: string, from: Date, to: Date): Promise<number>;
   /** Orders this customer is still part of: anything not completed or cancelled. */
   countOpenForCustomer(agencyId: string, customerId: string): Promise<number>;
+  /** Ids of customers with an order still to be delivered. */
+  listCustomersWaiting(agencyId: string): Promise<string[]>;
   /** Orders this agent still has to deliver. */
   countActiveForAgent(agencyId: string, agentId: string): Promise<number>;
   /** Every order placed since `from`, cancelled ones too. Same count as the usage shown on My Plan. */

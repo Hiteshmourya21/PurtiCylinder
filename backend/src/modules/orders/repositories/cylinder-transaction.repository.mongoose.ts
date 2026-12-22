@@ -59,4 +59,29 @@ export class MongooseCylinderTransactionRepository implements CylinderTransactio
     ]);
     return { delivered, collected };
   }
+
+  async listDeliveryDates(agencyId: string, since: Date): Promise<{ customerId: string; dates: Date[] }[]> {
+    const rows = await this.model.aggregate<{ _id: string; dates: Date[] }>([
+      { $match: { agency: agencyId, type: CylinderMovementType.DROP, createdAt: { $gte: since } } },
+      // A visit that only collected empties or money is written as a drop of 0.
+      {
+        $match: {
+          $expr: {
+            $gt: [{ $sum: { $map: { input: { $objectToArray: '$cylinders' }, in: '$$this.v' } } }, 0],
+          },
+        },
+      },
+      // One order delivered over several visits is one refill.
+      {
+        $group: {
+          _id: { customer: '$to', order: { $ifNull: ['$order', '$_id'] } },
+          at: { $max: '$createdAt' },
+        },
+      },
+      { $sort: { at: -1 } },
+      { $group: { _id: '$_id.customer', dates: { $push: '$at' } } },
+      { $project: { dates: { $slice: ['$dates', 15] } } },
+    ]);
+    return rows.map((row) => ({ customerId: row._id, dates: row.dates }));
+  }
 }

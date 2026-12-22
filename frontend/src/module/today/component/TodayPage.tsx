@@ -32,6 +32,7 @@ import type { Order } from "@/types";
 import { ManagerApprovalRow } from "./ManagerApprovalRow";
 import { NewMenu } from "./NewMenu";
 import { QueueRow } from "./QueueRow";
+import { RefillDueCard } from "./RefillDueCard";
 import { RestockDialog } from "./RestockDialog";
 import { UdharRemindersCard } from "./UdharRemindersCard";
 
@@ -362,6 +363,7 @@ export function TodayPage() {
         )
       )}
 
+      {agencyConfig && <RefillDueCard agencyName={agencyConfig.agency.name} />}
       {/* Owner only, like the udhar figures at the top. */}
       {isAdmin && agencyConfig && hasUdhar && <UdharRemindersCard agencyName={agencyConfig.agency.name} />}
     </div>

@@ -117,6 +117,16 @@ export class MongooseUserRepository implements UserRepository {
     return this.userModel.countDocuments({ agency: agencyId, role, deletedAt: null });
   }
 
+  listActiveCustomersByIds(
+    agencyId: string,
+    ids: string[],
+  ): Promise<Pick<UserRecord, '_id' | 'name' | 'phone'>[]> {
+    return this.userModel
+      .find({ _id: { $in: ids }, agency: agencyId, role: Role.CONSUMER, isActive: true, deletedAt: null })
+      .select('name phone')
+      .lean();
+  }
+
   async searchByAgency(
     agencyId: string,
     role: Role | undefined,

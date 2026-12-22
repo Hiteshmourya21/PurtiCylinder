@@ -8,6 +8,7 @@ import { OrdersController } from './orders.controller';
 import { AgentSuggestionService } from './services/agent-suggestion.service';
 import { AgentCashService } from './services/agent-cash.service';
 import { DispatchBoardService } from './services/dispatch-board.service';
+import { RefillDueService } from './services/refill-due.service';
 import { AgenciesModule } from '../agencies/agencies.module';
 import { UsersModule } from '../users/users.module';
 import { WarehousesModule } from '../warehouses/warehouses.module';
@@ -45,6 +46,7 @@ import { MongooseOrderEventRepository } from './repositories/order-event.reposit
     AgentSuggestionService,
     AgentCashService,
     DispatchBoardService,
+    RefillDueService,
     { provide: ORDER_REPOSITORY, useClass: MongooseOrderRepository },
     { provide: CYLINDER_TRANSACTION_REPOSITORY, useClass: MongooseCylinderTransactionRepository },
     { provide: ORDER_EVENT_REPOSITORY, useClass: MongooseOrderEventRepository },

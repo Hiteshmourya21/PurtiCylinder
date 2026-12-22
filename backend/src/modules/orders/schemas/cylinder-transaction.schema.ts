@@ -36,3 +36,6 @@ export class CylinderTransaction {
 }
 
 export const CylinderTransactionSchema = SchemaFactory.createForClass(CylinderTransaction);
+
+// Refill due list: an agency's deliveries over the last year.
+CylinderTransactionSchema.index({ agency: 1, type: 1, createdAt: -1 });

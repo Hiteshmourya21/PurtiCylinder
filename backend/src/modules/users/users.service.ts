@@ -357,6 +357,10 @@ export class UsersService {
     return this.users.listByAgency(agencyId, role);
   }
 
+  listActiveCustomersByIds(agencyId: string, ids: string[]) {
+    return ids.length > 0 ? this.users.listActiveCustomersByIds(agencyId, ids) : Promise.resolve([]);
+  }
+
   /** Paginated + searchable — for the admin list UI. */
   async searchByAgency(agencyId: string, role: Role | undefined, filters: ListUsersFilters) {
     const page = filters.page ?? 1;
