@@ -2,6 +2,7 @@
 // DB-agnostic replacement for Mongoose's ClientSession. Only a repository's
 // own Mongoose implementation is allowed to unwrap it back into a real
 // session (see mongoose/mongoose-transaction-context.ts's unwrapSession()).
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface TransactionContext {}
 
 // Replaces the connection.startSession()/session.withTransaction()/
