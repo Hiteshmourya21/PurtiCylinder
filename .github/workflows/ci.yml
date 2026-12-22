@@ -83,3 +83,34 @@ jobs:
         run: npm run check:hindi
       - name: Build
         run: npx next build
+
+  # The Android build itself needs the signing files, so it stays on the laptop.
+  app:
+    name: App
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: App
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+      - uses: actions/cache@v6
+        id: modules
+        with:
+          path: App/node_modules
+          key: app-modules-${{ runner.os }}-node${{ env.NODE_VERSION }}-${{ hashFiles('App/package-lock.json') }}
+      - name: Install
+        if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci
+      - name: Typecheck
+        run: npx tsc --noEmit
+      - name: Lint
+        run: npx eslint .
+      - name: Test
+        run: npx jest
+      - name: Bundle
+        run: npx react-native bundle --platform android --dev false --entry-file index.js --bundle-output /tmp/app.bundle --assets-dest /tmp/app-assets

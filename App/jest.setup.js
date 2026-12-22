@@ -13,16 +13,30 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 );
 
 jest.mock('react-native-webview', () => {
+  const React = require('react');
   const { View } = require('react-native');
-  return { WebView: View };
+  // Tests read its props to play the part of the web page.
+  const webView = { reload: jest.fn(), goBack: jest.fn(), postMessage: jest.fn() };
+  const WebView = React.forwardRef((props, ref) => {
+    React.useImperativeHandle(ref, () => webView);
+    return React.createElement(View, props);
+  });
+  return { WebView, mockWebView: webView };
 });
 
 jest.mock('@react-native-firebase/messaging', () => () => ({
   getToken: () => Promise.resolve('test-fcm-token'),
   onTokenRefresh: () => () => {},
+  onNotificationOpenedApp: () => () => {},
+  getInitialNotification: () => Promise.resolve(null),
 }));
 
 jest.mock('react-native-bootsplash', () => ({
   hide: () => Promise.resolve(),
   isVisible: () => Promise.resolve(false),
 }));
+
+// Without it the provider waits for a real screen size and renders nothing.
+jest.mock('react-native-safe-area-context', () =>
+  require('react-native-safe-area-context/jest/mock').default,
+);

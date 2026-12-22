@@ -10,6 +10,8 @@ import { handleBridgeMessage } from '../bridge/nativeBridge';
 import { registerPush } from '../push/registerPush';
 import { readLastUserType, readTokens, type Portal } from '../session/tokenStore';
 import BootSplash from 'react-native-bootsplash';
+import { ConnectionScreen } from './ConnectionScreen';
+import { usePageLoad } from './usePageLoad';
 
 // The entire app, business-logic-wise, is this one screen: a full-bleed
 // WebView pointed at the existing Next.js web app. Everything else in this
@@ -24,7 +26,6 @@ export function WebViewShell() {
   // typing quirk without touching runtime behavior.
   const webViewRef = useRef<WebView<object>>(null);
   const canGoBackRef = useRef(false);
-  const [isLoading, setIsLoading] = useState(true);
 
   // Resolved once on mount from native AsyncStorage — which portal's
   // dashboard/login to open, and the localStorage-seeding script that
@@ -72,6 +73,32 @@ export function WebViewShell() {
       pendingMessagesRef.current.push(message);
     }
   }, []);
+
+  const handleOpened = useCallback(() => {
+    isWebReadyRef.current = true;
+    pendingMessagesRef.current.forEach(message => webViewRef.current?.postMessage(message));
+    pendingMessagesRef.current = [];
+  }, []);
+
+  // Android can end the WebView's process to free memory, which leaves an empty
+  // page. A new key makes a new WebView.
+  const [webViewKey, setWebViewKey] = useState(0);
+  const handleRenderProcessGone = useCallback(() => {
+    isWebReadyRef.current = false;
+    canGoBackRef.current = false;
+    setWebViewKey(key => key + 1);
+  }, []);
+
+  const reload = useCallback(() => {
+    isWebReadyRef.current = false;
+    webViewRef.current?.reload();
+  }, []);
+  const { isLoading, failure, retrying, retry, webViewProps } = usePageLoad({ reload, onOpened: handleOpened });
+
+  const hasSomethingToShow = !isLoading;
+  useEffect(() => {
+    if (hasSomethingToShow) BootSplash.hide({ fade: true });
+  }, [hasSomethingToShow]);
 
   const handleNavigationStateChange = useCallback(
     (navState: WebViewNavigation) => {
@@ -140,20 +167,14 @@ export function WebViewShell() {
   return (
     <View style={styles.container}>
       <WebView<object>
+        key={webViewKey}
         ref={webViewRef}
         source={{ uri: startupUri ?? WEB_BASE_URL }}
         style={styles.webview}
         onNavigationStateChange={handleNavigationStateChange}
         onMessage={handleMessage}
-        onLoadEnd={() => {
-          BootSplash.hide({ fade: true });
-          setIsLoading(false);
-          isWebReadyRef.current = true;
-          if (pendingMessagesRef.current.length > 0) {
-            pendingMessagesRef.current.forEach(message => webViewRef.current?.postMessage(message));
-            pendingMessagesRef.current = [];
-          }
-        }}
+        {...webViewProps}
+        onRenderProcessGone={handleRenderProcessGone}
         // The web app's own login/session/token-refresh logic runs entirely
         // inside this WebView, unchanged from a real browser tab — see
         // superpower/2026-09-14-2200-rn-shell-and-realtime-architecture.md.
@@ -178,6 +199,7 @@ export function WebViewShell() {
           <ActivityIndicator size="large" />
         </View>
       )}
+      {failure && <ConnectionScreen failure={failure} retrying={retrying} onRetry={retry} />}
     </View>
   );
 }

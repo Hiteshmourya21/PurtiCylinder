@@ -196,3 +196,12 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 - [ ] ₹ looks the same everywhere (small text, big numbers, dark mode), and Hindi text looks right.
 - [ ] After release: run https://pagespeed.web.dev on the live landing page and write the score down.
 - [ ] Add a customer and a manager, send a demo request: wrong input is still explained.
+
+## The Android app (V2-60 to V2-66): build once on the laptop, then test on a phone
+Release the website first, then the app. Bump the version (`npm run version:bump`).
+
+### V2-60 No connection
+- [ ] Airplane mode, open the app: the logo with "No internet connection" in English and Hindi. "Try again" shows a spinner, then the same message.
+- [ ] Turn data on from Android's settings, return to the app: it opens by itself.
+- [ ] Look at that screen in light and dark mode, and with large text.
+- [ ] A notification tapped while the app is closed still opens the right order.
