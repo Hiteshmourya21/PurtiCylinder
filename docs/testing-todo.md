@@ -144,3 +144,7 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 ## V2-42b Intelligence
 - [ ] Intelligence > business report: quiet customers are listed, longest first.
 - [ ] After v2 is live: run `npm run db:setup` and say yes to removing the old indexes.
+
+## V2-42c Attendance
+- [ ] With Managing Pro and Delivery Pro on: open "Assign agent" on an order. Agents who are clocked in rank above those who are not.
+- [ ] The morning after: agents with a shift who never clocked in show as absent.

@@ -2048,15 +2048,7 @@ export class OrdersService {
     // this agency — otherwise `isWorkingToday` stays null (never tracked,
     // never penalized) rather than defaulting to "not working".
     const hasManagingPro = await this.agenciesService.hasFeature(agencyId, 'managingPro');
-    const attendanceByAgent = new Map<string, boolean>();
-    if (hasManagingPro) {
-      await Promise.all(
-        agents.map(async (agent) => {
-          const status = await this.attendanceService.getStatus(agencyId, agent._id);
-          attendanceByAgent.set(agent._id, status.clockedIn);
-        }),
-      );
-    }
+    const working = hasManagingPro ? await this.attendanceService.listClockedIn(agencyId) : null;
 
     const requiredQuantity: Record<string, number> = order.quantity ?? {};
 
@@ -2085,7 +2077,7 @@ export class OrdersService {
         activeOrderCount: active.length,
         cylindersAssigned,
         activeDelivery,
-        isWorkingToday: hasManagingPro ? (attendanceByAgent.get(agent._id) ?? false) : null,
+        isWorkingToday: working ? working.has(agent._id) : null,
         hasRequiredStock,
       };
     });
