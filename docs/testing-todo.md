@@ -212,3 +212,11 @@ Release the website first, then the app. Bump the version (`npm run version:bump
 - [ ] Call opens the dialler. Navigate opens Google Maps with the address.
 - [ ] Privacy, terms and account deletion open inside the app.
 - [ ] On a phone without WhatsApp, the button opens the browser or shows a message.
+
+### V2-62 Files
+- [ ] Export orders as CSV: "Saved in Downloads", and the file opens in Excel or Sheets with Hindi names readable.
+- [ ] Invoice and khata statement: "Share as picture" opens the share sheet; send one on WhatsApp.
+- [ ] Profile, "Download my data" saves a file.
+- [ ] Print still works for an invoice and the QR stickers.
+- [ ] On an old phone (Android 9 or lower), Export opens the share sheet.
+- [ ] With the app version from before this, Export says "Update the app to save files".

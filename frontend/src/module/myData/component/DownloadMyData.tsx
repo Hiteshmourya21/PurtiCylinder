@@ -9,8 +9,7 @@ import { useApiMutation as useDeliveryApiMutation } from "@/hooks/utilities/deli
 import { useApiMutation } from "@/hooks/utilities/useApiMutation";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useApiMutation as useUserApiMutation } from "@/hooks/utilities/user/useApiMutation";
-import { isInNativeShell } from "@/utils/nativeBridge";
-import { saveFile } from "@/utils/saveFile";
+import { canSaveFiles, saveFile } from "@/utils/saveFile";
 
 const REQUEST = { method: "GET", url: API_URLS.myData() } as const;
 const SAVE = {
@@ -21,7 +20,7 @@ const noUpdates = () => () => {};
 
 function DownloadMyDataCard({ onDownload, isPending }: { onDownload: () => void; isPending: boolean }) {
   const { t } = useTranslation();
-  const isInApp = useSyncExternalStore(noUpdates, isInNativeShell, () => false);
+  const canSave = useSyncExternalStore(noUpdates, canSaveFiles, () => true);
 
   return (
     <Card>
@@ -30,12 +29,12 @@ function DownloadMyDataCard({ onDownload, isPending }: { onDownload: () => void;
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
         <p className="text-muted-foreground">{t("A copy of what CylinderKhata holds about you, as a file.")}</p>
-        {isInApp ? (
-          <p>{t("The app can't save files yet. Sign in on the website in your phone's browser to download it.")}</p>
-        ) : (
+        {canSave ? (
           <Button variant="outline" onClick={onDownload} disabled={isPending}>
             <Download className="mr-1 h-4 w-4" /> {isPending ? t("Preparing…") : t("Download my data")}
           </Button>
+        ) : (
+          <p>{t("Update the app to save files.")}</p>
         )}
       </CardContent>
     </Card>

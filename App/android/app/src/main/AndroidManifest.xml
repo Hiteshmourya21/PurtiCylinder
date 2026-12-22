@@ -37,6 +37,16 @@
       </intent-filter>
     </activity>
 
+    <provider
+      android:name=".SharedFileProvider"
+      android:authorities="${applicationId}.shared"
+      android:exported="false"
+      android:grantUriPermissions="true">
+      <meta-data
+        android:name="android.support.FILE_PROVIDER_PATHS"
+        android:resource="@xml/shared_files" />
+    </provider>
+
     <!-- Without these, FCM's Android SDK falls back to the app's launcher
          icon (an adaptive icon, mipmap/ic_launcher) as the notification's
          small icon when auto-displaying a backgrounded/killed-app push —

@@ -17,5 +17,6 @@ class AppConfigModule(reactContext: ReactApplicationContext) : ReactContextBaseJ
     mapOf(
       "webBaseUrl" to BuildConfig.WEB_BASE_URL,
       "environment" to BuildConfig.FLAVOR,
+      "version" to BuildConfig.VERSION_NAME,
     )
 }
