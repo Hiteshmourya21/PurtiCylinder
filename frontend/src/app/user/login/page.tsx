@@ -4,8 +4,8 @@ import { AFTER_LOGIN } from "@/constant/orderLink";
 export default async function UserLoginPage({ searchParams }: PageProps<"/user/login">) {
   const { next } = await searchParams;
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
+    <main className="flex min-h-screen items-center justify-center p-4">
       <UserLoginForm toOrder={next === AFTER_LOGIN.order} />
-    </div>
+    </main>
   );
 }

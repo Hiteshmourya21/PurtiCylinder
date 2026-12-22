@@ -191,3 +191,8 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 ## V2-56 Tapping and screen readers
 - [ ] On a phone: "View" in Customers, "Back to orders", the tabs and the page arrows are easy to hit.
 - [ ] Optional: turn on TalkBack and go through Orders. Every filter and button says what it is.
+
+## V2-57 Speed
+- [ ] ₹ looks the same everywhere (small text, big numbers, dark mode), and Hindi text looks right.
+- [ ] After release: run https://pagespeed.web.dev on the live landing page and write the score down.
+- [ ] Add a customer and a manager, send a demo request: wrong input is still explained.

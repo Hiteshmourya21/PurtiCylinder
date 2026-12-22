@@ -75,7 +75,7 @@ export function AppIntro({
   }
 
   return (
-    <div className={cn("flex h-dvh flex-col overflow-hidden bg-sidebar text-sidebar-foreground", className)}>
+    <main className={cn("flex h-dvh flex-col overflow-hidden bg-sidebar text-sidebar-foreground", className)}>
       <header className="dark flex shrink-0 items-center justify-between gap-3 px-4 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] text-foreground">
         <Brand name="CylinderKhata" />
         <LanguageToggle />
@@ -171,6 +171,6 @@ export function AppIntro({
         </div>
         <LegalLinks className="-mb-2 pt-1 text-xs short:hidden" />
       </div>
-    </div>
+    </main>
   );
 }
