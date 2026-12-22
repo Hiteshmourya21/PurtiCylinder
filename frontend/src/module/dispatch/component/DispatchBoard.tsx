@@ -21,12 +21,12 @@ import { OrderCard } from "./OrderCard";
 export function DispatchBoard() {
   const { t } = useTranslation();
   const can = useManagerCan();
-  const { data, isLoading, isError, error, refetch } = useDispatchBoardApi();
+  const { data, isLoading, error, refetch } = useDispatchBoardApi();
   const assign = useAssignDeliveryAgentApi();
   const [draggedId, setDraggedId] = useState<string | null>(null);
 
   if (isLoading) return <Skeleton className="h-96 w-full" />;
-  if (isError || !data) {
+  if (!data) {
     return (
       <EmptyState
         title={t("Could not load the board")}

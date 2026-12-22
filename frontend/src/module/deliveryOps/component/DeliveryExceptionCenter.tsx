@@ -75,7 +75,7 @@ export function DeliveryExceptionCenter() {
   const { t } = useTranslation();
   const { data, isLoading, isError, refetch } = useDeliveryExceptionsApi();
 
-  if (isError) {
+  if (isError && !data) {
     return (
       <EmptyState
         title={t("Could not load this. Try again.")}

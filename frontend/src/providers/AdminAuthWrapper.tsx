@@ -2,6 +2,7 @@
 
 import { useEffect, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { PortalLoading } from "@/components/PortalLoading";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { setAdminUser, clearAdminUser } from "@/redux/slices/adminUser/adminUserSlice";
 import { useMeApi } from "@/hooks/api/auth/useMeApi";
@@ -27,7 +28,7 @@ export function AdminAuthWrapper({ children }: { children: ReactNode }) {
   const { user, isAuthChecked } = useAppSelector((state) => state.adminUser);
   const hasToken = typeof window !== "undefined" && !!adminTokenStorage.getAccessToken();
 
-  const { data, error, isError, isSuccess } = useMeApi(hasToken);
+  const { data, error, isError, isSuccess, isPaused, refetch } = useMeApi(hasToken);
   const { data: theme } = useThemeApi(!!user);
   useRealtimeInvalidation(adminTokenStorage, !!user);
   // Until this person agrees, the portal stays closed: no alerts are set up and
@@ -62,11 +63,7 @@ export function AdminAuthWrapper({ children }: { children: ReactNode }) {
   }, [hasToken, isSuccess, isError, data, error, dispatch, router]);
 
   if (!isAuthChecked || !user) {
-    return (
-      <div className="flex h-screen items-center justify-center text-muted-foreground">
-        Loading...
-      </div>
-    );
+    return <PortalLoading error={error} isStuck={isError || isPaused} onRetry={refetch} />;
   }
 
   return (

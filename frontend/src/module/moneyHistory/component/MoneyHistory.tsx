@@ -64,7 +64,7 @@ export function MoneyHistory() {
         />
       </div>
 
-      {isError ? (
+      {isError && !data ? (
         <div role="alert" className="space-y-3">
           <p className="text-destructive">{tError(error)}</p>
           <Button variant="outline" onClick={() => refetch()}>

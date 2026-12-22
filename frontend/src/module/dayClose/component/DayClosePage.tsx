@@ -27,11 +27,11 @@ const byNeed = (a: DayCloseAgent, b: DayCloseAgent) =>
 
 export function DayClosePage() {
   const { t } = useTranslation();
-  const { data, isLoading, isError, error, refetch } = useDayCloseApi();
+  const { data, isLoading, error, refetch } = useDayCloseApi();
   const closeDay = useCloseDayApi();
 
   if (isLoading) return <Skeleton className="h-96 w-full" />;
-  if (isError || !data) {
+  if (!data) {
     return (
       <EmptyState
         title={t("Could not load the day close")}

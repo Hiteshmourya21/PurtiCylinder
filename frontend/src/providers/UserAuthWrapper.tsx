@@ -2,6 +2,7 @@
 
 import { useEffect, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { PortalLoading } from "@/components/PortalLoading";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { setUserPortalUser, clearUserPortalUser } from "@/redux/slices/userPortalUser/userPortalUserSlice";
 import { useUserMeApi } from "@/hooks/api/auth/useUserMeApi";
@@ -24,7 +25,7 @@ export function UserAuthWrapper({ children }: { children: ReactNode }) {
   const { user, isAuthChecked } = useAppSelector((state) => state.userPortalUser);
   const hasToken = typeof window !== "undefined" && !!userTokenStorage.getAccessToken();
 
-  const { data, error, isError, isSuccess } = useUserMeApi(hasToken);
+  const { data, error, isError, isSuccess, isPaused, refetch } = useUserMeApi(hasToken);
   const { data: theme } = useUserThemeApi(!!user);
   useRealtimeInvalidation(userTokenStorage, !!user);
   // Until this person agrees, the portal stays closed: no alerts are set up and
@@ -54,7 +55,7 @@ export function UserAuthWrapper({ children }: { children: ReactNode }) {
   }, [hasToken, isSuccess, isError, data, error, dispatch, router]);
 
   if (!isAuthChecked || !user) {
-    return <div className="flex h-screen items-center justify-center text-muted-foreground">Loading...</div>;
+    return <PortalLoading error={error} isStuck={isError || isPaused} onRetry={refetch} />;
   }
 
   return (

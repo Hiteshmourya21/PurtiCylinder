@@ -176,3 +176,8 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 - [ ] Place an order, receive stock, add an expense, correct attendance, complete a delivery: every field is full width.
 - [ ] Orders, "Custom range": both dates can be read.
 - [ ] Manual stock adjustment: a minus sign can be typed.
+
+## V2-53 No internet
+- [ ] Agent on a phone, aeroplane mode: the yellow bar appears, the stops stay, My Truck opens.
+- [ ] Complete a delivery in aeroplane mode, then turn the internet on without closing the app: it is saved once.
+- [ ] Tap an order in aeroplane mode: it opens by itself when the internet is back.

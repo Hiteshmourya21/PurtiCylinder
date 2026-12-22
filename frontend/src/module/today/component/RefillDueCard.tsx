@@ -37,7 +37,7 @@ export function RefillDueCard({ agencyName }: { agencyName?: string }) {
         )}
       </CardHeader>
       <CardContent>
-        {isError ? (
+        {isError && !data ? (
           <div className="flex flex-wrap items-center justify-between gap-2" role="alert">
             <p className="text-muted-foreground">{t("Could not load this. Try again.")}</p>
             <Button size="sm" variant="outline" onClick={() => refetch()}>

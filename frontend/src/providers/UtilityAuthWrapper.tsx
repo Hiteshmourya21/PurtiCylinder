@@ -2,6 +2,7 @@
 
 import { useEffect, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { PortalLoading } from "@/components/PortalLoading";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { setUtilityUser, clearUtilityUser } from "@/redux/slices/utilityUser/utilityUserSlice";
 import { useUtilityMeApi } from "@/hooks/api/auth/useUtilityMeApi";
@@ -18,7 +19,7 @@ export function UtilityAuthWrapper({ children }: { children: ReactNode }) {
   const { user, isAuthChecked } = useAppSelector((state) => state.utilityUser);
   const hasToken = typeof window !== "undefined" && !!utilityTokenStorage.getAccessToken();
 
-  const { data, error, isError, isSuccess } = useUtilityMeApi(hasToken);
+  const { data, error, isError, isSuccess, isPaused, refetch } = useUtilityMeApi(hasToken);
 
   useEffect(() => {
     if (!hasToken) {
@@ -40,11 +41,7 @@ export function UtilityAuthWrapper({ children }: { children: ReactNode }) {
   }, [hasToken, isSuccess, isError, data, error, dispatch, router]);
 
   if (!isAuthChecked || !user) {
-    return (
-      <div className="flex h-screen items-center justify-center text-muted-foreground">
-        Loading...
-      </div>
-    );
+    return <PortalLoading error={error} isStuck={isError || isPaused} onRetry={refetch} />;
   }
 
   return <>{children}</>;

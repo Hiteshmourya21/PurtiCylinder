@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LogOut } from "lucide-react";
+import { OfflineBanner } from "@/components/OfflineBanner";
 import { Brand } from "@/components/Brand";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -128,6 +129,7 @@ export function AppShell({
             </div>
           </div>
         </header>
+        <OfflineBanner />
         <main
           key={pathname}
           className="min-w-0 flex-1 animate-in fade-in p-4 pb-24 duration-200 motion-reduce:animate-none sm:p-6 sm:pb-24 md:pb-6"

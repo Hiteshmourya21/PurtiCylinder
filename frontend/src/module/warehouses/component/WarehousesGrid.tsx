@@ -12,7 +12,7 @@ import { WarehouseActions } from "./WarehouseActions";
 
 export function WarehousesGrid() {
   const { t } = useTranslation();
-  const { data: warehouses, isLoading, isError, refetch } = useWarehousesListApi();
+  const { data: warehouses, isLoading, refetch } = useWarehousesListApi();
   const { data: lowStock } = useLowStockApi();
 
   if (isLoading) {
@@ -23,7 +23,7 @@ export function WarehousesGrid() {
       </div>
     );
   }
-  if (isError || !warehouses) {
+  if (!warehouses) {
     return (
       <EmptyState
         icon={WarehouseIcon}

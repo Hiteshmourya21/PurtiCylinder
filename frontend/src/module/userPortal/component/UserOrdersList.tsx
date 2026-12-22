@@ -20,7 +20,7 @@ export function UserOrdersList() {
   const { t } = useTranslation();
   const [status, setStatus] = useState<OrderStatus | "all">("all");
   const [page, setPage] = useState(1);
-  const { data, isLoading, isError, refetch } = useUserOrdersListApi({
+  const { data, isLoading, refetch } = useUserOrdersListApi({
     status: status === "all" ? undefined : status,
     page,
     limit: PAGE_SIZE,
@@ -52,7 +52,7 @@ export function UserOrdersList() {
 
       {isLoading ? (
         <Skeleton className="h-64 w-full" />
-      ) : isError || !data ? (
+      ) : !data ? (
         <EmptyState
           icon={PackageSearch}
           title={t("Could not load your orders")}
