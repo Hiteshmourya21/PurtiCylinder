@@ -1,22 +1,26 @@
 "use client";
 
+import { useState } from "react";
+import { presetToRange } from "@/components/DateRangeFilter";
+import { StatementDialog } from "@/components/StatementDialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LEDGER_ENTRY_LABEL } from "@/constant/ledger";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
-import { useLedgerStatementApi } from "@/hooks/api/ledger/useLedgerApi";
+import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
+import { useLedgerStatementApi, usePeriodStatementApi } from "@/hooks/api/ledger/useLedgerApi";
 import { formatMoney, formatDate } from "@/utils/format";
+import type { User } from "@/types";
 import { UdharActions } from "./UdharActions";
 
-const ENTRY_TYPE_LABEL: Record<string, string> = {
-  udhar_given: "Udhar Given",
-  payment_received: "Payment Received",
-  order_credit_charge: "Order (Credit)",
-  adjustment: "Adjustment",
-};
-
-export function LedgerStatementCard({ customerId }: { customerId: string }) {
+export function LedgerStatementCard({ customer }: { customer: User }) {
   const { t } = useTranslation();
+  const customerId = customer._id;
+  const { data: agencyConfig } = useAgencyConfigurationApi();
+  const [isSharing, setIsSharing] = useState(false);
+  const [range, setRange] = useState(() => presetToRange("30d"));
+  const period = usePeriodStatementApi(customerId, range, isSharing);
   const { data, isLoading } = useLedgerStatementApi(customerId);
 
   if (isLoading) return <Skeleton className="h-64 w-full" />;
@@ -32,7 +36,19 @@ export function LedgerStatementCard({ customerId }: { customerId: string }) {
             {t("Limit")}: {data.udharLimit != null ? formatMoney(data.udharLimit) : t("Not set")}
           </p>
         </div>
-        <UdharActions customerId={customerId} />
+        <div className="flex flex-wrap items-center gap-2">
+          <StatementDialog
+            query={period}
+            range={range}
+            onRangeChange={setRange}
+            open={isSharing}
+            onOpenChange={setIsSharing}
+            agencyName={agencyConfig?.agency.name ?? ""}
+            customerName={customer.name}
+            customerPhone={customer.phone}
+          />
+          <UdharActions customerId={customerId} />
+        </div>
       </CardHeader>
       <CardContent>
         <Table>
@@ -56,7 +72,7 @@ export function LedgerStatementCard({ customerId }: { customerId: string }) {
             {data.entries.map((entry) => (
               <TableRow key={entry._id}>
                 <TableCell>{formatDate(entry.createdAt)}</TableCell>
-                <TableCell label={t("Type")}>{t(ENTRY_TYPE_LABEL[entry.type] ?? entry.type)}</TableCell>
+                <TableCell label={t("Type")}>{t(LEDGER_ENTRY_LABEL[entry.type])}</TableCell>
                 <TableCell label={t("Note")} className="text-muted-foreground">{entry.note ?? "—"}</TableCell>
                 <TableCell label={t("Amount")} className={`text-right ${entry.amount > 0 ? "text-destructive" : "text-good"}`}>
                   {entry.amount > 0 ? "+" : ""}

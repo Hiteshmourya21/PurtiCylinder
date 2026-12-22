@@ -10,6 +10,7 @@ import { toCsv } from '../../common/utils/csv.util';
 import { LedgerService } from './ledger.service';
 import { AgenciesService } from '../agencies/agencies.service';
 import { LedgerAmountDto } from './dto/ledger-amount.dto';
+import { StatementPeriodDto } from './dto/statement-period.dto';
 
 @ApiTags('ledger')
 @ApiBearerAuth()
@@ -81,11 +82,24 @@ export class LedgerController {
 
   @Get('customers/:id')
   getStatement(@CurrentUser() user: AuthenticatedUser, @Param('id') customerId: string) {
-    // Admin/agent may view any customer's statement; a consumer only their own.
-    if (user.role === Role.CONSUMER && customerId !== user.userId) {
-      throw new ForbiddenAppException('NOT_YOUR_ACCOUNT', 'You can only view your own udhar statement.');
-    }
+    this.assertMayReadStatement(user, customerId);
     return this.ledgerService.getCustomerStatement(user.agencyId as string, customerId);
+  }
+
+  /** The statement that is printed or shared: complete for its period, with the balance before it. */
+  @Get('customers/:id/statement')
+  getPeriodStatement(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') customerId: string,
+    @Query() { from, to }: StatementPeriodDto,
+  ) {
+    this.assertMayReadStatement(user, customerId);
+    return this.ledgerService.getPeriodStatement(
+      user.agencyId as string,
+      customerId,
+      new Date(from),
+      new Date(to),
+    );
   }
 
   @Post('customers/:id/udhar')
@@ -120,6 +134,13 @@ export class LedgerController {
       createdBy: user.userId as string,
     });
     return entry;
+  }
+
+  /** Staff may view any customer's statement; a customer only their own. */
+  private assertMayReadStatement(user: AuthenticatedUser, customerId: string) {
+    if (user.role === Role.CONSUMER && customerId !== user.userId) {
+      throw new ForbiddenAppException('NOT_YOUR_ACCOUNT', 'You can only view your own udhar statement.');
+    }
   }
 
   // Real (not just UI-hidden) gate — see UsersController's identical helper.

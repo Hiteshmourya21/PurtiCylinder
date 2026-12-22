@@ -31,6 +31,16 @@ export interface LedgerRepository {
   createMany(agencyId: string, entries: CreateLedgerEntryData[], ctx: TransactionContext): Promise<void>;
   /** Most-recent-first, capped at 200 — for a customer's statement page. */
   listByCustomer(agencyId: string, customerId: string): Promise<LedgerEntryRecord[]>;
+  /** Oldest first, both ends included. */
+  listByCustomerInPeriod(
+    agencyId: string,
+    customerId: string,
+    from: Date,
+    to: Date,
+    limit: number,
+  ): Promise<LedgerEntryRecord[]>;
+  /** The customer's newest entry older than `date`: it holds the balance at that moment. */
+  findLastBefore(agencyId: string, customerId: string, date: Date): Promise<LedgerEntryRecord | null>;
   list(
     agencyId: string,
     filters: LedgerTransactionFilters,

@@ -73,6 +73,27 @@ export class MongooseLedgerRepository implements LedgerRepository {
       .lean();
   }
 
+  listByCustomerInPeriod(
+    agencyId: string,
+    customerId: string,
+    from: Date,
+    to: Date,
+    limit: number,
+  ): Promise<LedgerEntryRecord[]> {
+    return this.ledgerModel
+      .find({ agency: agencyId, customer: customerId, createdAt: { $gte: from, $lte: to } })
+      .sort({ createdAt: 1, _id: 1 })
+      .limit(limit)
+      .lean();
+  }
+
+  findLastBefore(agencyId: string, customerId: string, date: Date): Promise<LedgerEntryRecord | null> {
+    return this.ledgerModel
+      .findOne({ agency: agencyId, customer: customerId, createdAt: { $lt: date } })
+      .sort({ createdAt: -1, _id: -1 })
+      .lean();
+  }
+
   async list(
     agencyId: string,
     filters: LedgerTransactionFilters,

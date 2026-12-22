@@ -51,3 +51,39 @@ describe('LedgerService writes', () => {
     expect(ledger.create).not.toHaveBeenCalled();
   });
 });
+
+describe('LedgerService period statement', () => {
+  const from = new Date('2026-12-01');
+  const to = new Date('2026-12-31');
+  function statement(entries: object[], before: object | null = null) {
+    const ledger = {
+      listByCustomerInPeriod: jest.fn(async () => entries),
+      findLastBefore: jest.fn(async () => before),
+    };
+    const service = new LedgerService(ledger as never, {} as never, {} as never);
+    return { ledger, result: service.getPeriodStatement('ag1', 'c1', from, to) };
+  }
+
+  it('works out both balances from the entries, inside the caller’s agency', async () => {
+    const { ledger, result } = statement([
+      { amount: 500, balanceAfter: 700 },
+      { amount: -300, balanceAfter: 400 },
+    ]);
+    expect(await result).toMatchObject({ openingBalance: 200, closingBalance: 400 });
+    expect(ledger.listByCustomerInPeriod).toHaveBeenCalledWith('ag1', 'c1', from, to, 501);
+    expect(ledger.findLastBefore).toHaveBeenCalledWith('ag1', 'c1', from);
+  });
+
+  it('carries the earlier balance through a period without entries', async () => {
+    expect(await statement([], { balanceAfter: 250 }).result).toMatchObject({
+      openingBalance: 250,
+      closingBalance: 250,
+    });
+    expect(await statement([]).result).toMatchObject({ openingBalance: 0, closingBalance: 0 });
+  });
+
+  it('refuses a period too long to show whole', async () => {
+    const many = Array.from({ length: 501 }, () => ({ amount: 1, balanceAfter: 1 }));
+    await expect(statement(many).result).rejects.toMatchObject({ response: { code: 'STATEMENT_TOO_LONG' } });
+  });
+});

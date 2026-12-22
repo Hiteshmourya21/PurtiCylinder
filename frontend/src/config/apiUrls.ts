@@ -75,6 +75,7 @@ export const API_URLS = {
     transactions: () => "/ledger/transactions",
     transactionsExport: () => "/ledger/transactions/export",
     statement: (customerId: string) => `/ledger/customers/${customerId}`,
+    periodStatement: (customerId: string) => `/ledger/customers/${customerId}/statement`,
     giveUdhar: (customerId: string) => `/ledger/customers/${customerId}/udhar`,
     recordRepayment: (customerId: string) => `/ledger/customers/${customerId}/repayment`,
   },

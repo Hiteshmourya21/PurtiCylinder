@@ -33,6 +33,9 @@ export interface RecordLedgerEntryResult {
   exceededLimit: boolean;
 }
 
+/** About ten sheets of paper. */
+const STATEMENT_MAX_ENTRIES = 500;
+
 @Injectable()
 export class LedgerService {
   constructor(
@@ -195,6 +198,24 @@ export class LedgerService {
       udharLimit: customer?.udharLimit ?? null,
       entries,
     };
+  }
+
+  async getPeriodStatement(agencyId: string, customerId: string, from: Date, to: Date) {
+    const [entries, before] = await Promise.all([
+      this.ledger.listByCustomerInPeriod(agencyId, customerId, from, to, STATEMENT_MAX_ENTRIES + 1),
+      this.ledger.findLastBefore(agencyId, customerId, from),
+    ]);
+    // Refused rather than cut short: a statement with missing rows is wrong.
+    if (entries.length > STATEMENT_MAX_ENTRIES) {
+      throw new ConflictAppException(
+        'STATEMENT_TOO_LONG',
+        'There are too many entries in these dates. Choose a shorter period.',
+      );
+    }
+    const openingBalance = entries.length
+      ? entries[0].balanceAfter - entries[0].amount
+      : (before?.balanceAfter ?? 0);
+    return { openingBalance, closingBalance: entries.at(-1)?.balanceAfter ?? openingBalance, entries };
   }
 
   /** Platform-wide (per-agency) "amount to receive" figure for the admin dashboard. */
