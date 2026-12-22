@@ -1,9 +1,11 @@
 import { UserLoginForm } from "@/module/auth/component/UserLoginForm";
+import { AFTER_LOGIN } from "@/constant/orderLink";
 
-export default function UserLoginPage() {
+export default async function UserLoginPage({ searchParams }: PageProps<"/user/login">) {
+  const { next } = await searchParams;
   return (
     <div className="flex min-h-screen items-center justify-center p-4">
-      <UserLoginForm />
+      <UserLoginForm toOrder={next === AFTER_LOGIN.order} />
     </div>
   );
 }

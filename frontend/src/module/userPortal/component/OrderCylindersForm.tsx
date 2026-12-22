@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ShoppingCart } from "lucide-react";
@@ -13,18 +14,21 @@ import { QuantityStepper } from "@/components/QuantityStepper";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useUserSelfApi } from "@/hooks/api/users/useUserSelfApi";
 import { useUserAgencyConfigurationApi } from "@/hooks/api/agency/useUserAgencyConfigurationApi";
-import { useUserPlaceOrderApi } from "@/hooks/api/orders/useUserOrdersApi";
+import { useUserOrdersListApi, useUserPlaceOrderApi } from "@/hooks/api/orders/useUserOrdersApi";
 import { cn } from "@/lib/utils";
 import { formatMoney } from "@/utils/format";
-import { suggestedWindows } from "../util/customerOrders";
+import { currentOrder, lastOrderQuantity, suggestedWindows } from "../util/customerOrders";
 import { DeliveryLocationNotice } from "./DeliveryLocationNotice";
 
-export function OrderCylindersForm() {
+/** `again`: starts with the customer's last order filled in. Placing it is still their tap. */
+export function OrderCylindersForm({ again }: { again: boolean }) {
   const { t } = useTranslation();
   const router = useRouter();
   const { data: self, isLoading: isSelfLoading } = useUserSelfApi();
   const { data: agencyConfig, isLoading: isConfigLoading } = useUserAgencyConfigurationApi();
-  const [quantity, setQuantity] = useState<Record<string, number>>({});
+  const { data: pastOrders, isLoading: isOrdersLoading } = useUserOrdersListApi({ limit: 10 });
+  // Null until they change something.
+  const [chosen, setChosen] = useState<Record<string, number> | null>(null);
   // "any", "custom", or the label of a ready-made window.
   const [slotChoice, setSlotChoice] = useState("any");
   const [windows] = useState(() => suggestedWindows(new Date()));
@@ -34,6 +38,11 @@ export function OrderCylindersForm() {
   const placeOrder = useUserPlaceOrderApi();
 
   const cylinderTypes = agencyConfig?.businessConfig.cylinderTypes ?? [];
+  const orders = pastOrders?.data ?? [];
+  const lastQuantity = again ? lastOrderQuantity(orders, cylinderTypes) : {};
+  const quantity = chosen ?? lastQuantity;
+  // Someone who scans twice shouldn't order twice by accident.
+  const openOrder = again ? currentOrder(orders) : undefined;
   const hasDeliveryPro = agencyConfig?.features.deliveryPro ?? false;
   const priceFor = (type: string) =>
     self?.cylinderPrices?.[type] ?? agencyConfig?.businessConfig.defaultCylinderPrices[type] ?? 0;
@@ -73,7 +82,7 @@ export function OrderCylindersForm() {
     );
   }
 
-  const isLoading = isSelfLoading || isConfigLoading;
+  const isLoading = isSelfLoading || isConfigLoading || (again && isOrdersLoading);
 
   return (
     <div className="space-y-4">
@@ -85,6 +94,17 @@ export function OrderCylindersForm() {
         <p className="text-sm text-muted-foreground">{t("No cylinder types are configured yet.")}</p>
       ) : (
         <>
+          {openOrder && openOrder.status !== "delivered" && (
+            <p className="rounded-lg border bg-card p-3">
+              {t("You already have an order on the way.")}{" "}
+              <Link href={`/user/orders/${openOrder._id}`} className="font-semibold text-link underline">
+                {t("Track order")}
+              </Link>
+            </p>
+          )}
+          {!chosen && totalQty > 0 && (
+            <p className="text-muted-foreground">{t("This is the same as your last order. Change it if you need to.")}</p>
+          )}
           <div className="divide-y rounded-xl border bg-card px-4">
             {cylinderTypes.map((type) => (
               <QuantityStepper
@@ -92,7 +112,7 @@ export function OrderCylindersForm() {
                 type={type}
                 value={quantity[type] ?? 0}
                 hint={`${formatMoney(priceFor(type))} / ${t("cylinder")}`}
-                onChange={(qty) => setQuantity((prev) => ({ ...prev, [type]: qty }))}
+                onChange={(qty) => setChosen({ ...quantity, [type]: qty })}
               />
             ))}
           </div>

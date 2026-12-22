@@ -41,11 +41,22 @@ export function udharReminderMessage(
 
 export function refillReminderMessage(
   t: Translate,
-  { name, agencyName }: { name: string; agencyName?: string },
+  { name, link, agencyName }: { name: string; link: string; agencyName?: string },
 ): string {
   return lines(
     greeting(t, name),
     t("Your gas cylinder may be due for a refill. Reply here to order, and we will deliver it."),
+    `${t("Or order online")}: ${link}`,
+    signature(t, agencyName),
+  );
+}
+
+/** For groups and broadcast lists, so it names nobody. */
+export function orderLinkMessage(t: Translate, { link, agencyName }: { link: string; agencyName: string }): string {
+  return lines(
+    t("Order your gas cylinder online:"),
+    link,
+    t("Sign in with your phone number and password. If you don't have a password, ask us."),
     signature(t, agencyName),
   );
 }

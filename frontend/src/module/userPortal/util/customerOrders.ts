@@ -20,6 +20,14 @@ export function currentOrder(orders: Order[]): Order | undefined {
     .sort((a, b) => (PROGRESS[b.status] ?? 0) - (PROGRESS[a.status] ?? 0))[0];
 }
 
+/** What the customer ordered last, without sizes the agency no longer sells. Expects the newest order first. */
+export function lastOrderQuantity(orders: Order[], cylinderTypes: string[]): Record<string, number> {
+  const last = orders.find((order) => order.status !== "cancelled");
+  return Object.fromEntries(
+    Object.entries(last?.originQuantity ?? {}).filter(([type, qty]) => qty > 0 && cylinderTypes.includes(type)),
+  );
+}
+
 export interface DeliveryWindow {
   label: string;
   start: Date;

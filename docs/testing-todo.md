@@ -60,3 +60,8 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 - [ ] Customer page, Khata tab, Share statement: change the dates and check that the opening and closing balances are right.
 - [ ] Share or print it from a phone browser.
 - [ ] A customer can do the same for their own udhar at `/user/udhar`.
+
+## V2-05 Order link and QR
+- [ ] Settings, Order QR and link: print a sheet from the live site and scan a sticker with a phone.
+- [ ] A signed-out customer signs in and lands on the order page with their last order filled in. A signed-in one lands there at once.
+- [ ] Customer home: "Order the same again".
