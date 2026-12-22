@@ -22,6 +22,15 @@ export class AllExceptionsFilter implements ExceptionFilter {
         return;
       }
 
+      if (status === HttpStatus.TOO_MANY_REQUESTS) {
+        response.status(status).json({
+          success: false,
+          code: 'TOO_MANY_REQUESTS',
+          message: 'Too many tries. Wait a few minutes, then try again.',
+        });
+        return;
+      }
+
       // Validation pipe / built-in Nest exceptions land here.
       const message =
         typeof body === 'object' && body !== null && 'message' in (body as Record<string, unknown>)

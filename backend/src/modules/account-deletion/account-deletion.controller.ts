@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { Throttle } from '@nestjs/throttler';
+import { LimitPasswordCheck } from '../../common/throttling/limits';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { Role } from '../../common/enums/role.enum';
@@ -27,7 +27,7 @@ export class AccountDeletionController {
   @Post('account-deletion/mine')
   @HttpCode(200)
   @Roles(...TENANT_ROLES)
-  @Throttle({ default: { ttl: 900_000, limit: 10 } })
+  @LimitPasswordCheck()
   requestMine(@CurrentUser() user: AuthenticatedUser, @Body() dto: DeleteOwnAccountDto) {
     return this.accountDeletion.requestOwn(user, dto.password);
   }

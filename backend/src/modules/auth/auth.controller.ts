@@ -1,5 +1,7 @@
 import { Body, Controller, Get, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
+import { LimitSignIn } from '../../common/throttling/limits';
 import { Public } from '../../common/decorators/public.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../../common/interfaces/authenticated-user.interface';
@@ -17,6 +19,7 @@ export class AuthController {
 
   @Public()
   @Post('register-agency')
+  @Throttle({ default: { ttl: 3_600_000, limit: 10 } })
   async registerAgency(@Body() dto: RegisterAgencyDto) {
     const { accessToken, refreshToken, user } = await this.authService.registerAgency(dto);
     return { accessToken, refreshToken, user: sanitizeUser(user) };
@@ -24,6 +27,7 @@ export class AuthController {
 
   @Public()
   @Post('login')
+  @LimitSignIn()
   async login(@Body() dto: LoginDto) {
     const { accessToken, refreshToken, user } = await this.authService.login(dto);
     return { accessToken, refreshToken, user: sanitizeUser(user) };

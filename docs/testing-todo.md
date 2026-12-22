@@ -46,3 +46,7 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 - [ ] Phone: open a customer, Invite, Make the password, Send on WhatsApp. The message reaches them with a working link.
 - [ ] Sign in at `/user/login` with that phone number and password, then change the password.
 - [ ] Signing in with an email still works for customers, agents and owners.
+
+## V2-26 Limits on passwords and OTP
+- [ ] Type a wrong password 11 times: "Too many tries". Signing in works again after 15 minutes.
+- [ ] A normal delivery with one or two wrong OTPs still goes through.
