@@ -6,6 +6,6 @@ module.exports = {
   // ESM-only (no commonjs build) and needs the same babel pass or its /jest
   // mock fails with "Unexpected token 'export'" under plain require().
   transformIgnorePatterns: [
-    'node_modules/(?!((jest-)?react-native|@react-native(-community)?|@react-native-async-storage)/)',
+    'node_modules/(?!((jest-)?react-native|@react-native(-community)?|@react-native-async-storage|react-native-safe-area-context)/)',
   ],
 };
