@@ -156,3 +156,6 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 - [ ] Two phones: agent's Deliveries open on one. Assign an order from the other: it appears without a reload.
 - [ ] Customer's Orders open: the status changes by itself when the agent starts the trip and delivers.
 - [ ] Leave the app in the background for 20 minutes, open it again, and assign another order: it still appears.
+
+## V2-45 Charts
+- [ ] Charts show on Reports, Intelligence, a customer's Trends tab and an agent's Performance tab.
