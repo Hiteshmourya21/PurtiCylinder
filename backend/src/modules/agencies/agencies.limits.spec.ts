@@ -2,7 +2,7 @@ import { AgenciesService } from './agencies.service';
 
 describe('AgenciesService.assertWithinLimit', () => {
   const check = async (limits: Record<string, number>, used: number) => {
-    const service = Object.create(AgenciesService.prototype) as AgenciesService;
+    const service = new AgenciesService({} as never, {} as never, {} as never);
     jest.spyOn(service, 'getResolvedConfiguration').mockResolvedValue({ limits, features: {} } as never);
     const countUsed = jest.fn().mockResolvedValue(used);
     const result = service.assertWithinLimit('ag1', 'maxConsumers', countUsed, {
@@ -34,7 +34,7 @@ describe('AgenciesService.assertWithinLimit', () => {
 
 describe('AgenciesService.assertUdharAllowed', () => {
   const check = (features: Record<string, boolean>) => {
-    const service = Object.create(AgenciesService.prototype) as AgenciesService;
+    const service = new AgenciesService({} as never, {} as never, {} as never);
     jest.spyOn(service, 'getResolvedConfiguration').mockResolvedValue({ limits: {}, features } as never);
     return service.assertUdharAllowed('ag1');
   };

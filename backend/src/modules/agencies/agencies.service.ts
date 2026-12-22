@@ -19,6 +19,17 @@ function addYears(date: Date, years: number): Date {
   return next;
 }
 
+/**
+ * How long a change made outside this backend (a script, a second server) can
+ * go unnoticed. A change in the platform portal counts at once.
+ */
+const PLAN_CACHE_MS = 60_000;
+
+interface PlanConfig {
+  limits: Record<string, number>;
+  features: Record<string, boolean>;
+}
+
 /** The platform portal stores -1 for "Unlimited"; a missing key means the plan never set it. */
 export function isUnlimited(limit: number | null | undefined): limit is null | undefined {
   return limit == null || limit === -1;
@@ -26,6 +37,12 @@ export function isUnlimited(limit: number | null | undefined): limit is null | u
 
 @Injectable()
 export class AgenciesService {
+  /** What each agency's plan allows. Asked for several times in most requests and for every push. */
+  private readonly planCache = new Map<
+    string,
+    { config: Promise<PlanConfig>; until: number; revision: string }
+  >();
+
   constructor(
     @Inject(AGENCY_REPOSITORY) private readonly agencies: AgencyRepository,
     private readonly plansService: PlansService,
@@ -65,6 +82,7 @@ export class AgenciesService {
     // assigning the plan again doesn't give away another free year.
     const dueAt = plan.maintenancePrice ? (current.maintenanceDueAt ?? addYears(new Date(), 1)) : null;
     const agency = await this.agencies.assignPlan(agencyId, planId, dueAt);
+    this.planCache.delete(agencyId);
     if (!agency) throw new NotFoundAppException('AGENCY_NOT_FOUND', 'Agency not found.');
     return agency;
   }
@@ -179,6 +197,22 @@ export class AgenciesService {
     };
   }
 
+  private getPlanConfig(agencyId: string): Promise<PlanConfig> {
+    const now = Date.now();
+    const revision = `${this.plansService.revision}.${this.addOnsService.revision}`;
+    const cached = this.planCache.get(agencyId);
+    if (cached && cached.until > now && cached.revision === revision) return cached.config;
+
+    // The promise itself is kept, so that requests at the same moment share one read.
+    const config = this.getResolvedConfiguration(agencyId).then(({ limits, features }) => ({ limits, features }));
+    const entry = { config, until: now + PLAN_CACHE_MS, revision };
+    this.planCache.set(agencyId, entry);
+    config.catch(() => {
+      if (this.planCache.get(agencyId) === entry) this.planCache.delete(agencyId);
+    });
+    return config;
+  }
+
   /** Lean read used by AuthService at login/refresh — never throws, missing == suspended. */
   async isSuspended(agencyId: string): Promise<boolean> {
     const status = await this.agencies.getSubscriptionStatus(agencyId);
@@ -193,7 +227,7 @@ export class AgenciesService {
    * hard server-side block rather than just a hidden button.
    */
   async hasFeature(agencyId: string, featureKey: string): Promise<boolean> {
-    const { features } = await this.getResolvedConfiguration(agencyId);
+    const { features } = await this.getPlanConfig(agencyId);
     return features[featureKey] === true;
   }
 
@@ -202,7 +236,7 @@ export class AgenciesService {
    * `pushNotifications`). A plan without the key leaves them on, as in the app.
    */
   async isSwitchedOff(agencyId: string, featureKey: string): Promise<boolean> {
-    const { features } = await this.getResolvedConfiguration(agencyId);
+    const { features } = await this.getPlanConfig(agencyId);
     return features[featureKey] === false;
   }
 
@@ -227,7 +261,7 @@ export class AgenciesService {
     countUsed: () => Promise<number>,
     error: { code: string; message: (limit: number) => string },
   ): Promise<void> {
-    const { limits } = await this.getResolvedConfiguration(agencyId);
+    const { limits } = await this.getPlanConfig(agencyId);
     const limit = limits[limitKey];
     if (isUnlimited(limit)) return;
     if ((await countUsed()) >= limit) throw new ConflictAppException(error.code, error.message(limit));
@@ -312,11 +346,14 @@ export class AgenciesService {
         'This add-on is already assigned to this agency.',
       );
     }
-    return this.agencies.addActiveAddOn(agencyId, addOnId);
+    const updated = await this.agencies.addActiveAddOn(agencyId, addOnId);
+    this.planCache.delete(agencyId);
+    return updated;
   }
 
   async removeAddOn(agencyId: string, addOnId: string) {
     const agency = await this.agencies.removeActiveAddOn(agencyId, addOnId);
+    this.planCache.delete(agencyId);
     if (!agency) throw new NotFoundAppException('AGENCY_NOT_FOUND', 'Agency not found.');
     return agency;
   }
