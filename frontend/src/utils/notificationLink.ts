@@ -18,6 +18,7 @@ export interface NotificationLinkData {
  */
 export function resolveNotificationLink(basePath: string, notification: NotificationLinkData): string | null {
   if (notification.type === "handover_submitted" && basePath === "/admin") return "/admin/day-close";
+  if (notification.type === "manager_approval_requested" && basePath === "/admin") return "/admin/dashboard";
   if (notification.type === "handover_settled" && basePath === "/delivery") return "/delivery/handover";
   // `relatedCustomer` holds any person, not only a customer.
   if (notification.type === "agent_deletion_requested") {

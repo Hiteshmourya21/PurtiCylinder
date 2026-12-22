@@ -16,7 +16,7 @@ import { AuditLogService } from './audit-log.service';
 // transitively depends on UsersModule too (via RealtimeModule), so importing
 // it here would recreate the exact same cycle one hop later. See
 // PendingManagerActionsService's own comment for the full reasoning and
-// what this costs (no push notification on submit, only on decide).
+// how the admins still hear about a new request.
 @Module({
   imports: [
     MongooseModule.forFeature([

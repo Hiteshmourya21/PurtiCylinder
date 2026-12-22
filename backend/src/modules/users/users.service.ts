@@ -256,11 +256,9 @@ export class UsersService {
 
   /**
    * Defers a gated action instead of running it — called by a gated
-   * service method once managerActionRequiresApproval returns true. No
-   * notification is sent to admins here (see PendingManagerActionsService's
-   * own comment on why — a NotificationsModule dependency from this module
-   * would recreate a real circular-module graph); the request surfaces via
-   * the Action Center's "Manager Approvals" card instead.
+   * service method once managerActionRequiresApproval returns true. The
+   * admins are told by ManagerApprovalsService (see
+   * PendingManagerActionsService's own comment on why not from here).
    */
   async enqueueManagerAction(params: {
     agencyId: string;

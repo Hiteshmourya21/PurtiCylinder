@@ -116,3 +116,6 @@ _Each pull request adds its own section. Tick a line when it works; write what w
 ## V2-23 Push follows the plan
 - [ ] In the platform portal, tick "Push Notifications" on every plan that should have it (the Free plan has it off).
 - [ ] With it on, a phone gets the push. With it off, only the bell in the app shows it.
+
+## V2-27 Owner hears about approval requests
+- [ ] As a manager whose permission needs approval, cancel an order. The owner's bell (and phone, if push is on) says "A manager needs your approval"; tapping it opens Today, where the request already waits.

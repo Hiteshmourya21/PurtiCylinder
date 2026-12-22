@@ -5,6 +5,7 @@ import {
   CreatePendingManagerActionData,
   ListPendingManagerActionFilters,
   PENDING_MANAGER_ACTION_REPOSITORY,
+  PendingManagerActionRecord,
   PendingManagerActionRepository,
 } from './repositories/pending-manager-action.repository';
 
@@ -21,13 +22,8 @@ import {
  * UsersModule depends on THIS module (UsersService.update is one of the
  * gated call sites), which would close a real circular-module graph
  * (confirmed at boot: "Nest cannot create the RealtimeModule instance").
- * The practical effect: submitting a request that needs approval does NOT
- * push a notification to admins — it surfaces via the Action Center's
- * "Manager Approvals" card the next time an admin loads/refetches it,
- * same as every other Action Center queue. The admin DOES get notified the
- * moment a decision is made (approve/reject) — that happens in
- * ManagerApprovalsService, which safely sits outside this cycle. See the
- * increment-2 writeup for the full reasoning.
+ * So it only announces a new request through `onRequested`;
+ * ManagerApprovalsService, outside this cycle, tells the admins.
  */
 @Injectable()
 export class PendingManagerActionsService {
@@ -35,8 +31,17 @@ export class PendingManagerActionsService {
     @Inject(PENDING_MANAGER_ACTION_REPOSITORY) private readonly actions: PendingManagerActionRepository,
   ) {}
 
-  enqueue(params: CreatePendingManagerActionData) {
-    return this.actions.create(params);
+  private requestedListener: ((action: PendingManagerActionRecord) => void) | null = null;
+
+  /** Who to tell about a new request. One listener: ManagerApprovalsService. */
+  onRequested(listener: (action: PendingManagerActionRecord) => void): void {
+    this.requestedListener = listener;
+  }
+
+  async enqueue(params: CreatePendingManagerActionData) {
+    const action = await this.actions.create(params);
+    this.requestedListener?.(action);
+    return action;
   }
 
   eraseUser(agencyId: string, userId: string) {
