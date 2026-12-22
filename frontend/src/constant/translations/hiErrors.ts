@@ -31,6 +31,9 @@ export const HI_ERRORS: Record<string, string> = {
   NOT_YOUR_PICKUP_REQUEST: "यह पिकअप रिक्वेस्ट आपके लिए नहीं है।",
   NOT_ASSIGNED_TO_YOU: "यह ऑर्डर आपको नहीं दिया गया है।",
 
+  // Delivering
+  DELIVERY_PAYMENT_REQUIRED: "लिखें कि ग्राहक ने कितना दिया या कितना उधार में जाएगा।",
+
   // Signing in and accounts
   AUTH_INVALID_REFRESH_TOKEN: "दोबारा लॉग इन करें।",
   SESSION_INVALIDATED: "यह अकाउंट किसी और जगह लॉग इन हुआ, इसलिए आप यहाँ लॉग आउट हो गए।",

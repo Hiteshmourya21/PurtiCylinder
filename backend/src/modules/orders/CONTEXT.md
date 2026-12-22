@@ -16,6 +16,7 @@ Owns the order lifecycle from placement to completion: assignment, pickup, deliv
 - On a short completion (`completePartial`), `originQuantity` and `totalAmount` become what was delivered. The original order is kept in `closedShort`.
 - A part-delivered order can't be cancelled (`ORDER_PARTLY_DELIVERED`); it is closed with `completePartial`.
 - Empties collected on delivery: never more than the customer held on record before that visit (D-21). More needs the admin to correct the count first. The agent's screen uses the same rule.
+- Cylinders handed over while the order owes need a payment above ₹0, as money or udhar (`DELIVERY_PAYMENT_REQUIRED`). The agent's screen has the same rule.
 - `restNotNeeded` is the agent's report only. It closes nothing, but frees the agent to start the next delivery.
 - The truck (`filledInventory`) is a shared pool, so a return to the godown never takes more than the truck holds.
 - Payment above what the order owes waits in `pendingRepaymentAmount` until the order is completed, then goes to the customer's ledger.
@@ -51,3 +52,4 @@ Owns the order lifecycle from placement to completion: assignment, pickup, deliv
 | 2026-12-22 | Refill due list | V2-04 |
 | 2026-12-22 | Limit on OTP tries | V2-26 |
 | 2026-12-22 | Customer rating after delivery | V2-18 |
+| 2026-12-22 | Payment required when cylinders are handed over | V2-21 |
