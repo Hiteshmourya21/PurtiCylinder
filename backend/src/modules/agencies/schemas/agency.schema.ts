@@ -81,6 +81,10 @@ export class AgencyConfig {
   @Prop({ type: String, default: null })
   upiPayeeName: string | null;
 
+  // The language of the owner's daily summary email. Null: no email.
+  @Prop({ type: String, enum: ['en', 'hi', null], default: null })
+  dailySummaryEmail: 'en' | 'hi' | null;
+
   // Delivery Pro SLA — whether a promisedDeliveryBy deadline gets computed
   // at all for a priority-only order (an explicit expectedDeliveryBy on the
   // order always takes precedence regardless of this flag — see
@@ -149,6 +153,10 @@ export class Agency {
   // plan has none. Moved by the platform team; nothing is suspended on it.
   @Prop({ type: Date, default: null })
   maintenanceDueAt: Date | null;
+
+  // The last day (YYYY-MM-DD, India) a summary email was claimed for. See DailySummaryService.
+  @Prop({ type: String, default: null })
+  dailySummaryFor: string | null;
 
   // Distinct from subscriptionStatus: archiving always implies suspended,
   // but an operator can suspend (e.g. for non-payment) without archiving.

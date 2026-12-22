@@ -10,6 +10,7 @@ import {
   AgencyRepository,
   AgencySearchFilters,
   AgencyWithRelations,
+  DailySummaryAgency,
 } from './agency.repository';
 
 @Injectable()
@@ -62,9 +63,7 @@ export class MongooseAgencyRepository implements AgencyRepository {
   }
 
   assignPlan(id: string, planId: string, maintenanceDueAt: Date | null): Promise<AgencyRecord | null> {
-    return this.agencyModel
-      .findByIdAndUpdate(id, { plan: planId, maintenanceDueAt }, { new: true })
-      .lean();
+    return this.agencyModel.findByIdAndUpdate(id, { plan: planId, maintenanceDueAt }, { new: true }).lean();
   }
 
   moveMaintenanceDue(id: string, expected: Date | null, next: Date): Promise<AgencyRecord | null> {
@@ -109,6 +108,37 @@ export class MongooseAgencyRepository implements AgencyRepository {
       .select('_id')
       .lean();
     return rows.map((r) => r._id);
+  }
+
+  async listDailySummaryDue(date: string): Promise<DailySummaryAgency[]> {
+    const rows = await this.agencyModel
+      .find({
+        isArchived: { $ne: true },
+        subscriptionStatus: 'active',
+        'config.dailySummaryEmail': { $in: ['en', 'hi'] },
+        dailySummaryFor: { $ne: date },
+      })
+      .select('name owner config.dailySummaryEmail')
+      .sort({ _id: 1 })
+      .lean();
+    return rows.map((row) => ({
+      id: row._id,
+      name: row.name,
+      ownerId: row.owner,
+      language: row.config.dailySummaryEmail as 'en' | 'hi',
+    }));
+  }
+
+  countDailySummaries(date: string): Promise<number> {
+    return this.agencyModel.countDocuments({ dailySummaryFor: date });
+  }
+
+  async claimDailySummary(id: string, date: string): Promise<boolean> {
+    const result = await this.agencyModel.updateOne(
+      { _id: id, dailySummaryFor: { $ne: date } },
+      { dailySummaryFor: date },
+    );
+    return result.modifiedCount === 1;
   }
 
   suspend(id: string): Promise<AgencyRecord | null> {

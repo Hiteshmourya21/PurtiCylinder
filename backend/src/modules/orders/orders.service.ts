@@ -2259,6 +2259,10 @@ export class OrdersService {
     return this.orders.countDeliveredForAgent(agencyId, agentId, from, to);
   }
 
+  sumDelivered(agencyId: string, from: Date, before: Date): Promise<{ orders: number; cylinders: number }> {
+    return this.cylinderTransactions.sumDelivered(agencyId, from, before);
+  }
+
   sumCollectedForAgent(agencyId: string, agentId: string, from: Date, to: Date): Promise<number> {
     return this.orders.sumCollectedForAgent(agencyId, agentId, from, to);
   }

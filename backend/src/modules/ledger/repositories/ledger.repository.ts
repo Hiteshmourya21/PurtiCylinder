@@ -31,6 +31,9 @@ export interface LedgerEntryWithNames extends Omit<LedgerEntryRecord, 'customer'
   createdBy: { _id: string; name: string } | null;
 }
 
+/** What a customer owed before the agency used the app. */
+export const OPENING_BALANCE_NOTE = 'Opening balance';
+
 export interface LedgerRepository {
   /** Generates its own _id internally — callers never see or supply one. */
   create(data: CreateLedgerEntryData, ctx?: TransactionContext): Promise<LedgerEntryRecord>;
@@ -50,6 +53,8 @@ export interface LedgerRepository {
   listByTypes(agencyId: string, types: LedgerEntryType[], query: FeedQuery): Promise<LedgerEntryWithNames[]>;
   /** Udhar customers paid back themselves. `from` is included, `before` is not. */
   sumRepayments(agencyId: string, from: Date, before: Date): Promise<number>;
+  /** Udhar given or put on an order. Balances from before the agency used the app don't count. */
+  sumNewUdhar(agencyId: string, from: Date, before: Date): Promise<number>;
   /** The customer's newest entry older than `date`: it holds the balance at that moment. */
   findLastBefore(agencyId: string, customerId: string, date: Date): Promise<LedgerEntryRecord | null>;
   list(

@@ -19,6 +19,7 @@ export default () => ({
     fromEmail: process.env.MAIL_FROM_EMAIL,
     fromName: process.env.MAIL_FROM_NAME,
     demoRequestTo: process.env.DEMO_REQUEST_EMAIL,
+    dailySummaryLimit: parseInt(process.env.DAILY_SUMMARY_EMAIL_LIMIT || '200', 10),
   },
   firebase: {
     serviceAccountJson: process.env.FIREBASE_SERVICE_ACCOUNT_JSON,

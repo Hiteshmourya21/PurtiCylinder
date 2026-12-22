@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Role } from '../enums/role.enum';
 import { MAIL_PROVIDER, MailProvider } from './mail.interface';
+import { DailySummary, renderDailySummaryEmail, SummaryLanguage } from './templates/daily-summary-email';
 import { renderOnboardingEmail } from './templates/onboarding-email';
 
 // Tenant roles only — PLATFORM_ADMIN has no self-serve portal login link
@@ -53,6 +54,21 @@ export class MailService {
     } catch (error) {
       // No address in the log: email is personal data (DPDP).
       this.logger.warn(`Failed to send onboarding email (role=${input.role}): ${(error as Error).message}`);
+    }
+  }
+
+  /** Yesterday's numbers for an agency owner. Never throws; a lost one is not sent again. */
+  async sendDailySummary(input: {
+    to: { email: string; name: string };
+    agencyName: string;
+    language: SummaryLanguage;
+    summary: DailySummary;
+  }): Promise<void> {
+    try {
+      const appUrl = `${this.configService.getOrThrow<string>('frontendBaseUrl')}/admin/dashboard`;
+      await this.provider.send({ to: input.to, ...renderDailySummaryEmail({ ...input, appUrl }) });
+    } catch (error) {
+      this.logger.warn(`Failed to send a daily summary: ${(error as Error).message}`);
     }
   }
 

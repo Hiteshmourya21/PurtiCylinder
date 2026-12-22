@@ -1868,4 +1868,12 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   "Import your customers from Excel": "Excel से अपने ग्राहक जोड़ें",
   "Print the QR sticker customers scan to order": "QR स्टिकर प्रिंट करें, जिसे स्कैन करके ग्राहक ऑर्डर करते हैं",
   "Go to Today and add an order": "आज का पेज खोलें और ऑर्डर डालें",
+
+  // Daily summary email
+  "Daily summary by email": "रोज़ का हिसाब ईमेल पर",
+  "Every morning you get yesterday's deliveries, money received, new udhar and low stock. Nothing is sent after a day without work.": "हर सुबह आपको कल की डिलीवरी, मिला पैसा, नया उधार और कम स्टॉक की जानकारी मिलती है। जिस दिन काम नहीं हुआ, उसका ईमेल नहीं आता।",
+  "Off": "बंद",
+  "In English": "अंग्रेज़ी में",
+  "In Hindi": "हिंदी में",
+  "It goes to the owner's email address.": "यह मालिक के ईमेल पते पर जाता है।",
 };
