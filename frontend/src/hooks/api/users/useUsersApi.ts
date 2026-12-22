@@ -25,6 +25,11 @@ export function useUsersListApi(
   );
 }
 
+/** For CustomerPicker, in the owner's portal. */
+export function useCustomerSearch(filters: { search?: string; limit: number }) {
+  return useUsersListApi("consumer", filters);
+}
+
 export function useUserDetailApi(id: string | undefined, options?: { refetchInterval?: number }) {
   return useApiQuery<User>(["users", "detail", id], API_URLS.users.detail(id ?? ""), {
     enabled: !!id,
