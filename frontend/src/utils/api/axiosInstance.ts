@@ -7,6 +7,7 @@ import {
   type TokenStorage,
 } from "./tokenStorage";
 import type { ApiErrorBody } from "@/types";
+import { ensureServerAwake, markServerAnswered } from "./serverWake";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:5000/api";
 
@@ -20,7 +21,8 @@ export function createApiClient(tokenStorage: TokenStorage, loginPath: string) {
     headers: { "Content-Type": "application/json" },
   });
 
-  instance.interceptors.request.use((config) => {
+  instance.interceptors.request.use(async (config) => {
+    await ensureServerAwake(API_BASE_URL);
     const token = tokenStorage.getAccessToken();
     if (token) {
       config.headers.set("Authorization", `Bearer ${token}`);
@@ -44,8 +46,12 @@ export function createApiClient(tokenStorage: TokenStorage, loginPath: string) {
   }
 
   instance.interceptors.response.use(
-    (response) => response,
+    (response) => {
+      markServerAnswered();
+      return response;
+    },
     async (error: AxiosError<ApiErrorBody>) => {
+      if (error.response) markServerAnswered();
       const originalRequest = error.config as (InternalAxiosRequestConfig & { _retried?: boolean }) | undefined;
 
       const isAuthRoute =

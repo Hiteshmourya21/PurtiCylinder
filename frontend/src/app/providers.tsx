@@ -5,6 +5,7 @@ import { Provider as ReduxProvider } from "react-redux";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { Toaster } from "@/components/ui/sonner";
+import { WakingUpScreen } from "@/components/WakingUpScreen";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { store } from "@/redux/store";
 import { LocaleProvider } from "@/providers/LocaleProvider";
@@ -47,6 +48,7 @@ export function Providers({ children }: { children: ReactNode }) {
           <LocaleProvider>
             <TooltipProvider delayDuration={200}>{children}</TooltipProvider>
           </LocaleProvider>
+          <WakingUpScreen />
           <Toaster richColors position="top-right" />
         </ThemeProvider>
         {process.env.NODE_ENV !== "production" && <ReactQueryDevtools initialIsOpen={false} />}
