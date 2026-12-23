@@ -50,10 +50,15 @@ export class PaymentHistoryEntry {
   collectedBy?: string;
 
   // Day close: the handover in which an admin counted this cash. Null or
-  // missing means the agent still has it.
+  // missing means the agent still has it. OFFICE_CASH means it never was with
+  // an agent.
   @Prop({ type: String })
   handover?: string | null;
 }
+
+// Cash an admin or manager took while closing an order. Without this mark day
+// close would wait for somebody to hand it over.
+export const OFFICE_CASH = 'office';
 
 // Set when an admin closes a part-delivered order without the rest (see
 // OrdersService.completePartial). From then on the order's own

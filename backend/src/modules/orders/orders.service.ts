@@ -22,10 +22,12 @@ import { OrderEventType } from './schemas/order-event.schema';
 import { PlaceOrderDto } from './dto/place-order.dto';
 import { DeliverOrderDto } from './dto/deliver-order.dto';
 import { CompletePartialDto } from './dto/complete-partial.dto';
+import { OrderSettlementDto } from './dto/settle-order.dto';
 import { Role } from '../../common/enums/role.enum';
 import { ManagerPermissionKey } from '../../common/enums/manager-permission.enum';
 import { AuthenticatedUser } from '../../common/interfaces/authenticated-user.interface';
 import { ORDER_REPOSITORY, OrderRecord, OrderRepository } from './repositories/order.repository';
+import { OFFICE_CASH } from './schemas/order.schema';
 import {
   CYLINDER_TRANSACTION_REPOSITORY,
   CylinderTransactionRepository,
@@ -66,6 +68,11 @@ const describeCylinders = (quantity: Record<string, number>) =>
   Object.entries(quantity)
     .map(([type, qty]) => `${qty} × ${type}kg`)
     .join(', ');
+
+const rupees = (amount: number) => `₹${amount.toLocaleString('en-IN')}`;
+
+/** Sums of paise-level amounts drift (0.1 + 0.2), and a khata must not. */
+const toPaisa = (amount: number) => Math.round(amount * 100) / 100;
 
 const MONEY_EVENTS: Partial<Record<OrderEventType, string>> = {
   [OrderEventType.PAYMENT_RECORDED]: 'payment',
@@ -1458,6 +1465,7 @@ export class OrdersService {
    * admin as context); it DOES require the customer's udhar balance to be
    * within their limit, applying any pending overpayment-as-repayment first
    * so a repayment that brings them back under the limit still counts.
+   * What the order still owes is settled first, see settleDue.
    */
   async verifyAdmin(
     agencyId: string,
@@ -1465,16 +1473,18 @@ export class OrdersService {
     adminUserId: string,
     actor?: AuthenticatedUser,
     bypassApprovalGate = false,
+    settlement?: OrderSettlementDto,
   ) {
     if (actor) await this.usersService.assertManagerAllowed(actor, ManagerPermissionKey.COMPLETE_DELIVERY);
-    const order = await this.findByIdScopedOrThrow(orderId, agencyId);
-    if (order.status !== OrderStatus.DELIVERED) {
+    const found = await this.findByIdScopedOrThrow(orderId, agencyId);
+    if (found.status !== OrderStatus.DELIVERED) {
       throw new ConflictAppException(
         'ORDER_NOT_YET_DELIVERED',
         'This order has not been fully delivered yet.',
       );
     }
-    if (order.adminVerifiedAt) return order;
+    if (found.adminVerifiedAt) return found;
+    this.assertSettlementFits(found.amountRemaining, settlement);
 
     if (actor?.role === Role.MANAGER && !bypassApprovalGate) {
       const requiresApproval = await this.usersService.managerActionRequiresApproval(
@@ -1488,14 +1498,22 @@ export class OrdersService {
           permission: ManagerPermissionKey.COMPLETE_DELIVERY,
           targetType: 'order',
           targetId: orderId,
-          summary: `Complete delivery for order #${orderId.slice(-6).toUpperCase()}`,
-          payload: { orderId, adminUserId },
+          summary: `Complete delivery for order #${orderId.slice(-6).toUpperCase()}${this.settlementSummary(settlement)}`,
+          payload: { orderId, adminUserId, settlement: settlement ?? null },
         });
         return { pending: true as const, pendingActionId: pending._id };
       }
     }
 
-    const updated = await this.unitOfWork.runInTransaction(async (ctx) => {
+    const { updated, movedToUdhar } = await this.unitOfWork.runInTransaction(async (ctx) => {
+      // Re-read inside the transaction: two people closing the order at the
+      // same moment must not charge the customer twice.
+      const order = await this.orders.findById(orderId, ctx);
+      if (order?.status !== OrderStatus.DELIVERED) {
+        throw new ConflictAppException('ORDER_ALREADY_CLOSED', 'This order is already closed.');
+      }
+      const settled = await this.settleDue(agencyId, order, order, settlement, adminUserId, ctx);
+
       let pendingRepaymentAmount = order.pendingRepaymentAmount;
       if (pendingRepaymentAmount > 0) {
         await this.ledgerService.recordRepayment(
@@ -1522,7 +1540,13 @@ export class OrdersService {
 
       const result = (await this.orders.update(
         orderId,
-        { pendingRepaymentAmount, adminVerifiedAt: new Date(), status: OrderStatus.COMPLETED, isDone: true },
+        {
+          ...settled.money,
+          pendingRepaymentAmount,
+          adminVerifiedAt: new Date(),
+          status: OrderStatus.COMPLETED,
+          isDone: true,
+        },
         ctx,
       ))!;
 
@@ -1531,16 +1555,16 @@ export class OrdersService {
         ctx,
       );
       await this.taxInvoices.issueIfPossible(agencyId, result, ctx);
-      return result;
+      return { updated: result, movedToUdhar: settled.movedToUdhar };
     });
 
     await this.notificationsService.create({
       agencyId,
-      recipientId: order.consumer.toString(),
+      recipientId: found.consumer.toString(),
       type: NotificationType.ORDER_COMPLETED,
       title: 'Order completed',
-      message: 'Your order has been verified and completed.',
-      relatedOrderId: order._id,
+      message: `Your order has been verified and completed.${this.udharNotice(movedToUdhar)}`,
+      relatedOrderId: found._id,
     });
 
     if (actor?.role === Role.MANAGER) {
@@ -1554,6 +1578,105 @@ export class OrdersService {
       });
     }
     return updated;
+  }
+
+  private assertSettlementFits(due: number, settlement?: OrderSettlementDto): void {
+    if (settlement && settlement.amount > due) {
+      throw new ConflictAppException(
+        'SETTLEMENT_EXCEEDS_DUE',
+        'This is more than what is left to pay on the order.',
+      );
+    }
+  }
+
+  /**
+   * An order never closes with money left on it that no khata shows. What the
+   * office took now is recorded as a payment, and the rest is charged to the
+   * customer's udhar. An agency without udhar has no khata to put it in, so
+   * there the rest stays unpaid on the order.
+   * `bill` is what the order costs and has collected at the moment of closing.
+   */
+  private async settleDue(
+    agencyId: string,
+    order: Pick<OrderRecord, '_id' | 'consumer'>,
+    bill: Pick<OrderRecord, 'totalAmount' | 'amountCollected'>,
+    settlement: OrderSettlementDto | undefined,
+    actorId: string,
+    ctx: TransactionContext,
+  ) {
+    const due = toPaisa(Math.max(0, bill.totalAmount - bill.amountCollected));
+    this.assertSettlementFits(due, settlement);
+
+    const rest = toPaisa(due - (settlement?.amount ?? 0));
+    const movedToUdhar =
+      rest > 0 && !(await this.agenciesService.isSwitchedOff(agencyId, 'udharManagement')) ? rest : 0;
+
+    const payments = [
+      ...(settlement ? [settlement] : []),
+      ...(movedToUdhar > 0 ? [{ amount: movedToUdhar, method: PaymentMethod.CREDIT }] : []),
+    ];
+    const now = Date.now();
+    for (const [index, payment] of payments.entries()) {
+      await this.orders.addPayment(
+        order._id,
+        {
+          ...payment,
+          // The payments list tells the payments of one order apart by their time.
+          collectedAt: new Date(now + index),
+          collectedBy: actorId,
+          handover: payment.method === PaymentMethod.CASH ? OFFICE_CASH : null,
+        },
+        ctx,
+      );
+      await this.logEvent(
+        {
+          agencyId,
+          orderId: order._id,
+          type: OrderEventType.PAYMENT_RECORDED,
+          actorId,
+          note: `${payment.method} — ${payment.amount}`,
+          metadata: { method: payment.method, amount: payment.amount },
+        },
+        ctx,
+      );
+    }
+    if (movedToUdhar > 0) {
+      await this.ledgerService.chargeOrderToCredit(
+        {
+          agencyId,
+          customerId: order.consumer.toString(),
+          amount: movedToUdhar,
+          orderId: order._id.toString(),
+          createdBy: actorId,
+        },
+        ctx,
+      );
+    }
+
+    const amountRemaining = toPaisa(rest - movedToUdhar);
+    const amountCollected = toPaisa(bill.totalAmount - amountRemaining);
+    return {
+      movedToUdhar,
+      money: {
+        amountCollected,
+        amountRemaining,
+        paymentStatus:
+          amountRemaining === 0
+            ? PaymentStatus.PAID
+            : amountCollected > 0
+              ? PaymentStatus.PARTIAL_PAID
+              : PaymentStatus.UNPAID,
+      },
+    };
+  }
+
+  /** So the owner sees the money before approving a manager's request. */
+  private settlementSummary(settlement?: OrderSettlementDto): string {
+    return settlement ? `, ${rupees(settlement.amount)} received by ${settlement.method}` : '';
+  }
+
+  private udharNotice(movedToUdhar: number): string {
+    return movedToUdhar > 0 ? ` ${rupees(movedToUdhar)} was added to your udhar.` : '';
   }
 
   private hasDeliveredAny(order: Pick<OrderRecord, 'originQuantity' | 'quantity'>): boolean {
@@ -1582,7 +1705,8 @@ export class OrdersService {
    * Admin (or a manager with COMPLETE_DELIVERY) closes a part-delivered
    * order with what was actually handed over, e.g. 8 of 10. The bill drops
    * to the delivered cylinders, and anything collected or charged beyond
-   * that goes back to the customer's udhar balance. The undelivered
+   * that goes back to the customer's udhar balance; what is still owed is
+   * settled the same way as in verifyAdmin. The undelivered
    * cylinders stay in the agent's truck pool unless `returnToWarehouse`.
    * Same udhar-limit rule as verifyAdmin.
    */
@@ -1624,13 +1748,14 @@ export class OrdersService {
           permission: ManagerPermissionKey.COMPLETE_DELIVERY,
           targetType: 'order',
           targetId: orderId,
-          summary: `Complete part-delivered order #${shortId}`,
+          summary: `Complete part-delivered order #${shortId}${this.settlementSummary(dto.settlement)}`,
           payload: {
             orderId,
             completePartial: {
               reason: dto.reason,
               note: dto.note ?? null,
               returnToWarehouse: dto.returnToWarehouse ?? false,
+              settlement: dto.settlement,
             },
           },
         });
@@ -1638,7 +1763,7 @@ export class OrdersService {
       }
     }
 
-    const updated = await this.unitOfWork.runInTransaction(async (ctx) => {
+    const { updated, movedToUdhar } = await this.unitOfWork.runInTransaction(async (ctx) => {
       // Re-read inside the transaction: money and stock are computed from
       // these fields, and the agent may have delivered more meanwhile.
       const order = await this.orders.findById(orderId, ctx);
@@ -1655,7 +1780,6 @@ export class OrdersService {
 
       const totalAmount = this.priceDelivered(order, delivered);
       const amountCollected = Math.min(order.amountCollected, totalAmount);
-      const amountRemaining = totalAmount - amountCollected;
       const creditBack = order.amountCollected - amountCollected + order.pendingRepaymentAmount;
       if (creditBack > 0) {
         await this.ledgerService.recordRepayment(
@@ -1670,6 +1794,14 @@ export class OrdersService {
           ctx,
         );
       }
+      const settled = await this.settleDue(
+        agencyId,
+        order,
+        { totalAmount, amountCollected },
+        dto.settlement,
+        actor.userId as string,
+        ctx,
+      );
 
       const consumer = await this.usersService.findByIdOrThrow(order.consumer, ctx);
       if (consumer.udharLimit != null && (consumer.udharBalanceCache ?? 0) > consumer.udharLimit) {
@@ -1714,14 +1846,7 @@ export class OrdersService {
           originQuantity: delivered,
           quantity: Object.fromEntries(Object.keys(delivered).map((type) => [type, 0])),
           totalAmount,
-          amountCollected,
-          amountRemaining,
-          paymentStatus:
-            amountRemaining === 0
-              ? PaymentStatus.PAID
-              : amountCollected > 0
-                ? PaymentStatus.PARTIAL_PAID
-                : PaymentStatus.UNPAID,
+          ...settled.money,
           pendingRepaymentAmount: 0,
           status: OrderStatus.COMPLETED,
           isDone: true,
@@ -1752,7 +1877,7 @@ export class OrdersService {
         ctx,
       );
       await this.taxInvoices.issueIfPossible(agencyId, result, ctx);
-      return result;
+      return { updated: result, movedToUdhar: settled.movedToUdhar };
     });
 
     await this.notificationsService.create({
@@ -1760,7 +1885,7 @@ export class OrdersService {
       recipientId: updated.consumer.toString(),
       type: NotificationType.ORDER_COMPLETED,
       title: 'Order completed',
-      message: 'Your order was completed with the cylinders you received. You are billed only for those.',
+      message: `Your order was completed with the cylinders you received. You are billed only for those.${this.udharNotice(movedToUdhar)}`,
       relatedOrderId: updated._id,
     });
     if (updated.deliveryAgent) {

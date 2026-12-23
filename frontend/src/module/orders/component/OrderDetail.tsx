@@ -46,7 +46,7 @@ import { OrderStepper } from "./OrderStepper";
 import { VerifyOrderButton } from "./VerifyOrderButton";
 import { OrderInvoice } from "./OrderInvoice";
 import { CLOSED_SHORT_REASON_LABELS, canCancelOrder, canCompletePartial, totalCylinders } from "../util/partialOrder";
-import type { GeoPoint, OrderStatus } from "@/types";
+import type { GeoPoint, Order, OrderStatus } from "@/types";
 
 const EVENT_LABELS: Record<string, string> = {
   created: "Order created",
@@ -172,7 +172,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
             <CardContent className="grid gap-4 sm:grid-cols-2">
               <div>
                 <p className="text-xs text-muted-foreground">{t("Customer")}</p>
-                <p className="font-medium">{refName(order.consumer)}</p>
+                <ProfileLink href={`/admin/customers/${consumerId}`} person={order.consumer} />
                 <p className="text-sm text-muted-foreground">
                   {typeof order.consumer !== "string" ? order.consumer.phone : ""}
                 </p>
@@ -181,7 +181,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                 <p className="text-xs text-muted-foreground">{t("Delivery agent")}</p>
                 {order.deliveryAgent ? (
                   <>
-                    <p className="font-medium">{refName(order.deliveryAgent)}</p>
+                    <ProfileLink href={`/admin/delivery-agents/${agentId}`} person={order.deliveryAgent} />
                     <p className="text-sm text-muted-foreground">
                       {typeof order.deliveryAgent !== "string" ? order.deliveryAgent.phone : ""}
                     </p>
@@ -395,7 +395,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                     {t("This order is fully completed.")}
                   </p>
                 ) : (
-                  <VerifyOrderButton orderId={order._id} label="Verify & Complete Order" className="w-full" />
+                  <VerifyOrderButton order={order} label="Verify & Complete Order" className="w-full" />
                 )}
               </CardContent>
             </Card>
@@ -411,6 +411,14 @@ export function OrderDetail({ orderId }: { orderId: string }) {
         </div>
       </div>
     </div>
+  );
+}
+
+function ProfileLink({ href, person }: { href: string; person: Order["consumer"] }) {
+  return (
+    <Link href={href} className="-my-1 inline-block py-1 font-medium text-link hover:underline">
+      {refName(person)}
+    </Link>
   );
 }
 

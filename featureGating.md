@@ -47,6 +47,7 @@ Use `AgenciesService.assertWithinLimit()` for a new limit.
 - **Enforced** (frontend), by surface:
   - Today and Reports: "Udhar Outstanding" KPI (`module/today/component/TodayPage.tsx`, `module/reports/component/ReportsOverview.tsx`).
   - Admin nav: "Transactions" (`/admin/transactions`) is **no longer gated by `udharManagement`** — it was repurposed from a udhar-only ledger view into a general payments feed (`GET /orders/payments`, sourced from `Order.paymentHistory` across every method: cash/UPI/card/credit) so agencies without credit management still see their actual cash/UPI/card collections. It defaults to payments on admin-verified/completed orders, with a filter to also see agent-collected-but-not-yet-admin-verified ones. Credit-method rows simply never occur for a `udharManagement`-off agency, since `CompleteDeliveryDialog` already hides that payment option.
+  - Closing an order: with it on, whatever is still owed moves to the customer's udhar. With it off, it stays unpaid on the order (`OrdersService.settleDue`).
   - Customer detail (`CustomerDetail.tsx`): "Udhar Balance" KPI, `LedgerStatementCard`, `UdharLimitForm` all hidden.
   - Customers list (`CustomersTable.tsx`): "Udhar Balance" column hidden.
   - Settings (`AgencyConfigForm.tsx`): "Default udhar limit for new customers" field hidden.

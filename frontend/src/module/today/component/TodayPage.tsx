@@ -177,7 +177,7 @@ export function TodayPage() {
         detail={`${formatCylinderMap(order.originQuantity)} · ${formatMoney(order.totalAmount)} · ${
           order.customerVerifiedAt ? t("Customer confirmed") : t("Customer has not confirmed yet")
         }`}
-        actions={<VerifyOrderButton orderId={order._id} size="sm" label="Check and complete" />}
+        actions={<VerifyOrderButton order={order} size="sm" label="Check and complete" />}
       />,
     ),
   );

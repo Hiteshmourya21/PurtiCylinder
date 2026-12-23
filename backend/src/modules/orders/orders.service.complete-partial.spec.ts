@@ -1,5 +1,5 @@
 import { OrdersService } from './orders.service';
-import { OrderStatus, PaymentStatus } from '../../common/enums/order-status.enum';
+import { OrderStatus, PaymentMethod, PaymentStatus } from '../../common/enums/order-status.enum';
 import { Role } from '../../common/enums/role.enum';
 import { OrderEventType } from './schemas/order-event.schema';
 import { ClosedShortReason } from './dto/complete-partial.dto';
@@ -32,12 +32,13 @@ const dto = { reason: ClosedShortReason.CUSTOMER_DOES_NOT_NEED };
 
 function build(
   order: any,
-  opts: { balance?: number; limit?: number; truck?: number; approval?: boolean } = {},
+  opts: { balance?: number; limit?: number; truck?: number; approval?: boolean; noUdhar?: boolean } = {},
 ) {
   let balance = opts.balance ?? 0;
   const ordersRepo = {
     findById: jest.fn(async () => order),
     update: jest.fn(async (_id: string, patch: any) => ({ ...order, ...patch })),
+    addPayment: jest.fn(async () => {}),
   };
   const orderEvents = { create: jest.fn(async () => ({})) };
   const usersService = {
@@ -57,6 +58,9 @@ function build(
     recordRepayment: jest.fn(async (p: any) => {
       balance -= p.amount;
     }),
+    chargeOrderToCredit: jest.fn(async (p: any) => {
+      balance += p.amount;
+    }),
   };
   const notificationsService = { create: jest.fn(async () => ({})), createMany: jest.fn(async () => {}) };
   const unitOfWork = { runInTransaction: jest.fn(async (fn: any) => fn('ctx')) };
@@ -64,7 +68,7 @@ function build(
     ordersRepo as any,
     {} as any,
     orderEvents as any,
-    {} as any,
+    { isSwitchedOff: jest.fn(async () => opts.noUdhar ?? false) } as any,
     usersService as any,
     warehousesService as any,
     ledgerService as any,
@@ -74,7 +78,15 @@ function build(
     unitOfWork as any,
     { issueIfPossible: jest.fn(async () => null) } as any,
   );
-  return { service, ordersRepo, orderEvents, usersService, warehousesService, ledgerService };
+  return {
+    service,
+    ordersRepo,
+    orderEvents,
+    usersService,
+    warehousesService,
+    ledgerService,
+    notificationsService,
+  };
 }
 
 describe('OrdersService.completePartial', () => {
@@ -122,21 +134,17 @@ describe('OrdersService.completePartial', () => {
     expect(r).toMatchObject({ amountCollected: 14400, amountRemaining: 0, pendingRepaymentAmount: 0 });
   });
 
-  it('leaves what is still owed as unpaid or part paid', async () => {
-    const a: any = await build(partialOrder({ amountCollected: 0 })).service.completePartial(
-      'agency-1',
-      'order-1',
-      admin,
-      dto,
+  it('moves what the new bill still owes to udhar, after what was settled', async () => {
+    const { service, ledgerService } = build(partialOrder({ amountCollected: 10000 }));
+    const r: any = await service.completePartial('agency-1', 'order-1', admin, {
+      ...dto,
+      settlement: { amount: 400, method: PaymentMethod.UPI },
+    });
+    expect(ledgerService.chargeOrderToCredit).toHaveBeenCalledWith(
+      expect.objectContaining({ customerId: 'consumer-1', amount: 4000 }),
+      'ctx',
     );
-    expect(a).toMatchObject({ amountRemaining: 14400, paymentStatus: PaymentStatus.UNPAID });
-    const b: any = await build(partialOrder({ amountCollected: 10000 })).service.completePartial(
-      'agency-1',
-      'order-1',
-      admin,
-      dto,
-    );
-    expect(b).toMatchObject({ amountRemaining: 4400, paymentStatus: PaymentStatus.PARTIAL_PAID });
+    expect(r).toMatchObject({ amountCollected: 14400, amountRemaining: 0, paymentStatus: PaymentStatus.PAID });
   });
 
   it('checks the udhar limit after the credit, not before', async () => {
@@ -228,6 +236,119 @@ describe('OrdersService.completePartial', () => {
       }),
     );
     expect(ordersRepo.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('OrdersService.verifyAdmin — money left on the order', () => {
+  // 2 at 1,800, of which 1,600 was paid at the door.
+  const delivered = (overrides: Record<string, any> = {}) =>
+    partialOrder({
+      status: OrderStatus.DELIVERED,
+      originQuantity: { '19': 2 },
+      quantity: { '19': 0 },
+      totalAmount: 3600,
+      amountCollected: 1600,
+      amountRemaining: 2000,
+      ...overrides,
+    });
+  const close = (built: ReturnType<typeof build>, settlement?: any, actor = admin) =>
+    built.service.verifyAdmin('agency-1', 'order-1', actor.userId, actor, false, settlement);
+
+  it('moves all of it to udhar when nothing is settled, and tells the customer', async () => {
+    const built = build(delivered());
+    const r: any = await close(built);
+    expect(r).toMatchObject({
+      status: OrderStatus.COMPLETED,
+      amountCollected: 3600,
+      amountRemaining: 0,
+      paymentStatus: PaymentStatus.PAID,
+    });
+    expect(built.ledgerService.chargeOrderToCredit).toHaveBeenCalledWith(
+      expect.objectContaining({ customerId: 'consumer-1', amount: 2000, orderId: 'order-1' }),
+      'ctx',
+    );
+    expect(built.ordersRepo.addPayment).toHaveBeenCalledTimes(1);
+    expect(built.notificationsService.create).toHaveBeenCalledWith(
+      expect.objectContaining({ message: expect.stringContaining('₹2,000 was added to your udhar') }),
+    );
+  });
+
+  it('records what was paid now, as cash no agent holds, and moves only the rest', async () => {
+    const built = build(delivered());
+    await close(built, { amount: 1500, method: PaymentMethod.CASH });
+    expect(built.ordersRepo.addPayment).toHaveBeenNthCalledWith(
+      1,
+      'order-1',
+      expect.objectContaining({ amount: 1500, method: 'cash', collectedBy: 'admin-1', handover: 'office' }),
+      'ctx',
+    );
+    expect(built.ledgerService.chargeOrderToCredit).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 500 }),
+      'ctx',
+    );
+  });
+
+  it('touches no udhar when the rest is paid in full or nothing was left', async () => {
+    const paidNow = build(delivered());
+    await expect(close(paidNow, { amount: 2000, method: PaymentMethod.UPI })).resolves.toMatchObject({
+      paymentStatus: PaymentStatus.PAID,
+    });
+    expect(paidNow.ledgerService.chargeOrderToCredit).not.toHaveBeenCalled();
+
+    const paidBefore = build(delivered({ amountCollected: 3600, amountRemaining: 0 }));
+    await close(paidBefore);
+    expect(paidBefore.ordersRepo.addPayment).not.toHaveBeenCalled();
+    expect(paidBefore.ledgerService.chargeOrderToCredit).not.toHaveBeenCalled();
+  });
+
+  it('refuses more than what is left', async () => {
+    const built = build(delivered());
+    await expect(close(built, { amount: 2001, method: PaymentMethod.CASH })).rejects.toMatchObject({
+      response: { code: 'SETTLEMENT_EXCEEDS_DUE' },
+    });
+    expect(built.ordersRepo.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses when the rest would take the customer over their limit, unless enough is paid', async () => {
+    const opts = { balance: 9000, limit: 10000 };
+    await expect(close(build(delivered(), opts))).rejects.toMatchObject({
+      response: { code: 'UDHAR_LIMIT_EXCEEDED_BLOCKS_COMPLETION' },
+    });
+    await expect(
+      close(build(delivered(), opts), { amount: 1000, method: PaymentMethod.CASH }),
+    ).resolves.toMatchObject({ status: OrderStatus.COMPLETED });
+  });
+
+  it('leaves the rest unpaid on the order when the agency has no udhar', async () => {
+    const built = build(delivered(), { noUdhar: true });
+    await expect(close(built, { amount: 500, method: PaymentMethod.CASH })).resolves.toMatchObject({
+      amountCollected: 2100,
+      amountRemaining: 1500,
+      paymentStatus: PaymentStatus.PARTIAL_PAID,
+    });
+    expect(built.ledgerService.chargeOrderToCredit).not.toHaveBeenCalled();
+  });
+
+  it('charges once when two people close the order at the same moment', async () => {
+    const built = build(delivered());
+    built.ordersRepo.findById
+      .mockResolvedValueOnce(delivered())
+      .mockResolvedValueOnce(delivered({ status: OrderStatus.COMPLETED }));
+    await expect(close(built)).rejects.toMatchObject({ response: { code: 'ORDER_ALREADY_CLOSED' } });
+    expect(built.ledgerService.chargeOrderToCredit).not.toHaveBeenCalled();
+  });
+
+  it("keeps the payment in a manager's request, and shows it to the owner", async () => {
+    const built = build(delivered(), { approval: true });
+    const settlement = { amount: 1500, method: PaymentMethod.CASH };
+    await close(built, settlement, manager);
+    expect(built.usersService.enqueueManagerAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        summary: expect.stringContaining('₹1,500 received by cash'),
+        payload: expect.objectContaining({ settlement }),
+      }),
+    );
+    expect(built.ledgerService.chargeOrderToCredit).not.toHaveBeenCalled();
   });
 });
 

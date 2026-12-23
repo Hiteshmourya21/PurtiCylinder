@@ -7,7 +7,7 @@ import { ArrowLeft, CircleCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Choices } from "@/components/Choices";
 import { Skeleton } from "@/components/ui/skeleton";
 import { QuantityStepper } from "@/components/QuantityStepper";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
@@ -409,36 +409,5 @@ function SummaryRow({ label, value }: { label: string; value: string }) {
       <dt className="text-muted-foreground">{label}</dt>
       <dd className="text-right font-semibold tabular-nums">{value}</dd>
     </div>
-  );
-}
-
-// Radio buttons where the whole row can be tapped.
-function Choices<T extends string>({
-  idPrefix,
-  value,
-  onChange,
-  options,
-  twoColumns,
-}: {
-  idPrefix: string;
-  value: T;
-  onChange: (next: T) => void;
-  options: { value: T; label: string }[];
-  twoColumns?: boolean;
-}) {
-  const { t } = useTranslation();
-  return (
-    <RadioGroup value={value} onValueChange={(next) => onChange(next as T)} className={cn("gap-2", twoColumns && "grid-cols-2 [&>:last-child:nth-child(odd)]:col-span-2")}>
-      {options.map((option) => (
-        <Label
-          key={option.value}
-          htmlFor={`${idPrefix}-${option.value}`}
-          className="flex min-h-12 items-center gap-3 rounded-lg border bg-card px-3 text-base font-normal has-data-[state=checked]:border-primary has-data-[state=checked]:bg-accent"
-        >
-          <RadioGroupItem id={`${idPrefix}-${option.value}`} value={option.value} />
-          {t(option.label)}
-        </Label>
-      ))}
-    </RadioGroup>
   );
 }

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { toast } from "sonner";
 import { PackageCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,11 +10,10 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
-import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { useCompletePartialOrderApi } from "@/hooks/api/orders/useOrdersApi";
-import { useLedgerStatementApi } from "@/hooks/api/ledger/useLedgerApi";
-import { formatCylinderMap, formatMoney, isPendingManagerAction, refId, refName } from "@/utils/format";
+import { formatCylinderMap, formatMoney, isPendingManagerAction, refName } from "@/utils/format";
 import type { ClosedShortReason, Order } from "@/types";
+import { CompleteOrderLabel, RestSettlement, useRestSettlement } from "./RestSettlement";
 import {
   CLOSED_SHORT_REASON_LABELS,
   deliveredSoFar,
@@ -42,15 +40,10 @@ export function CompletePartialDialog({ order }: { order: Order }) {
   const [note, setNote] = useState("");
   const [returnTo, setReturnTo] = useState<"truck" | "warehouse">("truck");
   const completePartial = useCompletePartialOrderApi();
-  const { data: agencyConfig } = useAgencyConfigurationApi();
-  const consumerId = refId(order.consumer);
-  const { data: ledger } = useLedgerStatementApi(open ? (consumerId ?? undefined) : undefined);
 
   const delivered = deliveredSoFar(order);
   const bill = previewPartialBill(order);
-  const hasUdhar = agencyConfig?.features.udharManagement ?? true;
-  const overUdharLimit =
-    hasUdhar && ledger?.udharLimit != null && ledger.currentBalance - (bill?.creditBack ?? 0) > ledger.udharLimit;
+  const rest = useRestSettlement(order, bill?.stillDue ?? 0, { creditBack: bill?.creditBack, enabled: open });
 
   function handleComplete() {
     if (!reason) {
@@ -63,6 +56,7 @@ export function CompletePartialDialog({ order }: { order: Order }) {
         reason,
         note: note.trim() || undefined,
         returnToWarehouse: returnTo === "warehouse",
+        settlement: rest.settlement,
       },
       {
         onSuccess: (result) => {
@@ -115,14 +109,7 @@ export function CompletePartialDialog({ order }: { order: Order }) {
             {t("This older order has no price per cylinder, so its bill cannot be recalculated.")}
           </p>
         )}
-        {overUdharLimit && (
-          <p className="rounded-md bg-destructive/10 p-2 text-xs text-destructive">
-            {t("This customer is over their udhar limit — raise their limit or record a repayment before completing.")}{" "}
-            <Link href={`/admin/customers/${consumerId}`} className="underline">
-              {t("View customer")}
-            </Link>
-          </p>
-        )}
+        <RestSettlement state={rest} />
 
         <div className="space-y-1.5">
           <Label htmlFor="partial-reason">{t("Why is the rest not being delivered?")}</Label>
@@ -175,8 +162,8 @@ export function CompletePartialDialog({ order }: { order: Order }) {
           <Button variant="outline" onClick={() => setOpen(false)}>
             {t("Go back")}
           </Button>
-          <Button onClick={handleComplete} disabled={completePartial.isPending || !bill || overUdharLimit}>
-            {t("Complete order")}
+          <Button onClick={handleComplete} disabled={completePartial.isPending || !bill || rest.amountIsWrong || rest.overLimit}>
+            <CompleteOrderLabel state={rest} />
           </Button>
         </DialogFooter>
       </DialogContent>

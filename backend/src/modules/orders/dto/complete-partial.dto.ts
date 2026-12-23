@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsBoolean, IsEnum, IsOptional, IsString, MaxLength } from 'class-validator';
+import { CompleteOrderDto } from './settle-order.dto';
 
 // Stable codes, not free text: the frontend translates them.
 export enum ClosedShortReason {
@@ -10,7 +11,7 @@ export enum ClosedShortReason {
 }
 
 // See OrdersService.completePartial.
-export class CompletePartialDto {
+export class CompletePartialDto extends CompleteOrderDto {
   @ApiProperty({ enum: ClosedShortReason })
   @IsEnum(ClosedShortReason)
   reason: ClosedShortReason;

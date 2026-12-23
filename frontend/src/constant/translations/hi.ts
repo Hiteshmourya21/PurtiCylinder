@@ -420,6 +420,17 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   Unassigned: "असाइन नहीं",
   Verify: "सत्यापित करें",
   "Verify & Complete Order": "सत्यापित करें और ऑर्डर पूरा करें",
+  "{{amount}} is still to be paid. What should happen to it?": "{{amount}} अभी बाकी है। इसका क्या करना है?",
+  "Complete, {{amount}} to udhar": "पूरा करें, {{amount}} उधार में",
+  "Move it to udhar": "उधार में डालें",
+  "Leave it unpaid on this order": "इसी ऑर्डर पर बाकी रहने दें",
+  "The customer has paid now": "ग्राहक ने अभी दे दिया",
+  "Enter an amount from ₹1 to {{due}}.": "₹1 से {{due}} तक की रकम लिखें।",
+  "{{amount}} will move to {{name}}'s udhar. To clear it later, record a repayment on the customer's page.":
+    "{{amount}} {{name}} के उधार में चला जाएगा। बाद में इसे हटाने के लिए ग्राहक के पेज पर भुगतान दर्ज करें।",
+  "{{amount}} will stay unpaid on this order.": "{{amount}} इसी ऑर्डर पर बाकी रहेगा।",
+  "This takes the customer over their udhar limit of {{limit}}. Take a payment now, or raise the limit first.":
+    "इससे ग्राहक की {{limit}} की उधार लिमिट पार हो जाएगी। अभी भुगतान लें, या पहले लिमिट बढ़ाएँ।",
   "Order verified and completed.": "ऑर्डर सत्यापित होकर पूरा हो गया।",
   Verification: "सत्यापन",
   "Customer confirmed receipt": "ग्राहक ने प्राप्ति की पुष्टि की",
