@@ -21,9 +21,9 @@ function homeOfSignedInUser(): string {
   return "";
 }
 
-// One screen without scrolling in the app and on phones; a scrolling site with
-// prices on a desktop. The app never renders the site at any size, because
-// Google Play has rules on showing prices inside apps (D-13).
+// The app gets one screen without scrolling; every browser, phones included,
+// gets the full site. The app never shows the site, because Google Play has
+// rules on showing prices inside apps (D-13).
 export function LandingPage({ offers }: { offers: PublicOffers }) {
   const router = useRouter();
   const [demoOpen, setDemoOpen] = useState(false);
@@ -39,8 +39,11 @@ export function LandingPage({ offers }: { offers: PublicOffers }) {
 
   return (
     <div className={cn("flex-1", home !== "" && "invisible")}>
-      <AppIntro className={inApp ? undefined : "site:hidden"} paused={demoOpen} onRequestDemo={openDemo} />
-      {!inApp && <WebLanding offers={offers} className="hidden site:block" onRequestDemo={openDemo} />}
+      {inApp ? (
+        <AppIntro paused={demoOpen} onRequestDemo={openDemo} />
+      ) : (
+        <WebLanding offers={offers} onRequestDemo={openDemo} />
+      )}
       <DemoRequestDialog open={demoOpen} onOpenChange={setDemoOpen} source={inApp ? "app" : "web"} />
     </div>
   );

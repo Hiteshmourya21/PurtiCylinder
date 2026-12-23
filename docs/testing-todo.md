@@ -241,3 +241,9 @@ Release the website first, then the app. Bump the version (`npm run version:bump
 ### V2-66 About and help
 - [ ] Account page: "About and help" shows the right version, the same as in Android's app settings.
 - [ ] "Contact support" opens an email (or WhatsApp, once the number is in `legal.ts`) with the version filled in.
+
+## Landing page
+- [ ] Open the site on a phone and a computer, in Hindi and English. Read every text: is each one true for what you sell?
+- [ ] Send the live link to yourself on WhatsApp: the orange picture appears.
+- [ ] Request a demo from a phone: it shows in the platform portal.
+- [ ] The Android app still shows one screen, without prices.
