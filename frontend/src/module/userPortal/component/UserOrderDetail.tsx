@@ -33,6 +33,7 @@ const EVENT_LABELS: Record<string, string> = {
   partial_delivery: "Partially delivered",
   completed_partial: "Order completed",
   cancelled: "Cancelled",
+  location_saved: "Customer's place saved",
   payment_recorded: "Payment recorded",
   customer_verified: "You confirmed this delivery",
   admin_verified: "Order completed",

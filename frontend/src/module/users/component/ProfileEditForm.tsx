@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { AskLocationDialog } from "@/module/customers/component/AskLocationDialog";
 import { LocationPickerMap } from "@/components/LocationPickerMap";
 import { GSTIN_PATTERN, GST_STATES } from "@/constant/gst";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
@@ -38,7 +39,9 @@ export function ProfileEditForm({
   const [phone, setPhone] = useState(user.phone ?? "");
   const [address, setAddress] = useState(user.address ?? "");
   const [area, setArea] = useState(user.area ?? "");
-  const [location, setLocation] = useState<GeoPoint | null>(user.location ?? null);
+  // Only what was picked here. The customer or the agent may set a new place
+  // meanwhile, and saving a name must not put the old one back.
+  const [pickedLocation, setPickedLocation] = useState<GeoPoint | null>(null);
   const [locationLocked, setLocationLocked] = useState(user.locationLocked ?? false);
 
   const [gstin, setGstin] = useState(user.gstin ?? "");
@@ -61,11 +64,13 @@ export function ProfileEditForm({
         address: address.trim(),
         ...(showLocation ? { area: area.trim(), locationLocked } : {}),
         ...(showGst ? { gstin: gstin || null, gstStateCode: gstStateCode || null } : {}),
-        ...(showLocation && location ? { location } : {}),
+        ...(showLocation && pickedLocation ? { location: pickedLocation } : {}),
       },
       {
-        onSuccess: (result) =>
-          toast.success(isPendingManagerAction(result) ? t("Submitted for admin approval.") : t("Profile updated.")),
+        onSuccess: (result) => {
+          setPickedLocation(null);
+          toast.success(isPendingManagerAction(result) ? t("Submitted for admin approval.") : t("Profile updated."));
+        },
       },
     );
   }
@@ -104,7 +109,8 @@ export function ProfileEditForm({
         {showLocation && (
           <div className="space-y-1.5">
             <Label>{t("Delivery location (Delivery Pro)")}</Label>
-            <LocationPickerMap value={location} onChange={setLocation} />
+            <LocationPickerMap canPaste value={pickedLocation ?? user.location ?? null} onChange={setPickedLocation} />
+            <AskLocationDialog customer={user} />
           </div>
         )}
         {showLocation && (

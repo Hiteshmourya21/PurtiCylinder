@@ -252,3 +252,8 @@ Release the website first, then the app. Bump the version (`npm run version:bump
 - [ ] Platform portal, menu, System: compare the database size with the one Atlas shows.
 - [ ] Place an order in any agency, press "Count again": orders today goes up by one.
 - [ ] If you move to a paid database, set `DATABASE_SIZE_LIMIT_MB` on Render to its size in MB (10 GB = 10240).
+
+## Customer location
+- [ ] In the Google Maps app, press Share on a shop, copy the link, paste it in a customer's profile. If it says there is no exact place, press and hold on the map and paste the numbers.
+- [ ] Customer without a place: deliver an order, press "Yes, save this place" on the last screen. "Navigate" then works for them.
+- [ ] Customer profile, "Ask the customer on WhatsApp": send it to your own number, press the button, and check the map. The second time the link must not work.
