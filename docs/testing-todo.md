@@ -247,3 +247,8 @@ Release the website first, then the app. Bump the version (`npm run version:bump
 - [ ] Send the live link to yourself on WhatsApp: the orange picture appears.
 - [ ] Request a demo from a phone: it shows in the platform portal.
 - [ ] The Android app still shows one screen, without prices.
+
+## System page
+- [ ] Platform portal, menu, System: compare the database size with the one Atlas shows.
+- [ ] Place an order in any agency, press "Count again": orders today goes up by one.
+- [ ] If you move to a paid database, set `DATABASE_SIZE_LIMIT_MB` on Render to its size in MB (10 GB = 10240).

@@ -40,6 +40,10 @@ export const PaymentBreakdownChart = dynamic(() => reportCharts().then((m) => m.
   ssr: false,
   loading: ChartLoading,
 });
+export const OrdersByMonthChart = dynamic(() => import("@/module/platform/system/component/OrdersByMonthChart").then((m) => m.OrdersByMonthChart, failed), {
+  ssr: false,
+  loading: ChartLoading,
+});
 export const IntelligenceTrendChart = dynamic(() => import("@/module/intelligence/component/IntelligenceTrendChart").then((m) => m.IntelligenceTrendChart, failed), {
   ssr: false,
   loading: ChartLoading,
