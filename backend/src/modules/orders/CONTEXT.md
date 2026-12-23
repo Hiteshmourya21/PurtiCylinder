@@ -20,6 +20,7 @@ Owns the order lifecycle from placement to completion: assignment, pickup, deliv
 - `restNotNeeded` is the agent's report only. It closes nothing, but frees the agent to start the next delivery.
 - The truck (`filledInventory`) is a shared pool, so a return to the godown never takes more than the truck holds.
 - Payment above what the order owes waits in `pendingRepaymentAmount` until the order is completed, then goes to the customer's ledger.
+- An order never closes with money left that no khata shows (`settleDue`): the closer records a payment, and the rest is charged to udhar. Without `udharManagement` the rest stays unpaid on the order. Cash taken this way has `handover: 'office'`, so day close never waits for it.
 - Completing (either way) is refused while the customer is over their udhar limit.
 - Manager actions may return `{ pending: true }`. The replay is in `manager-approvals.service.ts`, so a new argument must be added to the payload **and** the replay.
 - Extra cylinders (`extraLoad`) are truck stock only: never added to `quantity`, `originQuantity` or the bill. Loading the order alone is always allowed, whatever the setting or request says.
@@ -53,3 +54,4 @@ Owns the order lifecycle from placement to completion: assignment, pickup, deliv
 | 2026-12-22 | Limit on OTP tries | V2-26 |
 | 2026-12-22 | Customer rating after delivery | V2-18 |
 | 2026-12-22 | Payment required when cylinders are handed over | V2-21 |
+| 2026-12-23 | Closing settles what is left: paid now, or moved to udhar | user ask |

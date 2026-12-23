@@ -519,6 +519,13 @@ export type OrderStatus =
 export type PaymentStatus = "unpaid" | "partial-paid" | "paid";
 export type PaymentMethod = "cash" | "upi" | "card" | "credit";
 
+/** Money the office took for an order just before closing it. */
+export interface OrderSettlement {
+  amount: number;
+  method: Exclude<PaymentMethod, "credit">;
+  receiptNumber?: string;
+}
+
 export interface PaymentHistoryEntry {
   amount: number;
   method: PaymentMethod;

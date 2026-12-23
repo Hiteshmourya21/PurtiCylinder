@@ -263,3 +263,11 @@ Release the website first, then the app. Bump the version (`npm run version:bump
 - [ ] The photo is on the order for the owner and for the customer. Tap it: it opens large.
 - [ ] Platform, System, "Photo storage" shows what is left. Compare with the Cloudinary dashboard.
 - [ ] "Delete old photos" shows the right count. Try it only when there are old photos you can lose.
+
+## Closing an order with money left
+- [ ] Deliver an order of ₹3,600 and take only ₹1,600. As owner press "Verify & Complete Order": it asks about the ₹2,000. Choose "Move it to udhar": the customer's khata goes up by ₹2,000.
+- [ ] The same with "The customer has paid now", ₹1,500 cash: ₹500 goes to udhar. Day close does not say that an agent holds the ₹1,500.
+- [ ] Then record a repayment on the customer's page: the udhar goes down again.
+- [ ] A customer with a low udhar limit: the button stays off until they pay enough or you raise the limit.
+- [ ] As a manager who needs approval: the owner's request names the payment, and approving it gives the same result.
+- [ ] Order page: tap the customer's and the agent's name. Each opens their profile.

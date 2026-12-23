@@ -22,6 +22,7 @@ import { CancelOrderDto } from './dto/cancel-order.dto';
 import { DecideExtraLoadDto, RequestExtraLoadDto } from './dto/extra-load.dto';
 import { PickupOrderDto } from './dto/pickup-order.dto';
 import { CompletePartialDto } from './dto/complete-partial.dto';
+import { CompleteOrderDto } from './dto/settle-order.dto';
 import { TaxInvoiceService } from './services/tax-invoice.service';
 
 @ApiTags('orders')
@@ -396,8 +397,19 @@ export class OrdersController {
 
   @Patch(':id/verify-admin')
   @Roles(Role.ADMIN, Role.MANAGER)
-  verifyAdmin(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
-    return this.ordersService.verifyAdmin(user.agencyId as string, id, user.userId as string, user);
+  verifyAdmin(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() dto: CompleteOrderDto,
+  ) {
+    return this.ordersService.verifyAdmin(
+      user.agencyId as string,
+      id,
+      user.userId as string,
+      user,
+      false,
+      dto.settlement,
+    );
   }
 
   // Close a part-delivered order with what was delivered (e.g. 8 of 10).

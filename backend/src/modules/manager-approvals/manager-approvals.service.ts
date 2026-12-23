@@ -132,6 +132,7 @@ export class ManagerApprovalsService implements OnModuleInit {
           payload.adminUserId,
           managerActor,
           true,
+          payload.settlement ?? undefined,
         );
 
       case ManagerPermissionKey.CANCEL_ORDER:

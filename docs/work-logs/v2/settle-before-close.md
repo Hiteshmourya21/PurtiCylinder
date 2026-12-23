@@ -1,0 +1,11 @@
+# Settle the rest before an order closes (branch `v2/settle-before-close`)
+- Before: a part payment left the rest as "unpaid" on the order for ever. It was in no khata and in no udhar total.
+- Now closing (order page, orders list, Today; full or short) asks: move the rest to udhar, or the customer has paid now (cash, UPI, card, full or part). What is not paid goes to udhar. The button names the amount.
+- Backend: `settleDue` in `orders.service.ts`, used by `verifyAdmin` and `completePartial`, inside their transaction. `PATCH verify-admin` and `complete-partial` take an optional `settlement { amount, method, receiptNumber }`.
+- Closing without a `settlement` moves everything to udhar, so an old open page can't lose money either.
+- The udhar limit rule is unchanged and now sees the rest too: over the limit, the order can't close.
+- Cash taken here is marked `handover: 'office'`. Day close never expects it from an agent.
+- Agencies without udhar on their plan: the rest stays unpaid on the order, as before.
+- The customer's notification names the amount added to their udhar.
+- Order page: customer and agent names open their profiles.
+- **Not changed:** orders closed earlier with money left. They stay as they are.

@@ -7,6 +7,7 @@ import type {
   TaxInvoiceState,
   AssignmentSuggestions,
   ClosedShortReason,
+  OrderSettlement,
   Order,
   OrderEvent,
   OrderTracking,
@@ -123,7 +124,7 @@ export function useCancelOrderApi() {
 export function useCompletePartialOrderApi() {
   return useApiMutation<
     OrderOrPending,
-    { orderId: string; reason: ClosedShortReason; note?: string; returnToWarehouse?: boolean }
+    { orderId: string; reason: ClosedShortReason; note?: string; returnToWarehouse?: boolean; settlement?: OrderSettlement }
   >({
     method: "PATCH",
     url: (variables) => API_URLS.orders.completePartial(variables.orderId),
@@ -190,10 +191,12 @@ export function useIssueTaxInvoiceApi() {
 }
 
 export function useVerifyAdminOrderApi() {
-  return useApiMutation<OrderOrPending, { orderId: string }>({
+  return useApiMutation<OrderOrPending, { orderId: string; settlement?: OrderSettlement }>({
     method: "PATCH",
     url: (variables) => API_URLS.orders.verifyAdmin(variables.orderId),
-    invalidateKeys: [["orders"], ["admin", "dashboard"]],
+    body: ({ settlement }) => ({ settlement }),
+    // What was left to pay can go to the customer's udhar, so that is refreshed too.
+    invalidateKeys: [["orders"], ["admin"]],
   });
 }
 

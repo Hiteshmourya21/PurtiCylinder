@@ -235,7 +235,7 @@ export function OrdersTable({
                       <Button variant="ghost" size="sm" asChild>
                         <Link href={`/admin/orders/${order._id}`}>{t("View")}</Link>
                       </Button>
-                      {order.status === "delivered" && <VerifyOrderButton orderId={order._id} size="sm" label="Complete" />}
+                      {order.status === "delivered" && <VerifyOrderButton order={order} size="sm" label="Complete" />}
                       {canCancelOrder(order) && <CancelOrderDialog order={order} label="Cancel" variant="ghost" />}
                     </div>
                   </TableCell>
