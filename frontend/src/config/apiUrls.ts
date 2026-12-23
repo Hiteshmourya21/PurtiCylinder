@@ -171,6 +171,7 @@ export const API_URLS = {
     setMaintenanceDate: (id: string) => `/platform/agencies/${id}/maintenance`,
     maintenancePaid: (id: string) => `/platform/agencies/${id}/maintenance/paid`,
   },
+  systemStats: () => "/platform/system-stats",
   demoRequests: {
     // Public: no login needed.
     create: () => "/demo-requests",

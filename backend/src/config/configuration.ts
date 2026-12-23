@@ -5,6 +5,8 @@ export default () => ({
   trustProxyHops: parseInt(process.env.TRUST_PROXY_HOPS ?? '0', 10) || 0,
   nodeEnv: process.env.NODE_ENV ?? 'development',
   mongoUrl: process.env.MONGO_URL,
+  // For the System page only. 512 is the free MongoDB Atlas plan; 0 means no limit.
+  databaseSizeLimitMb: parseInt(process.env.DATABASE_SIZE_LIMIT_MB || '512', 10),
   jwt: {
     accessSecret: process.env.JWT_ACCESS_SECRET ?? process.env.JWT_SECRET,
     refreshSecret: process.env.JWT_REFRESH_SECRET ?? `${process.env.JWT_SECRET}_refresh`,

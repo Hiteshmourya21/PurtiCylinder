@@ -403,6 +403,39 @@ export interface MaintenanceDue {
   amount: number;
 }
 
+// GET /platform/system-stats: totals across every agency.
+export interface SystemStats {
+  checkedAt: string;
+  /** Null when the database user may not read sizes. */
+  database: {
+    dataBytes: number;
+    indexBytes: number;
+    usedBytes: number;
+    limitBytes: number | null;
+    diskBytes: number;
+    records: number;
+    collections: { name: string; records: number; bytes: number }[];
+  } | null;
+  agencies: {
+    total: number;
+    active: number;
+    newThisMonth: number;
+    byPlan: { name: string; count: number }[];
+    busiest: { id: string; name: string; orders: number; ordersThisMonth: number; customers: number }[];
+  };
+  usersByRole: Partial<Record<Role, number>>;
+  orders: {
+    total: number;
+    today: number;
+    thisMonth: number;
+    byStatus: Partial<Record<OrderStatus, number>>;
+    byMonth: { month: string; orders: number }[];
+  };
+  money: { orderValue: number; collected: number; udhar: number };
+  cylinders: { delivered: number; full: number; empty: number };
+  godowns: number;
+}
+
 export type DemoRequestStatus = "new" | "called" | "demo_given" | "joined" | "not_interested";
 export type DemoOrdersPerDay = "under_20" | "20_to_100" | "over_100";
 
