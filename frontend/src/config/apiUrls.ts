@@ -65,6 +65,7 @@ export const API_URLS = {
     assign: (id: string) => `/orders/${id}/assign`,
     pickup: (id: string) => `/orders/${id}/pickup`,
     customerLocation: (id: string) => `/orders/${id}/customer-location`,
+    photos: (id: string) => `/orders/${id}/photos`,
     inTransit: (id: string) => `/orders/${id}/in-transit`,
     deliver: (id: string) => `/orders/${id}/deliver`,
     cancel: (id: string) => `/orders/${id}/cancel`,
@@ -182,6 +183,10 @@ export const API_URLS = {
     maintenancePaid: (id: string) => `/platform/agencies/${id}/maintenance/paid`,
   },
   systemStats: () => "/platform/system-stats",
+  photoStorage: {
+    get: () => "/platform/photo-storage",
+    cleanUp: () => "/platform/photo-storage/clean-up",
+  },
   demoRequests: {
     // Public: no login needed.
     create: () => "/demo-requests",

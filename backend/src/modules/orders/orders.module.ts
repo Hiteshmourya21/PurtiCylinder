@@ -24,6 +24,7 @@ import { ORDER_REPOSITORY } from './repositories/order.repository';
 import { MongooseOrderRepository } from './repositories/order.repository.mongoose';
 import { CYLINDER_TRANSACTION_REPOSITORY } from './repositories/cylinder-transaction.repository';
 import { MongooseCylinderTransactionRepository } from './repositories/cylinder-transaction.repository.mongoose';
+import { AtTheDoorService } from './services/at-the-door.service';
 import { DoorLocationService } from './services/door-location.service';
 import { ORDER_EVENT_REPOSITORY } from './repositories/order-event.repository';
 import { MongooseOrderEventRepository } from './repositories/order-event.repository.mongoose';
@@ -55,6 +56,7 @@ import { MongooseTaxInvoiceRepository } from './repositories/tax-invoice.reposit
     DispatchBoardService,
     RefillDueService,
     OrderRatingService,
+    AtTheDoorService,
     DoorLocationService,
     { provide: ORDER_REPOSITORY, useClass: MongooseOrderRepository },
     { provide: CYLINDER_TRANSACTION_REPOSITORY, useClass: MongooseCylinderTransactionRepository },
@@ -62,6 +64,6 @@ import { MongooseTaxInvoiceRepository } from './repositories/tax-invoice.reposit
     TaxInvoiceService,
     { provide: TAX_INVOICE_REPOSITORY, useClass: MongooseTaxInvoiceRepository },
   ],
-  exports: [TaxInvoiceService, OrdersService, AgentCashService, DispatchBoardService],
+  exports: [TaxInvoiceService, OrdersService, AgentCashService, DispatchBoardService, AtTheDoorService],
 })
 export class OrdersModule {}

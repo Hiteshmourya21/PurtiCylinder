@@ -1,0 +1,11 @@
+# Delivery photos and photo storage (branch `v2/delivery-photos`)
+- The agent can add up to 3 photos per order, while delivering or up to 30 minutes after. Always optional: a failed photo never touches the delivery.
+- The phone shrinks the photo first (1280 px, about 100 to 300 KB), which also drops the GPS data inside it.
+- Backend: `modules/delivery-photos`. The picture is at Cloudinary as `authenticated`; our database has only who, which order, when and the size. Links are made for each view and work for an hour, for the agency, that customer and that agent.
+- `removeAt` on a record means: hidden now, delete at Cloudinary. Used by the clean-up, the account deletion and uploads that broke off. An hourly job repeats what failed.
+- System page, "Photo storage": what is left, how much the photos use, and "Delete old photos" (1, 3, 6 or 12 months, all agencies, after a confirmation). Nothing is deleted automatically.
+- No plan gate: photos are on for every agency once the three `CLOUDINARY_*` settings are there, and completely hidden without them.
+- Cloudinary's free plan is 25 credits; 1 credit is 1 GB stored or 1 GB viewed in 30 days.
+- `AtTheDoorService` now holds the "is the agent at the door" check, shared with the saved location.
+- `LEGAL_VERSION` is 2026-12-23: the privacy page names Cloudinary and the photos, so everyone is asked to agree once more.
+- **Not verified:** the real Cloudinary (no account here), and the camera inside the Android app.

@@ -30,7 +30,7 @@ export const SUPPORT_WHATSAPP = "";
  * pages change in a way that matters: everyone is then asked again at their
  * next sign-in. Leave it for spelling fixes.
  */
-export const LEGAL_VERSION = "2026-12-20";
+export const LEGAL_VERSION = "2026-12-23";
 
 export type LegalField = keyof typeof LEGAL;
 

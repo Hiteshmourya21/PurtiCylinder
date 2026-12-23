@@ -1,15 +1,12 @@
 "use client";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import type { SystemStats } from "@/types";
 import { formatBytes, formatCount } from "../util/numbers";
 import { BarList } from "./BarList";
+import { UsageMeter, WARN_AT } from "./UsageMeter";
 
-// From here on it is time to plan a bigger database.
-const WARN_AT = 70;
-const URGENT_AT = 90;
 const LARGEST = 6;
 
 export function DatabaseCard({ database }: { database: SystemStats["database"] }) {
@@ -53,23 +50,7 @@ export function DatabaseCard({ database }: { database: SystemStats["database"] }
           </p>
           {percent !== null && (
             <>
-              <div
-                role="meter"
-                aria-label={t("Database size")}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.min(100, Math.round(percent))}
-                className="mt-3 h-3 overflow-hidden rounded-full bg-muted"
-              >
-                <div
-                  className={cn(
-                    "h-full rounded-full bg-good",
-                    percent >= WARN_AT && "bg-warn",
-                    percent >= URGENT_AT && "bg-destructive",
-                  )}
-                  style={{ width: `${Math.min(100, Math.max(1, percent))}%` }}
-                />
-              </div>
+              <UsageMeter label={t("Database size")} percent={percent} />
               {percent >= WARN_AT && (
                 <p role="status" className="mt-2 text-sm font-medium">
                   {t("Move to a bigger database plan soon. When it is full, nothing new can be saved.")}

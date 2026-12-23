@@ -27,7 +27,7 @@ export const PRIVACY: LegalContent = {
               ],
               [
                 "Customers",
-                "Delivery address, area, delivery location if you, your agency or the delivery agent at your door saves it, GST number if you gave one, prices, orders, payments, udhar, the cylinders you hold, and the ratings you give.",
+                "Delivery address, area, delivery location if you, your agency or the delivery agent at your door saves it, GST number if you gave one, prices, orders, payments, udhar, the cylinders you hold, the ratings you give, and photos the delivery agent takes of a delivery.",
               ],
               [
                 "Delivery agents",
@@ -78,6 +78,7 @@ export const PRIVACY: LegalContent = {
                 "Google Firebase",
                 "Delivers notifications to phones. A notification can contain a name and an order detail.",
               ],
+              ["Cloudinary", "Keeps the delivery photos. Only your agency, you and your delivery agent can open them."],
               ["Brevo", "Sends our emails: the first sign-in details, and the daily summary an owner can turn on."],
               ["Sentry", "Gets a technical report when something breaks. We remove emails, phone numbers and locations first."],
               ["OpenStreetMap", "Supplies the map pictures. It receives the area of the map you look at."],
@@ -94,6 +95,7 @@ export const PRIVACY: LegalContent = {
             list: [
               "Your account details: until your account is deleted.",
               "Orders, payments, khata and stock counts: the agency keeps these as its business records. After an account is deleted they no longer carry the person's account details.",
+              "Delivery photos: until the customer's account is deleted, or earlier when we delete old photos.",
               "Notifications: the latest 200 for each person.",
               "Demo requests: 12 months after we close the request.",
             ],
@@ -168,7 +170,7 @@ export const PRIVACY: LegalContent = {
               ],
               [
                 "ग्राहक",
-                "डिलीवरी का पता, इलाका, सेव की हुई लोकेशन, GST नंबर अगर आपने दिया हो, दाम, ऑर्डर, भुगतान, उधार, आपके पास रखे सिलेंडर और आपकी दी हुई रेटिंग।",
+                "डिलीवरी का पता, इलाका, आपकी, आपकी एजेंसी की या दरवाज़े पर डिलीवरी एजेंट की सेव की हुई लोकेशन, GST नंबर अगर आपने दिया हो, दाम, ऑर्डर, भुगतान, उधार, आपके पास रखे सिलेंडर, आपकी दी हुई रेटिंग, और डिलीवरी की फ़ोटो जो एजेंट लेता है।",
               ],
               [
                 "डिलीवरी एजेंट",
@@ -213,6 +215,7 @@ export const PRIVACY: LegalContent = {
                 "Google Firebase",
                 "फ़ोन पर नोटिफिकेशन पहुँचाती है। नोटिफिकेशन में नाम और ऑर्डर की बात हो सकती है।",
               ],
+              ["Cloudinary", "डिलीवरी की फ़ोटो रखती है। इन्हें सिर्फ़ आपकी एजेंसी, आप और आपका डिलीवरी एजेंट खोल सकते हैं।"],
               ["Brevo", "हमारे ईमेल भेजती है: पहली बार लॉग इन की जानकारी, और रोज़ का हिसाब जिसे मालिक चालू कर सकते हैं।"],
               ["Sentry", "कुछ खराब होने पर तकनीकी रिपोर्ट पाती है। हम पहले ईमेल, फ़ोन नंबर और लोकेशन हटा देते हैं।"],
               ["OpenStreetMap", "नक्शे की तस्वीरें देती है। आप नक्शे का जो हिस्सा देखते हैं, वह उसे पता चलता है।"],
@@ -229,6 +232,7 @@ export const PRIVACY: LegalContent = {
             list: [
               "आपके खाते की जानकारी: जब तक आपका खाता डिलीट न हो।",
               "ऑर्डर, भुगतान, खाता और स्टॉक की गिनती: एजेंसी इन्हें अपने कारोबार के रिकॉर्ड के रूप में रखती है। खाता डिलीट होने के बाद इनमें उस व्यक्ति के खाते की जानकारी नहीं रहती।",
+              "डिलीवरी की फ़ोटो: ग्राहक का अकाउंट मिटने तक, या उससे पहले जब हम पुरानी फ़ोटो मिटाते हैं।",
               "नोटिफिकेशन: हर व्यक्ति के सबसे नए 200।",
               "डेमो के अनुरोध: बंद करने के 12 महीने बाद तक।",
             ],

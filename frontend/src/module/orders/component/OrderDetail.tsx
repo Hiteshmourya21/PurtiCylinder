@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { DeliveryPhotosCard } from "@/components/DeliveryPhotosCard";
+import { useOrderPhotosApi } from "@/hooks/api/orders/useDeliveryPhotosApi";
 import { CalendarClock, KeyRound, ShieldCheck } from "lucide-react";
 import { SectionPending } from "@/components/SectionPending";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -44,7 +46,7 @@ import { OrderStepper } from "./OrderStepper";
 import { VerifyOrderButton } from "./VerifyOrderButton";
 import { OrderInvoice } from "./OrderInvoice";
 import { CLOSED_SHORT_REASON_LABELS, canCancelOrder, canCompletePartial, totalCylinders } from "../util/partialOrder";
-import type { GeoPoint } from "@/types";
+import type { GeoPoint, OrderStatus } from "@/types";
 
 const EVENT_LABELS: Record<string, string> = {
   created: "Order created",
@@ -255,6 +257,8 @@ export function OrderDetail({ orderId }: { orderId: string }) {
             </Card>
           )}
 
+          <DeliveryPhotos orderId={order._id} status={order.status} />
+
           <Card>
             <CardHeader>
               <CardTitle>{t("Activity timeline")}</CardTitle>
@@ -408,4 +412,8 @@ export function OrderDetail({ orderId }: { orderId: string }) {
       </div>
     </div>
   );
+}
+
+function DeliveryPhotos({ orderId, status }: { orderId: string; status: OrderStatus }) {
+  return <DeliveryPhotosCard data={useOrderPhotosApi(orderId, status).data} />;
 }

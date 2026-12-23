@@ -1,5 +1,7 @@
 "use client";
 
+import { DeliveryPhotosCard } from "@/components/DeliveryPhotosCard";
+import { useUserOrderPhotosApi } from "@/hooks/api/orders/useDeliveryPhotosApi";
 import { toast } from "sonner";
 import { SectionPending } from "@/components/SectionPending";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,6 +18,7 @@ import {
   useUserTaxInvoiceApi,
   useUserVerifyOrderApi,
 } from "@/hooks/api/orders/useUserOrdersApi";
+import type { OrderStatus } from "@/types";
 import { formatCylinderMap, formatDateTime, formatMoney, refName } from "@/utils/format";
 import { OrderStatusBadge, PaymentStatusBadge } from "@/module/orders/component/StatusBadge";
 import { DeliveryMapCard } from "@/module/orders/component/DeliveryMapCard";
@@ -156,6 +159,8 @@ export function UserOrderDetail({ orderId }: { orderId: string }) {
             </CardContent>
           </Card>
 
+          <DeliveryPhotos orderId={order._id} status={order.status} />
+
           <Card>
             <CardHeader>
               <CardTitle>{t("Order status")}</CardTitle>
@@ -191,4 +196,8 @@ export function UserOrderDetail({ orderId }: { orderId: string }) {
       </div>
     </div>
   );
+}
+
+function DeliveryPhotos({ orderId, status }: { orderId: string; status: OrderStatus }) {
+  return <DeliveryPhotosCard data={useUserOrderPhotosApi(orderId, status).data} />;
 }

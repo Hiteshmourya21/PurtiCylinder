@@ -18,6 +18,7 @@ import { logNavigationStarted } from "@/utils/activityEventBatcher";
 import { OrderStatusBadge, PaymentStatusBadge } from "@/module/orders/component/StatusBadge";
 import { CallButton } from "@/components/CallButton";
 import { isBeingDelivered } from "../util/agentRun";
+import { AddDeliveryPhoto } from "./AddDeliveryPhoto";
 import { SaveDoorLocation } from "./SaveDoorLocation";
 import { OrderActionButton } from "./OrderActionButton";
 import type { GeoPoint } from "@/types";
@@ -121,6 +122,8 @@ export function DeliveryOrderDetail({ orderId }: { orderId: string }) {
           </div>
         </CardContent>
       </Card>
+
+      <AddDeliveryPhoto orderId={order._id} />
 
       <Card>
         <CardHeader>

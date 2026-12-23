@@ -37,6 +37,7 @@ import { MyDataModule } from './modules/my-data/my-data.module';
 import { SearchModule } from './modules/search/search.module';
 import { AccountDeletionModule } from './modules/account-deletion/account-deletion.module';
 import { PublicOffersModule } from './modules/public-offers/public-offers.module';
+import { DeliveryPhotosModule } from './modules/delivery-photos/delivery-photos.module';
 import { MapsModule } from './modules/maps/maps.module';
 import { SystemStatsModule } from './modules/system-stats/system-stats.module';
 import { DemoRequestsModule } from './modules/demo-requests/demo-requests.module';
@@ -80,6 +81,7 @@ import { ManagerApprovalsModule } from './modules/manager-approvals/manager-appr
     DemoRequestsModule,
     SystemStatsModule,
     MapsModule,
+    DeliveryPhotosModule,
     PublicOffersModule,
     DayCloseModule,
     MoneyHistoryModule,

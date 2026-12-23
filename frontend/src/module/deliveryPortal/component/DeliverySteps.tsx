@@ -16,6 +16,7 @@ import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useDeliveryDeliverOrderApi, useDeliveryOrderDetailApi } from "@/hooks/api/orders/useDeliveryOrdersApi";
 import { useDeliverySelfApi } from "@/hooks/api/users/useDeliverySelfApi";
 import { useDeliveryAgencyConfigurationApi } from "@/hooks/api/agency/useDeliveryAgencyConfigurationApi";
+import { AddDeliveryPhoto } from "./AddDeliveryPhoto";
 import { SaveDoorLocation } from "./SaveDoorLocation";
 import { UpiPayment, upiAccountOf } from "@/components/UpiPayment";
 import { deliveredSoFar, totalCylinders } from "@/module/orders/util/partialOrder";
@@ -55,6 +56,7 @@ export function DeliverySteps({ orderId }: { orderId: string }) {
           <h1 className="text-2xl font-bold">{t("Saved")}</h1>
           <p className="max-w-xs text-muted-foreground">{t(done.message)}</p>
         </div>
+        <AddDeliveryPhoto orderId={orderId} />
         {done.hasNoLocation && <SaveDoorLocation orderId={orderId} />}
         <WhatsAppButton
           label="Send receipt on WhatsApp"
