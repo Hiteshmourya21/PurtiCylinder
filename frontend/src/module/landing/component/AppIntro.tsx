@@ -24,11 +24,9 @@ function watchReducedMotion(onChange: () => void) {
 // First screen of the app. Only the slides move; the language button, dots and
 // the two actions stay put, and the page itself never scrolls.
 export function AppIntro({
-  className,
   paused,
   onRequestDemo,
 }: {
-  className?: string;
   paused: boolean;
   onRequestDemo: () => void;
 }) {
@@ -75,7 +73,7 @@ export function AppIntro({
   }
 
   return (
-    <main className={cn("flex h-dvh flex-col overflow-hidden bg-sidebar text-sidebar-foreground", className)}>
+    <main className="flex h-dvh flex-col overflow-hidden bg-sidebar text-sidebar-foreground">
       <header className="dark flex shrink-0 items-center justify-between gap-3 px-4 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] text-foreground">
         <Brand name="CylinderKhata" />
         <LanguageToggle />

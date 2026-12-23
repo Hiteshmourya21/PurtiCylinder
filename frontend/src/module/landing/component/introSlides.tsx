@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Cylinder, type CylinderSize } from "./Cylinder";
+import { chip, line, SampleCard } from "./SampleCard";
 
 type Translate = (source: string, params?: Record<string, string | number>) => string;
 
@@ -12,22 +13,6 @@ export interface IntroSlide {
 }
 
 const ROW: CylinderSize[] = ["14.2", "19", "47.5", "5"];
-
-function SampleCard({ children, className }: { children: ReactNode; className?: string }) {
-  return (
-    <div
-      className={cn(
-        "grid w-full max-w-xs gap-2.5 rounded-2xl bg-card p-4 text-[15px] text-card-foreground short:gap-1.5 short:p-2.5 short:text-[13px]",
-        className,
-      )}
-    >
-      {children}
-    </div>
-  );
-}
-
-const chip = "rounded-full px-2.5 py-0.5 text-xs font-medium";
-const line = "flex items-center justify-between gap-3";
 
 // The cards show made-up sample data, so they are hidden from screen readers;
 // the title and text carry the meaning.
