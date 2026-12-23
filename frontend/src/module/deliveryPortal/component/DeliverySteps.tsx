@@ -16,11 +16,12 @@ import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useDeliveryDeliverOrderApi, useDeliveryOrderDetailApi } from "@/hooks/api/orders/useDeliveryOrdersApi";
 import { useDeliverySelfApi } from "@/hooks/api/users/useDeliverySelfApi";
 import { useDeliveryAgencyConfigurationApi } from "@/hooks/api/agency/useDeliveryAgencyConfigurationApi";
+import { SaveDoorLocation } from "./SaveDoorLocation";
 import { UpiPayment, upiAccountOf } from "@/components/UpiPayment";
 import { deliveredSoFar, totalCylinders } from "@/module/orders/util/partialOrder";
 import { formatCylinderMap, formatMoney, refField, refName } from "@/utils/format";
 import { visitReceiptMessage } from "@/utils/whatsapp";
-import type { Order, PaymentMethod } from "@/types";
+import type { GeoPoint, Order, PaymentMethod } from "@/types";
 import { isBeingDelivered, suggestAmount } from "../util/agentRun";
 
 const STEP_TITLES = [
@@ -30,13 +31,21 @@ const STEP_TITLES = [
   "Payment",
 ];
 
+interface Done {
+  message: string;
+  phone?: string;
+  receipt: string;
+  /** The OTP just proved that the agent is at the door. */
+  hasNoLocation: boolean;
+}
+
 export function DeliverySteps({ orderId }: { orderId: string }) {
   const { t } = useTranslation();
   const { data: order, isLoading: isOrderLoading } = useDeliveryOrderDetailApi(orderId);
   const { data: self, isLoading: isSelfLoading } = useDeliverySelfApi();
   // Set on success: the order's own status changes then, and must not swap the
   // "done" screen for the "nothing to deliver" one.
-  const [done, setDone] = useState<{ message: string; phone?: string; receipt: string } | null>(null);
+  const [done, setDone] = useState<Done | null>(null);
 
   if (done) {
     return (
@@ -46,6 +55,7 @@ export function DeliverySteps({ orderId }: { orderId: string }) {
           <h1 className="text-2xl font-bold">{t("Saved")}</h1>
           <p className="max-w-xs text-muted-foreground">{t(done.message)}</p>
         </div>
+        {done.hasNoLocation && <SaveDoorLocation orderId={orderId} />}
         <WhatsAppButton
           label="Send receipt on WhatsApp"
           className="h-12 text-base"
@@ -100,7 +110,7 @@ function StepForm({
 }: {
   order: Order;
   truck: Record<string, number>;
-  onDone: (done: { message: string; phone?: string; receipt: string }) => void;
+  onDone: (done: Done) => void;
 }) {
   const { t, tError } = useTranslation();
   const router = useRouter();
@@ -188,6 +198,7 @@ function StepForm({
                   ? "Saved. Your agency will complete this order."
                   : "Partial delivery recorded.",
             phone: refField<string>(order.consumer, "phone"),
+            hasNoLocation: !refField<GeoPoint>(order.consumer, "location"),
             receipt: visitReceiptMessage(
               t,
               order,

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { LocateFixed } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { MapsLinkInput } from "@/components/MapsLinkInput";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import type { GeoPoint } from "@/types";
 
@@ -23,10 +24,13 @@ export function LocationPickerMap({
   value,
   onChange,
   heightClassName = "h-56",
+  canPaste = false,
 }: {
   value: GeoPoint | null;
   onChange: (point: GeoPoint) => void;
   heightClassName?: string;
+  /** Admin portal only: a field for a Google Maps link. */
+  canPaste?: boolean;
 }) {
   const { t } = useTranslation();
   const [isLocating, setIsLocating] = useState(false);
@@ -52,6 +56,11 @@ export function LocationPickerMap({
 
   return (
     <div className="space-y-2">
+      {canPaste && (
+        <div className="pt-1">
+          <MapsLinkInput onFound={onChange} />
+        </div>
+      )}
       <div className={`overflow-hidden rounded-md border ${heightClassName}`}>
         <LocationPickerMapInner value={value} onChange={onChange} />
       </div>

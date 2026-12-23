@@ -27,7 +27,7 @@ export const PRIVACY: LegalContent = {
               ],
               [
                 "Customers",
-                "Delivery address, area, delivery location if it is saved, GST number if you gave one, prices, orders, payments, udhar, the cylinders you hold, and the ratings you give.",
+                "Delivery address, area, delivery location if you, your agency or the delivery agent at your door saves it, GST number if you gave one, prices, orders, payments, udhar, the cylinders you hold, and the ratings you give.",
               ],
               [
                 "Delivery agents",

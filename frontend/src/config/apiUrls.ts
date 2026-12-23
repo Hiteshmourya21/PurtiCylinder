@@ -17,11 +17,20 @@ export const API_URLS = {
     get: () => "/theme",
     update: () => "/agency/theme",
   },
+  maps: {
+    expandLink: () => "/maps/expand-link",
+  },
+  // Public: opened from a link, without a login.
+  locationLinks: {
+    open: () => "/location-links/open",
+    save: () => "/location-links/save",
+  },
   users: {
     list: () => "/users",
     create: () => "/users",
     detail: (id: string) => `/users/${id}`,
     password: (id: string) => `/users/${id}/password`,
+    locationLink: (id: string) => `/users/${id}/location-link`,
     me: () => "/users/me",
     changePassword: () => "/users/me/password",
     deviceToken: () => "/users/me/device-token",
@@ -55,6 +64,7 @@ export const API_URLS = {
     place: () => "/orders",
     assign: (id: string) => `/orders/${id}/assign`,
     pickup: (id: string) => `/orders/${id}/pickup`,
+    customerLocation: (id: string) => `/orders/${id}/customer-location`,
     inTransit: (id: string) => `/orders/${id}/in-transit`,
     deliver: (id: string) => `/orders/${id}/deliver`,
     cancel: (id: string) => `/orders/${id}/cancel`,

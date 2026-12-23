@@ -51,6 +51,18 @@ export function refillReminderMessage(
   );
 }
 
+export function locationRequestMessage(
+  t: Translate,
+  { name, link, agencyName }: { name: string; link: string; agencyName?: string },
+): string {
+  return lines(
+    greeting(t, name),
+    t("Please send us your delivery location, so that our agent finds you easily. At the delivery place, open this link and press the button:"),
+    link,
+    signature(t, agencyName),
+  );
+}
+
 /** For groups and broadcast lists, so it names nobody. */
 export function orderLinkMessage(t: Translate, { link, agencyName }: { link: string; agencyName: string }): string {
   return lines(

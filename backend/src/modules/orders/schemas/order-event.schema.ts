@@ -33,6 +33,8 @@ export enum OrderEventType {
   EXTRA_LOAD_REQUESTED = 'extra_load_requested',
   EXTRA_LOAD_APPROVED = 'extra_load_approved',
   EXTRA_LOAD_REJECTED = 'extra_load_rejected',
+  // The agent saved where the customer is — DoorLocationService.
+  LOCATION_SAVED = 'location_saved',
 }
 
 // minimize: false — most events (assigned, picked up, cancelled...) never

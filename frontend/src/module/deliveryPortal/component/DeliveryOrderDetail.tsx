@@ -17,6 +17,8 @@ import { formatCylinderMap, formatDateTime, formatMoney, refField, refName } fro
 import { logNavigationStarted } from "@/utils/activityEventBatcher";
 import { OrderStatusBadge, PaymentStatusBadge } from "@/module/orders/component/StatusBadge";
 import { CallButton } from "@/components/CallButton";
+import { isBeingDelivered } from "../util/agentRun";
+import { SaveDoorLocation } from "./SaveDoorLocation";
 import { OrderActionButton } from "./OrderActionButton";
 import type { GeoPoint } from "@/types";
 
@@ -31,6 +33,7 @@ const EVENT_LABELS: Record<string, string> = {
   extra_load_requested: "Extra cylinders requested",
   extra_load_approved: "Extra cylinders approved",
   extra_load_rejected: "Extra cylinders not approved",
+  location_saved: "Customer's place saved",
   cancelled: "Cancelled",
   payment_recorded: "Payment recorded",
   customer_verified: "Customer confirmed delivery",
@@ -89,6 +92,9 @@ export function DeliveryOrderDetail({ orderId }: { orderId: string }) {
             </p>
           )}
           {!consumerPhone && !consumerAddress && <p className="text-muted-foreground">{t("No contact info on file.")}</p>}
+          {!refField<GeoPoint>(order.consumer, "location") && isBeingDelivered(order) && (
+            <SaveDoorLocation orderId={order._id} />
+          )}
         </CardContent>
       </Card>
 

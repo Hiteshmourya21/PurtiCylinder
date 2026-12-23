@@ -52,6 +52,11 @@ export const HI_ERRORS: Record<string, string> = {
   CUSTOMER_ID_REQUIRED: "ग्राहक चुनें।",
   NOT_A_CUSTOMER: "यह व्यक्ति ग्राहक नहीं है।",
   NOT_A_DELIVERY_AGENT: "यह व्यक्ति डिलीवरी एजेंट नहीं है।",
+  MAP_LINK_UNREADABLE: "इस लिंक में कोई जगह नहीं है। Google Maps में जगह को दबाकर रखें और नंबर कॉपी करें।",
+  MAP_LINK_UNREACHABLE: "Google Maps से जवाब नहीं मिला। फिर कोशिश करें, या जगह के नंबर पेस्ट करें।",
+  LOCATION_LINK_INVALID: "यह लिंक पुराना है या इस्तेमाल हो चुका है। अपनी गैस एजेंसी से नया लिंक माँगें।",
+  NOT_AT_CUSTOMER: "जगह सिर्फ़ वहाँ डिलीवरी करते समय सेव हो सकती है। अपनी एजेंसी से जोड़ने को कहें।",
+  CUSTOMER_LOCATION_EXISTS: "इस ग्राहक की जगह पहले से सेव है। बदलने के लिए अपनी एजेंसी से कहें।",
   LOCATION_LOCKED: "आपकी डिलीवरी लोकेशन एजेंसी ने लॉक की है। बदलने के लिए एजेंसी से बात करें।",
 
   // Plans, limits and add-ons

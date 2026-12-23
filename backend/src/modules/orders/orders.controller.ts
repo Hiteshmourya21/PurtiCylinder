@@ -10,6 +10,8 @@ import { ConflictAppException } from '../../common/exceptions/app.exception';
 import { toCsv } from '../../common/utils/csv.util';
 import { OrdersService } from './orders.service';
 import { OrderRatingService } from './services/order-rating.service';
+import { DoorLocationService } from './services/door-location.service';
+import { UpdateLocationDto } from '../delivery/dto/update-location.dto';
 import { RateOrderDto } from './dto/rate-order.dto';
 import { RefillDueService } from './services/refill-due.service';
 import { AgenciesService } from '../agencies/agencies.service';
@@ -32,6 +34,7 @@ export class OrdersController {
     private readonly agenciesService: AgenciesService,
     private readonly refillDueService: RefillDueService,
     private readonly orderRatingService: OrderRatingService,
+    private readonly doorLocation: DoorLocationService,
   ) {}
 
   @Get()
@@ -348,6 +351,16 @@ export class OrdersController {
   @Roles(Role.DELIVERY_AGENT)
   deliver(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: DeliverOrderDto) {
     return this.ordersService.deliver(user.agencyId as string, id, user.userId as string, dto);
+  }
+
+  @Post(':id/customer-location')
+  @Roles(Role.DELIVERY_AGENT)
+  saveCustomerLocation(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() dto: UpdateLocationDto,
+  ) {
+    return this.doorLocation.save(user.agencyId as string, id, user.userId as string, dto);
   }
 
   @Patch(':id/cancel')

@@ -141,7 +141,7 @@ export function CreateTenantUserDialog({
           {role === "consumer" && (
             <div className="space-y-1.5">
               <Label>{t("Delivery location (Delivery Pro)")}</Label>
-              <LocationPickerMap value={location} onChange={setLocation} />
+              <LocationPickerMap canPaste value={location} onChange={setLocation} />
             </div>
           )}
           <DialogFooter>
