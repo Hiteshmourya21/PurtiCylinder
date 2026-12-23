@@ -9,6 +9,7 @@ import { AuthenticatedUser } from '../../common/interfaces/authenticated-user.in
 import { MailService } from '../../common/mail/mail.service';
 import { AgenciesService } from '../agencies/agencies.service';
 import { AttendanceService } from '../attendance/attendance.service';
+import { DeliveryPhotosService } from '../delivery-photos/delivery-photos.service';
 import { IntelligenceActionsService } from '../intelligence/intelligence-actions.service';
 import { AuditLogService } from '../manager-actions/audit-log.service';
 import { PendingManagerActionsService } from '../manager-actions/pending-manager-actions.service';
@@ -71,6 +72,7 @@ export class AccountDeletionService {
     private readonly insights: IntelligenceActionsService,
     private readonly mail: MailService,
     private readonly taxInvoices: TaxInvoiceService,
+    private readonly deliveryPhotos: DeliveryPhotosService,
   ) {}
 
   async getOwnState(actor: AuthenticatedUser): Promise<DeletionState> {
@@ -229,7 +231,10 @@ export class AccountDeletionService {
     await this.pendingManagerActions.eraseUser(agencyId, user._id);
     await this.auditLog.eraseUser(agencyId, user._id);
     await this.insights.deleteForEntity(agencyId, user._id);
-    if (user.role === Role.CONSUMER) await this.taxInvoices.eraseBuyer(agencyId, user._id);
+    if (user.role === Role.CONSUMER) {
+      await this.taxInvoices.eraseBuyer(agencyId, user._id);
+      await this.deliveryPhotos.eraseForCustomer(agencyId, user._id);
+    }
     await this.users.erasePersonalData(user._id);
     await this.requests.finish(user._id, 'done');
   }

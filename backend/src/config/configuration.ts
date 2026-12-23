@@ -23,6 +23,12 @@ export default () => ({
     demoRequestTo: process.env.DEMO_REQUEST_EMAIL,
     dailySummaryLimit: parseInt(process.env.DAILY_SUMMARY_EMAIL_LIMIT || '200', 10),
   },
+  // Delivery photos. Without all three, nobody can add one.
+  cloudinary: {
+    cloudName: process.env.CLOUDINARY_CLOUD_NAME,
+    apiKey: process.env.CLOUDINARY_API_KEY,
+    apiSecret: process.env.CLOUDINARY_API_SECRET,
+  },
   // Unset: errors are only in the log.
   sentryDsn: process.env.SENTRY_DSN,
   firebase: {

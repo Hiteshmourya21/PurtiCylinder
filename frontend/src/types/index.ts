@@ -404,6 +404,23 @@ export interface MaintenanceDue {
 }
 
 // GET /platform/system-stats: totals across every agency.
+export interface DeliveryPhotos {
+  /** For the agent, while at the door. */
+  canAdd: boolean;
+  /** The address works for an hour. */
+  photos: { id: string; takenAt: string; url: string }[];
+}
+
+export interface PhotoStorage {
+  isConfigured: boolean;
+  /** Null when Cloudinary did not answer. */
+  usage: { storageBytes: number; creditsUsed: number; creditsLimit: number } | null;
+  photos: { count: number; bytes: number };
+  /** Hidden already, but not deleted at Cloudinary yet. */
+  waiting: number;
+  older: { months: number; count: number; bytes: number }[];
+}
+
 export interface SystemStats {
   checkedAt: string;
   /** Null when the database user may not read sizes. */

@@ -4,6 +4,7 @@ import { IdentifiersModule } from '../../common/identifiers/identifiers.module';
 import { MailModule } from '../../common/mail/mail.module';
 import { AgenciesModule } from '../agencies/agencies.module';
 import { AttendanceModule } from '../attendance/attendance.module';
+import { DeliveryPhotosModule } from '../delivery-photos/delivery-photos.module';
 import { IntelligenceModule } from '../intelligence/intelligence.module';
 import { ManagerActionsModule } from '../manager-actions/manager-actions.module';
 import { NotificationsModule } from '../notifications/notifications.module';
@@ -31,6 +32,7 @@ import {
     AttendanceModule,
     ManagerActionsModule,
     IntelligenceModule,
+    DeliveryPhotosModule,
     IdentifiersModule,
     MailModule,
   ],

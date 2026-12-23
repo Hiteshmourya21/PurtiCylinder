@@ -4,6 +4,9 @@ import { toast } from "sonner";
 import type { Method } from "axios";
 import { request, RequestError } from "@/utils/api/request";
 
+// Without the header, axios would turn the file into JSON. A file also needs more time on a weak signal.
+const FILE_OPTIONS = { headers: { "Content-Type": "multipart/form-data" }, timeout: 60_000 };
+
 interface ApiMutationConfig<TVariables> {
   method: Method;
   url: string | ((variables: TVariables) => string);
@@ -31,7 +34,7 @@ export function createApiMutationHook(requestFn: typeof request) {
       mutationFn: (variables) => {
         const url = typeof config.url === "function" ? config.url(variables) : config.url;
         const data = config.body ? config.body(variables) : variables;
-        return requestFn<TResponse>(config.method, url, { data });
+        return requestFn<TResponse>(config.method, url, { data, ...(data instanceof FormData ? FILE_OPTIONS : {}) });
       },
       onError: (error, variables, onMutateResult, context) => {
         toast.error(tError(error));

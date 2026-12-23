@@ -1,3 +1,4 @@
+import { AtTheDoorService } from './at-the-door.service';
 import { DoorLocationService } from './door-location.service';
 
 const POINT = { lat: 28.6, lng: 77.2 };
@@ -15,7 +16,11 @@ function setup({ order = {}, customer = {}, deliveredAt = minutesAgo(1) }: { ord
   const orders = {
     findById: jest.fn(async () => ({ agency: 'a1', consumer: 'c1', deliveryAgent: 'd1', status: 'in-transit', ...order })),
   };
-  const service = new DoorLocationService(orders as never, events as never, users as never);
+  const service = new DoorLocationService(
+    new AtTheDoorService(orders as never, events as never),
+    events as never,
+    users as never,
+  );
   return { users, events, save: () => service.save('a1', 'o1', 'd1', POINT) };
 }
 

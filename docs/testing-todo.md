@@ -257,3 +257,9 @@ Release the website first, then the app. Bump the version (`npm run version:bump
 - [ ] In the Google Maps app, press Share on a shop, copy the link, paste it in a customer's profile. If it says there is no exact place, press and hold on the map and paste the numbers.
 - [ ] Customer without a place: deliver an order, press "Yes, save this place" on the last screen. "Navigate" then works for them.
 - [ ] Customer profile, "Ask the customer on WhatsApp": send it to your own number, press the button, and check the map. The second time the link must not work.
+
+## Delivery photos (needs the three CLOUDINARY_* settings on Render)
+- [ ] In the Android app: finish a delivery, press "Take a photo". The camera opens, and the photo shows up after it.
+- [ ] The photo is on the order for the owner and for the customer. Tap it: it opens large.
+- [ ] Platform, System, "Photo storage" shows what is left. Compare with the Cloudinary dashboard.
+- [ ] "Delete old photos" shows the right count. Try it only when there are old photos you can lose.

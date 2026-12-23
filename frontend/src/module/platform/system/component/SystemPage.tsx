@@ -9,6 +9,7 @@ import { KpiCard } from "@/components/KpiCard";
 import { OrdersByMonthChart } from "@/components/LazyCharts";
 import { LoadError } from "@/components/LoadError";
 import { PageHeader } from "@/components/PageHeader";
+import { usePhotoStorageApi } from "@/hooks/api/platform/usePhotoStorageApi";
 import { useSystemStatsApi } from "@/hooks/api/platform/useSystemStatsApi";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { cn } from "@/lib/utils";
@@ -18,6 +19,7 @@ import { formatDateTime, formatMoney } from "@/utils/format";
 import { formatCount } from "../util/numbers";
 import { BarList, type BarRow } from "./BarList";
 import { DatabaseCard } from "./DatabaseCard";
+import { PhotoStorageCard } from "./PhotoStorageCard";
 
 type Translate = ReturnType<typeof useTranslation>["t"];
 
@@ -75,6 +77,12 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 export function SystemPage() {
   const { t } = useTranslation();
   const { data, isLoading, isFetching, refetch } = useSystemStatsApi();
+  const photoStorage = usePhotoStorageApi();
+
+  function countAgain() {
+    void refetch();
+    void photoStorage.refetch();
+  }
 
   return (
     <div className="space-y-4">
@@ -84,7 +92,7 @@ export function SystemPage() {
           data ? t("All agencies together. Counted {{time}}.", { time: formatDateTime(data.checkedAt) }) : t("All agencies together.")
         }
         actions={
-          <Button variant="outline" disabled={isFetching} onClick={() => refetch()}>
+          <Button variant="outline" disabled={isFetching || photoStorage.isFetching} onClick={countAgain}>
             <RefreshCw className={cn(isFetching && "motion-safe:animate-spin")} /> {t("Count again")}
           </Button>
         }
@@ -117,6 +125,7 @@ function Stats({ stats }: { stats: SystemStats }) {
       </div>
 
       <DatabaseCard database={stats.database} />
+      <PhotoStorageCard />
 
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <Section title={t("Orders per month")}>
