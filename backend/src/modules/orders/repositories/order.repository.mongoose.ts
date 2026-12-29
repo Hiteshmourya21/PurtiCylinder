@@ -124,6 +124,28 @@ export class MongooseOrderRepository implements OrderRepository {
       .lean();
   }
 
+  assignIfPending(
+    id: string,
+    agencyId: string,
+    agentId: string,
+    promisedDeliveryBy: Date | null,
+  ): Promise<OrderRecord | null> {
+    return this.orderModel
+      .findOneAndUpdate(
+        { _id: id, agency: agencyId, status: OrderStatus.PENDING },
+        {
+          $set: {
+            deliveryAgent: agentId,
+            status: OrderStatus.ASSIGNED,
+            promisedDeliveryBy,
+            delayFlaggedAt: null,
+          },
+        },
+        { new: true },
+      )
+      .lean();
+  }
+
   async summarizeRatings(
     agencyId: string,
     agentId: string,
@@ -321,13 +343,9 @@ export class MongooseOrderRepository implements OrderRepository {
     }));
   }
 
-  findAvailableForAgent(agencyId: string, agentId: string, limit: number): Promise<OrderWithRelations[]> {
+  findUnassigned(agencyId: string, limit: number): Promise<OrderWithRelations[]> {
     return this.orderModel
-      .find({
-        agency: agencyId,
-        status: { $in: [OrderStatus.PENDING, OrderStatus.ASSIGNED] },
-        $or: [{ deliveryAgent: null }, { deliveryAgent: agentId }],
-      })
+      .find({ agency: agencyId, status: OrderStatus.PENDING })
       .populate('consumer', 'name phone address location')
       .sort({ createdAt: 1 })
       .limit(limit)

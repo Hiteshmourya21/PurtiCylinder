@@ -35,6 +35,7 @@ export function DeliveryRun() {
   const { data, isLoading, refetch } = useDeliveryOrdersListApi({ limit: 100 });
   const { data: agencyConfig } = useDeliveryAgencyConfigurationApi();
   const hasDeliveryPro = agencyConfig?.features.deliveryPro ?? false;
+  const canTakeOrders = agencyConfig?.businessConfig.agentsCanTakeOrders ?? false;
   const hasManagingPro = agencyConfig?.features.managingPro ?? false;
   const { data: nearby } = useDeliveryActiveByProximityApi(hasDeliveryPro);
 
@@ -73,6 +74,13 @@ export function DeliveryRun() {
           icon={CircleCheck}
           title={t("No deliveries left")}
           description={t("New orders appear here when your agency gives them to you.")}
+          action={
+            canTakeOrders && (
+              <Button asChild>
+                <Link href="/delivery/nearby">{t("Find an order")}</Link>
+              </Button>
+            )
+          }
         />
       )}
 

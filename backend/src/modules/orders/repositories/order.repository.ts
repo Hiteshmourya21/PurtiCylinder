@@ -75,6 +75,13 @@ export interface OrderRepository {
   ): Promise<Record<string, number>[]>;
   /** Partial field update — caller (OrdersService) computes the new field values and every business-rule check itself. */
   update(id: string, patch: Partial<OrderRecord>, ctx?: TransactionContext): Promise<OrderRecord | null>;
+  /** Gives a pending order to an agent in one step. Null when it is no longer pending, so two agents can't both get it. */
+  assignIfPending(
+    id: string,
+    agencyId: string,
+    agentId: string,
+    promisedDeliveryBy: Date | null,
+  ): Promise<OrderRecord | null>;
   /** Ratings of this agent's deliveries, with the newest few. */
   summarizeRatings(
     agencyId: string,
@@ -106,8 +113,8 @@ export interface OrderRepository {
     from: Date,
     to: Date,
   ): Promise<{ agentId: string | null; method: PaymentMethod; amount: number }[]>;
-  /** Not-yet-delivered orders unassigned or assigned to this agent, oldest-first, `consumer` populated — for the "what's nearby" suggestion list. */
-  findAvailableForAgent(agencyId: string, agentId: string, limit: number): Promise<OrderWithRelations[]>;
+  /** Orders no agent has yet, oldest-first, `consumer` populated — for the agents' "what's nearby" list. */
+  findUnassigned(agencyId: string, limit: number): Promise<OrderWithRelations[]>;
   /**
    * Every order still "on the plate" (assigned/pickedup/in-transit/partial-
    * delivery) for any of the given agents, `consumer` populated — one query

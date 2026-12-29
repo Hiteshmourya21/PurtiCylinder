@@ -789,6 +789,12 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   "{{count}} asked": "{{count}} मांगे",
   "The agent wants to load {{quantity}} extra with this order.": "एजेंट इस ऑर्डर के साथ {{quantity}} अतिरिक्त लोड करना चाहता है।",
   "Extra loaded on the truck (not billed)": "ट्रक में अतिरिक्त लोड (बिल में नहीं)",
+  "Agents can take orders themselves": "एजेंट खुद ऑर्डर ले सकते हैं",
+  "An agent can take an order that no agent has yet, from Nearby Orders. You get a notification, and can give the order to someone else.":
+    "जो ऑर्डर अभी किसी एजेंट के पास नहीं है, उसे एजेंट \"आस-पास के ऑर्डर\" से खुद ले सकता है। आपको सूचना मिलती है, और आप वह ऑर्डर किसी और को दे सकते हैं।",
+  "Take this order": "यह ऑर्डर लें",
+  "This order is yours. It is in My Deliveries.": "यह ऑर्डर आपका है। यह \"मेरी डिलीवरी\" में है।",
+  "Find an order": "ऑर्डर खोजें",
   "When an agent loads more than the order": "जब एजेंट ऑर्डर से ज़्यादा लोड करे",
   "Exact order only": "सिर्फ़ ऑर्डर जितना",
   "The agent can load only what the order says.": "एजेंट सिर्फ़ ऑर्डर जितने सिलेंडर लोड कर सकता है।",

@@ -99,6 +99,8 @@ export const HI_ERRORS: Record<string, string> = {
   NO_DELIVERY_SLOT_REQUESTED: "इस ऑर्डर में पक्का करने के लिए कोई समय नहीं है।",
   PICKUP_REQUEST_NOT_FOUND: "पिकअप रिक्वेस्ट नहीं मिली।",
   PICKUP_REQUEST_ALREADY_RESOLVED: "इस रिक्वेस्ट का जवाब दिया जा चुका है।",
+  TAKING_ORDERS_OFF: "ऑर्डर आपकी एजेंसी देती है। यह ऑर्डर चाहिए तो उनसे पूछें।",
+  ORDER_ALREADY_TAKEN: "यह ऑर्डर अब खाली नहीं है। कोई दूसरा चुनें।",
   EXTRA_LOAD_NEEDS_APPROVAL: "ज़्यादा सिलेंडर के लिए पहले एजेंसी की मंज़ूरी चाहिए।",
   EXTRA_LOAD_NOT_ALLOWED: "आपकी एजेंसी ऑर्डर से ज़्यादा लोड करने नहीं देती।",
   EXTRA_LOAD_NO_APPROVAL_NEEDED: "आप बिना पूछे ज़्यादा सिलेंडर लोड कर सकते हैं।",

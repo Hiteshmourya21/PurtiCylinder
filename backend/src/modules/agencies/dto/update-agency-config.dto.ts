@@ -2,6 +2,7 @@ import { GstConfigDto, IsGstConfig } from './gst-config.dto';
 import { ApiProperty } from '@nestjs/swagger';
 import {
   IsArray,
+  IsBoolean,
   IsIn,
   IsNumber,
   IsObject,
@@ -61,6 +62,11 @@ export class UpdateAgencyConfigDto {
   @IsOptional()
   @IsIn(['off', 'approval', 'allowed'])
   extraLoadMode?: 'off' | 'approval' | 'allowed';
+
+  @ApiProperty({ required: false, example: false })
+  @IsOptional()
+  @IsBoolean()
+  agentsCanTakeOrders?: boolean;
 
   // The same rule as the frontend's utils/upi.ts. Null removes it.
   @ApiProperty({ required: false, nullable: true, example: 'agency@okhdfcbank' })

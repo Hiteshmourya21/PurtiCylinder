@@ -296,6 +296,12 @@ export class OrdersController {
     );
   }
 
+  @Patch(':id/take')
+  @Roles(Role.DELIVERY_AGENT)
+  take(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.ordersService.takeOrder(user.agencyId as string, id, user.userId as string);
+  }
+
   @Post(':id/extra-load')
   @Roles(Role.DELIVERY_AGENT)
   requestExtraLoad(

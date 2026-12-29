@@ -158,3 +158,6 @@ Once every add-on has been re-saved through the utility portal at least once (wh
 
 ### Day close and search: every plan (D-7, 2026-12-20)
 - No plan gate. `/day-close` is for the admin only, apart from `/day-close/mine` for the agent. `/search` is for admin and manager and follows the same access rules as the lists.
+
+### Agents take orders themselves: every plan (2026-12-29)
+- No plan gate. The owner turns it on in Settings (`config.agentsCanTakeOrders`, off by default). `PATCH /orders/:id/take` checks it on the server; `DeliveryNearbyOrders.tsx` hides the button without it. Distances on Nearby Orders still need `liveTracking` or `deliveryPro`, because only those let an agent share their location.

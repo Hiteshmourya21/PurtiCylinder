@@ -1,19 +1,25 @@
 "use client";
 
 import { MapPinned } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/PageHeader";
 import { LoadError } from "@/components/LoadError";
 import { EmptyState } from "@/components/EmptyState";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
-import { useDeliveryNearbyOrdersApi } from "@/hooks/api/orders/useDeliveryOrdersApi";
-import { formatCylinderMap, refName } from "@/utils/format";
+import { useDeliveryAgencyConfigurationApi } from "@/hooks/api/agency/useDeliveryAgencyConfigurationApi";
+import { useDeliveryNearbyOrdersApi, useDeliveryTakeOrderApi } from "@/hooks/api/orders/useDeliveryOrdersApi";
+import { formatCylinderMap, refField, refName } from "@/utils/format";
 import { OrderStatusBadge } from "@/module/orders/component/StatusBadge";
 
 export function DeliveryNearbyOrders() {
   const { t } = useTranslation();
   const { data, isLoading, refetch } = useDeliveryNearbyOrdersApi();
+  const { data: agencyConfig } = useDeliveryAgencyConfigurationApi();
+  const canTake = agencyConfig?.businessConfig.agentsCanTakeOrders ?? false;
+  const takeOrder = useDeliveryTakeOrderApi();
 
   return (
     <div className="space-y-4">
@@ -26,7 +32,7 @@ export function DeliveryNearbyOrders() {
         <Skeleton className="h-64 w-full" />
       ) : !data ? (
         <LoadError onRetry={refetch} />
-      ) : !data || data.length === 0 ? (
+      ) : data.length === 0 ? (
         <EmptyState
           icon={MapPinned}
           title={t("No nearby orders")}
@@ -40,9 +46,32 @@ export function DeliveryNearbyOrders() {
                 <CardTitle className="text-base">{refName(order.consumer)}</CardTitle>
                 <OrderStatusBadge status={order.status} />
               </CardHeader>
-              <CardContent className="flex items-center justify-between text-sm text-muted-foreground">
-                <span>{formatCylinderMap(order.originQuantity)}</span>
-                <span>{distanceKm != null ? `${distanceKm.toFixed(1)} km` : t("Distance unknown")}</span>
+              <CardContent className="space-y-3">
+                <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
+                  <span>{formatCylinderMap(order.originQuantity)}</span>
+                  <span>{distanceKm != null ? `${distanceKm.toFixed(1)} km` : t("Distance unknown")}</span>
+                </div>
+                {canTake && (
+                  <>
+                    <p className="text-sm break-words empty:hidden">{refField<string>(order.consumer, "address")}</p>
+                    <Button
+                      className="h-12 w-full text-base"
+                      disabled={takeOrder.isPending}
+                      onClick={() =>
+                        takeOrder.mutate(
+                          { orderId: order._id },
+                          {
+                            onSuccess: () => toast.success(t("This order is yours. It is in My Deliveries.")),
+                            // Usually another agent was faster: show what is still free.
+                            onError: () => refetch(),
+                          },
+                        )
+                      }
+                    >
+                      {t("Take this order")}
+                    </Button>
+                  </>
+                )}
               </CardContent>
             </Card>
           ))}

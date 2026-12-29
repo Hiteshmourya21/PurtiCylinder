@@ -290,6 +290,8 @@ export interface AgencyConfiguration {
     lowStockThreshold: number;
     // May an agent load more than the order? Absent on older cached responses.
     extraLoadMode?: ExtraLoadMode;
+    // May an agent take an unassigned order? Absent: no.
+    agentsCanTakeOrders?: boolean;
     // Where customers pay by UPI. Null or absent until the owner adds one.
     upiId?: string | null;
     upiPayeeName?: string | null;
