@@ -11,7 +11,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useDeliveryAgencyConfigurationApi } from "@/hooks/api/agency/useDeliveryAgencyConfigurationApi";
 import { useDeliveryNearbyOrdersApi, useDeliveryTakeOrderApi } from "@/hooks/api/orders/useDeliveryOrdersApi";
-import { formatCylinderMap, refField, refName } from "@/utils/format";
+import { formatCylinderMap, formatDateTime, refField, refName } from "@/utils/format";
 import { OrderStatusBadge } from "@/module/orders/component/StatusBadge";
 
 export function DeliveryNearbyOrders() {
@@ -19,13 +19,20 @@ export function DeliveryNearbyOrders() {
   const { data, isLoading, refetch } = useDeliveryNearbyOrdersApi();
   const { data: agencyConfig } = useDeliveryAgencyConfigurationApi();
   const canTake = agencyConfig?.businessConfig.agentsCanTakeOrders ?? false;
+  // Without one of these add-ons there are no distances, and the server lists the newest first.
+  const hasDistances =
+    !agencyConfig || Boolean(agencyConfig.features.liveTracking || agencyConfig.features.deliveryPro);
   const takeOrder = useDeliveryTakeOrderApi();
 
   return (
     <div className="space-y-4">
       <PageHeader
         title={t("Nearby Orders")}
-        description={t("Unassigned orders near your current location, closest first.")}
+        description={
+          hasDistances
+            ? t("Unassigned orders near your current location, closest first.")
+            : t("Orders that no agent has yet, newest first.")
+        }
       />
 
       {isLoading ? (
@@ -36,7 +43,11 @@ export function DeliveryNearbyOrders() {
         <EmptyState
           icon={MapPinned}
           title={t("No nearby orders")}
-          description={t("There are no unassigned orders near you right now.")}
+          description={
+            hasDistances
+              ? t("There are no unassigned orders near you right now.")
+              : t("Every order already has an agent.")
+          }
         />
       ) : (
         <div className="space-y-3">
@@ -49,7 +60,13 @@ export function DeliveryNearbyOrders() {
               <CardContent className="space-y-3">
                 <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
                   <span>{formatCylinderMap(order.originQuantity)}</span>
-                  <span>{distanceKm != null ? `${distanceKm.toFixed(1)} km` : t("Distance unknown")}</span>
+                  <span>
+                    {!hasDistances
+                      ? formatDateTime(order.createdAt)
+                      : distanceKm != null
+                        ? `${distanceKm.toFixed(1)} km`
+                        : t("Distance unknown")}
+                  </span>
                 </div>
                 {canTake && (
                   <>

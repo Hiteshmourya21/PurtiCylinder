@@ -343,11 +343,11 @@ export class MongooseOrderRepository implements OrderRepository {
     }));
   }
 
-  findUnassigned(agencyId: string, limit: number): Promise<OrderWithRelations[]> {
+  findUnassigned(agencyId: string, first: 'oldest' | 'newest', limit: number): Promise<OrderWithRelations[]> {
     return this.orderModel
       .find({ agency: agencyId, status: OrderStatus.PENDING })
       .populate('consumer', 'name phone address location')
-      .sort({ createdAt: 1 })
+      .sort({ createdAt: first === 'newest' ? -1 : 1 })
       .limit(limit)
       .lean() as unknown as Promise<OrderWithRelations[]>;
   }

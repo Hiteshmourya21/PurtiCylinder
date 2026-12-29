@@ -113,8 +113,8 @@ export interface OrderRepository {
     from: Date,
     to: Date,
   ): Promise<{ agentId: string | null; method: PaymentMethod; amount: number }[]>;
-  /** Orders no agent has yet, oldest-first, `consumer` populated — for the agents' "what's nearby" list. */
-  findUnassigned(agencyId: string, limit: number): Promise<OrderWithRelations[]>;
+  /** Orders no agent has yet, `consumer` populated — for the agents' "what's nearby" list. */
+  findUnassigned(agencyId: string, first: 'oldest' | 'newest', limit: number): Promise<OrderWithRelations[]>;
   /**
    * Every order still "on the plate" (assigned/pickedup/in-transit/partial-
    * delivery) for any of the given agents, `consumer` populated — one query

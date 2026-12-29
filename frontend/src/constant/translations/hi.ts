@@ -393,6 +393,8 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   "Nearby Orders": "आस-पास के ऑर्डर",
   "Unassigned orders near your current location, closest first.":
     "आपकी मौजूदा लोकेशन के पास के असाइन न किए गए ऑर्डर, नज़दीकी सबसे पहले।",
+  "Orders that no agent has yet, newest first.": "जो ऑर्डर अभी किसी एजेंट के पास नहीं हैं, सबसे नए पहले।",
+  "Every order already has an agent.": "हर ऑर्डर किसी एजेंट के पास है।",
   "No nearby orders": "आस-पास कोई ऑर्डर नहीं",
   "There are no unassigned orders near you right now.": "अभी आपके आस-पास कोई असाइन न किया गया ऑर्डर नहीं है।",
   "Distance unknown": "दूरी अज्ञात",
