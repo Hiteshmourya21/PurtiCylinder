@@ -2162,10 +2162,21 @@ export class OrdersService {
     return { ...order, status: OrderStatus.CANCELLED };
   }
 
-  /** Distance-sorted list of not-yet-delivered orders a delivery agent could take on next. */
+  /** Orders without an agent, nearest first, or newest first for an agency without a location add-on. */
   async getNearbyOrders(agencyId: string, agentId: string) {
+    // The add-ons that let an agent share a location. Without one there is no
+    // distance to sort by, so the newest order comes first.
+    const [hasLiveTracking, hasDeliveryPro] = await Promise.all([
+      this.agenciesService.hasFeature(agencyId, 'liveTracking'),
+      this.agenciesService.hasFeature(agencyId, 'deliveryPro'),
+    ]);
+    if (!hasLiveTracking && !hasDeliveryPro) {
+      const newest = await this.orders.findUnassigned(agencyId, 'newest', 50);
+      return newest.map((order) => ({ order: this.stripOtpForAgent(order), distanceKm: null }));
+    }
+
     const agent = await this.usersService.findByIdOrThrow(agentId);
-    const orders = await this.orders.findUnassigned(agencyId, 50);
+    const orders = await this.orders.findUnassigned(agencyId, 'oldest', 50);
 
     const agentLoc = agent.currentLocation;
     const withDistance = orders.map((order: any) => {

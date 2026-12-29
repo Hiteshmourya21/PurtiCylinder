@@ -277,4 +277,5 @@ Release the website first, then the app. Bump the version (`npm run version:bump
 - [ ] Agent: Nearby Orders, "Take this order". It moves to My Deliveries, and the owner gets a notification.
 - [ ] Two agents with the page open: the second one is told that the order is no longer free.
 - [ ] Turn the setting off: the button is gone.
+- [ ] Agency without Live Tracking and Delivery Pro: the newest order is first, with its date and time instead of a distance.
 - [ ] Phone, with live location on: the nearest order is first and the distances look right.
