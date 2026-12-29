@@ -271,3 +271,10 @@ Release the website first, then the app. Bump the version (`npm run version:bump
 - [ ] A customer with a low udhar limit: the button stays off until they pay enough or you raise the limit.
 - [ ] As a manager who needs approval: the owner's request names the payment, and approving it gives the same result.
 - [ ] Order page: tap the customer's and the agent's name. Each opens their profile.
+
+## Agents take orders themselves
+- [ ] Settings, General: turn on "Agents can take orders themselves" and save. Place an order and give it to nobody.
+- [ ] Agent: Nearby Orders, "Take this order". It moves to My Deliveries, and the owner gets a notification.
+- [ ] Two agents with the page open: the second one is told that the order is no longer free.
+- [ ] Turn the setting off: the button is gone.
+- [ ] Phone, with live location on: the nearest order is first and the distances look right.

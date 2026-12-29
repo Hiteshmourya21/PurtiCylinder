@@ -44,6 +44,8 @@ export function AgencyConfigForm() {
 
   const [extraLoadMode, setExtraLoadMode] = useState<ExtraLoadMode>("off");
 
+  const [agentsCanTakeOrders, setAgentsCanTakeOrders] = useState(false);
+
   const [upiId, setUpiId] = useState("");
   const [upiPayeeName, setUpiPayeeName] = useState("");
 
@@ -59,6 +61,7 @@ export function AgencyConfigForm() {
       setUpiId(data.businessConfig.upiId ?? "");
       setUpiPayeeName(data.businessConfig.upiPayeeName ?? "");
       setExtraLoadMode(data.businessConfig.extraLoadMode ?? "off");
+      setAgentsCanTakeOrders(data.businessConfig.agentsCanTakeOrders ?? false);
       setSlaMinutes(data.businessConfig.defaultSlaMinutes ?? { enabled: true, normal: 240, high: 120, urgent: 60 });
     }
   }, [data]);
@@ -87,6 +90,7 @@ export function AgencyConfigForm() {
         defaultCylinderPrices: defaultPrices,
         defaultUdharLimit,
         extraLoadMode,
+        agentsCanTakeOrders,
         upiId: cleanUpiId || null,
         upiPayeeName: upiPayeeName.trim() || null,
         ...(hasDeliveryPro ? { defaultSlaMinutes: slaMinutes } : {}),
@@ -182,6 +186,21 @@ export function AgencyConfigForm() {
             </div>
           )}
         </fieldset>
+
+        <div className="flex max-w-md items-center justify-between gap-3">
+          <div>
+            <Label htmlFor="agents-take-orders">{t("Agents can take orders themselves")}</Label>
+            <p id="agents-take-orders-hint" className="text-xs text-muted-foreground">
+              {t("An agent can take an order that no agent has yet, from Nearby Orders. You get a notification, and can give the order to someone else.")}
+            </p>
+          </div>
+          <Switch
+            id="agents-take-orders"
+            aria-describedby="agents-take-orders-hint"
+            checked={agentsCanTakeOrders}
+            onCheckedChange={setAgentsCanTakeOrders}
+          />
+        </div>
 
         <div className="space-y-2">
           <Label>{t("When an agent loads more than the order")}</Label>

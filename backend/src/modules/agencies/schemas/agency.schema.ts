@@ -72,6 +72,10 @@ export class AgencyConfig {
   @Prop({ type: String, enum: ['off', 'approval', 'allowed'], default: 'off' })
   extraLoadMode: 'off' | 'approval' | 'allowed';
 
+  // May an agent take an unassigned order without asking? See OrdersService.takeOrder.
+  @Prop({ default: false })
+  agentsCanTakeOrders: boolean;
+
   // Where customers pay by UPI, shown as a QR to the agency's own agents and
   // customers. Business details, not PII. Null until the owner adds one.
   @Prop({ type: String, default: null })

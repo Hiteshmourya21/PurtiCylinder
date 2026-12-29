@@ -649,6 +649,61 @@ export class OrdersService {
     return updated;
   }
 
+  /** An agent takes an unassigned order. The owner allows it in Settings (`agentsCanTakeOrders`). */
+  async takeOrder(agencyId: string, orderId: string, agentId: string) {
+    const agency = await this.agenciesService.findByIdOrThrow(agencyId);
+    if (!agency.config?.agentsCanTakeOrders) {
+      throw new ConflictAppException(
+        'TAKING_ORDERS_OFF',
+        'Your agency gives out the orders. Ask them for this one.',
+      );
+    }
+    const order = await this.findByIdScopedOrThrow(orderId, agencyId);
+    // A second tap, or a retry after a lost reply.
+    if (order.status === OrderStatus.ASSIGNED && order.deliveryAgent?.toString() === agentId) {
+      return this.stripOtpForAgent(order);
+    }
+
+    const promisedDeliveryBy = await this.computePromisedDeliveryBy(
+      agencyId,
+      order.priority,
+      order.expectedDeliveryBy ?? null,
+    );
+    const taken = await this.orders.assignIfPending(orderId, agencyId, agentId, promisedDeliveryBy);
+    if (!taken) {
+      throw new ConflictAppException(
+        'ORDER_ALREADY_TAKEN',
+        'This order is no longer free. Choose another one.',
+      );
+    }
+
+    const agent = await this.usersService.findByIdOrThrow(agentId);
+    await this.logEvent({
+      agencyId,
+      orderId,
+      type: OrderEventType.ASSIGNED,
+      actorId: agentId,
+      note: `Taken by ${agent.name}`,
+    });
+    await Promise.all([
+      this.notifyAdmins(agencyId, {
+        type: NotificationType.ORDER_ASSIGNED,
+        title: 'An agent took an order',
+        message: `${agent.name} will deliver this order.`,
+        relatedOrderId: orderId,
+      }),
+      this.notificationsService.create({
+        agencyId,
+        recipientId: order.consumer.toString(),
+        type: NotificationType.ORDER_ASSIGNED,
+        title: 'Order confirmed',
+        message: 'Your order has been assigned to a delivery agent.',
+        relatedOrderId: orderId,
+      }),
+    ]);
+    return this.stripOtpForAgent(taken);
+  }
+
   /**
    * A delay is calculated ONLY when one of two conditions held at
    * assignment time: (A) the admin explicitly set an expected delivery
@@ -2110,7 +2165,7 @@ export class OrdersService {
   /** Distance-sorted list of not-yet-delivered orders a delivery agent could take on next. */
   async getNearbyOrders(agencyId: string, agentId: string) {
     const agent = await this.usersService.findByIdOrThrow(agentId);
-    const orders = await this.orders.findAvailableForAgent(agencyId, agentId, 50);
+    const orders = await this.orders.findUnassigned(agencyId, 50);
 
     const agentLoc = agent.currentLocation;
     const withDistance = orders.map((order: any) => {
