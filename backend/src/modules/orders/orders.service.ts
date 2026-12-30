@@ -529,11 +529,23 @@ export class OrdersService {
     const agent = await this.usersService.findByIdScopedOrThrow(deliveryAgentId, agencyId);
     const order = await this.findByIdScopedOrThrow(orderId, agencyId);
 
-    const isReassignment = order.status === OrderStatus.ASSIGNED;
+    // Loaded, out for delivery or part-delivered: the rest goes to another
+    // agent. The cylinders stay on the first agent's truck as spare stock, to
+    // return with "Return Filled"; the new agent loads from the godown.
+    const isLoaded =
+      [OrderStatus.PICKED_UP, OrderStatus.IN_TRANSIT, OrderStatus.PARTIAL_DELIVERY].includes(order.status) &&
+      !order.restNotNeeded;
+    const isReassignment = order.status === OrderStatus.ASSIGNED || isLoaded;
     if (order.status !== OrderStatus.PENDING && !isReassignment) {
       throw new ConflictAppException(
         'ORDER_CANNOT_BE_ASSIGNED',
-        'Only pending or not-yet-picked-up orders can be assigned.',
+        'This order is finished, so it cannot be given to an agent.',
+      );
+    }
+    if (isLoaded && order.deliveryAgent?.toString() === deliveryAgentId) {
+      throw new ConflictAppException(
+        'ALREADY_THIS_AGENT',
+        'This agent already has the order. Choose another one.',
       );
     }
     if (isReassignment && !reason?.trim()) {
@@ -601,7 +613,7 @@ export class OrdersService {
       resolvedExpectedDeliveryBy,
     );
 
-    const updated = (await this.orders.update(orderId, {
+    const patch: Partial<OrderRecord> = {
       deliveryAgent: deliveryAgentId,
       status: OrderStatus.ASSIGNED,
       priority: resolvedPriority,
@@ -612,7 +624,28 @@ export class OrdersService {
       delayFlaggedAt: null,
       // The request belonged to whoever was going to load the truck.
       extraLoad: null,
-    }))!;
+      // Choosing another agent answers it. The count of tries stays.
+      ...(order.failedVisit ? { failedVisit: { ...order.failedVisit, waiting: false } } : {}),
+    };
+    // The agent may be recording a delivery on it right now. Whoever is
+    // second must see what the first one did.
+    const updated = isLoaded
+      ? await this.unitOfWork.runInTransaction(async (ctx) => {
+          const current = await this.orders.findById(orderId, ctx);
+          const isSame =
+            current?.status === order.status &&
+            current.deliveryAgent?.toString() === order.deliveryAgent?.toString() &&
+            current.amountCollected === order.amountCollected &&
+            current.deliveryOtp === order.deliveryOtp;
+          if (!isSame) {
+            throw new ConflictAppException(
+              'ORDER_CHANGED',
+              'This order just changed. Open it again and retry.',
+            );
+          }
+          return (await this.orders.update(orderId, patch, ctx))!;
+        })
+      : (await this.orders.update(orderId, patch))!;
 
     if (isReassignment) {
       const previousAgent = previousAgentId ? await this.usersService.findByIdOrThrow(previousAgentId) : null;
@@ -640,7 +673,19 @@ export class OrdersService {
           recipientId: previousAgentId,
           type: NotificationType.GENERAL,
           title: 'Order reassigned',
-          message: `An order previously assigned to you has been reassigned to another agent.`,
+          message: isLoaded
+            ? `Order #${orderId.slice(-6).toUpperCase()} is now with another agent. Its cylinders stay on your truck. Return them, or use them for another order.`
+            : `An order previously assigned to you has been reassigned to another agent.`,
+          relatedOrderId: order._id,
+        });
+      }
+      if (isLoaded) {
+        notifications.push({
+          agencyId,
+          recipientId: order.consumer.toString(),
+          type: NotificationType.GENERAL,
+          title: 'Another agent will come',
+          message: `${agent.name} will now bring your order.`,
           relatedOrderId: order._id,
         });
       }

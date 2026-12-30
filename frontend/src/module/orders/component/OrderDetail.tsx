@@ -47,7 +47,7 @@ import { OrderStepper } from "./OrderStepper";
 import { VisitAgainButton } from "./VisitAgainButton";
 import { VerifyOrderButton } from "./VerifyOrderButton";
 import { OrderInvoice } from "./OrderInvoice";
-import { CLOSED_SHORT_REASON_LABELS, canCancelOrder, canCompletePartial, totalCylinders } from "../util/partialOrder";
+import { CLOSED_SHORT_REASON_LABELS, canCancelOrder, canCompletePartial, canReassign, isLoadedOrder, totalCylinders } from "../util/partialOrder";
 import type { GeoPoint, Order, OrderStatus } from "@/types";
 
 const EVENT_LABELS: Record<string, string> = {
@@ -148,7 +148,10 @@ export function OrderDetail({ orderId }: { orderId: string }) {
               .filter(Boolean)
               .join(" · ")}
           </p>
-          <VisitAgainButton orderId={order._id} />
+          <div className="flex flex-wrap gap-2">
+            <VisitAgainButton orderId={order._id} />
+            <AssignAgentDialog orderId={order._id} currentAgentId={agentId} isLoaded />
+          </div>
         </div>
       )}
       {order.restNotNeeded && canCompletePartial(order) && (
@@ -207,9 +210,9 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                     <p className="text-sm text-muted-foreground">
                       {typeof order.deliveryAgent !== "string" ? order.deliveryAgent.phone : ""}
                     </p>
-                    {order.status === "assigned" && (
+                    {canReassign(order) && (
                       <div className="mt-1.5">
-                        <AssignAgentDialog orderId={order._id} currentAgentId={agentId} />
+                        <AssignAgentDialog orderId={order._id} currentAgentId={agentId} isLoaded={isLoadedOrder(order)} />
                       </div>
                     )}
                   </>

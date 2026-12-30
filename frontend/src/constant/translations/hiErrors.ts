@@ -124,6 +124,7 @@ export const HI_ERRORS: Record<string, string> = {
   UDHAR_LIMIT_EXCEEDED_BLOCKS_COMPLETION: "ग्राहक का उधार लिमिट से ज़्यादा है। ऑर्डर पूरा करने से पहले लिमिट बढ़ाएँ या पेमेंट लें।",
   WAITING_FOR_AGENCY: "इस ऑर्डर का क्या करना है, पहले आपकी एजेंसी तय करेगी।",
   NO_FAILED_VISIT: "इस ऑर्डर पर कोई फैसला बाकी नहीं है।",
+  ALREADY_THIS_AGENT: "यह ऑर्डर पहले से इसी एजेंट के पास है। कोई और चुनें।",
   NOTHING_TO_DELIVER: "इस ऑर्डर के लिए आपकी गाड़ी में सिलेंडर नहीं हैं। गोदाम से लोड करें।",
   LOAD_EXCEEDS_ORDER: "यह इस ऑर्डर की ज़रूरत से ज़्यादा है।",
   PAYMENT_EXCEEDS_DUE: "यह ऑर्डर की बाकी रकम से ज़्यादा है।",

@@ -24,6 +24,15 @@ export function canCompletePartial(order: Order): boolean {
   return isOpen && totalCylinders(deliveredSoFar(order)) > 0;
 }
 
+const LOADED = ["pickedup", "in-transit", "partial-delivery"];
+
+/** Its cylinders are, or were, on the agent's truck. */
+export const isLoadedOrder = (order: Order) => LOADED.includes(order.status);
+
+export function canReassign(order: Order): boolean {
+  return order.status === "assigned" || (isLoadedOrder(order) && !order.restNotNeeded);
+}
+
 export function canCancelOrder(order: Order): boolean {
   return !["delivered", "completed", "cancelled"].includes(order.status) && !canCompletePartial(order);
 }
