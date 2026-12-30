@@ -143,6 +143,14 @@ export function useCompletePartialOrderApi() {
   });
 }
 
+export function useRejectCompletionApi() {
+  return useApiMutation<Order, { orderId: string }>({
+    method: "PATCH",
+    url: (variables) => API_URLS.orders.rejectCompletion(variables.orderId),
+    invalidateKeys: [["orders"]],
+  });
+}
+
 export function useDecideExtraLoadApi() {
   return useApiMutation<OrderOrPending, { orderId: string; approve: boolean; quantity?: Record<string, number> }>({
     method: "PATCH",

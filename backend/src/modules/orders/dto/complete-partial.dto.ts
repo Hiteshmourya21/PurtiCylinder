@@ -10,6 +10,18 @@ export enum ClosedShortReason {
   WRONG_QUANTITY = 'wrong_quantity',
 }
 
+// See OrdersService.completeByAgent.
+export class CompleteByAgentDto extends CompleteOrderDto {
+  @ApiProperty({
+    enum: ClosedShortReason,
+    required: false,
+    description: 'Needed for a part-delivered order.',
+  })
+  @IsOptional()
+  @IsEnum(ClosedShortReason)
+  reason?: ClosedShortReason;
+}
+
 // See OrdersService.completePartial.
 export class CompletePartialDto extends CompleteOrderDto {
   @ApiProperty({ enum: ClosedShortReason })

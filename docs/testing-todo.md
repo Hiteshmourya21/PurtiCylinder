@@ -334,3 +334,18 @@ Release the website first, then the app. Bump the version (`npm run version:bump
 - [ ] Give one in full and one in part from the same truck. The card then shows what is still needed.
 - [ ] The customer of the unticked order can still cancel. The others can't.
 - [ ] My Truck: Return Filled is greyed out and lists the orders that need the cylinders.
+
+## Agents complete orders
+- [ ] Settings, Orders: choose "Agent completes". Deliver all, then complete on the last screen. The unpaid part is in the customer's udhar.
+- [ ] Deliver a part, complete it. The bill is for what was given, and the rest shows as spare on My Truck. Return it.
+- [ ] Choose "Agent asks, you approve". The agent asks and takes some cash. You see it on Today. Say no once, then complete it.
+- [ ] Day close: cash taken while completing is in the agent's total.
+
+## Collect empties from customer
+- [ ] My Truck: ask a customer for 2 of their 5 empties. The customer approves. Only 2 move.
+
+## Settings like a phone's
+- [ ] Open each row in Settings and go back with the phone's back button.
+- [ ] Switch something, close the app, open it again: it stayed.
+- [ ] Turn data off and switch something: it goes back, with an error.
+- [ ] Add a cylinder size with a price, change the price, remove the size.

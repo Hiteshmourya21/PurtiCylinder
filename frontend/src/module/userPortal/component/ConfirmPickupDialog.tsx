@@ -20,14 +20,15 @@ import type { PickupRequest } from "@/types";
 // Approving a pickup request used to silently hand over the customer's
 // ENTIRE current holding of each requested type — this lets them confirm
 // (and correct, e.g. if some were already used/broken) the actual count
-// per type before the agent's inventory is credited. Defaults to
-// snapshotQuantities (what the agent saw when they asked); the backend
-// still clamps to whatever's actually on hand at approval time regardless
+// per type before the agent's inventory is credited. Defaults to what the
+// agent asked for, which is also the most; the backend still clamps to whatever's actually on hand at approval time regardless
 // of what's submitted here, so this can never overstate a pickup.
 export function ConfirmPickupDialog({ request, onClose }: { request: PickupRequest; onClose: () => void }) {
   const { t } = useTranslation();
+  // Older requests name no number: all the customer has.
+  const asked = Object.keys(request.requestedQuantities ?? {}).length > 0 ? request.requestedQuantities! : request.snapshotQuantities;
   const respond = useRespondPickupRequestApi();
-  const [quantities, setQuantities] = useState<Record<string, number>>(() => ({ ...request.snapshotQuantities }));
+  const [quantities, setQuantities] = useState<Record<string, number>>(() => ({ ...asked }));
 
   function handleConfirm() {
     respond.mutate(
@@ -55,11 +56,11 @@ export function ConfirmPickupDialog({ request, onClose }: { request: PickupReque
                 id={`pickup-qty-${type}`}
                 type="number"
                 min={0}
-                max={request.snapshotQuantities[type] ?? undefined}
+                max={asked[type] ?? undefined}
                 className="w-24"
                 value={quantities[type] ?? 0}
                 onChange={(e) =>
-                  setQuantities({ ...quantities, [type]: Math.max(0, Number(e.target.value) || 0) })
+                  setQuantities({ ...quantities, [type]: Math.min(asked[type] ?? 0, Math.max(0, Number(e.target.value) || 0)) })
                 }
               />
             </div>

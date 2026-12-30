@@ -1,7 +1,15 @@
 import { useApiQuery } from "@/hooks/utilities/delivery/useApiQuery";
 import { useApiMutation } from "@/hooks/utilities/delivery/useApiMutation";
 import { API_URLS, buildQuery } from "@/config/apiUrls";
-import type { FailedVisitReason, NearbyOrder, Order, OrderEvent, PaginatedResult } from "@/types";
+import type {
+  ClosedShortReason,
+  FailedVisitReason,
+  NearbyOrder,
+  Order,
+  OrderEvent,
+  OrderSettlement,
+  PaginatedResult,
+} from "@/types";
 import type { OrderFilters } from "./useOrdersApi";
 
 export function useDeliveryOrdersListApi(filters: OrderFilters = {}) {
@@ -90,6 +98,15 @@ export function useDeliveryLoadMoreApi() {
     url: (variables) => API_URLS.orders.loadMore(variables.orderId),
     body: ({ quantity }) => ({ quantity }),
     invalidateKeys: [["delivery", "orders"], ["delivery", "me"]],
+  });
+}
+
+export function useDeliveryCompleteOrderApi() {
+  return useApiMutation<Order, { orderId: string; reason?: ClosedShortReason; settlements?: OrderSettlement[] }>({
+    method: "PATCH",
+    url: (variables) => API_URLS.orders.completeMine(variables.orderId),
+    body: ({ reason, settlements }) => ({ reason, settlements }),
+    invalidateKeys: [["delivery"]],
   });
 }
 

@@ -13,48 +13,44 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { QuantityStepper } from "@/components/QuantityStepper";
 import { CustomerPicker } from "@/components/CustomerPicker";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useDeliveryAgencyConfigurationApi } from "@/hooks/api/agency/useDeliveryAgencyConfigurationApi";
 import { useDeliveryCustomersListApi } from "@/hooks/api/users/useDeliveryCustomersApi";
 import { useCreatePickupRequestApi } from "@/hooks/api/pickupRequests/useDeliveryPickupRequestsApi";
+import { totalCylinders } from "@/module/orders/util/partialOrder";
 import type { User } from "@/types";
 
-// The customer never tracks filled-vs-empty, so an agent can't just take
-// cylinders on their own say-so any more — they ask ("request pickup"), the
-// customer approves from their own portal, and only then does the transfer
-// actually happen (see PickupRequestsService.respond on the backend). The
-// request itself is scoped to cylinder TYPE, not a quantity: whatever the
-// customer has of that type when they approve is what moves.
+// The agent asks for a number of empties, the customer approves it in their own
+// portal, and only then do the cylinders move (see PickupRequestsService.respond
+// on the backend). The customer can hand over fewer, never more.
 export function RequestPickupDialog() {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [customer, setCustomer] = useState<User | null>(null);
-  const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
+  const [quantities, setQuantities] = useState<Record<string, number>>({});
   const { data: agencyConfig } = useDeliveryAgencyConfigurationApi();
   const createRequest = useCreatePickupRequestApi();
 
-  const cylinderTypes = agencyConfig?.businessConfig.cylinderTypes ?? [];
-
-  function toggleType(type: string) {
-    setSelectedTypes((prev) => (prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type]));
-  }
+  const heldOf = (type: string) => (customer?.emptyInventory?.[type] ?? 0) + (customer?.filledInventory?.[type] ?? 0);
+  const types = (agencyConfig?.businessConfig.cylinderTypes ?? []).filter((type) => heldOf(type) > 0);
 
   function reset() {
     setCustomer(null);
-    setSelectedTypes([]);
+    setQuantities({});
   }
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="outline" className="h-12 text-base">
-          <PackageMinus className="mr-1 h-4 w-4" /> {t("Request Pickup")}
+          <PackageMinus className="mr-1 h-4 w-4" /> {t("Collect empties from customer")}
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{t("Request cylinder pickup")}</DialogTitle>
+          <DialogTitle>{t("Collect empties from customer")}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-1.5">
@@ -64,59 +60,45 @@ export function RequestPickupDialog() {
               value={customer}
               onChange={(next) => {
                 setCustomer(next);
-                setSelectedTypes([]);
+                setQuantities({});
               }}
             />
             <p className="text-xs text-muted-foreground">
-              {t("The customer will need to approve this before it's collected.")}
+              {t("The customer must approve it in their app before you take them.")}
             </p>
           </div>
 
           {customer && (
-            <div className="space-y-1.5">
-              <Label>{t("Cylinder types to collect")}</Label>
-              <div className="space-y-2">
-                {cylinderTypes.map((type) => {
-                  const atCustomer =
-                    (customer.emptyInventory?.[type] ?? 0) + (customer.filledInventory?.[type] ?? 0);
-                  const disabled = atCustomer <= 0;
-                  return (
-                    <label
-                      key={type}
-                      className={`flex items-center justify-between rounded-md border p-2.5 text-sm ${
-                        disabled ? "opacity-50" : "cursor-pointer hover:bg-accent"
-                      }`}
-                    >
-                      <span className="flex items-center gap-2">
-                        <input
-                          type="checkbox"
-                          className="h-4 w-4"
-                          disabled={disabled}
-                          checked={selectedTypes.includes(type)}
-                          onChange={() => toggleType(type)}
-                        />
-                        {type}kg
-                      </span>
-                      <span className="text-xs text-muted-foreground">
-                        {t("{{count}} at customer", { count: atCustomer })}
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-            </div>
+            <fieldset>
+              <legend className="font-medium">{t("How many empty cylinders to collect?")}</legend>
+              {types.length === 0 ? (
+                <p className="mt-2 text-sm text-muted-foreground">{t("This customer has no cylinders on record.")}</p>
+              ) : (
+                types.map((type) => (
+                  <QuantityStepper
+                    key={type}
+                    type={type}
+                    hint={t("{{held}} with the customer", { held: heldOf(type) })}
+                    max={heldOf(type)}
+                    value={quantities[type] ?? 0}
+                    onChange={(qty) => setQuantities({ ...quantities, [type]: qty })}
+                  />
+                ))
+              )}
+            </fieldset>
           )}
         </div>
         <DialogFooter>
           <Button
-            disabled={!customer || selectedTypes.length === 0 || createRequest.isPending}
+            className="h-12 text-base"
+            disabled={!customer || totalCylinders(quantities) === 0 || createRequest.isPending}
             onClick={() =>
               customer &&
               createRequest.mutate(
-                { customerId: customer._id, cylinderTypes: selectedTypes },
+                { customerId: customer._id, quantities },
                 {
                   onSuccess: () => {
-                    toast.success(t("Pickup request sent — waiting on the customer to approve."));
+                    toast.success(t("Request sent. The customer must approve it."));
                     reset();
                     setOpen(false);
                   },
@@ -124,7 +106,7 @@ export function RequestPickupDialog() {
               )
             }
           >
-            {t("Send Request")}
+            {t("Ask the customer")}
           </Button>
         </DialogFooter>
       </DialogContent>

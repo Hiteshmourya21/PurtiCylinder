@@ -34,6 +34,7 @@ Owns the order lifecycle from placement to completion: assignment, pickup, deliv
 - Cancelling a loaded order: `returnToWarehouse: false` leaves the cylinders on the truck. Omitted means back in the godown, as before.
 - Giving a loaded or part-delivered order to another agent moves **no stock**: the first agent keeps the cylinders as spare and returns them, the new one loads `quantity` from the godown. Payments keep their own `collectedBy`.
 - `cancelByCustomer`: until the order is loaded, unless `customersCanCancel` is false. Loading, assigning and cancelling each check the order again inside their own write, so only one of them wins.
+- `completeByAgent`: the agency setting `agentCompleteMode` (`off` by default). `allowed`: the agent closes their own delivered or part-delivered order through the same `closeDelivered` / `closePartial` as the office. Cash is theirs to hand over (`handover: null`), and cylinders not given stay on the truck. `approval`: `completionRequest` is set and money taken is recorded at once. The office approves by completing the order the usual way, or calls `rejectCompletion`. Delivering more clears the request.
 - `loadTruck` loads several assigned orders of one godown in one transaction, and tops up that godown's loaded orders. All or nothing: if one order changed, nothing moves. Every chosen order becomes `pickedup`, even with too few cylinders. Anything over the need follows `extraLoadMode`. The frontend's `planLoad` uses the same rule.
 - An agent can return only spare filled cylinders: on the truck, minus what loaded orders still need.
 - `takeOrder`: an agent takes a pending order when the agency setting `agentsCanTakeOrders` is on (off by default, every plan). `assignIfPending` does it in one database step, so only one agent gets it. The agent can't give it back; the owner reassigns.
@@ -66,6 +67,7 @@ Owns the order lifecycle from placement to completion: assignment, pickup, deliv
 | 2026-12-22 | Limit on OTP tries | V2-26 |
 | 2026-12-22 | Customer rating after delivery | V2-18 |
 | 2026-12-22 | Payment required when cylinders are handed over | V2-21 |
+| 2026-12-30 | Agents complete orders themselves, or ask to (setting) | user ask |
 | 2026-12-30 | Load truck for several orders at once | user ask |
 | 2026-12-30 | Customer cancels until loading; agency phone for customers | user ask |
 | 2026-12-30 | Move a loaded order to another agent | user ask |

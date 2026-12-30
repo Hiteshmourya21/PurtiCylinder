@@ -72,6 +72,11 @@ export class AgencyConfig {
   @Prop({ type: String, enum: ['off', 'approval', 'allowed'], default: 'off' })
   extraLoadMode: 'off' | 'approval' | 'allowed';
 
+  // May an agent complete an order after delivering all or part of it, alone or
+  // once the office approves? See OrdersService.completeByAgent.
+  @Prop({ type: String, enum: ['off', 'approval', 'allowed'], default: 'off' })
+  agentCompleteMode: 'off' | 'approval' | 'allowed';
+
   // May an agent take an unassigned order without asking? See OrdersService.takeOrder.
   @Prop({ default: false })
   agentsCanTakeOrders: boolean;

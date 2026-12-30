@@ -4,7 +4,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { Copy, MessageCircle, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { orderLink } from "@/constant/orderLink";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { printReport } from "@/utils/printReport";
@@ -28,17 +28,12 @@ export function OrderQrCard({ agencyName }: { agencyName: string }) {
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>{t("Order QR and link")}</CardTitle>
-        <CardDescription>
-          {t("Customers scan it, sign in once, and get their last order ready to place again. Stick it on cylinders or share the link.")}
-        </CardDescription>
-      </CardHeader>
       <CardContent className="flex flex-col items-center gap-4 sm:flex-row sm:items-start">
         <div className="shrink-0 rounded-xl border bg-white p-3">
           <QRCodeSVG value={link} size={144} level="Q" marginSize={2} title={t("Order QR code")} />
         </div>
         <div className="flex w-full flex-col gap-2 sm:w-auto">
+          <p>{t("Customers scan it to order. Stick it on cylinders or share the link.")}</p>
           <p className="break-all text-center text-sm text-muted-foreground sm:text-left">{link}</p>
           <Button onClick={() => printReport(SHEET_ID, t("Order QR stickers"))}>
             <Printer className="mr-1 h-4 w-4" /> {t("Print stickers")}

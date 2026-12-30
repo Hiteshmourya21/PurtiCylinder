@@ -1,5 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { ConflictAppException, ForbiddenAppException, NotFoundAppException } from '../../common/exceptions/app.exception';
+import {
+  ConflictAppException,
+  ForbiddenAppException,
+  NotFoundAppException,
+} from '../../common/exceptions/app.exception';
 import { assertSameAgency } from '../../common/utils/tenant.util';
 import { Role } from '../../common/enums/role.enum';
 import { UsersService } from '../users/users.service';
@@ -13,6 +17,11 @@ import {
   PickupRequestFilters,
   PickupRequestRepository,
 } from './repositories/pickup-request.repository';
+
+const describe = (quantities: Record<string, number>) =>
+  Object.entries(quantities)
+    .map(([type, qty]) => `${qty} × ${type}kg`)
+    .join(', ');
 
 @Injectable()
 export class PickupRequestsService {
@@ -31,16 +40,19 @@ export class PickupRequestsService {
     const agent = await this.usersService.findByIdOrThrow(agentId);
 
     const snapshotQuantities: Record<string, number> = {};
-    for (const type of dto.cylinderTypes) {
-      snapshotQuantities[type] = (customer.emptyInventory[type] ?? 0) + (customer.filledInventory[type] ?? 0);
-    }
+    const held = (type: string) =>
+      (customer.emptyInventory[type] ?? 0) + (customer.filledInventory[type] ?? 0);
+    const requestedQuantities = this.cleanQuantities(dto.quantities, held);
+    const cylinderTypes = dto.quantities ? Object.keys(requestedQuantities) : (dto.cylinderTypes ?? []);
+    for (const type of cylinderTypes) snapshotQuantities[type] = held(type);
 
     const request = await this.pickupRequests.create({
       agencyId,
       agentId,
       customerId: dto.customerId,
-      cylinderTypes: dto.cylinderTypes,
+      cylinderTypes,
       snapshotQuantities,
+      requestedQuantities,
     });
 
     await this.notificationsService.create({
@@ -48,11 +60,26 @@ export class PickupRequestsService {
       recipientId: dto.customerId,
       type: NotificationType.PICKUP_REQUESTED,
       title: 'Cylinder pickup requested',
-      message: `${agent.name} wants to pick up your empty cylinders. Approve to confirm.`,
+      message: `${agent.name} wants to pick up ${describe(requestedQuantities) || 'your empty cylinders'}. Approve to confirm.`,
       relatedCustomerId: dto.customerId,
     });
 
     return request;
+  }
+
+  private cleanQuantities(quantities: Record<string, number> | undefined, held: (type: string) => number) {
+    if (!quantities) return {};
+    const wanted = Object.entries(quantities).filter(([, qty]) => qty !== 0);
+    if (wanted.length === 0 || wanted.some(([, qty]) => !Number.isInteger(qty) || qty < 0)) {
+      throw new ConflictAppException('INVALID_CYLINDER_QUANTITY', 'Enter how many cylinders to collect.');
+    }
+    if (wanted.some(([type, qty]) => qty > held(type))) {
+      throw new ConflictAppException(
+        'PICKUP_EXCEEDS_HELD',
+        'The customer does not have that many cylinders on record.',
+      );
+    }
+    return Object.fromEntries(wanted);
   }
 
   listForAgent(agencyId: string, agentId: string, filters: PickupRequestFilters = {}) {
@@ -82,10 +109,16 @@ export class PickupRequestsService {
     if (!request) throw new NotFoundAppException('PICKUP_REQUEST_NOT_FOUND', 'Pickup request not found.');
     assertSameAgency(request.agency, agencyId, 'PICKUP_REQUEST_NOT_IN_AGENCY');
     if (request.customer.toString() !== customerId) {
-      throw new ForbiddenAppException('NOT_YOUR_PICKUP_REQUEST', 'This pickup request is not addressed to you.');
+      throw new ForbiddenAppException(
+        'NOT_YOUR_PICKUP_REQUEST',
+        'This pickup request is not addressed to you.',
+      );
     }
     if (request.status !== PickupRequestStatus.PENDING) {
-      throw new ConflictAppException('PICKUP_REQUEST_ALREADY_RESOLVED', 'This request has already been responded to.');
+      throw new ConflictAppException(
+        'PICKUP_REQUEST_ALREADY_RESOLVED',
+        'This request has already been responded to.',
+      );
     }
 
     if (!approve) {
@@ -104,12 +137,23 @@ export class PickupRequestsService {
       return rejected;
     }
 
+    const asked = request.requestedQuantities ?? {};
+    // Never more than the agent asked for. Older requests name no number.
+    const confirmed =
+      Object.keys(asked).length === 0
+        ? collectedQuantities
+        : Object.fromEntries(
+            Object.entries(asked).map(([type, qty]) => [
+              type,
+              Math.min(collectedQuantities?.[type] ?? qty, qty),
+            ]),
+          );
     const collected = await this.ordersService.collectEmptiesFromCustomer(
       agencyId,
       request.agent.toString(),
       customerId,
       request.cylinderTypes,
-      collectedQuantities,
+      confirmed,
     );
     const approved = await this.pickupRequests.resolve(requestId, {
       status: PickupRequestStatus.APPROVED,
@@ -117,9 +161,7 @@ export class PickupRequestsService {
       collectedQuantities: collected,
     });
 
-    const collectedSummary = Object.entries(collected)
-      .map(([type, qty]) => `${qty} × ${type}kg`)
-      .join(', ');
+    const collectedSummary = describe(collected);
     await this.notificationsService.create({
       agencyId,
       recipientId: request.agent.toString(),

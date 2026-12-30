@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { UpiPayment } from "@/components/UpiPayment";
@@ -16,11 +16,9 @@ export function PaymentSettings({ config }: { config: AgencyConfiguration }) {
   const { t } = useTranslation();
   const update = useUpdateAgencyConfigApi();
   const saved = config.businessConfig;
-  const [defaultUdharLimit, setDefaultUdharLimit] = useState(saved.defaultUdharLimit);
   const [upiId, setUpiId] = useState(saved.upiId ?? "");
   const [upiPayeeName, setUpiPayeeName] = useState(saved.upiPayeeName ?? "");
 
-  const hasUdhar = config.features.udharManagement ?? true;
   const cleanUpiId = upiId.trim();
   const isUpiIdValid = cleanUpiId === "" || UPI_ID_PATTERN.test(cleanUpiId);
 
@@ -30,35 +28,17 @@ export function PaymentSettings({ config }: { config: AgencyConfiguration }) {
       return;
     }
     update.mutate(
-      { defaultUdharLimit, upiId: cleanUpiId || null, upiPayeeName: upiPayeeName.trim() || null },
+      { upiId: cleanUpiId || null, upiPayeeName: upiPayeeName.trim() || null },
       { onSuccess: () => toast.success(t("Settings saved.")) },
     );
   }
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>{t("Udhar and UPI")}</CardTitle>
-        <CardDescription>{t("How customers pay you.")}</CardDescription>
-      </CardHeader>
       <CardContent className="space-y-6">
-        {hasUdhar && (
-          <div className="max-w-xs space-y-1.5">
-            <Label htmlFor="default-udhar">{t("Default udhar limit for new customers")}</Label>
-            <Input
-              id="default-udhar"
-              type="number"
-              min={0}
-              value={defaultUdharLimit}
-              onChange={(e) => setDefaultUdharLimit(Number(e.target.value) || 0)}
-            />
-          </div>
-        )}
-
-        <fieldset className="space-y-3">
-          <legend className="font-medium">{t("Collect payments by UPI")}</legend>
-          <p className="text-sm text-muted-foreground">
-            {t("Agents and customers see a QR code that pays straight into your account. CylinderKhata charges nothing and can't see if a payment went through.")}
+        <div className="space-y-4">
+          <p className="text-muted-foreground">
+            {t("Customers scan a QR code and pay straight into your account. The app can't see if the payment went through.")}
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
@@ -99,7 +79,7 @@ export function PaymentSettings({ config }: { config: AgencyConfiguration }) {
               </p>
             </div>
           )}
-        </fieldset>
+        </div>
 
         <Button className="h-11 max-sm:w-full" onClick={save} disabled={update.isPending}>
           {t("Save changes")}

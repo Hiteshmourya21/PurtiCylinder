@@ -40,6 +40,7 @@ const EVENT_LABELS: Record<string, string> = {
   visit_failed: "Could not deliver",
   visit_again: "To be delivered again",
   completed_partial: "Order completed",
+  completed_by_agent: "Order completed",
   cancelled: "Cancelled",
   problem_reported: "Problem with a cylinder reported",
   problem_rejected: "Cylinder report closed",
