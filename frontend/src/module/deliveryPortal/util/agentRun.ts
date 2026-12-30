@@ -1,4 +1,6 @@
+import { deliveredSoFar, unitPriceOf } from "@/module/orders/util/partialOrder";
 import type { Order } from "@/types";
+import { toPaisa } from "@/utils/paymentSplit";
 
 const AT_THE_DOOR = ["in-transit", "partial-delivery"];
 
@@ -14,6 +16,11 @@ export function isDoneForAgent(order: Order): boolean {
 
 export function isWaitingForAgency(order: Order): boolean {
   return order.status === "partial-delivery" && !!order.restNotNeeded;
+}
+
+/** Nobody took it at the door. The agency decides before the agent may go again. */
+export function isOnHold(order: Order): boolean {
+  return order.status === "pickedup" && !!order.failedVisit?.waiting;
 }
 
 /** Only one delivery can be out at a time. */
@@ -32,17 +39,61 @@ export function spareFilled(filled: Record<string, number>, myOrders: Order[]): 
   );
 }
 
-// The order's flat amountRemaining doesn't know which cylinders are being
-// handed over on THIS visit — a partial delivery should suggest a payment
-// scaled to what's actually being delivered now, not the whole order's
-// remaining balance. Falls back to the flat amount on orders placed before
-// unitPrices existed.
-export function suggestAmount(order: Order, deliveredQuantity: Record<string, number>): number {
-  const hasUnitPrices = order.unitPrices && Object.keys(order.unitPrices).length > 0;
-  if (!hasUnitPrices) return order.amountRemaining;
-  const value = Object.entries(deliveredQuantity).reduce(
-    (sum, [type, qty]) => sum + (order.unitPrices[type] ?? 0) * qty,
-    0,
+/** What the order still needs and the truck does not have for it, by size. */
+export function shortOf(order: Order, filled: Record<string, number>, myOrders: Order[]): Record<string, number> {
+  const free = spareFilled(filled, myOrders.filter((other) => other._id !== order._id));
+  return Object.fromEntries(
+    Object.entries(order.quantity)
+      .map(([type, qty]) => [type, qty - (free[type] ?? 0)] as const)
+      .filter(([, missing]) => missing > 0),
   );
-  return Math.min(order.amountRemaining, value);
+}
+
+/**
+ * What this visit should bring in: everything handed over so far, less what is
+ * already paid. Money paid ahead on an earlier visit counts, so it can be 0.
+ * The whole remaining amount when an older order has no prices.
+ */
+export function dueThisVisit(order: Order, deliveredNow: Record<string, number>): number {
+  const given = deliveredSoFar(order);
+  let bill = 0;
+  for (const type of Object.keys(order.originQuantity)) {
+    const qty = (given[type] ?? 0) + (deliveredNow[type] ?? 0);
+    if (qty <= 0) continue;
+    const price = unitPriceOf(order, type);
+    if (price === null) return order.amountRemaining;
+    bill += price * qty;
+  }
+  return toPaisa(Math.min(order.amountRemaining, Math.max(0, bill - order.amountCollected)));
+}
+
+/**
+ * The order as it becomes when the customer takes more than was left to
+ * deliver: the extra goes on the bill, at the quoted price. The backend's
+ * addExtra does the same sums.
+ */
+export function withExtra(order: Order, deliveredNow: Record<string, number>): { billed: Order; extraCount: number } {
+  const quantity = { ...order.quantity };
+  const originQuantity = { ...order.originQuantity };
+  let extraCount = 0;
+  let extraAmount = 0;
+  for (const [type, given] of Object.entries(deliveredNow)) {
+    const extra = given - (order.quantity[type] ?? 0);
+    if (extra <= 0) continue;
+    extraCount += extra;
+    extraAmount += extra * (unitPriceOf(order, type) ?? 0);
+    quantity[type] = given;
+    originQuantity[type] = (originQuantity[type] ?? 0) + extra;
+  }
+  if (extraCount === 0) return { billed: order, extraCount };
+  return {
+    extraCount,
+    billed: {
+      ...order,
+      quantity,
+      originQuantity,
+      totalAmount: toPaisa(order.totalAmount + extraAmount),
+      amountRemaining: toPaisa(order.amountRemaining + extraAmount),
+    },
+  };
 }

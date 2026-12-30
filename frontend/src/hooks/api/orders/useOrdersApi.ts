@@ -40,6 +40,8 @@ export interface OrderFilters {
   restNotNeeded?: boolean;
   // Orders whose agent is waiting for permission to load extra cylinders.
   extraLoadPending?: boolean;
+  // Orders nobody took at the door, waiting for a decision.
+  visitFailed?: boolean;
 }
 
 export function useOrdersListApi(filters: OrderFilters = {}) {
@@ -110,11 +112,19 @@ export function useAssignDeliveryAgentApi() {
   });
 }
 
+export function useVisitAgainApi() {
+  return useApiMutation<Order, { orderId: string }>({
+    method: "PATCH",
+    url: (variables) => API_URLS.orders.visitAgain(variables.orderId),
+    invalidateKeys: [["orders"]],
+  });
+}
+
 export function useCancelOrderApi() {
-  return useApiMutation<OrderOrPending, { orderId: string; reason?: string }>({
+  return useApiMutation<OrderOrPending, { orderId: string; reason?: string; returnToWarehouse?: boolean }>({
     method: "PATCH",
     url: (variables) => API_URLS.orders.cancel(variables.orderId),
-    body: ({ reason }) => ({ reason }),
+    body: ({ reason, returnToWarehouse }) => ({ reason, returnToWarehouse }),
     invalidateKeys: [["orders"]],
   });
 }
@@ -124,7 +134,7 @@ export function useCancelOrderApi() {
 export function useCompletePartialOrderApi() {
   return useApiMutation<
     OrderOrPending,
-    { orderId: string; reason: ClosedShortReason; note?: string; returnToWarehouse?: boolean; settlement?: OrderSettlement }
+    { orderId: string; reason: ClosedShortReason; note?: string; returnToWarehouse?: boolean; settlements?: OrderSettlement[] }
   >({
     method: "PATCH",
     url: (variables) => API_URLS.orders.completePartial(variables.orderId),
@@ -191,10 +201,10 @@ export function useIssueTaxInvoiceApi() {
 }
 
 export function useVerifyAdminOrderApi() {
-  return useApiMutation<OrderOrPending, { orderId: string; settlement?: OrderSettlement }>({
+  return useApiMutation<OrderOrPending, { orderId: string; settlements?: OrderSettlement[] }>({
     method: "PATCH",
     url: (variables) => API_URLS.orders.verifyAdmin(variables.orderId),
-    body: ({ settlement }) => ({ settlement }),
+    body: ({ settlements }) => ({ settlements }),
     // What was left to pay can go to the customer's udhar, so that is refreshed too.
     invalidateKeys: [["orders"], ["admin"]],
   });

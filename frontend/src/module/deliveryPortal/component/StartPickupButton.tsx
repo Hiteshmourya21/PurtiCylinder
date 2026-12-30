@@ -10,19 +10,33 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogT
 import { CylinderQuantityFields } from "@/components/CylinderQuantityFields";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useDeliveryAgencyConfigurationApi } from "@/hooks/api/agency/useDeliveryAgencyConfigurationApi";
+import { useDeliverySelfApi } from "@/hooks/api/users/useDeliverySelfApi";
 import { useDeliveryPickupOrderApi, useDeliveryRequestExtraLoadApi } from "@/hooks/api/orders/useDeliveryOrdersApi";
 import { totalCylinders } from "@/module/orders/util/partialOrder";
 import { formatCylinderMap, refName } from "@/utils/format";
 import type { Order } from "@/types";
+import { spareFilled } from "../util/agentRun";
+import { GodownFields } from "./GodownFields";
 
-// One tap when the agency only allows exact loads. Otherwise a dialog, where
+// One tap when the agency only allows exact loads and the truck has nothing
+// spare for this order. Otherwise a dialog, where
 // "order only" is always available, even while a request is waiting.
-export function StartPickupButton({ order, className }: { order: Order; className?: string }) {
+export function StartPickupButton({
+  order,
+  myOrders,
+  className,
+}: {
+  order: Order;
+  myOrders: Order[];
+  className?: string;
+}) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [extra, setExtra] = useState<Record<string, number>>({});
   const [note, setNote] = useState("");
+  const [typedGodown, setTypedGodown] = useState<Record<string, number>>({});
+  const { data: self } = useDeliverySelfApi();
   const pickup = useDeliveryPickupOrderApi();
   const requestExtra = useDeliveryRequestExtraLoadApi();
   const { data: agencyConfig } = useDeliveryAgencyConfigurationApi();
@@ -32,9 +46,22 @@ export function StartPickupButton({ order, className }: { order: Order; classNam
   const isBusy = pickup.isPending || requestExtra.isPending;
   const extraCount = totalCylinders(extra);
 
+  const needed = Object.fromEntries(Object.entries(order.quantity).filter(([, qty]) => qty > 0));
+  const spare = spareFilled(self?.filledInventory ?? {}, myOrders);
+  const hasSpare = Object.keys(needed).some((type) => (spare[type] ?? 0) > 0);
+  // What is on the truck already is used first; the agent can still take more, or less.
+  const fromGodown = Object.fromEntries(
+    Object.entries(needed).map(([type, qty]) => [type, typedGodown[type] ?? Math.max(0, qty - (spare[type] ?? 0))]),
+  );
+  const ready = Object.entries(needed).reduce(
+    (sum, [type, qty]) => sum + Math.min(qty, fromGodown[type] + (spare[type] ?? 0)),
+    0,
+  );
+  const isShort = hasSpare && ready < totalCylinders(needed);
+
   function load(extraQuantity?: Record<string, number>) {
     pickup.mutate(
-      { orderId: order._id, extraQuantity },
+      { orderId: order._id, extraQuantity, fromGodown: hasSpare ? fromGodown : undefined },
       {
         onSuccess: () => {
           toast.success(t("Marked as picked up."));
@@ -56,15 +83,15 @@ export function StartPickupButton({ order, className }: { order: Order; classNam
     );
   }
 
-  if (mode === "off") {
+  if (mode === "off" && !hasSpare) {
     return (
-      <Button className={className} disabled={isBusy || !agencyConfig} onClick={() => load()}>
+      <Button className={className} disabled={isBusy || !agencyConfig || !self} onClick={() => load()}>
         {t("Start Pickup")}
       </Button>
     );
   }
 
-  const showForm = !request || request.status === "rejected";
+  const showForm = mode !== "off" && (!request || request.status === "rejected");
 
   return (
     <Dialog
@@ -86,8 +113,22 @@ export function StartPickupButton({ order, className }: { order: Order; classNam
           <span className="text-muted-foreground">
             {t("This order")} · {refName(order.sourceWarehouse)}
           </span>
-          <span className="font-semibold">{formatCylinderMap(order.originQuantity)}</span>
+          <span className="font-semibold">{formatCylinderMap(needed)}</span>
         </div>
+
+        {hasSpare && (
+          <>
+            <GodownFields max={needed} values={fromGodown} onChange={setTypedGodown} onTruck={spare} />
+            {isShort && (
+              <p className="rounded-md border border-warn/30 bg-warn-bg p-3 text-sm text-warn" role="status">
+                {t("You will have {{count}} of {{total}}. Give these first, then load the rest from the godown.", {
+                  count: ready,
+                  total: totalCylinders(needed),
+                })}
+              </p>
+            )}
+          </>
+        )}
 
         {request?.status === "pending" && (
           <p className="text-sm">
@@ -111,6 +152,7 @@ export function StartPickupButton({ order, className }: { order: Order; classNam
               <Label>{t("Extra cylinders (optional)")}</Label>
               <CylinderQuantityFields
                 cylinderTypes={agencyConfig?.businessConfig.cylinderTypes ?? []}
+                idPrefix="extra"
                 values={extra}
                 onChange={setExtra}
               />
@@ -135,8 +177,8 @@ export function StartPickupButton({ order, className }: { order: Order; classNam
 
         <DialogFooter>
           {(extraCount > 0 || !showForm) && (
-            <Button variant="outline" disabled={isBusy} onClick={() => load()}>
-              {t("Load order only")}
+            <Button variant={mode === "off" ? "default" : "outline"} disabled={isBusy || ready === 0} onClick={() => load()}>
+              {mode === "off" ? t("Load order") : t("Load order only")}
             </Button>
           )}
           {request?.status === "approved" && (
@@ -146,7 +188,7 @@ export function StartPickupButton({ order, className }: { order: Order; classNam
           )}
           {showForm &&
             (extraCount === 0 ? (
-              <Button disabled={isBusy} onClick={() => load()}>
+              <Button disabled={isBusy || ready === 0} onClick={() => load()}>
                 {t("Load order")}
               </Button>
             ) : mode === "approval" ? (

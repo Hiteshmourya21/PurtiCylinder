@@ -20,11 +20,27 @@ export function totalCylinders(quantity: Record<string, number>): number {
 
 /** Part of it was handed over, so it can be completed short but not cancelled. */
 export function canCompletePartial(order: Order): boolean {
-  return order.status === "partial-delivery" && totalCylinders(deliveredSoFar(order)) > 0;
+  const isOpen = ["assigned", "pickedup", "in-transit", "partial-delivery"].includes(order.status);
+  return isOpen && totalCylinders(deliveredSoFar(order)) > 0;
+}
+
+const LOADED = ["pickedup", "in-transit", "partial-delivery"];
+
+/** Its cylinders are, or were, on the agent's truck. */
+export const isLoadedOrder = (order: Order) => LOADED.includes(order.status);
+
+export function canReassign(order: Order): boolean {
+  return order.status === "assigned" || (isLoadedOrder(order) && !order.restNotNeeded);
 }
 
 export function canCancelOrder(order: Order): boolean {
   return !["delivered", "completed", "cancelled"].includes(order.status) && !canCompletePartial(order);
+}
+
+/** Null when an older order has no price per cylinder and more than one size. Same rule as the backend. */
+export function unitPriceOf(order: Order, type: string): number | null {
+  const orderedTypes = Object.entries(order.originQuantity).filter(([, qty]) => qty > 0);
+  return order.unitPrices?.[type] ?? (orderedTypes.length === 1 ? order.totalAmount / orderedTypes[0][1] : null);
 }
 
 /**
@@ -33,11 +49,9 @@ export function canCancelOrder(order: Order): boolean {
  * refuses those too.
  */
 export function previewPartialBill(order: Order) {
-  const orderedTypes = Object.entries(order.originQuantity).filter(([, qty]) => qty > 0);
   let total = 0;
   for (const [type, qty] of Object.entries(deliveredSoFar(order))) {
-    const price =
-      order.unitPrices?.[type] ?? (orderedTypes.length === 1 ? order.totalAmount / orderedTypes[0][1] : undefined);
+    const price = unitPriceOf(order, type);
     if (price == null) return null;
     total += price * qty;
   }

@@ -34,6 +34,9 @@ const EVENT_LABELS: Record<string, string> = {
   extra_load_requested: "Extra cylinders requested",
   extra_load_approved: "Extra cylinders approved",
   extra_load_rejected: "Extra cylinders not approved",
+  loaded_more: "More cylinders loaded",
+  visit_failed: "Could not deliver",
+  visit_again: "To be delivered again",
   location_saved: "Customer's place saved",
   cancelled: "Cancelled",
   payment_recorded: "Payment recorded",
@@ -116,6 +119,12 @@ export function DeliveryOrderDetail({ orderId }: { orderId: string }) {
             <p className="text-xs text-muted-foreground">{t("Amount remaining")}</p>
             <p className="font-medium">{formatMoney(order.amountRemaining)}</p>
           </div>
+          {!!order.customerAdvance && (
+            <div>
+              <p className="text-xs text-muted-foreground">{t("Paid ahead by the customer")}</p>
+              <p className="font-medium text-good">{formatMoney(order.customerAdvance)}</p>
+            </div>
+          )}
           <div>
             <p className="text-xs text-muted-foreground">{t("Source warehouse")}</p>
             <p className="font-medium">{refName(order.sourceWarehouse)}</p>

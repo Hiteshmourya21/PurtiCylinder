@@ -20,7 +20,9 @@ import { DeliverOrderDto } from './dto/deliver-order.dto';
 import { ConfirmSlotDto } from './dto/confirm-slot.dto';
 import { CancelOrderDto } from './dto/cancel-order.dto';
 import { DecideExtraLoadDto, RequestExtraLoadDto } from './dto/extra-load.dto';
-import { PickupOrderDto } from './dto/pickup-order.dto';
+import { CustomerCancelDto } from './dto/customer-cancel.dto';
+import { ReportFailedVisitDto } from './dto/failed-visit.dto';
+import { LoadMoreDto, PickupOrderDto } from './dto/pickup-order.dto';
 import { CompletePartialDto } from './dto/complete-partial.dto';
 import { CompleteOrderDto } from './dto/settle-order.dto';
 import { TaxInvoiceService } from './services/tax-invoice.service';
@@ -53,6 +55,7 @@ export class OrdersController {
     @Query('needsSlotConfirmation') needsSlotConfirmation?: string,
     @Query('restNotNeeded') restNotNeeded?: string,
     @Query('extraLoadPending') extraLoadPending?: string,
+    @Query('visitFailed') visitFailed?: string,
   ) {
     return this.ordersService.listForUser(user.agencyId as string, user, {
       status,
@@ -67,6 +70,7 @@ export class OrdersController {
       needsSlotConfirmation: needsSlotConfirmation === 'true',
       restNotNeeded: restNotNeeded === 'true',
       extraLoadPending: extraLoadPending === 'true',
+      visitFailed: visitFailed === 'true',
     });
   }
 
@@ -293,7 +297,15 @@ export class OrdersController {
       id,
       user.userId as string,
       dto.extraQuantity,
+      dto.fromGodown,
     );
+  }
+
+  /** What a loaded order still needs from the godown. Part-delivered orders too. */
+  @Patch(':id/load-more')
+  @Roles(Role.DELIVERY_AGENT)
+  loadMore(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: LoadMoreDto) {
+    return this.ordersService.loadMore(user.agencyId as string, id, user.userId as string, dto.quantity);
   }
 
   @Patch(':id/take')
@@ -380,7 +392,34 @@ export class OrdersController {
       user,
       false,
       dto.reason,
+      dto.returnToWarehouse,
     );
+  }
+
+  @Patch(':id/cancel-mine')
+  @Roles(Role.CONSUMER)
+  cancelMine(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() dto: CustomerCancelDto,
+  ) {
+    return this.ordersService.cancelByCustomer(user.agencyId as string, id, user.userId as string, dto);
+  }
+
+  @Patch(':id/visit-failed')
+  @Roles(Role.DELIVERY_AGENT)
+  visitFailed(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() dto: ReportFailedVisitDto,
+  ) {
+    return this.ordersService.reportFailedVisit(user.agencyId as string, id, user.userId as string, dto);
+  }
+
+  @Patch(':id/visit-again')
+  @Roles(Role.ADMIN, Role.MANAGER)
+  visitAgain(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.ordersService.allowAnotherVisit(user.agencyId as string, id, user);
   }
 
   @Patch(':id/rating')
@@ -414,7 +453,7 @@ export class OrdersController {
       user.userId as string,
       user,
       false,
-      dto.settlement,
+      dto.settlements ?? dto.settlement,
     );
   }
 

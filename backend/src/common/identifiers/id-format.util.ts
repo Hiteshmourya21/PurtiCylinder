@@ -15,6 +15,7 @@ export const ENTITY_CODES = {
   CYLINDER_TRANSACTION: 'ct',
   ORDER_EVENT: 'oe',
   PICKUP_REQUEST: 'pr',
+  CYLINDER_PROBLEM: 'cp',
   PLAN: 'p',
   ADD_ON: 'ao',
   // Not in the originally-agreed code list — added because FactoryMovement

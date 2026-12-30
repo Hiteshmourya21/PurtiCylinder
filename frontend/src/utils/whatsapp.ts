@@ -1,4 +1,5 @@
 import { totalCylinders, deliveredSoFar } from "@/module/orders/util/partialOrder";
+import { PAYMENT_METHOD_LABEL } from "@/constant/paymentMethod";
 import type { Order, PaymentMethod } from "@/types";
 import { formatCylinderMap, formatMoney, refName } from "./format";
 
@@ -134,17 +135,25 @@ export function visitReceiptMessage(
   visit: {
     delivered: Record<string, number>;
     empties: Record<string, number>;
-    payment?: { amount: number; method: PaymentMethod };
+    payments: { amount: number; method: PaymentMethod }[];
+    unpaid: number;
   },
   agencyName?: string,
 ): string {
-  const { delivered, empties, payment } = visit;
+  const { delivered, empties, payments, unpaid } = visit;
+  const money = payments.filter(({ method }) => method !== "credit" && method !== "advance");
+  const total = (method: PaymentMethod) =>
+    payments.filter((payment) => payment.method === method).reduce((sum, { amount }) => sum + amount, 0);
   return lines(
     greeting(t, refName(order.consumer, "")),
     t("Delivery receipt for your order {{order}}.", { order: orderNumber(order) }),
     totalCylinders(delivered) > 0 && `${t("Delivered")}: ${formatCylinderMap(delivered)}`,
     totalCylinders(empties) > 0 && `${t("Empties collected")}: ${formatCylinderMap(empties)}`,
-    payment && `${t(payment.method === "credit" ? "Added to udhar" : "Paid")}: ${formatMoney(payment.amount)}`,
+    money.length > 0 &&
+      `${t("Paid")}: ${money.map(({ amount, method }) => `${formatMoney(amount)} ${t(PAYMENT_METHOD_LABEL[method])}`).join(" + ")}`,
+    total("advance") > 0 && `${t("Paid from advance")}: ${formatMoney(total("advance"))}`,
+    total("credit") > 0 && `${t("Added to udhar")}: ${formatMoney(total("credit"))}`,
+    unpaid > 0 && `${t("Still to be paid")}: ${formatMoney(unpaid)}`,
     signature(t, agencyName),
   );
 }

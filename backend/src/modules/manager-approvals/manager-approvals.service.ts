@@ -3,12 +3,11 @@ import { ConflictAppException } from '../../common/exceptions/app.exception';
 import { Role } from '../../common/enums/role.enum';
 import { ManagerPermissionKey } from '../../common/enums/manager-permission.enum';
 import { AuthenticatedUser } from '../../common/interfaces/authenticated-user.interface';
-import { FactoryMovementType } from '../../common/enums/ledger.enum';
 import { PendingManagerActionsService } from '../manager-actions/pending-manager-actions.service';
 import { AuditLogService } from '../manager-actions/audit-log.service';
 import { UsersService } from '../users/users.service';
 import { OrdersService } from '../orders/orders.service';
-import { WarehousesService } from '../warehouses/warehouses.service';
+import { FactoryExchange, WarehousesService } from '../warehouses/warehouses.service';
 import { InventoryAdjustmentsService } from '../inventory-adjustments/inventory-adjustments.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationType } from '../notifications/schemas/notification.schema';
@@ -143,6 +142,7 @@ export class ManagerApprovalsService implements OnModuleInit {
           managerActor,
           true,
           payload.reason ?? undefined,
+          payload.returnToWarehouse,
         );
 
       case ManagerPermissionKey.APPROVE_EXTRA_LOAD:
@@ -180,7 +180,7 @@ export class ManagerApprovalsService implements OnModuleInit {
           return this.warehousesService.recordFactoryMovement({
             agencyId,
             warehouseId: payload.warehouseId,
-            type: payload.type as FactoryMovementType.FILLED_IN | FactoryMovementType.EMPTY_OUT,
+            type: payload.type as FactoryExchange,
             quantities: payload.quantities,
             recordedBy: payload.recordedBy,
             actor: managerActor,

@@ -11,6 +11,7 @@ import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { useLedgerStatementApi, usePeriodStatementApi } from "@/hooks/api/ledger/useLedgerApi";
 import { formatMoney, formatDate } from "@/utils/format";
+import { formatBalance } from "@/utils/khata";
 import type { User } from "@/types";
 import { UdharActions } from "./UdharActions";
 
@@ -30,7 +31,7 @@ export function LedgerStatementCard({ customer }: { customer: User }) {
       <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <CardTitle>{t("Udhar Statement")}</CardTitle>
-          <p className="mt-1 font-heading text-2xl font-bold tabular-nums text-destructive">{formatMoney(data.currentBalance)}</p>
+          <p className={`mt-1 font-heading text-2xl font-bold tabular-nums ${data.currentBalance > 0 ? "text-destructive" : data.currentBalance < 0 ? "text-good" : ""}`}>{formatBalance(t, data.currentBalance)}</p>
           <p className="text-sm text-muted-foreground">
             {t("Limit")}: {data.udharLimit != null ? formatMoney(data.udharLimit) : t("Not set")}
           </p>
@@ -77,7 +78,7 @@ export function LedgerStatementCard({ customer }: { customer: User }) {
                   {entry.amount > 0 ? "+" : ""}
                   {formatMoney(entry.amount)}
                 </TableCell>
-                <TableCell label={t("Balance")} className="text-right">{formatMoney(entry.balanceAfter)}</TableCell>
+                <TableCell label={t("Balance")} className="text-right">{formatBalance(t, entry.balanceAfter)}</TableCell>
               </TableRow>
             ))}
           </TableBody>

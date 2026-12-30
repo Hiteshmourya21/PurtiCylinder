@@ -17,6 +17,7 @@ import { useUserLedgerStatementApi, useUserPeriodStatementApi } from "@/hooks/ap
 import { useUserAgencyConfigurationApi } from "@/hooks/api/agency/useUserAgencyConfigurationApi";
 import { cn } from "@/lib/utils";
 import { formatDate, formatMoney } from "@/utils/format";
+import { formatBalance } from "@/utils/khata";
 import { PayUdharCard } from "./PayUdharCard";
 
 export function UdharStatement() {
@@ -34,7 +35,7 @@ export function UdharStatement() {
     <div className="space-y-4">
       <PageHeader title={t("Udhar & Payments")} description={t("Your credit balance and payment history.")} />
 
-      {agencyConfig && !hasUdhar ? (
+      {agencyConfig && !hasUdhar && !((self?.udharBalanceCache ?? 0) < 0) ? (
         <EmptyState
           icon={Lock}
           title={t("Udhar isn't available for your account")}
@@ -86,7 +87,7 @@ export function UdharStatement() {
                         {formatMoney(entry.amount)}
                       </p>
                       <p className="text-muted-foreground">
-                        {t("Balance")} {formatMoney(entry.balanceAfter)}
+                        {t("Balance")} {formatBalance(t, entry.balanceAfter)}
                       </p>
                     </div>
                   </li>
@@ -108,10 +109,13 @@ function BalanceCard({ balance, limit }: { balance: number; limit: number | null
     <Card>
       <CardContent className="space-y-3">
         <div>
-          <p className="text-muted-foreground">{t("Current balance")}</p>
-          <p className={cn("font-heading text-4xl font-extrabold tabular-nums", isOver && "text-bad")}>
-            {formatMoney(balance)}
+          <p className="text-muted-foreground">{t(balance < 0 ? "Advance paid" : "Current balance")}</p>
+          <p className={cn("font-heading text-4xl font-extrabold tabular-nums", isOver && "text-bad", balance < 0 && "text-good")}>
+            {formatMoney(Math.abs(balance))}
           </p>
+          {balance < 0 && (
+            <p className="text-muted-foreground">{t("Your agency holds this for you. Your next order uses it.")}</p>
+          )}
         </div>
         {limit != null && (
           <>

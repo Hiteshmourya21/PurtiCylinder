@@ -28,15 +28,22 @@ const COPY = {
     hint: "{{count}} spare",
     done: "Filled cylinders returned.",
   },
+  faulty: {
+    trigger: "Return Faulty",
+    title: "Return faulty cylinders",
+    none: "You have no faulty cylinders.",
+    hint: "{{count}} in your truck",
+    done: "Faulty cylinders returned.",
+  },
 } as const;
 
-// `available` is what may go back: every empty on the truck, or the filled
+// `available` is what may go back: every empty or faulty one on the truck, or the filled
 // cylinders left over after the loaded orders. The backend checks it again.
 export function ReturnStockDialog({
   kind,
   available,
 }: {
-  kind: "empty" | "filled";
+  kind: keyof typeof COPY;
   available: Record<string, number>;
 }) {
   const { t } = useTranslation();

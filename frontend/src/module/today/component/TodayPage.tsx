@@ -21,6 +21,11 @@ import { useMyManagerActionsApi, usePendingManagerActionsApi } from "@/hooks/api
 import { useOrdersListApi } from "@/hooks/api/orders/useOrdersApi";
 import { useLowStockApi } from "@/hooks/api/warehouses/useWarehousesApi";
 import { AssignAgentDialog } from "@/module/orders/component/AssignAgentDialog";
+import { PROBLEM_LABEL } from "@/constant/cylinderProblem";
+import { useCylinderProblemsApi } from "@/hooks/api/cylinderProblems/useCylinderProblemsApi";
+import { ProblemDecision } from "@/module/cylinderProblems/component/ProblemDecision";
+import { FAILED_VISIT_LABEL } from "@/constant/failedVisit";
+import { VisitAgainButton } from "@/module/orders/component/VisitAgainButton";
 import { CompletePartialDialog } from "@/module/orders/component/CompletePartialDialog";
 import { ConfirmSlotDialog } from "@/module/orders/component/ConfirmSlotDialog";
 import { ExtraLoadDialog } from "@/module/orders/component/ExtraLoadDialog";
@@ -28,7 +33,7 @@ import { VerifyOrderButton } from "@/module/orders/component/VerifyOrderButton";
 import { deliveredSoFar, totalCylinders } from "@/module/orders/util/partialOrder";
 import { SetupCard } from "@/module/setup/component/SetupCard";
 import { insightDrillDownUrl } from "@/utils/insightLinks";
-import { formatCylinderMap, formatDateTime, formatMoney, refName } from "@/utils/format";
+import { formatCylinderMap, formatDateTime, formatMoney, refId, refName } from "@/utils/format";
 import type { Order } from "@/types";
 import { ManagerApprovalRow } from "./ManagerApprovalRow";
 import { NewMenu } from "./NewMenu";
@@ -77,6 +82,8 @@ export function TodayPage() {
   const pending = useOrdersListApi({ status: "pending", limit: 50 });
   const delivered = useOrdersListApi({ status: "delivered", limit: 50 });
   const restNotNeeded = useOrdersListApi({ restNotNeeded: true, limit: 50 });
+  const failedVisits = useOrdersListApi({ visitFailed: true, limit: 50 });
+  const problems = useCylinderProblemsApi({ status: "reported" });
   const unconfirmedSlots = useOrdersListApi({ needsSlotConfirmation: true, limit: 50 });
   // Asked for even when the setting was just switched off, so a request that
   // was already waiting can still be answered.
@@ -87,7 +94,7 @@ export function TodayPage() {
   const approvals = usePendingManagerActionsApi({ enabled: isAdmin && hasManagingPro });
   const myRequests = useMyManagerActionsApi({ enabled: !isAdmin && hasManagingPro });
 
-  const sources = [pending, delivered, restNotNeeded, extraLoads, lowStock];
+  const sources = [pending, delivered, restNotNeeded, extraLoads, failedVisits, problems, lowStock];
   const isLoading = sources.some((query) => query.isLoading);
   const hasError = sources.some((query) => query.isError);
 
@@ -152,6 +159,44 @@ export function TodayPage() {
       />,
     ),
   );
+  problems.data?.data.forEach((problem) =>
+    add(
+      "check",
+      `problem-${problem._id}`,
+      <QueueRow
+        highlight
+        title={`#${problem.order.slice(-6).toUpperCase()} · ${refName(problem.customer)}`}
+        href={`/admin/orders/${problem.order}`}
+        detail={[
+          t(PROBLEM_LABEL[problem.problem]),
+          `${problem.quantity} × ${problem.cylinderType}kg`,
+          problem.wish === "money" ? t("Wants the money back") : t("Wants another cylinder"),
+        ].join(" · ")}
+        actions={<ProblemDecision problem={problem} />}
+      />,
+    ),
+  );
+  failedVisits.data?.data.forEach((order) => {
+    if (!order.failedVisit) return;
+    add(
+      "check",
+      `visit-${order._id}`,
+      <QueueRow
+        highlight
+        title={orderTitle(order)}
+        href={orderHref(order)}
+        detail={`${t("Could not deliver")}: ${t(FAILED_VISIT_LABEL[order.failedVisit.reason])} · ${t("Try {{count}}", {
+          count: order.failedVisit.count,
+        })}`}
+        actions={
+          <>
+            <VisitAgainButton orderId={order._id} />
+            <AssignAgentDialog orderId={order._id} currentAgentId={refId(order.deliveryAgent)} isLoaded />
+          </>
+        }
+      />,
+    );
+  });
   restNotNeeded.data?.data.forEach((order) =>
     add(
       "check",

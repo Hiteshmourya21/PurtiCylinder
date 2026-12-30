@@ -37,6 +37,7 @@ export interface User {
   udharBalanceCache?: number;
   filledInventory?: Record<string, number>;
   emptyInventory?: Record<string, number>;
+  faultyInventory?: Record<string, number>;
   locale: Locale;
   isActive: boolean;
   createdAt?: string;
@@ -292,6 +293,14 @@ export interface AgencyConfiguration {
     extraLoadMode?: ExtraLoadMode;
     // May an agent take an unassigned order? Absent: no.
     agentsCanTakeOrders?: boolean;
+    // May an agent give more than ordered, from spare stock on the truck? Absent: no.
+    agentsCanSellExtra?: boolean;
+    // May a customer cancel until the order is loaded? Absent: yes.
+    customersCanCancel?: boolean;
+    // Days a customer has to report a faulty cylinder. Absent: 7.
+    problemReportDays?: number;
+    // The number customers call. Null or absent until the owner adds one.
+    customerPhone?: string | null;
     // Where customers pay by UPI. Null or absent until the owner adds one.
     upiId?: string | null;
     upiPayeeName?: string | null;
@@ -480,6 +489,38 @@ export interface Warehouse {
   isActive: boolean;
   filledStock: Record<string, number>;
   emptyStock: Record<string, number>;
+  // Taken back from customers. Absent on older rows.
+  faultyStock?: Record<string, number>;
+}
+
+export type CylinderProblemKind = "leak" | "valve" | "underweight" | "damaged" | "other";
+export type CylinderProblemWish = "replacement" | "money";
+
+export interface CylinderProblem {
+  _id: string;
+  order: string;
+  customer: PopulatedRef<{ name: string; phone?: string; address?: string; location?: GeoPoint | null }>;
+  agent: PopulatedRef<{ name: string; phone?: string }> | null;
+  cylinderType: string;
+  quantity: number;
+  problem: CylinderProblemKind;
+  note: string | null;
+  wish: CylinderProblemWish;
+  status: "reported" | "assigned" | "done" | "rejected";
+  // The customer and the owner only.
+  otp: string | null;
+  decisionNote: string | null;
+  creditAmount: number;
+  createdAt: string;
+}
+
+export interface ReportCylinderProblem {
+  orderId: string;
+  cylinderType: string;
+  quantity: number;
+  problem: CylinderProblemKind;
+  wish: CylinderProblemWish;
+  note?: string;
 }
 
 export type InventoryMovementType =
@@ -491,7 +532,9 @@ export type InventoryMovementType =
   | "order_return"
   | "manual_adjustment"
   | "agent_empty_return"
-  | "agent_filled_return";
+  | "agent_filled_return"
+  | "agent_faulty_return"
+  | "faulty_out";
 
 export interface InventoryMovement {
   _id: string;
@@ -503,6 +546,7 @@ export interface InventoryMovement {
   type: InventoryMovementType;
   filledChange: Record<string, number>;
   emptyChange: Record<string, number>;
+  faultyChange?: Record<string, number>;
   recordedBy: PopulatedRef<{ name: string }>;
   note?: string;
   orderedAt: string;
@@ -519,12 +563,13 @@ export type OrderStatus =
   | "cancelled";
 
 export type PaymentStatus = "unpaid" | "partial-paid" | "paid";
-export type PaymentMethod = "cash" | "upi" | "card" | "credit";
+// "advance": money the customer had paid ahead, taken from their khata.
+export type PaymentMethod = "cash" | "upi" | "card" | "credit" | "advance";
 
 /** Money the office took for an order just before closing it. */
 export interface OrderSettlement {
   amount: number;
-  method: Exclude<PaymentMethod, "credit">;
+  method: Exclude<PaymentMethod, "credit" | "advance">;
   receiptNumber?: string;
 }
 
@@ -578,6 +623,8 @@ export interface AgentRatings {
   latest: (OrderRating & { order: string; customerName: string })[];
 }
 
+export type FailedVisitReason = "not_home" | "refused" | "wrong_address" | "no_money" | "other";
+
 export interface Order {
   _id: string;
   agency: string;
@@ -604,6 +651,8 @@ export interface Order {
   totalAmount: number;
   amountCollected: number;
   amountRemaining: number;
+  // What the customer has paid ahead. On the order's own page only.
+  customerAdvance?: number;
   paymentHistory: PaymentHistoryEntry[];
   status: OrderStatus;
   paymentStatus: PaymentStatus;
@@ -647,6 +696,9 @@ export interface Order {
   // Absent on orders placed before these two fields existed.
   restNotNeeded?: boolean;
   extraLoad?: ExtraLoad | null;
+  // The agent was at the door but nobody took the cylinders. `waiting`: the
+  // agency has not decided yet what happens next.
+  failedVisit?: { reason: FailedVisitReason; note: string | null; at: string; count: number; waiting: boolean } | null;
   // Set when an order was completed with fewer cylinders than ordered.
   // originQuantity/totalAmount then hold what was delivered and billed; the
   // original figures live here.
@@ -845,6 +897,9 @@ export type OrderEventType =
   | "extra_load_requested"
   | "extra_load_approved"
   | "extra_load_rejected"
+  | "loaded_more"
+  | "visit_failed"
+  | "visit_again"
   | "location_saved"
   | "cancelled"
   | "payment_recorded"
@@ -862,7 +917,7 @@ export interface OrderEvent {
   createdAt: string;
 }
 
-export type LedgerEntryType = "udhar_given" | "payment_received" | "order_credit_charge" | "adjustment";
+export type LedgerEntryType = "udhar_given" | "payment_received" | "order_credit_charge" | "advance_used" | "adjustment";
 
 export interface LedgerEntry {
   _id: string;
@@ -926,7 +981,7 @@ export interface AppNotification {
 }
 
 // Money an agent took, by how it was paid. `credit` is udhar, not money.
-export type CollectedByMethod = Record<"cash" | "upi" | "card" | "credit", number>;
+export type CollectedByMethod = Record<PaymentMethod, number>;
 
 // Number of notes per note value, e.g. { "500": 12 }.
 export type NoteCount = Record<string, number>;
@@ -957,6 +1012,7 @@ export interface DayCloseAgent {
   collectedToday: CollectedByMethod;
   filledInventory: Record<string, number>;
   emptyInventory: Record<string, number>;
+  faultyInventory: Record<string, number>;
   waiting: AgentHandover | null;
 }
 

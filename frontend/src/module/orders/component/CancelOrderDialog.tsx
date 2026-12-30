@@ -10,6 +10,8 @@ import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useCancelOrderApi } from "@/hooks/api/orders/useOrdersApi";
 import { formatCylinderMap, isPendingManagerAction, refName } from "@/utils/format";
 import type { Order } from "@/types";
+import { isLoadedOrder } from "../util/partialOrder";
+import { CylindersPlace, type CylindersAt } from "./CylindersPlace";
 
 export function CancelOrderDialog({
   order,
@@ -23,11 +25,15 @@ export function CancelOrderDialog({
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
+  const [cylindersAt, setCylindersAt] = useState<CylindersAt>("truck");
   const cancelOrder = useCancelOrderApi();
+  const isLoaded = isLoadedOrder(order);
 
   function handleCancel() {
     cancelOrder.mutate(
-      { orderId: order._id, reason: reason.trim() || undefined },
+      { orderId: order._id, reason: reason.trim() || undefined,
+        returnToWarehouse: isLoaded ? cylindersAt === "warehouse" : undefined,
+      },
       {
         onSuccess: (result) => {
           if (isPendingManagerAction(result)) toast.info(t("Submitted for admin approval."));
@@ -57,6 +63,7 @@ export function CancelOrderDialog({
           </p>
           <p className="text-muted-foreground">{t("A cancelled order cannot be reopened.")}</p>
         </div>
+        {isLoaded && <CylindersPlace order={order} value={cylindersAt} onChange={setCylindersAt} />}
         <div className="space-y-1.5">
           <Label htmlFor="cancel-reason">{t("Reason (optional)")}</Label>
           <Textarea

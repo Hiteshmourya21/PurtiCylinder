@@ -13,6 +13,7 @@ export interface CreateWarehouseData {
 export interface StockUpdate {
   filledStock?: Record<string, number>;
   emptyStock?: Record<string, number>;
+  faultyStock?: Record<string, number>;
 }
 
 export interface WarehouseRepository {

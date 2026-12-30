@@ -15,7 +15,20 @@ import {
   FactoryMovementRepository,
 } from './repositories/factory-movement.repository';
 
-type StockChange = { filled?: Record<string, number>; empty?: Record<string, number> };
+type StockChange = {
+  filled?: Record<string, number>;
+  empty?: Record<string, number>;
+  faulty?: Record<string, number>;
+};
+
+export type FactoryExchange =
+  FactoryMovementType.FILLED_IN | FactoryMovementType.EMPTY_OUT | FactoryMovementType.FAULTY_OUT;
+
+const EXCHANGE_LABEL: Record<FactoryExchange, string> = {
+  [FactoryMovementType.FILLED_IN]: 'filled-in',
+  [FactoryMovementType.EMPTY_OUT]: 'empty-out',
+  [FactoryMovementType.FAULTY_OUT]: 'faulty-out',
+};
 
 interface RecordMovementParams {
   agencyId: string;
@@ -106,7 +119,22 @@ export class WarehousesService {
       }
       emptyStock[type] = next;
     }
-    const updated = await this.warehouses.setStock(warehouseId, { filledStock, emptyStock }, ctx);
+    const faultyStock = { ...warehouse.faultyStock };
+    for (const [type, delta] of Object.entries(changes.faulty ?? {})) {
+      const next = (faultyStock[type] ?? 0) + delta;
+      if (next < 0) {
+        throw new ConflictAppException(
+          'INSUFFICIENT_STOCK',
+          `Not enough faulty stock for cylinder type ${type}.`,
+        );
+      }
+      faultyStock[type] = next;
+    }
+    const updated = await this.warehouses.setStock(
+      warehouseId,
+      { filledStock, emptyStock, ...(changes.faulty ? { faultyStock } : {}) },
+      ctx,
+    );
     return updated!;
   }
 
@@ -121,6 +149,7 @@ export class WarehousesService {
         type: params.type,
         filledChange: params.changes.filled ?? {},
         emptyChange: params.changes.empty ?? {},
+        faultyChange: params.changes.faulty ?? {},
         recordedBy: params.recordedBy,
         relatedWarehouse: params.relatedWarehouse ?? null,
         relatedOrder: params.relatedOrder ?? null,
@@ -203,7 +232,7 @@ export class WarehousesService {
   async recordFactoryMovement(params: {
     agencyId: string;
     warehouseId: string;
-    type: FactoryMovementType.FILLED_IN | FactoryMovementType.EMPTY_OUT;
+    type: FactoryExchange;
     quantities: Record<string, number>;
     recordedBy: string;
     actor?: AuthenticatedUser;
@@ -226,7 +255,7 @@ export class WarehousesService {
             permission: ManagerPermissionKey.ADJUST_WAREHOUSE_INVENTORY,
             targetType: 'warehouse',
             targetId: params.warehouseId,
-            summary: `Record ${params.type === FactoryMovementType.FILLED_IN ? 'filled-in' : 'empty-out'} factory movement`,
+            summary: `Record ${EXCHANGE_LABEL[params.type]} factory movement`,
             payload: {
               warehouseActionType: 'factoryMovement',
               warehouseId: params.warehouseId,
@@ -252,6 +281,7 @@ export class WarehousesService {
       changes: {
         filled: params.type === FactoryMovementType.FILLED_IN ? params.quantities : undefined,
         empty: params.type === FactoryMovementType.EMPTY_OUT ? negated : undefined,
+        faulty: params.type === FactoryMovementType.FAULTY_OUT ? negated : undefined,
       },
       recordedBy: params.recordedBy,
     });
@@ -262,7 +292,7 @@ export class WarehousesService {
         permission: ManagerPermissionKey.ADJUST_WAREHOUSE_INVENTORY,
         targetType: 'warehouse',
         targetId: params.warehouseId,
-        summary: `Recorded ${params.type === FactoryMovementType.FILLED_IN ? 'filled-in' : 'empty-out'} factory movement`,
+        summary: `Recorded ${EXCHANGE_LABEL[params.type]} factory movement`,
       });
     }
     return result;

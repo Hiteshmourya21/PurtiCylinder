@@ -4,6 +4,7 @@ import { LEDGER_ENTRY_LABEL } from "@/constant/ledger";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import type { PeriodStatement } from "@/types";
 import { formatDate, formatMoney } from "@/utils/format";
+import { formatBalance } from "@/utils/khata";
 import type { DateRange } from "./DateRangeFilter";
 
 /** The page that is printed or shared. Black on white, whatever the theme. */
@@ -59,7 +60,7 @@ export function StatementLayout({
             <td className="py-2 pl-3" colSpan={3}>
               {t("Opening balance")}
             </td>
-            <td className={number}>{formatMoney(openingBalance)}</td>
+            <td className={number}>{formatBalance(t, openingBalance)}</td>
           </tr>
           {entries.map((entry) => (
             <tr key={entry._id} className="border-b border-gray-200 align-top">
@@ -70,7 +71,7 @@ export function StatementLayout({
               </td>
               <td className={number}>{entry.amount > 0 && formatMoney(entry.amount)}</td>
               <td className={number}>{entry.amount < 0 && formatMoney(-entry.amount)}</td>
-              <td className={number}>{formatMoney(entry.balanceAfter)}</td>
+              <td className={number}>{formatBalance(t, entry.balanceAfter)}</td>
             </tr>
           ))}
         </tbody>
@@ -91,7 +92,7 @@ export function StatementLayout({
         <span>
           {t("Balance on")} {formatDate(range.to)}
         </span>
-        <span className="tabular-nums">{formatMoney(closingBalance)}</span>
+        <span className="tabular-nums">{formatBalance(t, closingBalance)}</span>
       </p>
     </div>
   );

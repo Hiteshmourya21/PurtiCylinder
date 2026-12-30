@@ -76,6 +76,25 @@ export class AgencyConfig {
   @Prop({ default: false })
   agentsCanTakeOrders: boolean;
 
+  // May an agent give the customer more than the order says, from spare
+  // cylinders on the truck? They go on the order's bill. See OrdersService.deliver.
+  @Prop({ default: false })
+  agentsCanSellExtra: boolean;
+
+  // May a customer cancel an order that nobody has loaded yet? See
+  // OrdersService.cancelByCustomer.
+  @Prop({ default: true })
+  customersCanCancel: boolean;
+
+  // How long after a delivery a customer can report a faulty cylinder. The
+  // office can always. See CylinderProblemsService.
+  @Prop({ default: 7 })
+  problemReportDays: number;
+
+  // The number customers call. The agency's own, shown to all its customers.
+  @Prop({ type: String, default: null })
+  customerPhone: string | null;
+
   // Where customers pay by UPI, shown as a QR to the agency's own agents and
   // customers. Business details, not PII. Null until the owner adds one.
   @Prop({ type: String, default: null })

@@ -23,16 +23,23 @@ import {
   useTransferStockApi,
   useWarehousesListApi,
 } from "@/hooks/api/warehouses/useWarehousesApi";
+import { totalCylinders } from "@/module/orders/util/partialOrder";
 import type { Warehouse } from "@/types";
 
-function FactoryMovementDialog({ warehouse, direction }: { warehouse: Warehouse; direction: "in" | "out" }) {
+const EXCHANGE_LABEL = {
+  in: "Receive Filled from Factory",
+  out: "Send Empties to Factory",
+  faulty: "Send Faulty to Factory",
+} as const;
+
+function FactoryMovementDialog({ warehouse, direction }: { warehouse: Warehouse; direction: keyof typeof EXCHANGE_LABEL }) {
   const { t } = useTranslation();
   const { data: agencyConfig } = useAgencyConfigurationApi();
   const [open, setOpen] = useState(false);
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const movement = useFactoryMovementApi(direction);
 
-  const label = direction === "in" ? "Receive Filled from Factory" : "Send Empties to Factory";
+  const label = EXCHANGE_LABEL[direction];
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -228,6 +235,9 @@ export function WarehouseActions({ warehouse }: { warehouse: Warehouse }) {
     <div className="flex flex-wrap gap-2">
       <FactoryMovementDialog warehouse={warehouse} direction="in" />
       <FactoryMovementDialog warehouse={warehouse} direction="out" />
+      {totalCylinders(warehouse.faultyStock ?? {}) > 0 && (
+        <FactoryMovementDialog warehouse={warehouse} direction="faulty" />
+      )}
       <TransferStockDialog warehouse={warehouse} />
       <ManualAdjustmentDialog warehouse={warehouse} />
     </div>

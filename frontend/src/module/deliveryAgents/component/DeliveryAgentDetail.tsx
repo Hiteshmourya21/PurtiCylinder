@@ -39,6 +39,9 @@ const EVENT_LABELS: Record<string, string> = {
   extra_load_requested: "Extra cylinders requested",
   extra_load_approved: "Extra cylinders approved",
   extra_load_rejected: "Extra cylinders not approved",
+  loaded_more: "More cylinders loaded",
+  visit_failed: "Could not deliver",
+  visit_again: "To be delivered again",
   location_saved: "Customer's place saved",
   cancelled: "Cancelled",
   payment_recorded: "Payment recorded",
@@ -202,6 +205,12 @@ export function DeliveryAgentDetail({ agentId }: { agentId: string }) {
                 <p className="text-muted-foreground">{t("Empty")}</p>
                 <p className="font-heading text-xl font-bold">{formatCylinderMap(agent.emptyInventory)}</p>
               </div>
+              {Object.values(agent.faultyInventory ?? {}).some((qty) => qty > 0) && (
+                <div>
+                  <p className="text-muted-foreground">{t("Faulty")}</p>
+                  <p className="font-heading text-xl font-bold">{formatCylinderMap(agent.faultyInventory)}</p>
+                </div>
+              )}
             </CardContent>
           </Card>
           {hasDeliveryPro && <InventoryAdjustmentHistory targetUserId={agentId} />}

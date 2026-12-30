@@ -16,14 +16,24 @@ Owns the order lifecycle from placement to completion: assignment, pickup, deliv
 - On a short completion (`completePartial`), `originQuantity` and `totalAmount` become what was delivered. The original order is kept in `closedShort`.
 - A part-delivered order can't be cancelled (`ORDER_PARTLY_DELIVERED`); it is closed with `completePartial`.
 - Empties collected on delivery: never more than the customer held on record before that visit (D-21). More needs the admin to correct the count first. The agent's screen uses the same rule.
-- Cylinders handed over while the order owes need a payment above ₹0, as money or udhar (`DELIVERY_PAYMENT_REQUIRED`). The agent's screen has the same rule.
+- One visit can have several payments (`payments[]`): cash, UPI, card and udhar together. Never more than the order still owes (`PAYMENT_EXCEEDS_DUE`). Only what the agent typed is recorded, udhar included. The rest stays unpaid until the agency completes the order and chooses paid or udhar (`settleDue`).
+- Cylinders handed over that earlier payments don't cover need a payment, as money or udhar (`DELIVERY_PAYMENT_REQUIRED`). Someone who paid for all on the first visit pays nothing on the second. The agent's screen has the same rule (`dueThisVisit`).
+- A khata balance below zero is an advance: money the customer paid ahead. Whatever is put on udhar is taken from it first (`takeFromAdvance`), recorded as method `advance`, which is never counted as new money. It works without `udharManagement` too.
+- `customerAdvance` on the order detail tells the agent the advance only, never what the customer owes.
 - `restNotNeeded` is the agent's report only. It closes nothing, but frees the agent to start the next delivery.
 - The truck (`filledInventory`) is a shared pool, so a return to the godown never takes more than the truck holds.
-- Payment above what the order owes waits in `pendingRepaymentAmount` until the order is completed, then goes to the customer's ledger.
+- `pendingRepaymentAmount`: payment above what the order owed, from before 2026-12-30. It goes to the customer's ledger when the order is completed.
 - An order never closes with money left that no khata shows (`settleDue`): the closer records a payment, and the rest is charged to udhar. Without `udharManagement` the rest stays unpaid on the order. Cash taken this way has `handover: 'office'`, so day close never waits for it.
 - Completing (either way) is refused while the customer is over their udhar limit.
 - Manager actions may return `{ pending: true }`. The replay is in `manager-approvals.service.ts`, so a new argument must be added to the payload **and** the replay.
-- Extra cylinders (`extraLoad`) are truck stock only: never added to `quantity`, `originQuantity` or the bill. Loading the order alone is always allowed, whatever the setting or request says.
+- Extra cylinders an agent loads (`extraLoad`) are truck stock only: loading them never changes `quantity`, `originQuantity` or the bill. Loading the order alone is always allowed, whatever the setting or request says.
+- Extra cylinders the customer takes at the door do go on the bill, at the quoted price (`addExtra`). Needs the agency setting `agentsCanSellExtra` (off by default, every plan), a size that is on the order, and spare stock that no loaded order needs. The payment rules then use the new bill.
+- A loaded order can need more than the truck has. Pickup takes `fromGodown` (omitted: the whole order) and the rest is spare truck stock or comes later through `loadMore`, never more than the shortage. So never assume a loaded order's cylinders are all on the truck: use `spareOnTruck` with `listLoadedQuantities`.
+- `reportFailedVisit`: nobody took the cylinders. The order goes back to `pickedup` (also after a part delivery), the cylinders stay on the truck, and `failedVisit.waiting` blocks the agent until the agency answers: `allowAnotherVisit`, another agent, cancel, or `completePartial`.
+- So a part-delivered order can be `pickedup`, `assigned` or `in-transit`. Ask `hasDeliveredAny`, never the status alone.
+- Cancelling a loaded order: `returnToWarehouse: false` leaves the cylinders on the truck. Omitted means back in the godown, as before.
+- Giving a loaded or part-delivered order to another agent moves **no stock**: the first agent keeps the cylinders as spare and returns them, the new one loads `quantity` from the godown. Payments keep their own `collectedBy`.
+- `cancelByCustomer`: until the order is loaded, unless `customersCanCancel` is false. Loading, assigning and cancelling each check the order again inside their own write, so only one of them wins.
 - An agent can return only spare filled cylinders: on the truck, minus what loaded orders still need.
 - `takeOrder`: an agent takes a pending order when the agency setting `agentsCanTakeOrders` is on (off by default, every plan). `assignIfPending` does it in one database step, so only one agent gets it. The agent can't give it back; the owner reassigns.
 - Extra-load events are hidden from customers (`INTERNAL_EVENT_TYPES`).
@@ -55,5 +65,11 @@ Owns the order lifecycle from placement to completion: assignment, pickup, deliv
 | 2026-12-22 | Limit on OTP tries | V2-26 |
 | 2026-12-22 | Customer rating after delivery | V2-18 |
 | 2026-12-22 | Payment required when cylinders are handed over | V2-21 |
+| 2026-12-30 | Customer cancels until loading; agency phone for customers | user ask |
+| 2026-12-30 | Move a loaded order to another agent | user ask |
+| 2026-12-30 | "Could not deliver" | user ask |
+| 2026-12-30 | Start an order from cylinders on the truck; load the rest later | user ask |
+| 2026-12-30 | Extra cylinders at the door go on the order's bill | user ask |
+| 2026-12-30 | Several payments at once, paying ahead, advance used before udhar | user ask |
 | 2026-12-29 | Agents can take an unassigned order (setting) | user ask |
 | 2026-12-23 | Closing settles what is left: paid now, or moved to udhar | user ask |

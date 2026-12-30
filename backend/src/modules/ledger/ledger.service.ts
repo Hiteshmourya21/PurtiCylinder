@@ -183,6 +183,24 @@ export class LedgerService {
     );
   }
 
+  /** An order paid from what the customer had paid ahead (a balance below zero). */
+  async useAdvance(
+    params: { agencyId: string; customerId: string; amount: number; orderId: string; createdBy: string },
+    ctx: TransactionContext,
+  ) {
+    return this.recordEntry(
+      {
+        agencyId: params.agencyId,
+        customerId: params.customerId,
+        amount: params.amount,
+        relatedOrderId: params.orderId,
+        createdBy: params.createdBy,
+        type: LedgerEntryType.ADVANCE_USED,
+      },
+      ctx,
+    );
+  }
+
   /**
    * What brand-new customers already owed before the agency used the app. The
    * caller has just created them with this balance, in the same transaction.

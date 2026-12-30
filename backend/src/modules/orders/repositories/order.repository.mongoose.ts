@@ -81,7 +81,7 @@ export class MongooseOrderRepository implements OrderRepository {
       this.orderModel
         .findById(id)
         // The inventories tell the agent how many empties can be collected.
-        .populate('consumer', 'name phone address location emptyInventory filledInventory')
+        .populate('consumer', 'name phone address location emptyInventory filledInventory udharBalanceCache')
         .populate('deliveryAgent', 'name phone currentLocation')
         .populate('sourceWarehouse', 'name address')
         .lean() as unknown as Promise<OrderWithRelations | null>
@@ -104,6 +104,7 @@ export class MongooseOrderRepository implements OrderRepository {
     agencyId: string,
     agentId: string,
     ctx?: TransactionContext,
+    exceptOrderId?: string,
   ): Promise<Record<string, number>[]> {
     const rows = await this.orderModel
       .find({
@@ -111,6 +112,7 @@ export class MongooseOrderRepository implements OrderRepository {
         deliveryAgent: agentId,
         status: { $in: [OrderStatus.PICKED_UP, OrderStatus.IN_TRANSIT, OrderStatus.PARTIAL_DELIVERY] },
         restNotNeeded: { $ne: true },
+        ...(exceptOrderId ? { _id: { $ne: exceptOrderId } } : {}),
       })
       .select('quantity')
       .session(unwrapSession(ctx) ?? null)
@@ -121,6 +123,21 @@ export class MongooseOrderRepository implements OrderRepository {
   update(id: string, patch: Partial<OrderRecord>, ctx?: TransactionContext): Promise<OrderRecord | null> {
     return this.orderModel
       .findByIdAndUpdate(id, { $set: patch }, { new: true, session: unwrapSession(ctx) })
+      .lean();
+  }
+
+  cancelIfNotLoaded(id: string, agencyId: string, consumerId: string): Promise<OrderRecord | null> {
+    return this.orderModel
+      .findOneAndUpdate(
+        {
+          _id: id,
+          agency: agencyId,
+          consumer: consumerId,
+          status: { $in: [OrderStatus.PENDING, OrderStatus.ASSIGNED] },
+        },
+        { $set: { status: OrderStatus.CANCELLED } },
+        { new: true },
+      )
       .lean();
   }
 
@@ -343,11 +360,11 @@ export class MongooseOrderRepository implements OrderRepository {
     }));
   }
 
-  findUnassigned(agencyId: string, limit: number): Promise<OrderWithRelations[]> {
+  findUnassigned(agencyId: string, first: 'oldest' | 'newest', limit: number): Promise<OrderWithRelations[]> {
     return this.orderModel
       .find({ agency: agencyId, status: OrderStatus.PENDING })
       .populate('consumer', 'name phone address location')
-      .sort({ createdAt: 1 })
+      .sort({ createdAt: first === 'newest' ? -1 : 1 })
       .limit(limit)
       .lean() as unknown as Promise<OrderWithRelations[]>;
   }

@@ -4,11 +4,13 @@ import {
   IsArray,
   IsBoolean,
   IsIn,
+  IsInt,
   IsNumber,
   IsObject,
   IsOptional,
   IsString,
   Matches,
+  Max,
   MaxLength,
   Min,
 } from 'class-validator';
@@ -67,6 +69,29 @@ export class UpdateAgencyConfigDto {
   @IsOptional()
   @IsBoolean()
   agentsCanTakeOrders?: boolean;
+
+  @ApiProperty({ required: false, example: false })
+  @IsOptional()
+  @IsBoolean()
+  agentsCanSellExtra?: boolean;
+
+  @ApiProperty({ required: false, example: true })
+  @IsOptional()
+  @IsBoolean()
+  customersCanCancel?: boolean;
+
+  @ApiProperty({ required: false, example: 7 })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(60)
+  problemReportDays?: number;
+
+  // Null removes it.
+  @ApiProperty({ required: false, nullable: true, example: '98765 43210' })
+  @IsOptional()
+  @Matches(/^\+?[0-9 ]{10,16}$/)
+  customerPhone?: string | null;
 
   // The same rule as the frontend's utils/upi.ts. Null removes it.
   @ApiProperty({ required: false, nullable: true, example: 'agency@okhdfcbank' })

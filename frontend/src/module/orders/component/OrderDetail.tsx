@@ -42,10 +42,13 @@ import { ConfirmPickupDialog } from "./ConfirmPickupDialog";
 import { ExtraLoadDialog } from "./ExtraLoadDialog";
 import { ConfirmSlotDialog } from "./ConfirmSlotDialog";
 import { DeliveryMapCard } from "./DeliveryMapCard";
+import { FAILED_VISIT_LABEL } from "@/constant/failedVisit";
 import { OrderStepper } from "./OrderStepper";
+import { OrderProblemsCard } from "@/module/cylinderProblems/component/OrderProblemsCard";
+import { VisitAgainButton } from "./VisitAgainButton";
 import { VerifyOrderButton } from "./VerifyOrderButton";
 import { OrderInvoice } from "./OrderInvoice";
-import { CLOSED_SHORT_REASON_LABELS, canCancelOrder, canCompletePartial, totalCylinders } from "../util/partialOrder";
+import { CLOSED_SHORT_REASON_LABELS, canCancelOrder, canCompletePartial, canReassign, isLoadedOrder, totalCylinders } from "../util/partialOrder";
 import type { GeoPoint, Order, OrderStatus } from "@/types";
 
 const EVENT_LABELS: Record<string, string> = {
@@ -62,6 +65,13 @@ const EVENT_LABELS: Record<string, string> = {
   extra_load_requested: "Extra cylinders requested",
   extra_load_approved: "Extra cylinders approved",
   extra_load_rejected: "Extra cylinders not approved",
+  loaded_more: "More cylinders loaded",
+  visit_failed: "Could not deliver",
+  visit_again: "To be delivered again",
+  problem_reported: "Problem with a cylinder reported",
+  problem_rejected: "Cylinder report closed",
+  cylinder_replaced: "Cylinder replaced",
+  cylinder_refunded: "Faulty cylinder taken back for its price",
   location_saved: "Customer's place saved",
   cancelled: "Cancelled",
   payment_recorded: "Payment recorded",
@@ -129,6 +139,26 @@ export function OrderDetail({ orderId }: { orderId: string }) {
           <ExtraLoadDialog order={order} request={order.extraLoad} />
         </div>
       )}
+      {order.status === "pickedup" && order.failedVisit?.waiting && (
+        <div className="space-y-2 rounded-md border border-warn/30 bg-warn-bg p-3 text-sm text-warn">
+          <p className="font-medium">
+            {t("Could not deliver")}: {t(FAILED_VISIT_LABEL[order.failedVisit.reason])}
+          </p>
+          <p>
+            {[
+              order.failedVisit.note,
+              t("Try {{count}}", { count: order.failedVisit.count }),
+              formatDateTime(order.failedVisit.at),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <VisitAgainButton orderId={order._id} />
+            <AssignAgentDialog orderId={order._id} currentAgentId={agentId} isLoaded />
+          </div>
+        </div>
+      )}
       {order.restNotNeeded && canCompletePartial(order) && (
         <p className="rounded-md border border-warn/30 bg-warn-bg text-warn p-3 text-sm">
           {t("The agent says the customer does not need the rest. Complete the order to bill only what was delivered.")}
@@ -185,9 +215,9 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                     <p className="text-sm text-muted-foreground">
                       {typeof order.deliveryAgent !== "string" ? order.deliveryAgent.phone : ""}
                     </p>
-                    {order.status === "assigned" && (
+                    {canReassign(order) && (
                       <div className="mt-1.5">
-                        <AssignAgentDialog orderId={order._id} currentAgentId={agentId} />
+                        <AssignAgentDialog orderId={order._id} currentAgentId={agentId} isLoaded={isLoadedOrder(order)} />
                       </div>
                     )}
                   </>
@@ -258,6 +288,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
           )}
 
           <DeliveryPhotos orderId={order._id} status={order.status} />
+          <OrderProblemsCard order={order} />
 
           <Card>
             <CardHeader>
@@ -378,6 +409,12 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                   <div className="flex items-center justify-between">
                     <span className="text-muted-foreground">{t("Agent's unreconciled cash")}</span>
                     <span className="font-medium">{formatMoney(cashInHand.cashInHand)}</span>
+                  </div>
+                )}
+                {!!order.customerAdvance && order.status !== "completed" && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">{t("Paid ahead by the customer")}</span>
+                    <span className="font-medium text-good">{formatMoney(order.customerAdvance)}</span>
                   </div>
                 )}
                 {overUdharLimit && (

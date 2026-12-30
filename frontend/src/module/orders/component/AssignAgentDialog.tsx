@@ -41,9 +41,12 @@ type Priority = "none" | "normal" | "high" | "urgent";
 export function AssignAgentDialog({
   orderId,
   currentAgentId,
+  isLoaded = false,
 }: {
   orderId: string;
   currentAgentId?: string | null;
+  /** The current agent has the cylinders on their truck, and keeps them. */
+  isLoaded?: boolean;
 }) {
   const { t } = useTranslation();
   const isReassignment = !!currentAgentId;
@@ -106,6 +109,12 @@ export function AssignAgentDialog({
         <DialogHeader>
           <DialogTitle>{isReassignment ? t("Reassign delivery agent") : t("Assign a delivery agent")}</DialogTitle>
         </DialogHeader>
+
+        {isLoaded && (
+          <p className="rounded-md border border-warn/30 bg-warn-bg p-3 text-sm text-warn">
+            {t("The cylinders stay on the first agent's truck, and that agent returns them. The new agent loads from the godown.")}
+          </p>
+        )}
 
         {suggestionsLoading && <Skeleton className="h-24 w-full" />}
 

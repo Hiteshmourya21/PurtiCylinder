@@ -1,7 +1,7 @@
 import { useApiQuery } from "@/hooks/utilities/delivery/useApiQuery";
 import { useApiMutation } from "@/hooks/utilities/delivery/useApiMutation";
 import { API_URLS, buildQuery } from "@/config/apiUrls";
-import type { NearbyOrder, Order, OrderEvent, PaginatedResult } from "@/types";
+import type { FailedVisitReason, NearbyOrder, Order, OrderEvent, PaginatedResult } from "@/types";
 import type { OrderFilters } from "./useOrdersApi";
 
 export function useDeliveryOrdersListApi(filters: OrderFilters = {}) {
@@ -59,16 +59,25 @@ export function useDeliveryRequestExtraLoadApi() {
 }
 
 export function useDeliveryPickupOrderApi() {
-  return useApiMutation<Order, { orderId: string; extraQuantity?: Record<string, number> }>({
+  return useApiMutation<Order, { orderId: string; extraQuantity?: Record<string, number>; fromGodown?: Record<string, number> }>({
     method: "PATCH",
     url: (variables) => API_URLS.orders.pickup(variables.orderId),
-    body: ({ extraQuantity }) => ({ extraQuantity }),
+    body: ({ extraQuantity, fromGodown }) => ({ extraQuantity, fromGodown }),
     // Pickup loads the order's cylinders onto the agent's truck
     // (User.filledInventory) — without invalidating "me" too, the truck
     // stock shown in the UI (and the delivery steps' client-side
     // "enough in truck?" check) stays stale until a full page reload, which
     // wipes any in-progress delivery state (amount typed, payment
     // checkbox, etc.) — a real incident traced back to exactly this.
+    invalidateKeys: [["delivery", "orders"], ["delivery", "me"]],
+  });
+}
+
+export function useDeliveryLoadMoreApi() {
+  return useApiMutation<Order, { orderId: string; quantity: Record<string, number> }>({
+    method: "PATCH",
+    url: (variables) => API_URLS.orders.loadMore(variables.orderId),
+    body: ({ quantity }) => ({ quantity }),
     invalidateKeys: [["delivery", "orders"], ["delivery", "me"]],
   });
 }
@@ -81,11 +90,20 @@ export function useDeliveryInTransitOrderApi() {
   });
 }
 
+export function useDeliveryVisitFailedApi() {
+  return useApiMutation<Order, { orderId: string; reason: FailedVisitReason; note?: string }>({
+    method: "PATCH",
+    url: (variables) => API_URLS.orders.visitFailed(variables.orderId),
+    body: ({ reason, note }) => ({ reason, note }),
+    invalidateKeys: [["delivery", "orders"]],
+  });
+}
+
 interface DeliverPayload {
   orderId: string;
   deliveredQuantity: Record<string, number>;
   collectedEmpties?: Record<string, number>;
-  payment?: { amount: number; method: string; receiptNumber?: string };
+  payments?: { amount: number; method: string; receiptNumber?: string }[];
   otp?: string;
   // The customer said they don't want the undelivered cylinders.
   restNotNeeded?: boolean;

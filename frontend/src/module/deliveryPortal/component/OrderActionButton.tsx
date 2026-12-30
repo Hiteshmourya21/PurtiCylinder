@@ -6,15 +6,31 @@ import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useDeliveryInTransitOrderApi } from "@/hooks/api/orders/useDeliveryOrdersApi";
 import type { Order } from "@/types";
-import { hasOtherDelivery, isBeingDelivered, isWaitingForAgency } from "../util/agentRun";
+import { useDeliverySelfApi } from "@/hooks/api/users/useDeliverySelfApi";
+import { totalCylinders } from "@/module/orders/util/partialOrder";
+import { hasOtherDelivery, isBeingDelivered, isOnHold, isWaitingForAgency, shortOf } from "../util/agentRun";
+import { LoadMoreButton } from "./LoadMoreButton";
 import { StartPickupButton } from "./StartPickupButton";
+import { VisitFailedDialog } from "./VisitFailedDialog";
 
 // The one thing the agent can do next with an order: load, start, deliver.
 export function OrderActionButton({ order, myOrders }: { order: Order; myOrders: Order[] }) {
   const { t } = useTranslation();
   const inTransit = useDeliveryInTransitOrderApi();
+  const { data: self } = useDeliverySelfApi();
+  const needsCylinders = order.status === "pickedup" || isBeingDelivered(order);
+  const missing = self && needsCylinders ? shortOf(order, self.filledInventory ?? {}, myOrders) : {};
+  const loadMore = totalCylinders(missing) > 0 && <LoadMoreButton order={order} missing={missing} />;
 
-  if (order.status === "assigned") return <StartPickupButton order={order} className="h-12 w-full text-base" />;
+  if (order.status === "assigned") return <StartPickupButton order={order} myOrders={myOrders} className="h-12 w-full text-base" />;
+
+  if (isOnHold(order)) {
+    return (
+      <p className="rounded-lg bg-muted p-3 text-sm">
+        {t("Could not deliver. Your agency decides what happens next. Keep the cylinders on your truck.")}
+      </p>
+    );
+  }
 
   if (order.status === "pickedup") {
     const blocked = hasOtherDelivery(order, myOrders);
@@ -37,17 +53,22 @@ export function OrderActionButton({ order, myOrders }: { order: Order; myOrders:
             {t("Finish your current delivery before starting another.")}
           </p>
         )}
+        {loadMore}
       </div>
     );
   }
 
   if (isBeingDelivered(order)) {
     return (
-      <Button asChild className="h-12 w-full text-base">
-        <Link href={`/delivery/orders/${order._id}/deliver`}>
-          {order.status === "partial-delivery" ? t("Deliver the rest") : t("Complete Delivery")}
-        </Link>
-      </Button>
+      <div className="space-y-2">
+        <Button asChild className="h-12 w-full text-base">
+          <Link href={`/delivery/orders/${order._id}/deliver`}>
+            {order.status === "partial-delivery" ? t("Deliver the rest") : t("Complete Delivery")}
+          </Link>
+        </Button>
+        {loadMore}
+        <VisitFailedDialog order={order} />
+      </div>
     );
   }
 

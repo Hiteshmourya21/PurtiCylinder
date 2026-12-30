@@ -277,4 +277,54 @@ Release the website first, then the app. Bump the version (`npm run version:bump
 - [ ] Agent: Nearby Orders, "Take this order". It moves to My Deliveries, and the owner gets a notification.
 - [ ] Two agents with the page open: the second one is told that the order is no longer free.
 - [ ] Turn the setting off: the button is gone.
+- [ ] Agency without Live Tracking and Delivery Pro: the newest order is first, with its date and time instead of a distance.
 - [ ] Phone, with live location on: the nearest order is first and the distances look right.
+
+## Several payments on one order, and advances
+- [ ] Order of 10,000: agent enters 3,000 UPI, 2,000 cash and 5,000 udhar. The order, day close and khata agree.
+- [ ] Agent enters 3,000 UPI and 2,000 udhar only. 5,000 stays unpaid; completing the order asks: udhar, or paid now.
+- [ ] Try more than the order owes: the agent can't save.
+- [ ] Give 6 of 10, take the full payment, "I will bring them later". The second visit asks for no payment.
+- [ ] Give 6 of 10, take the full payment, "Customer does not need them". Close it as the owner: the customer shows an advance.
+- [ ] Same customer, next order: the advance is used first, then udhar.
+- [ ] Customer's own app: dashboard and khata show "Advance paid".
+
+## Settings in tabs
+- [ ] Agency, Orders and Payments each save, and saving one changes nothing in the others.
+- [ ] Reload on a tab: the same tab opens.
+
+## Customer wants more than ordered
+- [ ] Setting off: the agent can't count past the order.
+- [ ] Setting on, agent has spare cylinders: give 7 on an order of 5. The bill grows, the owner and customer are told.
+- [ ] Agent has another loaded order: its cylinders are not offered as spare.
+- [ ] Close the order: the invoice shows 7.
+- [ ] Give fewer, "Customer does not need them": the Saved screen leads to returning the filled ones.
+
+## Use cylinders on the truck, load the rest later
+- [ ] Agent has 4 spare, next order is 10: Start Pickup offers 6 from the godown.
+- [ ] Take 0 from the godown, give 4, then "Load 6 more from the godown" and give the rest.
+- [ ] Godown stock and truck stock are right after each step.
+
+## Could not deliver
+- [ ] Agent out for delivery taps "Could not deliver", nobody at home. Owner and customer are told; the agent can start the next order.
+- [ ] Agent can't start that order again until the owner taps "Try again".
+- [ ] Same after a part delivery: the part given and its payment stay.
+- [ ] Cancel it with the cylinders on the truck: the agent can return them with "Return Filled".
+
+## Move a loaded order to another agent
+- [ ] Loaded order of 10, reassign: the first agent still has 10 on the truck and can return them.
+- [ ] Part-delivered order: the new agent loads only the rest; the first agent's cash stays in their day close.
+
+## Customer cancels an order
+- [ ] Add your phone number in Settings, Orders.
+- [ ] Customer cancels before loading: owner and agent are told, and the agent can't load it.
+- [ ] After loading the customer sees "call your agency" with a call button.
+- [ ] Turn the setting off: no Cancel button.
+
+## Faulty cylinder
+- [ ] Customer reports a leak on a delivered order: the safety steps and the 1906 call button come first.
+- [ ] Owner chooses an agent. The customer sees an OTP; the agent does not.
+- [ ] Agent loads one, finishes with the OTP: faulty 1 on the truck, the bill unchanged.
+- [ ] Money back: the khata shows the price as an advance.
+- [ ] Return Faulty to the godown, then Send Faulty to Factory: filled and empty counts don't change.
+- [ ] After 7 days the customer has no button, but the office can still enter it.
