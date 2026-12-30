@@ -34,6 +34,16 @@ export function spareFilled(filled: Record<string, number>, myOrders: Order[]): 
   );
 }
 
+/** What the order still needs and the truck does not have for it, by size. */
+export function shortOf(order: Order, filled: Record<string, number>, myOrders: Order[]): Record<string, number> {
+  const free = spareFilled(filled, myOrders.filter((other) => other._id !== order._id));
+  return Object.fromEntries(
+    Object.entries(order.quantity)
+      .map(([type, qty]) => [type, qty - (free[type] ?? 0)] as const)
+      .filter(([, missing]) => missing > 0),
+  );
+}
+
 /**
  * What this visit should bring in: everything handed over so far, less what is
  * already paid. Money paid ahead on an earlier visit counts, so it can be 0.

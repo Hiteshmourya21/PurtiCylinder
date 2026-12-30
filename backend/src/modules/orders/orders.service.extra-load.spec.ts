@@ -229,3 +229,55 @@ describe('OrdersService.returnFilledToWarehouse', () => {
     ).rejects.toMatchObject(refused('INSUFFICIENT_TRUCK_INVENTORY'));
   });
 });
+
+describe('OrdersService: an order started from cylinders on the truck', () => {
+  const pickup = (built: ReturnType<typeof build>, fromGodown?: Record<string, number>) =>
+    built.service.markPickedUp('agency-1', 'order-1', 'agent-1', undefined, fromGodown);
+  const more = (built: ReturnType<typeof build>, qty: number) =>
+    built.service.loadMore('agency-1', 'order-1', 'agent-1', { '19': qty });
+  const truckAfter = (qty: number) => ['agent-1', { filledInventory: { '19': qty } }, 'ctx'];
+
+  it('takes only the missing cylinders from the godown', async () => {
+    const built = build({ truck: 4 });
+    await expect(pickup(built, { '19': 6 })).resolves.toMatchObject({ status: OrderStatus.PICKED_UP });
+    expect(built.warehousesService.recordMovement).toHaveBeenCalledWith(
+      expect.objectContaining({ changes: { filled: { '19': -6 } } }),
+    );
+    expect(built.usersService.setInventory).toHaveBeenCalledWith(...truckAfter(10));
+  });
+
+  it('can start with nothing from the godown, even short, but not with an empty truck', async () => {
+    const built = build({ truck: 4 });
+    await expect(pickup(built, {})).resolves.toMatchObject({ status: OrderStatus.PICKED_UP });
+    expect(built.warehousesService.recordMovement).not.toHaveBeenCalled();
+    // The 4 on the truck are for another loaded order.
+    await expect(pickup(build({ truck: 4, loaded: [{ '19': 4 }] }), {})).rejects.toMatchObject(
+      refused('NOTHING_TO_DELIVER'),
+    );
+    await expect(pickup(build(), { '19': 11 })).rejects.toMatchObject(refused('LOAD_EXCEEDS_ORDER'));
+  });
+
+  it('loads the rest later, never more than the order is short of', async () => {
+    const opts = { status: OrderStatus.PARTIAL_DELIVERY, truck: 7, loaded: [{ '19': 3 }] };
+    const built = build(opts);
+    await more(built, 6);
+    expect(built.usersService.setInventory).toHaveBeenCalledWith(...truckAfter(13));
+    expect(built.orderEvents.create).toHaveBeenCalledWith(
+      expect.objectContaining({ type: OrderEventType.LOADED_MORE }),
+      'ctx',
+    );
+    await expect(more(build(opts), 7)).rejects.toMatchObject(refused('LOAD_EXCEEDS_ORDER'));
+    await expect(more(build({ ...opts, status: OrderStatus.ASSIGNED }), 1)).rejects.toMatchObject(
+      refused('ORDER_NOT_DELIVERABLE'),
+    );
+  });
+
+  it('gives back only what was on the truck for it when it is cancelled', async () => {
+    const built = build({ status: OrderStatus.PICKED_UP, truck: 7, loaded: [{ '19': 3 }] });
+    await built.service.cancel('agency-1', 'order-1', 'admin-1');
+    expect(built.warehousesService.recordMovement).toHaveBeenCalledWith(
+      expect.objectContaining({ type: FactoryMovementType.ORDER_RETURN, changes: { filled: { '19': 4 } } }),
+    );
+    expect(built.usersService.setInventory).toHaveBeenCalledWith(...truckAfter(3));
+  });
+});

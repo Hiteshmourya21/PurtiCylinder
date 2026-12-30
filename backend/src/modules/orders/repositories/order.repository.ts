@@ -72,6 +72,7 @@ export interface OrderRepository {
     agencyId: string,
     agentId: string,
     ctx?: TransactionContext,
+    exceptOrderId?: string,
   ): Promise<Record<string, number>[]>;
   /** Partial field update — caller (OrdersService) computes the new field values and every business-rule check itself. */
   update(id: string, patch: Partial<OrderRecord>, ctx?: TransactionContext): Promise<OrderRecord | null>;

@@ -39,6 +39,7 @@ const EVENT_LABELS: Record<string, string> = {
   extra_load_requested: "Extra cylinders requested",
   extra_load_approved: "Extra cylinders approved",
   extra_load_rejected: "Extra cylinders not approved",
+  loaded_more: "More cylinders loaded",
   location_saved: "Customer's place saved",
   cancelled: "Cancelled",
   payment_recorded: "Payment recorded",

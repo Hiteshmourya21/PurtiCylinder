@@ -62,6 +62,7 @@ const INTERNAL_EVENT_TYPES = [
   OrderEventType.EXTRA_LOAD_REQUESTED,
   OrderEventType.EXTRA_LOAD_APPROVED,
   OrderEventType.EXTRA_LOAD_REJECTED,
+  OrderEventType.LOADED_MORE,
 ];
 
 const describeCylinders = (quantity: Record<string, number>) =>
@@ -73,6 +74,16 @@ const rupees = (amount: number) => `₹${amount.toLocaleString('en-IN')}`;
 
 /** Sums of paise-level amounts drift (0.1 + 0.2), and a khata must not. */
 const toPaisa = (amount: number) => Math.round(amount * 100) / 100;
+
+/** Filled cylinders of one size on the truck that none of these loaded orders needs. */
+function spareOnTruck(
+  filled: Record<string, number> | undefined,
+  loaded: Record<string, number>[],
+  type: string,
+): number {
+  const needed = loaded.reduce((sum, quantity) => sum + (quantity[type] ?? 0), 0);
+  return Math.max(0, (filled?.[type] ?? 0) - needed);
+}
 
 const sumAmounts = (payments: { amount: number }[]) =>
   toPaisa(payments.reduce((sum, payment) => sum + payment.amount, 0));
@@ -743,6 +754,7 @@ export class OrdersService {
     orderId: string,
     deliveryAgentUserId: string,
     extraQuantity?: Record<string, number>,
+    fromGodownInput?: Record<string, number>,
   ) {
     const order = await this.findByIdScopedOrThrow(orderId, agencyId);
     if (!order.deliveryAgent || order.deliveryAgent.toString() !== deliveryAgentUserId) {
@@ -754,18 +766,34 @@ export class OrdersService {
     const extra = await this.resolveExtraLoad(agencyId, order, extraQuantity);
     const hasExtra = Object.keys(extra).length > 0;
 
+    // `quantity`, not `originQuantity`: part of it may be delivered already.
+    const fromGodown = fromGodownInput
+      ? await this.cleanQuantity(agencyId, fromGodownInput)
+      : Object.fromEntries(Object.entries(order.quantity).filter(([, qty]) => qty > 0));
+    for (const [type, qty] of Object.entries(fromGodown)) {
+      if (qty > (order.quantity[type] ?? 0)) {
+        throw new ConflictAppException(
+          'LOAD_EXCEEDS_ORDER',
+          'This is more than the order still needs from the godown.',
+        );
+      }
+    }
+
     const updated = await this.unitOfWork.runInTransaction(async (ctx) => {
-      const negatedOrigin = Object.fromEntries(Object.entries(order.originQuantity).map(([k, v]) => [k, -v]));
-      await this.warehousesService.recordMovement({
-        agencyId,
-        warehouseId: order.sourceWarehouse.toString(),
-        type: FactoryMovementType.ORDER_DISPATCH,
-        changes: { filled: negatedOrigin },
-        recordedBy: deliveryAgentUserId,
-        relatedOrder: order._id.toString(),
-        relatedAgent: deliveryAgentUserId,
-        ctx,
-      });
+      const agent = await this.usersService.findByIdOrThrow(deliveryAgentUserId, ctx);
+      if (Object.keys(fromGodown).length === 0) {
+        const others = await this.orders.listLoadedQuantities(agencyId, deliveryAgentUserId, ctx, orderId);
+        const hasSpare = Object.entries(order.quantity).some(
+          ([type, qty]) => qty > 0 && spareOnTruck(agent.filledInventory, others, type) > 0,
+        );
+        if (!hasSpare) {
+          throw new ConflictAppException(
+            'NOTHING_TO_DELIVER',
+            'Your truck has no spare cylinders for this order. Load it from the godown.',
+          );
+        }
+      }
+      await this.dispatchToTruck(agencyId, order, deliveryAgentUserId, fromGodown, ctx);
 
       if (hasExtra) {
         // Its own movement, so the stock history shows the extra apart from the order.
@@ -782,9 +810,8 @@ export class OrdersService {
         });
       }
 
-      const agent = await this.usersService.findByIdOrThrow(deliveryAgentUserId, ctx);
       const filledInventory = { ...agent.filledInventory };
-      for (const [type, qty] of [...Object.entries(order.originQuantity), ...Object.entries(extra)]) {
+      for (const [type, qty] of [...Object.entries(fromGodown), ...Object.entries(extra)]) {
         filledInventory[type] = (filledInventory[type] ?? 0) + qty;
       }
       await this.usersService.setInventory(deliveryAgentUserId, { filledInventory }, ctx);
@@ -810,11 +837,91 @@ export class OrdersService {
           orderId: order._id,
           type: OrderEventType.PICKED_UP,
           actorId: deliveryAgentUserId,
-          metadata: hasExtra ? { extraQuantity: extra } : {},
+          metadata: {
+            ...(hasExtra ? { extraQuantity: extra } : {}),
+            ...(fromGodownInput ? { fromGodown } : {}),
+          },
         },
         ctx,
       );
       return result;
+    });
+    return this.stripOtpForAgent(updated);
+  }
+
+  /** Godown to truck, for this order. Nothing to move is fine: the truck had it already. */
+  private async dispatchToTruck(
+    agencyId: string,
+    order: OrderRecord,
+    agentId: string,
+    quantity: Record<string, number>,
+    ctx: TransactionContext,
+  ) {
+    if (Object.keys(quantity).length === 0) return;
+    await this.warehousesService.recordMovement({
+      agencyId,
+      warehouseId: order.sourceWarehouse.toString(),
+      type: FactoryMovementType.ORDER_DISPATCH,
+      changes: { filled: Object.fromEntries(Object.entries(quantity).map(([type, qty]) => [type, -qty])) },
+      recordedBy: agentId,
+      relatedOrder: order._id.toString(),
+      relatedAgent: agentId,
+      ctx,
+    });
+  }
+
+  /**
+   * The rest of an order that started with fewer cylinders on the truck than
+   * it needs. Never more than that shortage: carrying extra has its own rules.
+   */
+  async loadMore(agencyId: string, orderId: string, agentId: string, input: Record<string, number>) {
+    const quantity = await this.cleanQuantity(agencyId, input);
+    if (Object.keys(quantity).length === 0) {
+      throw new ConflictAppException(
+        'INVALID_CYLINDER_QUANTITY',
+        'Enter how many cylinders you are loading.',
+      );
+    }
+    const updated = await this.unitOfWork.runInTransaction(async (ctx) => {
+      const order = await this.orders.findById(orderId, ctx);
+      if (!order) throw new NotFoundAppException('ORDER_NOT_FOUND', 'Order not found.');
+      assertSameAgency(order.agency, agencyId, 'ORDER_NOT_IN_AGENCY');
+      if (order.deliveryAgent?.toString() !== agentId) {
+        throw new ConflictAppException('NOT_ASSIGNED_TO_YOU', 'This order is not assigned to you.');
+      }
+      const isLoaded = [OrderStatus.PICKED_UP, OrderStatus.IN_TRANSIT, OrderStatus.PARTIAL_DELIVERY].includes(
+        order.status,
+      );
+      if (!isLoaded || order.restNotNeeded) {
+        throw new ConflictAppException('ORDER_NOT_DELIVERABLE', 'Order is not in a deliverable state.');
+      }
+      const agent = await this.usersService.findByIdOrThrow(agentId, ctx);
+      const others = await this.orders.listLoadedQuantities(agencyId, agentId, ctx, orderId);
+      const filledInventory = { ...agent.filledInventory };
+      for (const [type, qty] of Object.entries(quantity)) {
+        const missing = (order.quantity[type] ?? 0) - spareOnTruck(agent.filledInventory, others, type);
+        if (qty > missing) {
+          throw new ConflictAppException(
+            'LOAD_EXCEEDS_ORDER',
+            'This is more than the order still needs from the godown.',
+          );
+        }
+        filledInventory[type] = (filledInventory[type] ?? 0) + qty;
+      }
+      await this.dispatchToTruck(agencyId, order, agentId, quantity, ctx);
+      await this.usersService.setInventory(agentId, { filledInventory }, ctx);
+      await this.logEvent(
+        {
+          agencyId,
+          orderId: order._id,
+          type: OrderEventType.LOADED_MORE,
+          actorId: agentId,
+          note: describeCylinders(quantity),
+          metadata: { quantity },
+        },
+        ctx,
+      );
+      return order;
     });
     return this.stripOtpForAgent(updated);
   }
@@ -1296,8 +1403,7 @@ export class OrdersService {
       if (hasExtra) {
         const loaded = await this.orders.listLoadedQuantities(agencyId, deliveryAgentUserId, ctx);
         for (const [type, qty] of Object.entries(extra)) {
-          const needed = loaded.reduce((sum, quantity) => sum + (quantity[type] ?? 0), 0);
-          const spare = Math.max(0, (agentFilled[type] ?? 0) - needed);
+          const spare = spareOnTruck(agentFilled, loaded, type);
           if (qty > spare) {
             throw new ConflictAppException(
               'INSUFFICIENT_TRUCK_INVENTORY',
@@ -2001,11 +2107,12 @@ export class OrdersService {
         const agentId = order.deliveryAgent.toString();
         const agent = await this.usersService.findByIdOrThrow(agentId, ctx);
         const filledInventory = { ...agent.filledInventory };
+        const others = await this.orders.listLoadedQuantities(agencyId, agentId, ctx, order._id);
         const returned: Record<string, number> = {};
         for (const [type, left] of Object.entries(undelivered)) {
           // The truck is a shared pool — the rest may already have gone to
           // another customer, so never return more than is really on it.
-          const qty = Math.min(left, filledInventory[type] ?? 0);
+          const qty = Math.min(left, spareOnTruck(agent.filledInventory, others, type));
           if (qty <= 0) continue;
           returned[type] = qty;
           filledInventory[type] -= qty;
@@ -2249,7 +2356,23 @@ export class OrdersService {
     ].includes(order.status);
     if (stockWasTaken && order.deliveryAgent) {
       await this.unitOfWork.runInTransaction(async (ctx) => {
-        const remaining = { ...order.quantity };
+        const agent = await this.usersService.findByIdOrThrow(order.deliveryAgent!, ctx);
+        const others = await this.orders.listLoadedQuantities(
+          agencyId,
+          order.deliveryAgent!.toString(),
+          ctx,
+          order._id,
+        );
+        // An order can start with fewer cylinders on the truck than it needs,
+        // so only what is really there for it goes back.
+        const remaining: Record<string, number> = {};
+        const filledInventory = { ...agent.filledInventory };
+        for (const [type, qty] of Object.entries(order.quantity)) {
+          const onTruck = Math.min(qty, spareOnTruck(agent.filledInventory, others, type));
+          if (onTruck <= 0) continue;
+          remaining[type] = onTruck;
+          filledInventory[type] -= onTruck;
+        }
         await this.warehousesService.recordMovement({
           agencyId,
           warehouseId: order.sourceWarehouse.toString(),
@@ -2260,11 +2383,6 @@ export class OrdersService {
           relatedAgent: order.deliveryAgent!.toString(),
           ctx,
         });
-        const agent = await this.usersService.findByIdOrThrow(order.deliveryAgent!, ctx);
-        const filledInventory = { ...agent.filledInventory };
-        for (const [type, qty] of Object.entries(order.quantity)) {
-          filledInventory[type] = (filledInventory[type] ?? 0) - qty;
-        }
         await this.usersService.setInventory(order.deliveryAgent!, { filledInventory }, ctx);
         await this.orders.update(orderId, { status: OrderStatus.CANCELLED }, ctx);
       });
@@ -2568,8 +2686,7 @@ export class OrdersService {
       const loaded = await this.orders.listLoadedQuantities(agencyId, agentId, ctx);
       const filledInventory = { ...agent.filledInventory };
       for (const [type, qty] of Object.entries(returning)) {
-        const needed = loaded.reduce((sum, quantity) => sum + (quantity[type] ?? 0), 0);
-        const spare = Math.max(0, (filledInventory[type] ?? 0) - needed);
+        const spare = spareOnTruck(filledInventory, loaded, type);
         if (qty > spare) {
           throw new ConflictAppException(
             'INSUFFICIENT_TRUCK_INVENTORY',
