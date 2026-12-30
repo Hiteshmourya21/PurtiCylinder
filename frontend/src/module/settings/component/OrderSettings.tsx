@@ -1,0 +1,126 @@
+"use client";
+
+import { useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Switch } from "@/components/ui/switch";
+import { useUpdateAgencyConfigApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
+import { useTranslation } from "@/hooks/utilities/useTranslation";
+import type { AgencyConfiguration, ExtraLoadMode } from "@/types";
+
+const EXTRA_LOAD_OPTIONS: { value: ExtraLoadMode; label: string; description: string }[] = [
+  { value: "off", label: "Exact order only", description: "The agent can load only what the order says." },
+  {
+    value: "approval",
+    label: "Agent asks, you approve",
+    description: "You, or a manager with permission, approve the extra number first.",
+  },
+  { value: "allowed", label: "Agent decides", description: "The agent can load extra without asking." },
+];
+
+export function OrderSettings({ config }: { config: AgencyConfiguration }) {
+  const { t } = useTranslation();
+  const update = useUpdateAgencyConfigApi();
+  const saved = config.businessConfig;
+  const [agentsCanTakeOrders, setAgentsCanTakeOrders] = useState(saved.agentsCanTakeOrders ?? false);
+  const [extraLoadMode, setExtraLoadMode] = useState<ExtraLoadMode>(saved.extraLoadMode ?? "off");
+  const [slaMinutes, setSlaMinutes] = useState(
+    saved.defaultSlaMinutes ?? { enabled: true, normal: 240, high: 120, urgent: 60 },
+  );
+  const hasDeliveryPro = config.features.deliveryPro ?? false;
+
+  function save() {
+    update.mutate(
+      { agentsCanTakeOrders, extraLoadMode, ...(hasDeliveryPro ? { defaultSlaMinutes: slaMinutes } : {}) },
+      { onSuccess: () => toast.success(t("Settings saved.")) },
+    );
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t("Orders and agents")}</CardTitle>
+        <CardDescription>{t("What your delivery agents may do on their own.")}</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        <div className="flex max-w-md items-center justify-between gap-3">
+          <div>
+            <Label htmlFor="agents-take-orders">{t("Agents can take orders themselves")}</Label>
+            <p id="agents-take-orders-hint" className="text-xs text-muted-foreground">
+              {t("An agent can take an order that no agent has yet, from Nearby Orders. You get a notification, and can give the order to someone else.")}
+            </p>
+          </div>
+          <Switch
+            id="agents-take-orders"
+            aria-describedby="agents-take-orders-hint"
+            checked={agentsCanTakeOrders}
+            onCheckedChange={setAgentsCanTakeOrders}
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label>{t("When an agent loads more than the order")}</Label>
+          <RadioGroup value={extraLoadMode} onValueChange={(v) => setExtraLoadMode(v as ExtraLoadMode)}>
+            {EXTRA_LOAD_OPTIONS.map((option) => (
+              <div key={option.value} className="flex items-start gap-2">
+                <RadioGroupItem id={`extra-load-${option.value}`} value={option.value} className="mt-0.5" />
+                <Label htmlFor={`extra-load-${option.value}`} className="block space-y-0.5 font-normal">
+                  <span className="block font-medium">{t(option.label)}</span>
+                  <span className="block text-xs text-muted-foreground">{t(option.description)}</span>
+                </Label>
+              </div>
+            ))}
+          </RadioGroup>
+        </div>
+
+        {hasDeliveryPro && (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-3 max-w-md">
+              <div>
+                <Label htmlFor="sla-enabled">{t("Enable delivery SLA deadlines")}</Label>
+                <p className="text-xs text-muted-foreground">
+                  {t("When off, no promised-delivery deadline or delay is ever computed for new assignments.")}
+                </p>
+              </div>
+              <Switch
+                id="sla-enabled"
+                checked={slaMinutes.enabled}
+                onCheckedChange={(checked) => setSlaMinutes({ ...slaMinutes, enabled: checked })}
+              />
+            </div>
+
+            {slaMinutes.enabled && (
+              <div className="space-y-1.5">
+                <Label>{t("SLA — minutes from assignment to promised delivery")}</Label>
+                <div className="grid max-w-md grid-cols-3 gap-3">
+                  {(["normal", "high", "urgent"] as const).map((priority) => (
+                    <div key={priority} className="space-y-1">
+                      <Label htmlFor={`sla-${priority}`} className="text-xs font-normal text-muted-foreground">
+                        {t(priority)}
+                      </Label>
+                      <Input
+                        id={`sla-${priority}`}
+                        type="number"
+                        min={1}
+                        value={slaMinutes[priority]}
+                        onChange={(e) => setSlaMinutes({ ...slaMinutes, [priority]: Number(e.target.value) || 1 })}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        <Button className="h-11 max-sm:w-full" onClick={save} disabled={update.isPending}>
+          {t("Save changes")}
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}

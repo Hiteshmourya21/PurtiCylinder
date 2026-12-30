@@ -1,23 +1,74 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
+import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/PageHeader";
+import { SectionPending } from "@/components/SectionPending";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
-import { AgencyConfigForm } from "./AgencyConfigForm";
+import type { AgencyConfiguration } from "@/types";
+import { BrandingSettings } from "./BrandingSettings";
+import { CylinderSettings } from "./CylinderSettings";
 import { DailySummarySettings } from "./DailySummarySettings";
 import { GstSettings } from "./GstSettings";
-import { BrandingSettings } from "./BrandingSettings";
 import { OrderQrCard } from "./OrderQrCard";
+import { OrderSettings } from "./OrderSettings";
+import { PaymentSettings } from "./PaymentSettings";
 import { ShiftsSettings } from "./ShiftsSettings";
+
+interface SettingsTab {
+  value: string;
+  label: string;
+  content: ReactNode;
+}
+
+function tabsFor(config: AgencyConfiguration): SettingsTab[] {
+  return [
+    {
+      value: "agency",
+      label: "Agency",
+      content: (
+        <>
+          <CylinderSettings config={config} />
+          <DailySummarySettings config={config} />
+        </>
+      ),
+    },
+    {
+      value: "orders",
+      label: "Orders",
+      content: (
+        <>
+          <OrderSettings config={config} />
+          <OrderQrCard agencyName={config.agency.name} />
+        </>
+      ),
+    },
+    {
+      value: "payments",
+      label: "Payments",
+      content: (
+        <>
+          <PaymentSettings config={config} />
+          <GstSettings config={config} />
+        </>
+      ),
+    },
+    ...(config.features.whiteLabel ? [{ value: "branding", label: "Branding", content: <BrandingSettings /> }] : []),
+    ...(config.features.managingPro ? [{ value: "shifts", label: "Shifts", content: <ShiftsSettings /> }] : []),
+  ];
+}
 
 export function SettingsPage() {
   const { t } = useTranslation();
-  const { data: agencyConfig } = useAgencyConfigurationApi();
-  const hasWhiteLabel = agencyConfig?.features.whiteLabel ?? false;
-  const hasManagingPro = agencyConfig?.features.managingPro ?? false;
+  const pathname = usePathname();
+  const requested = useSearchParams().get("tab");
+  const { data: config, isLoading, refetch } = useAgencyConfigurationApi();
+  const tabs = config ? tabsFor(config) : [];
+  const current = tabs.find((tab) => tab.value === requested) ?? tabs[0];
 
   return (
     <div className="space-y-4">
@@ -30,29 +81,35 @@ export function SettingsPage() {
           </Button>
         }
       />
-      <Tabs defaultValue="general">
-        <TabsList>
-          <TabsTrigger value="general">{t("General")}</TabsTrigger>
-          {hasWhiteLabel && <TabsTrigger value="branding">{t("Branding")}</TabsTrigger>}
-          {hasManagingPro && <TabsTrigger value="shifts">{t("Shifts")}</TabsTrigger>}
-        </TabsList>
-        <TabsContent value="general" className="space-y-4 pt-4">
-          <AgencyConfigForm />
-          {agencyConfig && <GstSettings config={agencyConfig} />}
-          {agencyConfig && <DailySummarySettings config={agencyConfig} />}
-          {agencyConfig && <OrderQrCard agencyName={agencyConfig.agency.name} />}
-        </TabsContent>
-        {hasWhiteLabel && (
-          <TabsContent value="branding" className="pt-4">
-            <BrandingSettings />
-          </TabsContent>
-        )}
-        {hasManagingPro && (
-          <TabsContent value="shifts" className="pt-4">
-            <ShiftsSettings />
-          </TabsContent>
-        )}
-      </Tabs>
+      {!current ? (
+        <SectionPending query={{ isLoading, refetch }} />
+      ) : (
+        // In the URL, so a reload or a link opens the same tab. Replaced, so
+        // the phone's back button leaves Settings instead of walking the tabs.
+        <Tabs
+          value={current.value}
+          onValueChange={(tab) => window.history.replaceState(null, "", `${pathname}?tab=${tab}`)}
+        >
+          <TabsList>
+            {tabs.map(({ value, label }) => (
+              <TabsTrigger key={value} value={value}>
+                {t(label)}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          {tabs.map(({ value, content }) => (
+            // All stay on the page, so changing the tab loses nothing typed.
+            <TabsContent
+              key={value}
+              value={value}
+              forceMount
+              className="space-y-4 pt-2 data-[state=inactive]:hidden"
+            >
+              {content}
+            </TabsContent>
+          ))}
+        </Tabs>
+      )}
     </div>
   );
 }

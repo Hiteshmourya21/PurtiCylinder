@@ -146,8 +146,14 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   "Agent assigned.": "एजेंट असाइन हो गया।",
 
   // Settings
-  "Agency Settings": "एजेंसी सेटिंग्स",
-  "These apply to your whole agency.": "ये आपकी पूरी एजेंसी पर लागू होते हैं।",
+  Agency: "एजेंसी",
+  "Cylinders and prices": "सिलेंडर और दाम",
+  "The sizes you sell and what they cost. A customer can have their own price on their page.":
+    "आप कौन से साइज़ बेचते हैं और उनका दाम। किसी ग्राहक का अलग दाम उसके पेज पर रख सकते हैं।",
+  "Orders and agents": "ऑर्डर और एजेंट",
+  "What your delivery agents may do on their own.": "आपके डिलीवरी एजेंट खुद क्या कर सकते हैं।",
+  "Udhar and UPI": "उधार और UPI",
+  "How customers pay you.": "ग्राहक आपको पैसा कैसे देते हैं।",
   "Cylinder types (kg, comma-separated)": "सिलेंडर टाइप (kg, कॉमा से अलग करें)",
   "Default price per cylinder type": "हर सिलेंडर टाइप की डिफ़ॉल्ट कीमत",
   "Default udhar limit for new customers": "नए ग्राहकों के लिए डिफ़ॉल्ट उधार लिमिट",

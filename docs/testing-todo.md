@@ -287,3 +287,7 @@ Release the website first, then the app. Bump the version (`npm run version:bump
 - [ ] Give 6 of 10, take the full payment, "Customer does not need them". Close it as the owner: the customer shows an advance.
 - [ ] Same customer, next order: the advance is used first, then udhar.
 - [ ] Customer's own app: dashboard and khata show "Advance paid".
+
+## Settings in tabs
+- [ ] Agency, Orders and Payments each save, and saving one changes nothing in the others.
+- [ ] Reload on a tab: the same tab opens.
