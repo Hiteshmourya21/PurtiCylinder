@@ -5,11 +5,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { formatMoney } from "@/utils/format";
-import { amountOf, hasNegative, MONEY_METHODS, toPaisa, totalOf, type SplitAmounts } from "@/utils/paymentSplit";
+import { amountOf, hasNegative, MONEY_METHODS, toPaisa, totalOf, type SplitAmounts, type SplitMethod } from "@/utils/paymentSplit";
 
 /**
  * One row for each way of paying, so an order can be paid in several at once.
- * "All" fills a row with what the others leave, up to `expected`.
+ * "Full" or "The rest" fills a row with what the others leave, up to `expected`.
+ * `khata` adds a row for the part that is not money, up to its own `expected`.
  */
 export function PaymentSplit({
   idPrefix,
@@ -17,22 +18,28 @@ export function PaymentSplit({
   onChange,
   expected,
   max,
+  khata,
 }: {
   idPrefix: string;
   amounts: SplitAmounts;
   onChange: (next: SplitAmounts) => void;
   expected: number;
   max: number;
+  khata?: { label: string; expected: number };
 }) {
   const { t } = useTranslation();
   const total = totalOf(amounts);
   const tooMuch = total > max;
+  const rows: { value: SplitMethod; label: string; expected: number }[] = [
+    ...MONEY_METHODS.map((method) => ({ ...method, expected })),
+    ...(khata ? [{ value: "credit" as const, ...khata }] : []),
+  ];
 
   return (
     <div className="space-y-2">
       <div className="divide-y rounded-xl border bg-card px-3">
-        {MONEY_METHODS.map(({ value, label }) => {
-          const left = toPaisa(expected - total + amountOf(amounts, value));
+        {rows.map(({ value, label, expected: rowExpected }) => {
+          const left = toPaisa(rowExpected - total + amountOf(amounts, value));
           return (
             <div key={value} className="flex items-center gap-2 py-2">
               <Label htmlFor={`${idPrefix}-${value}`} className="w-14 shrink-0 text-base">

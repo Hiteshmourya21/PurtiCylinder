@@ -1,5 +1,5 @@
 # Several payments on one order, and advances (branch `v2/split-payments`)
-- Agent, payment step: a row each for cash, UPI and card. What they don't cover goes to udhar by itself; the button names the amount. "Full" and "The rest" fill a row.
+- Agent, payment step: a row each for cash, UPI, card and udhar. Nothing goes to udhar by itself: what is not entered stays unpaid, and the agency decides when completing (changed after user feedback). "Full" and "The rest" fill a row.
 - Never more than the order still owes, on the screen and on the server.
 - Fewer cylinders, full payment, rest later: the next visit asks for nothing.
 - Fewer cylinders, full payment, rest not needed: closing the order puts the extra in the khata as an advance (it did before, shown as a minus amount). Now it says "Advance paid", and the next order uses it before any udhar.

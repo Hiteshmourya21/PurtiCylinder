@@ -16,9 +16,9 @@ Owns the order lifecycle from placement to completion: assignment, pickup, deliv
 - On a short completion (`completePartial`), `originQuantity` and `totalAmount` become what was delivered. The original order is kept in `closedShort`.
 - A part-delivered order can't be cancelled (`ORDER_PARTLY_DELIVERED`); it is closed with `completePartial`.
 - Empties collected on delivery: never more than the customer held on record before that visit (D-21). More needs the admin to correct the count first. The agent's screen uses the same rule.
-- One visit can have several payments (`payments[]`): cash, UPI, card and udhar together. Never more than the order still owes (`PAYMENT_EXCEEDS_DUE`).
+- One visit can have several payments (`payments[]`): cash, UPI, card and udhar together. Never more than the order still owes (`PAYMENT_EXCEEDS_DUE`). Only what the agent typed is recorded, udhar included. The rest stays unpaid until the agency completes the order and chooses paid or udhar (`settleDue`).
 - Cylinders handed over that earlier payments don't cover need a payment, as money or udhar (`DELIVERY_PAYMENT_REQUIRED`). Someone who paid for all on the first visit pays nothing on the second. The agent's screen has the same rule (`dueThisVisit`).
-- A khata balance below zero is an advance: money the customer paid ahead. Whatever would go on udhar is taken from it first (`takeFromAdvance`), recorded as method `advance`, which is never counted as new money. It works without `udharManagement` too.
+- A khata balance below zero is an advance: money the customer paid ahead. Whatever is put on udhar is taken from it first (`takeFromAdvance`), recorded as method `advance`, which is never counted as new money. It works without `udharManagement` too.
 - `customerAdvance` on the order detail tells the agent the advance only, never what the customer owes.
 - `restNotNeeded` is the agent's report only. It closes nothing, but frees the agent to start the next delivery.
 - The truck (`filledInventory`) is a shared pool, so a return to the godown never takes more than the truck holds.
