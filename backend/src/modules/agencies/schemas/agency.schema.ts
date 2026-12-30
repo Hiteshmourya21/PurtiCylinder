@@ -81,6 +81,15 @@ export class AgencyConfig {
   @Prop({ default: false })
   agentsCanSellExtra: boolean;
 
+  // May a customer cancel an order that nobody has loaded yet? See
+  // OrdersService.cancelByCustomer.
+  @Prop({ default: true })
+  customersCanCancel: boolean;
+
+  // The number customers call. The agency's own, shown to all its customers.
+  @Prop({ type: String, default: null })
+  customerPhone: string | null;
+
   // Where customers pay by UPI, shown as a QR to the agency's own agents and
   // customers. Business details, not PII. Null until the owner adds one.
   @Prop({ type: String, default: null })

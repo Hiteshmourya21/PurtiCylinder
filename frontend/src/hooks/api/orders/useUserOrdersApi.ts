@@ -61,6 +61,15 @@ export function useUserRateOrderApi() {
   });
 }
 
+export function useUserCancelOrderApi() {
+  return useApiMutation<Order, { orderId: string; reason: string; note?: string }>({
+    method: "PATCH",
+    url: ({ orderId }) => API_URLS.orders.cancelMine(orderId),
+    body: ({ reason, note }) => ({ reason, note }),
+    invalidateKeys: [["user", "orders"]],
+  });
+}
+
 export function useUserVerifyOrderApi() {
   return useApiMutation<Order, { orderId: string }>({
     method: "PATCH",

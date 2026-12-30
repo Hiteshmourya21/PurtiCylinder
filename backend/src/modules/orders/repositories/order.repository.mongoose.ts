@@ -126,6 +126,21 @@ export class MongooseOrderRepository implements OrderRepository {
       .lean();
   }
 
+  cancelIfNotLoaded(id: string, agencyId: string, consumerId: string): Promise<OrderRecord | null> {
+    return this.orderModel
+      .findOneAndUpdate(
+        {
+          _id: id,
+          agency: agencyId,
+          consumer: consumerId,
+          status: { $in: [OrderStatus.PENDING, OrderStatus.ASSIGNED] },
+        },
+        { $set: { status: OrderStatus.CANCELLED } },
+        { new: true },
+      )
+      .lean();
+  }
+
   assignIfPending(
     id: string,
     agencyId: string,

@@ -77,6 +77,9 @@ export interface OrderRepository {
   /** Partial field update — caller (OrdersService) computes the new field values and every business-rule check itself. */
   update(id: string, patch: Partial<OrderRecord>, ctx?: TransactionContext): Promise<OrderRecord | null>;
   /** Gives a pending order to an agent in one step. Null when it is no longer pending, so two agents can't both get it. */
+  /** Null when it was loaded, closed or cancelled meanwhile. */
+  cancelIfNotLoaded(id: string, agencyId: string, consumerId: string): Promise<OrderRecord | null>;
+
   assignIfPending(
     id: string,
     agencyId: string,

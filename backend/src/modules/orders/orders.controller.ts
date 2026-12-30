@@ -20,6 +20,7 @@ import { DeliverOrderDto } from './dto/deliver-order.dto';
 import { ConfirmSlotDto } from './dto/confirm-slot.dto';
 import { CancelOrderDto } from './dto/cancel-order.dto';
 import { DecideExtraLoadDto, RequestExtraLoadDto } from './dto/extra-load.dto';
+import { CustomerCancelDto } from './dto/customer-cancel.dto';
 import { ReportFailedVisitDto } from './dto/failed-visit.dto';
 import { LoadMoreDto, PickupOrderDto } from './dto/pickup-order.dto';
 import { CompletePartialDto } from './dto/complete-partial.dto';
@@ -393,6 +394,16 @@ export class OrdersController {
       dto.reason,
       dto.returnToWarehouse,
     );
+  }
+
+  @Patch(':id/cancel-mine')
+  @Roles(Role.CONSUMER)
+  cancelMine(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() dto: CustomerCancelDto,
+  ) {
+    return this.ordersService.cancelByCustomer(user.agencyId as string, id, user.userId as string, dto);
   }
 
   @Patch(':id/visit-failed')

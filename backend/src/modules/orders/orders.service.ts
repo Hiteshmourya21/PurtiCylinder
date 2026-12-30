@@ -1,3 +1,4 @@
+import { CustomerCancelDto, CustomerCancelReason } from './dto/customer-cancel.dto';
 import { FailedVisitReason, ReportFailedVisitDto } from './dto/failed-visit.dto';
 import { Inject, Injectable } from '@nestjs/common';
 import { ENTITY_CODES, padSequence } from '../../common/identifiers/id-format.util';
@@ -67,6 +68,14 @@ const FAILED_VISIT_TEXT: Record<FailedVisitReason, string> = {
   [FailedVisitReason.WRONG_ADDRESS]: 'The address was wrong',
   [FailedVisitReason.NO_MONEY]: 'The customer had no money',
   [FailedVisitReason.OTHER]: 'Another reason',
+};
+
+const CUSTOMER_CANCEL_TEXT: Record<CustomerCancelReason, string> = {
+  [CustomerCancelReason.MISTAKE]: 'Ordered by mistake',
+  [CustomerCancelReason.NOT_NEEDED]: 'Not needed any more',
+  [CustomerCancelReason.TOO_LATE]: 'Taking too long',
+  [CustomerCancelReason.BOUGHT_ELSEWHERE]: 'Bought somewhere else',
+  [CustomerCancelReason.OTHER]: 'Another reason',
 };
 
 const INTERNAL_EVENT_TYPES = [
@@ -627,25 +636,20 @@ export class OrdersService {
       // Choosing another agent answers it. The count of tries stays.
       ...(order.failedVisit ? { failedVisit: { ...order.failedVisit, waiting: false } } : {}),
     };
-    // The agent may be recording a delivery on it right now. Whoever is
-    // second must see what the first one did.
-    const updated = isLoaded
-      ? await this.unitOfWork.runInTransaction(async (ctx) => {
-          const current = await this.orders.findById(orderId, ctx);
-          const isSame =
-            current?.status === order.status &&
-            current.deliveryAgent?.toString() === order.deliveryAgent?.toString() &&
-            current.amountCollected === order.amountCollected &&
-            current.deliveryOtp === order.deliveryOtp;
-          if (!isSame) {
-            throw new ConflictAppException(
-              'ORDER_CHANGED',
-              'This order just changed. Open it again and retry.',
-            );
-          }
-          return (await this.orders.update(orderId, patch, ctx))!;
-        })
-      : (await this.orders.update(orderId, patch))!;
+    // The agent may be recording a delivery on it right now, or the customer
+    // cancelling it. Whoever is second must see what the first one did.
+    const updated = await this.unitOfWork.runInTransaction(async (ctx) => {
+      const current = await this.orders.findById(orderId, ctx);
+      const isSame =
+        current?.status === order.status &&
+        current.deliveryAgent?.toString() === order.deliveryAgent?.toString() &&
+        current.amountCollected === order.amountCollected &&
+        current.deliveryOtp === order.deliveryOtp;
+      if (!isSame) {
+        throw new ConflictAppException('ORDER_CHANGED', 'This order just changed. Open it again and retry.');
+      }
+      return (await this.orders.update(orderId, patch, ctx))!;
+    });
 
     if (isReassignment) {
       const previousAgent = previousAgentId ? await this.usersService.findByIdOrThrow(previousAgentId) : null;
@@ -840,6 +844,14 @@ export class OrdersService {
     }
 
     const updated = await this.unitOfWork.runInTransaction(async (ctx) => {
+      // The customer may have cancelled it a moment ago.
+      const current = await this.orders.findById(orderId, ctx);
+      if (
+        current?.status !== OrderStatus.ASSIGNED ||
+        current.deliveryAgent?.toString() !== deliveryAgentUserId
+      ) {
+        throw new ConflictAppException('ORDER_CHANGED', 'This order just changed. Open it again and retry.');
+      }
       const agent = await this.usersService.findByIdOrThrow(deliveryAgentUserId, ctx);
       if (Object.keys(fromGodown).length === 0) {
         const others = await this.orders.listLoadedQuantities(agencyId, deliveryAgentUserId, ctx, orderId);
@@ -2474,6 +2486,53 @@ export class OrdersService {
     const limit = Math.min(filters.limit ?? 20, 100);
     const { data, total } = await this.orderEvents.listForActor(agencyId, agentId, filters);
     return { data, total, page, limit };
+  }
+
+  /** Until the agent loads it. From then on only the agency can cancel. */
+  async cancelByCustomer(agencyId: string, orderId: string, consumerId: string, dto: CustomerCancelDto) {
+    const order = await this.findByIdScopedOrThrow(orderId, agencyId);
+    if (order.consumer.toString() !== consumerId) {
+      throw new ForbiddenAppException('NOT_YOUR_ORDER', 'This is not your order.');
+    }
+    const agency = await this.agenciesService.findByIdOrThrow(agencyId);
+    if (agency.config?.customersCanCancel === false) {
+      throw new ConflictAppException('CUSTOMER_CANCEL_OFF', 'Call your agency to cancel this order.');
+    }
+    // A part-delivered order can be waiting for a new agent to load the rest.
+    const cancelled = this.hasDeliveredAny(order)
+      ? null
+      : await this.orders.cancelIfNotLoaded(orderId, agencyId, consumerId);
+    if (!cancelled) {
+      throw new ConflictAppException(
+        'TOO_LATE_TO_CANCEL',
+        'This order is already on its way or closed. Call your agency.',
+      );
+    }
+
+    const reason = [CUSTOMER_CANCEL_TEXT[dto.reason], dto.note?.trim()].filter(Boolean).join(': ');
+    await this.logEvent({
+      agencyId,
+      orderId: order._id,
+      type: OrderEventType.CANCELLED,
+      actorId: consumerId,
+      note: reason,
+      metadata: { byCustomer: true, reason: dto.reason },
+    });
+    const about = {
+      type: NotificationType.GENERAL,
+      title: 'The customer cancelled an order',
+      message: `Order #${orderId.slice(-6).toUpperCase()}: ${reason}.`,
+      relatedOrderId: order._id,
+    };
+    await this.notifyAdmins(agencyId, { ...about, relatedCustomerId: consumerId });
+    if (cancelled.deliveryAgent) {
+      await this.notificationsService.create({
+        ...about,
+        agencyId,
+        recipientId: cancelled.deliveryAgent.toString(),
+      });
+    }
+    return cancelled;
   }
 
   // `actor` is optional only so the existing admin-path Jest fixtures don't

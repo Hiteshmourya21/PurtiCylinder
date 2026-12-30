@@ -314,3 +314,9 @@ Release the website first, then the app. Bump the version (`npm run version:bump
 ## Move a loaded order to another agent
 - [ ] Loaded order of 10, reassign: the first agent still has 10 on the truck and can return them.
 - [ ] Part-delivered order: the new agent loads only the rest; the first agent's cash stays in their day close.
+
+## Customer cancels an order
+- [ ] Add your phone number in Settings, Orders.
+- [ ] Customer cancels before loading: owner and agent are told, and the agent can't load it.
+- [ ] After loading the customer sees "call your agency" with a call button.
+- [ ] Turn the setting off: no Cancel button.

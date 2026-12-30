@@ -33,6 +33,7 @@ Owns the order lifecycle from placement to completion: assignment, pickup, deliv
 - So a part-delivered order can be `pickedup`, `assigned` or `in-transit`. Ask `hasDeliveredAny`, never the status alone.
 - Cancelling a loaded order: `returnToWarehouse: false` leaves the cylinders on the truck. Omitted means back in the godown, as before.
 - Giving a loaded or part-delivered order to another agent moves **no stock**: the first agent keeps the cylinders as spare and returns them, the new one loads `quantity` from the godown. Payments keep their own `collectedBy`.
+- `cancelByCustomer`: until the order is loaded, unless `customersCanCancel` is false. Loading, assigning and cancelling each check the order again inside their own write, so only one of them wins.
 - An agent can return only spare filled cylinders: on the truck, minus what loaded orders still need.
 - `takeOrder`: an agent takes a pending order when the agency setting `agentsCanTakeOrders` is on (off by default, every plan). `assignIfPending` does it in one database step, so only one agent gets it. The agent can't give it back; the owner reassigns.
 - Extra-load events are hidden from customers (`INTERNAL_EVENT_TYPES`).
@@ -64,6 +65,7 @@ Owns the order lifecycle from placement to completion: assignment, pickup, deliv
 | 2026-12-22 | Limit on OTP tries | V2-26 |
 | 2026-12-22 | Customer rating after delivery | V2-18 |
 | 2026-12-22 | Payment required when cylinders are handed over | V2-21 |
+| 2026-12-30 | Customer cancels until loading; agency phone for customers | user ask |
 | 2026-12-30 | Move a loaded order to another agent | user ask |
 | 2026-12-30 | "Could not deliver" | user ask |
 | 2026-12-30 | Start an order from cylinders on the truck; load the rest later | user ask |
