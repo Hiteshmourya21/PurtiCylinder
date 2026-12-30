@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -79,17 +79,16 @@ export function GstSettings({ config }: { config: AgencyConfiguration }) {
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>{t("GST invoices")}</CardTitle>
-        <CardDescription>
-          {t("Each completed order gets a numbered tax invoice. Your prices stay the same: the tax is taken as already included in them.")}
-        </CardDescription>
-      </CardHeader>
       <CardContent className="space-y-4">
-        <div className="flex items-center justify-between gap-3">
-          <Label htmlFor="gst-enabled">{t("Issue GST invoices")}</Label>
+        <Label htmlFor="gst-enabled" className="flex items-center justify-between gap-3">
+          <span className="space-y-1">
+            <span className="block text-base">{t("Issue GST invoices")}</span>
+            <span className="block text-sm font-normal text-muted-foreground">
+              {t("For each completed order. The tax is already in your prices.")}
+            </span>
+          </span>
           <Switch id="gst-enabled" checked={enabled} onCheckedChange={setEnabled} />
-        </div>
+        </Label>
         {enabled && (
           <>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -168,9 +167,11 @@ export function GstSettings({ config }: { config: AgencyConfiguration }) {
             </fieldset>
           </>
         )}
-        <Button onClick={save} disabled={updateConfig.isPending}>
-          {t("Save GST details")}
-        </Button>
+        {(enabled || saved) && (
+          <Button className="h-12 text-base max-sm:w-full" onClick={save} disabled={updateConfig.isPending}>
+            {t("Save GST details")}
+          </Button>
+        )}
       </CardContent>
     </Card>
   );

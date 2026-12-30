@@ -343,3 +343,9 @@ Release the website first, then the app. Bump the version (`npm run version:bump
 
 ## Collect empties from customer
 - [ ] My Truck: ask a customer for 2 of their 5 empties. The customer approves. Only 2 move.
+
+## Settings like a phone's
+- [ ] Open each row in Settings and go back with the phone's back button.
+- [ ] Switch something, close the app, open it again: it stayed.
+- [ ] Turn data off and switch something: it goes back, with an error.
+- [ ] Add a cylinder size with a price, change the price, remove the size.
