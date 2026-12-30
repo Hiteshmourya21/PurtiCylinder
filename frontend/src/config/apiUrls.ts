@@ -65,6 +65,7 @@ export const API_URLS = {
     place: () => "/orders",
     assign: (id: string) => `/orders/${id}/assign`,
     pickup: (id: string) => `/orders/${id}/pickup`,
+    loadTruck: () => "/orders/load-truck",
     loadMore: (id: string) => `/orders/${id}/load-more`,
     customerLocation: (id: string) => `/orders/${id}/customer-location`,
     photos: (id: string) => `/orders/${id}/photos`,

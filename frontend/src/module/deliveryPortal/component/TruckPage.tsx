@@ -1,6 +1,9 @@
 "use client";
 
+import Link from "next/link";
+import { ChevronRight, Warehouse as WarehouseIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LoadError } from "@/components/LoadError";
@@ -12,7 +15,7 @@ import { useDeliveryPickupRequestsListApi } from "@/hooks/api/pickupRequests/use
 import { useDeliverySelfApi } from "@/hooks/api/users/useDeliverySelfApi";
 import { totalCylinders } from "@/module/orders/util/partialOrder";
 import { formatCylinderMap, refName } from "@/utils/format";
-import { spareFilled } from "../util/agentRun";
+import { isOnTruck, spareFilled } from "../util/agentRun";
 import { CashLink } from "./CashLink";
 import { RequestPickupDialog } from "./RequestPickupDialog";
 import { ReturnStockDialog } from "./ReturnStockDialog";
@@ -38,6 +41,14 @@ export function TruckPage() {
     ...new Set([...(agencyConfig?.businessConfig.cylinderTypes ?? []), ...Object.keys(filled), ...Object.keys(empty), ...Object.keys(faulty)]),
   ].filter((type, _, all) => all.length <= 4 || filled[type] || empty[type] || faulty[type]);
   const spare = myOrders ? spareFilled(filled, myOrders.data) : {};
+  const kept = Object.fromEntries(
+    Object.entries(filled)
+      .map(([type, qty]) => [type, qty - (spare[type] ?? 0)] as const)
+      .filter(([, qty]) => qty > 0),
+  );
+  const keptFor = (myOrders?.data ?? []).filter(
+    (order) => isOnTruck(order) && Object.keys(kept).some((type) => (order.quantity[type] ?? 0) > 0),
+  );
 
   return (
     <div className="space-y-4">
@@ -77,6 +88,33 @@ export function TruckPage() {
         </Card>
       )}
 
+      {keptFor.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("Kept for loaded orders")}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            <p className="text-lg font-bold">{formatCylinderMap(kept)}</p>
+            <ul className="divide-y">
+              {keptFor.map((order) => (
+                <li key={order._id}>
+                  <Link href={`/delivery/orders/${order._id}`} className="flex min-h-12 items-center gap-3">
+                    <span className="min-w-0 flex-1 truncate">
+                      #{order._id.slice(-6).toUpperCase()} · {refName(order.consumer)}
+                    </span>
+                    <span className="text-muted-foreground">{formatCylinderMap(order.quantity)}</span>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <p id="kept-hint" className="text-muted-foreground">
+              {t("You can return these only after the order is delivered, cancelled or given to another agent.")}
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
       {totalCylinders(spare) > 0 && (
         <Card>
           <CardHeader>
@@ -94,7 +132,15 @@ export function TruckPage() {
       <div className="grid gap-2 sm:grid-cols-3">
         <RequestPickupDialog />
         <ReturnStockDialog kind="empty" available={empty} />
-        {totalCylinders(spare) > 0 && <ReturnStockDialog kind="filled" available={spare} />}
+        {totalCylinders(spare) > 0 ? (
+          <ReturnStockDialog kind="filled" available={spare} />
+        ) : (
+          totalCylinders(filled) > 0 && (
+            <Button variant="outline" className="h-12 text-base" disabled aria-describedby="kept-hint">
+              <WarehouseIcon className="mr-1 h-4 w-4" /> {t("Return Filled")}
+            </Button>
+          )
+        )}
         {hasFaulty && <ReturnStockDialog kind="faulty" available={faulty} />}
       </div>
 
