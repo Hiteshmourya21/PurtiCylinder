@@ -45,7 +45,7 @@ export function useSettleHandoverApi() {
       method: "POST",
       url: API_URLS.dayClose.settle(),
       // Cash, the agent's truck and godown stock all change.
-      invalidateKeys: [["admin"], ["users"]],
+      invalidateKeys: [["admin"], ["users"], ["notifications"]],
     },
     // A refusal usually means the amount moved while counting.
     { onError: () => queryClient.invalidateQueries({ queryKey: DAY_CLOSE_KEY }) },

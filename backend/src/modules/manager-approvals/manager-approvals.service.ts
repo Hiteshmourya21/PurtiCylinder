@@ -11,6 +11,7 @@ import { FactoryExchange, WarehousesService } from '../warehouses/warehouses.ser
 import { InventoryAdjustmentsService } from '../inventory-adjustments/inventory-adjustments.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationType } from '../notifications/schemas/notification.schema';
+import { requestRef } from '../notifications/request-ref';
 import { PendingManagerActionRecord } from '../manager-actions/repositories/pending-manager-action.repository';
 
 /**
@@ -61,6 +62,7 @@ export class ManagerApprovalsService implements OnModuleInit {
             type: NotificationType.MANAGER_APPROVAL_REQUESTED,
             title: 'A manager needs your approval',
             message: `${action.managerName}: ${action.summary}`,
+            requestRef: requestRef('manager_action', action._id),
           })),
       );
     } catch (error) {
@@ -221,10 +223,15 @@ export class ManagerApprovalsService implements OnModuleInit {
       throw new ConflictAppException('MANAGER_ACTION_ALREADY_DECIDED', 'This request was already decided.');
     }
     const managerActor = await this.reconstructManagerActor(agencyId, action.manager);
-    const result = await this.replay(action, managerActor);
-
     const adminRecord = await this.usersService.findByIdOrThrow(admin.userId as string);
-    await this.pendingActions.markDecided(id, 'approved', admin.userId as string, adminRecord.name);
+    // Before the replay: a second approval at the same moment must not do it twice.
+    if (!(await this.pendingActions.markDecided(id, 'approved', admin.userId as string, adminRecord.name))) {
+      throw new ConflictAppException('MANAGER_ACTION_ALREADY_DECIDED', 'This request was already decided.');
+    }
+    const result = await this.replay(action, managerActor).catch(async (error) => {
+      await this.pendingActions.reopen(id);
+      throw error;
+    });
     await this.auditLog.record({
       agencyId,
       managerId: action.manager,
@@ -254,13 +261,16 @@ export class ManagerApprovalsService implements OnModuleInit {
       throw new ConflictAppException('MANAGER_ACTION_ALREADY_DECIDED', 'This request was already decided.');
     }
     const adminRecord = await this.usersService.findByIdOrThrow(admin.userId as string);
-    await this.pendingActions.markDecided(
+    const rejected = await this.pendingActions.markDecided(
       id,
       'rejected',
       admin.userId as string,
       adminRecord.name,
       reason ?? null,
     );
+    if (!rejected) {
+      throw new ConflictAppException('MANAGER_ACTION_ALREADY_DECIDED', 'This request was already decided.');
+    }
     await this.auditLog.record({
       agencyId,
       managerId: action.manager,

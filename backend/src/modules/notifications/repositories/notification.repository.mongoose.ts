@@ -28,6 +28,7 @@ export class MongooseNotificationRepository implements NotificationRepository {
       message: data.message,
       relatedOrder: data.relatedOrderId ?? null,
       relatedCustomer: data.relatedCustomerId ?? null,
+      requestRef: data.requestRef ?? null,
     });
     return created.toObject();
   }
@@ -63,10 +64,11 @@ export class MongooseNotificationRepository implements NotificationRepository {
 
   async listForRecipient(
     recipientId: string,
-    params: { page: number; limit: number; unreadOnly?: boolean },
+    params: { page: number; limit: number; unreadOnly?: boolean; exceptRefs?: string[] },
   ): Promise<{ data: NotificationRecord[]; total: number }> {
     const filter: Record<string, unknown> = { recipient: recipientId };
     if (params.unreadOnly) filter.isRead = false;
+    if (params.exceptRefs?.length) filter.requestRef = { $nin: params.exceptRefs };
 
     const [data, total] = await Promise.all([
       this.model
@@ -80,8 +82,12 @@ export class MongooseNotificationRepository implements NotificationRepository {
     return { data, total };
   }
 
-  countUnread(recipientId: string): Promise<number> {
-    return this.model.countDocuments({ recipient: recipientId, isRead: false });
+  countUnread(recipientId: string, exceptRefs: string[] = []): Promise<number> {
+    return this.model.countDocuments({
+      recipient: recipientId,
+      isRead: false,
+      ...(exceptRefs.length > 0 ? { requestRef: { $nin: exceptRefs } } : {}),
+    });
   }
 
   async markRead(recipientId: string, id: string): Promise<void> {

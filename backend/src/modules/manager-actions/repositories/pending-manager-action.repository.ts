@@ -36,6 +36,7 @@ export interface PendingManagerActionRepository {
     agencyId: string,
     filters: ListPendingManagerActionFilters,
   ): Promise<{ data: PendingManagerActionRecord[]; total: number }>;
+  /** Null when it was already decided. */
   decide(
     id: string,
     status: 'approved' | 'rejected',
@@ -43,6 +44,7 @@ export interface PendingManagerActionRepository {
     decidedByName: string,
     rejectionReason: string | null,
   ): Promise<PendingManagerActionRecord | null>;
+  reopen(id: string): Promise<void>;
   /** Removes this person's name and any profile edit about them. An edit still waiting is rejected. */
   eraseUser(agencyId: string, userId: string): Promise<void>;
 }

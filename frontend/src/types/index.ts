@@ -990,6 +990,25 @@ export type NotificationType =
   | "manager_action_decided"
   | "general";
 
+// GET /approvals: requests that wait for the reader's own answer, newest first.
+interface ApprovalOf<Kind extends string, Subject> {
+  ref: string;
+  kind: Kind;
+  requestedAt: string;
+  subject: Subject;
+}
+export type OfficeApproval =
+  | ApprovalOf<"completion" | "extra_load" | "delivery_slot", Order>
+  | ApprovalOf<"manager_action", PendingManagerAction>
+  | ApprovalOf<"cylinder_problem", CylinderProblem>
+  | ApprovalOf<"handover", AgentHandover>;
+export type CustomerApproval = ApprovalOf<"pickup", PickupRequest>;
+
+export interface Approvals<Approval> {
+  data: Approval[];
+  total: number;
+}
+
 export interface AppNotification {
   _id: string;
   agency: string;

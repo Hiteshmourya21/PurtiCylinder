@@ -1,7 +1,9 @@
 "use client";
 
+import { UserApprovals } from "@/module/userPortal/component/UserApprovals";
 import { NotificationsBellView } from "@/components/NotificationsBellView";
 import {
+  useUserApprovalsApi,
   useUserNotificationsListApi,
   useUserUnreadNotificationCountApi,
   useUserMarkAllNotificationsReadApi,
@@ -10,7 +12,8 @@ import {
 
 export function UserNotificationsBell() {
   const { data: unread } = useUserUnreadNotificationCountApi();
-  const { data: list } = useUserNotificationsListApi({ limit: 10 });
+  const { data: list } = useUserNotificationsListApi({ limit: 10, exceptPending: true });
+  const { data: approvals, refetch } = useUserApprovalsApi();
   const markRead = useUserMarkNotificationReadApi();
   const markAllRead = useUserMarkAllNotificationsReadApi();
 
@@ -21,6 +24,11 @@ export function UserNotificationsBell() {
       list={list}
       onOpen={(notification) => {
         if (!notification.isRead) markRead.mutate({ id: notification._id });
+      }}
+      approvals={{
+        total: approvals?.total ?? 0,
+        onRefresh: refetch,
+        rows: () => <UserApprovals approvals={approvals?.data ?? []} />,
       }}
       onMarkAllRead={() => markAllRead.mutate()}
     />

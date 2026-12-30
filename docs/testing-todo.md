@@ -355,3 +355,12 @@ Release the website first, then the app. Bump the version (`npm run version:bump
 - [ ] Settings: customers may cancel. On one customer's profile, choose "Not allowed". That customer sees "call your agency", others can still cancel.
 - [ ] Change the setting: people with "Same as Settings" change, the one with "Own rule" does not.
 - [ ] Choose "Same as Settings" again: the person follows Settings.
+
+## Approvals in the bell
+- [ ] An agent asks to complete an order and another asks for extra cylinders. Open the bell: both are on top under "Pending approvals", newest first, with the right number.
+- [ ] Approve one there. It leaves the top at once and its message is below, under "Other notifications".
+- [ ] Open a pending order from the bell and go back: it is still on top.
+- [ ] Two phones: owner and manager answer the same request. The second one gets "already decided".
+- [ ] A manager without a permission doesn't see that request on top.
+- [ ] Customer: an agent asks for empties. Approve from the bell.
+- [ ] Agent: the bell looks as before.

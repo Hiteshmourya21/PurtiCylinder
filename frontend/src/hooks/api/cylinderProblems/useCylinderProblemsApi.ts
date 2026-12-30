@@ -26,7 +26,7 @@ export function useAssignCylinderProblemApi() {
     method: "PATCH",
     url: ({ id }) => API_URLS.cylinderProblems.assign(id),
     body: ({ agentId }) => ({ agentId }),
-    invalidateKeys: [["orders"]],
+    invalidateKeys: [["orders"], ["notifications"]],
   });
 }
 
@@ -35,6 +35,6 @@ export function useRejectCylinderProblemApi() {
     method: "PATCH",
     url: ({ id }) => API_URLS.cylinderProblems.reject(id),
     body: ({ note }) => ({ note }),
-    invalidateKeys: [["orders"]],
+    invalidateKeys: [["orders"], ["notifications"]],
   });
 }

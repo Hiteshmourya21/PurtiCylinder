@@ -83,6 +83,8 @@ export interface ExtraLoad {
   quantity: Record<string, number>;
   note: string | null;
   decidedBy: string | null;
+  // Missing on requests from before this existed.
+  requestedAt?: Date;
 }
 
 // The agent asked the agency to complete the order. Cleared when it is

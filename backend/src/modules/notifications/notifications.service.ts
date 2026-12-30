@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { AuthenticatedUser } from '../../common/interfaces/authenticated-user.interface';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { PushMessage } from '../../common/push/push.interface';
 import { AgenciesService } from '../agencies/agencies.service';
@@ -16,6 +17,8 @@ const MAX_PER_RECIPIENT = 200;
 
 export type CreateNotificationInput = CreateNotificationData;
 
+type PendingRequests = (user: AuthenticatedUser) => Promise<string[]>;
+
 @Injectable()
 export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);
@@ -26,6 +29,16 @@ export class NotificationsService {
     private readonly pushService: PushService,
     private readonly agenciesService: AgenciesService,
   ) {}
+
+  private pendingRequests: PendingRequests = async () => [];
+
+  /**
+   * Who knows which requests still wait for a person: ApprovalsService. It
+   * depends on Orders and others that depend on this module, so it registers.
+   */
+  usePendingRequests(source: PendingRequests): void {
+    this.pendingRequests = source;
+  }
 
   async create(input: CreateNotificationInput) {
     const doc = await this.notifications.create(input);
@@ -94,13 +107,18 @@ export class NotificationsService {
     await this.notifications.deleteByIds(staleIds);
   }
 
-  async listForUser(recipientId: string, params: { page?: number; limit?: number; unreadOnly?: boolean }) {
+  /** `exceptPendingFor` leaves out requests that still wait for that person: the bell shows those apart, on top. */
+  async listForUser(
+    recipientId: string,
+    params: { page?: number; limit?: number; unreadOnly?: boolean; exceptPendingFor?: AuthenticatedUser },
+  ) {
     const page = params.page ?? 1;
     const limit = Math.min(params.limit ?? 20, 100);
     const { data, total } = await this.notifications.listForRecipient(recipientId, {
       page,
       limit,
       unreadOnly: params.unreadOnly,
+      exceptRefs: params.exceptPendingFor ? await this.pendingRequests(params.exceptPendingFor) : undefined,
     });
     return { data, total, page, limit };
   }
@@ -110,8 +128,9 @@ export class NotificationsService {
     return this.notifications.deleteForUser(agencyId, userId);
   }
 
-  getUnreadCount(recipientId: string) {
-    return this.notifications.countUnread(recipientId);
+  async getUnreadCount(recipientId: string, exceptPendingFor?: AuthenticatedUser) {
+    const exceptRefs = exceptPendingFor ? await this.pendingRequests(exceptPendingFor) : undefined;
+    return this.notifications.countUnread(recipientId, exceptRefs);
   }
 
   markRead(recipientId: string, id: string) {
