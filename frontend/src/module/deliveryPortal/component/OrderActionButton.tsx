@@ -4,11 +4,13 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
+import { useDeliveryAgencyConfigurationApi } from "@/hooks/api/agency/useDeliveryAgencyConfigurationApi";
 import { useDeliveryInTransitOrderApi } from "@/hooks/api/orders/useDeliveryOrdersApi";
 import type { Order } from "@/types";
 import { useDeliverySelfApi } from "@/hooks/api/users/useDeliverySelfApi";
 import { totalCylinders } from "@/module/orders/util/partialOrder";
 import { hasOtherDelivery, isBeingDelivered, isOnHold, isOnTruck, isWaitingForAgency, shortOf } from "../util/agentRun";
+import { CompleteMyOrder } from "./CompleteMyOrder";
 import { LoadMoreButton } from "./LoadMoreButton";
 import { StartPickupButton } from "./StartPickupButton";
 import { VisitFailedDialog } from "./VisitFailedDialog";
@@ -18,6 +20,7 @@ export function OrderActionButton({ order, myOrders }: { order: Order; myOrders:
   const { t } = useTranslation();
   const inTransit = useDeliveryInTransitOrderApi();
   const { data: self } = useDeliverySelfApi();
+  const { data: agencyConfig } = useDeliveryAgencyConfigurationApi();
   const filled = self?.filledInventory ?? {};
   // The truck is one shared stock: while it can fill this order, a shortage
   // for a later one belongs to the "Load truck" card.
@@ -74,10 +77,14 @@ export function OrderActionButton({ order, myOrders }: { order: Order; myOrders:
           </Link>
         </Button>
         {loadMore}
+        <CompleteMyOrder order={order} />
         <VisitFailedDialog order={order} />
       </div>
     );
   }
+
+  const canComplete = (agencyConfig?.businessConfig.agentCompleteMode ?? "off") !== "off";
+  if (canComplete && (order.status === "delivered" || isWaitingForAgency(order))) return <CompleteMyOrder order={order} />;
 
   const message = isWaitingForAgency(order)
     ? "The customer does not need the rest. Waiting for your agency to complete this order."

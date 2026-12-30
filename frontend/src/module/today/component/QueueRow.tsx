@@ -38,7 +38,7 @@ export function QueueRow({
           </div>
           {detail && <div className="text-sm text-muted-foreground">{detail}</div>}
         </div>
-        {actions && <div className="flex gap-2 max-sm:w-full max-sm:*:flex-1">{actions}</div>}
+        {actions && <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:*:flex-1">{actions}</div>}
       </div>
       {children}
     </li>

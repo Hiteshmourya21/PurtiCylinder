@@ -22,6 +22,20 @@ const EXTRA_LOAD_OPTIONS: { value: ExtraLoadMode; label: string; description: st
   { value: "allowed", label: "Agent decides", description: "The agent can load extra without asking." },
 ];
 
+const AGENT_COMPLETE_OPTIONS: typeof EXTRA_LOAD_OPTIONS = [
+  { value: "off", label: "Only you complete orders", description: "You, or a manager with permission, complete each order after the delivery." },
+  {
+    value: "approval",
+    label: "Agent asks, you approve",
+    description: "The agent asks after the delivery. You see it on Today and complete the order, or say no.",
+  },
+  {
+    value: "allowed",
+    label: "Agent completes",
+    description: "The agent completes the order at once, and money not paid goes to the customer's udhar. You get a notification.",
+  },
+];
+
 export function OrderSettings({ config }: { config: AgencyConfiguration }) {
   const { t } = useTranslation();
   const update = useUpdateAgencyConfigApi();
@@ -32,6 +46,7 @@ export function OrderSettings({ config }: { config: AgencyConfiguration }) {
   const [reportDays, setReportDays] = useState(saved.problemReportDays ?? 7);
   const [customerPhone, setCustomerPhone] = useState(saved.customerPhone ?? "");
   const [extraLoadMode, setExtraLoadMode] = useState<ExtraLoadMode>(saved.extraLoadMode ?? "off");
+  const [agentCompleteMode, setAgentCompleteMode] = useState<ExtraLoadMode>(saved.agentCompleteMode ?? "off");
   const [slaMinutes, setSlaMinutes] = useState(
     saved.defaultSlaMinutes ?? { enabled: true, normal: 240, high: 120, urgent: 60 },
   );
@@ -51,6 +66,7 @@ export function OrderSettings({ config }: { config: AgencyConfiguration }) {
         customerPhone: phone || null,
         problemReportDays: Math.min(60, Math.max(1, Math.round(reportDays) || 7)),
         extraLoadMode,
+        agentCompleteMode,
         ...(hasDeliveryPro ? { defaultSlaMinutes: slaMinutes } : {}) },
       { onSuccess: () => toast.success(t("Settings saved.")) },
     );
@@ -98,20 +114,20 @@ export function OrderSettings({ config }: { config: AgencyConfiguration }) {
           />
         </div>
 
-        <div className="space-y-2">
-          <Label>{t("When an agent loads more than the order")}</Label>
-          <RadioGroup value={extraLoadMode} onValueChange={(v) => setExtraLoadMode(v as ExtraLoadMode)}>
-            {EXTRA_LOAD_OPTIONS.map((option) => (
-              <div key={option.value} className="flex items-start gap-2">
-                <RadioGroupItem id={`extra-load-${option.value}`} value={option.value} className="mt-0.5" />
-                <Label htmlFor={`extra-load-${option.value}`} className="block space-y-0.5 font-normal">
-                  <span className="block font-medium">{t(option.label)}</span>
-                  <span className="block text-xs text-muted-foreground">{t(option.description)}</span>
-                </Label>
-              </div>
-            ))}
-          </RadioGroup>
-        </div>
+        <ModeChoice
+          idPrefix="extra-load"
+          title={t("When an agent loads more than the order")}
+          options={EXTRA_LOAD_OPTIONS}
+          value={extraLoadMode}
+          onChange={setExtraLoadMode}
+        />
+        <ModeChoice
+          idPrefix="agent-complete"
+          title={t("When an agent has delivered all or part of an order")}
+          options={AGENT_COMPLETE_OPTIONS}
+          value={agentCompleteMode}
+          onChange={setAgentCompleteMode}
+        />
 
         {hasDeliveryPro && (
           <div className="space-y-3">
@@ -202,5 +218,37 @@ export function OrderSettings({ config }: { config: AgencyConfiguration }) {
         </Button>
       </CardContent>
     </Card>
+  );
+}
+
+function ModeChoice({
+  idPrefix,
+  title,
+  options,
+  value,
+  onChange,
+}: {
+  idPrefix: string;
+  title: string;
+  options: typeof EXTRA_LOAD_OPTIONS;
+  value: ExtraLoadMode;
+  onChange: (next: ExtraLoadMode) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="space-y-2">
+      <Label id={`${idPrefix}-title`}>{title}</Label>
+      <RadioGroup aria-labelledby={`${idPrefix}-title`} value={value} onValueChange={(v) => onChange(v as ExtraLoadMode)}>
+        {options.map((option) => (
+          <div key={option.value} className="flex items-start gap-2">
+            <RadioGroupItem id={`${idPrefix}-${option.value}`} value={option.value} className="mt-0.5" />
+            <Label htmlFor={`${idPrefix}-${option.value}`} className="block space-y-0.5 font-normal">
+              <span className="block font-medium">{t(option.label)}</span>
+              <span className="block text-xs text-muted-foreground">{t(option.description)}</span>
+            </Label>
+          </div>
+        ))}
+      </RadioGroup>
+    </div>
   );
 }

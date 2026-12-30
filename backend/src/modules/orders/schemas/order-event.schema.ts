@@ -29,6 +29,11 @@ export enum OrderEventType {
   ADMIN_VERIFIED = 'admin_verified',
   // Closed with fewer cylinders than ordered — OrdersService.completePartial.
   COMPLETED_PARTIAL = 'completed_partial',
+  // The agent closed it alone. A short one is COMPLETED_PARTIAL with the agent as actor.
+  COMPLETED_BY_AGENT = 'completed_by_agent',
+  // Agent asked the office to complete it. Internal: hidden from customers.
+  COMPLETION_REQUESTED = 'completion_requested',
+  COMPLETION_REJECTED = 'completion_rejected',
   // Agent wants to carry more than the order. Internal: hidden from customers.
   EXTRA_LOAD_REQUESTED = 'extra_load_requested',
   EXTRA_LOAD_APPROVED = 'extra_load_approved',

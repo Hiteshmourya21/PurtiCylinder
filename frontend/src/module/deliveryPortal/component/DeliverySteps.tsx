@@ -21,6 +21,7 @@ import {
 import { useDeliverySelfApi } from "@/hooks/api/users/useDeliverySelfApi";
 import { useDeliveryAgencyConfigurationApi } from "@/hooks/api/agency/useDeliveryAgencyConfigurationApi";
 import { AddDeliveryPhoto } from "./AddDeliveryPhoto";
+import { CompleteMyOrder } from "./CompleteMyOrder";
 import { SaveDoorLocation } from "./SaveDoorLocation";
 import { UpiPayment, upiAccountOf } from "@/components/UpiPayment";
 import { deliveredSoFar, totalCylinders, unitPriceOf } from "@/module/orders/util/partialOrder";
@@ -28,7 +29,7 @@ import { formatCylinderMap, formatMoney, refField, refName } from "@/utils/forma
 import { visitReceiptMessage } from "@/utils/whatsapp";
 import { amountOf, hasNegative, NOTHING_PAID, paymentsOf, splitRest, toPaisa, totalOf } from "@/utils/paymentSplit";
 import type { GeoPoint, Order, PaymentMethod } from "@/types";
-import { dueThisVisit, isBeingDelivered, spareFilled, withExtra } from "../util/agentRun";
+import { dueThisVisit, isBeingDelivered, isWaitingForAgency, spareFilled, withExtra } from "../util/agentRun";
 
 const STEP_TITLES = [
   "Ask for the delivery OTP",
@@ -63,6 +64,13 @@ export function DeliverySteps({ orderId }: { orderId: string }) {
           <h1 className="text-2xl font-bold">{t("Saved")}</h1>
           <p className="max-w-xs text-muted-foreground">{t(done.message)}</p>
         </div>
+        {order?.status === "completed" ? (
+          <p className="rounded-lg bg-good-bg p-3 text-center text-good" role="status">
+            {t("This order is fully completed.")}
+          </p>
+        ) : (
+          order && (order.status === "delivered" || isWaitingForAgency(order)) && <CompleteMyOrder order={order} />
+        )}
         <AddDeliveryPhoto orderId={orderId} />
         {done.hasNoLocation && <SaveDoorLocation orderId={orderId} />}
         {done.leftOnTruck > 0 && (
@@ -140,6 +148,7 @@ function StepForm({
   const deliver = useDeliveryDeliverOrderApi();
   const { data: agencyConfig } = useDeliveryAgencyConfigurationApi();
   const hasUdhar = agencyConfig?.features.udharManagement ?? true;
+  const canComplete = (agencyConfig?.businessConfig.agentCompleteMode ?? "off") !== "off";
   const canSellExtra = agencyConfig?.businessConfig.agentsCanSellExtra ?? false;
   const { data: myOrders } = useDeliveryOrdersListApi({ limit: 100 });
   const upi = upiAccountOf(agencyConfig);
@@ -222,7 +231,9 @@ function StepForm({
         onSuccess: () =>
           onDone({
             message:
-              restCount === 0
+              canComplete && (restCount === 0 || restNotNeeded)
+                ? "The delivery is saved. One step is left: complete the order."
+                : restCount === 0
                 ? "Delivered — waiting on customer and admin verification."
                 : restNotNeeded
                   ? "Saved. Your agency will complete this order."

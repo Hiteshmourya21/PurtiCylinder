@@ -85,6 +85,15 @@ export interface ExtraLoad {
   decidedBy: string | null;
 }
 
+// The agent asked the agency to complete the order. Cleared when it is
+// completed, or when more is delivered.
+export interface CompletionRequest {
+  status: 'pending' | 'rejected';
+  // Why the rest is not coming. Null when everything was delivered.
+  reason: string | null;
+  at: Date;
+}
+
 // The agent went to the customer but could not hand anything over.
 export interface FailedVisit {
   reason: string;
@@ -249,6 +258,9 @@ export class Order {
 
   @Prop({ type: Object, default: null })
   extraLoad: ExtraLoad | null;
+
+  @Prop({ type: Object, default: null })
+  completionRequest: CompletionRequest | null;
 
   @Prop({ type: Object, default: null })
   failedVisit: FailedVisit | null;

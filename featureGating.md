@@ -165,6 +165,9 @@ Once every add-on has been re-saved through the utility portal at least once (wh
 ### Agents give more than ordered: every plan (2026-12-30)
 - No plan gate. The owner turns it on in Settings, Orders (`config.agentsCanSellExtra`, off by default). `PATCH /orders/:id/deliver` checks it on the server and refuses the extra without it (`DELIVERED_EXCEEDS_REMAINING`); `DeliverySteps.tsx` then stops the count at what is left to deliver.
 
+### Agents complete orders themselves: every plan (2026-12-30)
+- No plan gate. The owner chooses in Settings, Orders (`config.agentCompleteMode`: `off` by default, `approval`, `allowed`). `PATCH /orders/:id/complete-mine` checks it on the server; `CompleteMyOrder.tsx` shows nothing when it is off.
+
 ### Customers cancel their own order: every plan (2026-12-30)
 - No plan gate. The owner can turn it off in Settings, Orders (`config.customersCanCancel`, on by default). `PATCH /orders/:id/cancel-mine` checks it on the server; `CancelMyOrder.tsx` then shows "call your agency" instead.
 

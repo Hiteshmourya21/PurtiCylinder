@@ -36,7 +36,9 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
 export function CompletePartialDialog({ order }: { order: Order }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const [reason, setReason] = useState<ClosedShortReason | "">(order.restNotNeeded ? "customer_does_not_need" : "");
+  const [reason, setReason] = useState<ClosedShortReason | "">(
+    order.completionRequest?.reason ?? (order.restNotNeeded ? "customer_does_not_need" : ""),
+  );
   const [note, setNote] = useState("");
   const [returnTo, setReturnTo] = useState<"truck" | "warehouse">("truck");
   const completePartial = useCompletePartialOrderApi();

@@ -291,6 +291,8 @@ export interface AgencyConfiguration {
     lowStockThreshold: number;
     // May an agent load more than the order? Absent on older cached responses.
     extraLoadMode?: ExtraLoadMode;
+    // May an agent complete an order after delivering all or part of it? Absent: no.
+    agentCompleteMode?: ExtraLoadMode;
     // May an agent take an unassigned order? Absent: no.
     agentsCanTakeOrders?: boolean;
     // May an agent give more than ordered, from spare stock on the truck? Absent: no.
@@ -696,6 +698,9 @@ export interface Order {
   // Absent on orders placed before these two fields existed.
   restNotNeeded?: boolean;
   extraLoad?: ExtraLoad | null;
+  // The agent asked the agency to complete it. `reason` is why the rest is not
+  // coming, null when everything was delivered.
+  completionRequest?: { status: "pending" | "rejected"; reason: ClosedShortReason | null; at: string } | null;
   // The agent was at the door but nobody took the cylinders. `waiting`: the
   // agency has not decided yet what happens next.
   failedVisit?: { reason: FailedVisitReason; note: string | null; at: string; count: number; waiting: boolean } | null;
@@ -896,6 +901,9 @@ export type OrderEventType =
   | "delivered"
   | "partial_delivery"
   | "completed_partial"
+  | "completed_by_agent"
+  | "completion_requested"
+  | "completion_rejected"
   | "extra_load_requested"
   | "extra_load_approved"
   | "extra_load_rejected"
