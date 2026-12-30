@@ -27,6 +27,7 @@ import { CallButton } from "@/components/CallButton";
 import { CashLink } from "./CashLink";
 import { ClockInOutCard } from "./ClockInOutCard";
 import { DutyCard } from "./DutyCard";
+import { LoadTruckCard } from "./LoadTruckCard";
 import { MyTargetsCard } from "./MyTargetsCard";
 import { OrderActionButton } from "./OrderActionButton";
 import { ReorderStops } from "./ReorderStops";
@@ -56,6 +57,7 @@ export function DeliveryRun() {
         description={data ? t("{{left}} to go, {{done}} delivered", { left: stops.length, done: done.length }) : undefined}
       />
       <DutyCard />
+      {data && <LoadTruckCard myOrders={orders} />}
       {data && <AgentVisits myOrders={orders} />}
 
       {isLoading ? (

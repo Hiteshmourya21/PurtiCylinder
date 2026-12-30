@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsObject, IsOptional, IsString } from 'class-validator';
+import { ArrayMaxSize, ArrayUnique, IsArray, IsObject, IsOptional, IsString } from 'class-validator';
 
 export class PickupOrderDto {
   // Older app versions send the id in the body too. Accepted and ignored.
@@ -25,6 +25,26 @@ export class PickupOrderDto {
   @IsOptional()
   @IsObject()
   fromGodown?: Record<string, number>;
+}
+
+export class LoadTruckDto {
+  @ApiProperty({
+    type: [String],
+    description: 'Assigned orders to load. Empty: only top up the loaded ones.',
+  })
+  @IsArray()
+  @ArrayMaxSize(100)
+  @ArrayUnique()
+  @IsString({ each: true })
+  orderIds: string[];
+
+  @ApiProperty({ description: 'The godown all these orders come from.' })
+  @IsString()
+  warehouseId: string;
+
+  @ApiProperty({ example: { '14.2': 17 }, description: 'What leaves the godown. May be less than needed.' })
+  @IsObject()
+  quantity: Record<string, number>;
 }
 
 export class LoadMoreDto {

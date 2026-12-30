@@ -878,6 +878,22 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   "Problem with a cylinder reported": "सिलेंडर की समस्या बताई गई",
   "Cylinder report closed": "सिलेंडर की शिकायत बंद",
   "Faulty cylinder taken back for its price": "खराब सिलेंडर कीमत लौटाकर वापस लिया",
+  "To load": "लोड करना है",
+  "All on your truck already": "सब पहले से आपकी गाड़ी में है",
+  "For {{count}} orders that need {{quantity}}": "{{count}} ऑर्डर के लिए, जिन्हें {{quantity}} चाहिए",
+  "Load truck": "गाड़ी लोड करें",
+  "Truck loaded.": "गाड़ी लोड हो गई।",
+  "Orders to take now": "अभी ले जाने वाले ऑर्डर",
+  "Untick an order you are not taking now. A customer can't cancel an order once it is loaded.":
+    "जो ऑर्डर अभी नहीं ले जा रहे, उसका टिक हटाएं। लोड होने के बाद ग्राहक ऑर्डर रद्द नहीं कर सकता।",
+  "{{needed}} needed, {{count}} on your truck": "{{needed}} चाहिए, {{count}} आपकी गाड़ी में",
+  "{{quantity}} extra stay in your truck stock. No customer is billed for them.":
+    "{{quantity}} अतिरिक्त आपकी गाड़ी के स्टॉक में रहेंगे। किसी ग्राहक के बिल में नहीं जुड़ेंगे।",
+  "Your agency has not answered your request for extra yet.": "एजेंसी ने अतिरिक्त के अनुरोध का जवाब अभी नहीं दिया है।",
+  "Use what is on my truck": "गाड़ी में जो है वही इस्तेमाल करें",
+  "Kept for loaded orders": "लोड किए ऑर्डर के लिए रखे",
+  "You can return these only after the order is delivered, cancelled or given to another agent.":
+    "इन्हें तभी लौटा सकते हैं जब ऑर्डर डिलीवर हो जाए, रद्द हो जाए या किसी और एजेंट को दे दिया जाए।",
   "More cylinders loaded": "और सिलेंडर लोड किए",
   "Load {{quantity}} more from the godown": "गोदाम से {{quantity}} और लोड करें",
   "Loaded.": "लोड हो गया।",

@@ -106,7 +106,17 @@ export class MongooseOrderRepository implements OrderRepository {
     ctx?: TransactionContext,
     exceptOrderId?: string,
   ): Promise<Record<string, number>[]> {
-    const rows = await this.orderModel
+    const rows = await this.listLoadedOrders(agencyId, agentId, ctx, exceptOrderId);
+    return rows.map((row) => row.quantity);
+  }
+
+  listLoadedOrders(
+    agencyId: string,
+    agentId: string,
+    ctx?: TransactionContext,
+    exceptOrderId?: string,
+  ): Promise<Pick<OrderRecord, '_id' | 'quantity' | 'sourceWarehouse'>[]> {
+    return this.orderModel
       .find({
         agency: agencyId,
         deliveryAgent: agentId,
@@ -114,10 +124,9 @@ export class MongooseOrderRepository implements OrderRepository {
         restNotNeeded: { $ne: true },
         ...(exceptOrderId ? { _id: { $ne: exceptOrderId } } : {}),
       })
-      .select('quantity')
+      .select('quantity sourceWarehouse')
       .session(unwrapSession(ctx) ?? null)
       .lean();
-    return rows.map((row) => row.quantity);
   }
 
   update(id: string, patch: Partial<OrderRecord>, ctx?: TransactionContext): Promise<OrderRecord | null> {

@@ -73,6 +73,17 @@ export function useDeliveryPickupOrderApi() {
   });
 }
 
+export function useDeliveryLoadTruckApi() {
+  return useApiMutation<
+    { loaded: number },
+    { orderIds: string[]; warehouseId: string; quantity: Record<string, number> }
+  >({
+    method: "PATCH",
+    url: API_URLS.orders.loadTruck(),
+    invalidateKeys: [["delivery", "orders"], ["delivery", "me"]],
+  });
+}
+
 export function useDeliveryLoadMoreApi() {
   return useApiMutation<Order, { orderId: string; quantity: Record<string, number> }>({
     method: "PATCH",

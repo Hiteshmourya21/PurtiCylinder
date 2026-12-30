@@ -328,3 +328,9 @@ Release the website first, then the app. Bump the version (`npm run version:bump
 - [ ] Money back: the khata shows the price as an advance.
 - [ ] Return Faulty to the godown, then Send Faulty to Factory: filled and empty counts don't change.
 - [ ] After 7 days the customer has no button, but the office can still enter it.
+
+## Load truck for all orders
+- [ ] Assign 3 orders to one agent. Home shows the total. Untick one, load fewer than needed.
+- [ ] Give one in full and one in part from the same truck. The card then shows what is still needed.
+- [ ] The customer of the unticked order can still cancel. The others can't.
+- [ ] My Truck: Return Filled is greyed out and lists the orders that need the cylinders.
