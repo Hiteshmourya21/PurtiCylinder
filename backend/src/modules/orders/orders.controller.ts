@@ -23,7 +23,7 @@ import { DecideExtraLoadDto, RequestExtraLoadDto } from './dto/extra-load.dto';
 import { CustomerCancelDto } from './dto/customer-cancel.dto';
 import { ReportFailedVisitDto } from './dto/failed-visit.dto';
 import { LoadMoreDto, LoadTruckDto, PickupOrderDto } from './dto/pickup-order.dto';
-import { CompletePartialDto } from './dto/complete-partial.dto';
+import { CompleteByAgentDto, CompletePartialDto } from './dto/complete-partial.dto';
 import { CompleteOrderDto } from './dto/settle-order.dto';
 import { TaxInvoiceService } from './services/tax-invoice.service';
 
@@ -473,6 +473,23 @@ export class OrdersController {
     @Body() dto: CompletePartialDto,
   ) {
     return this.ordersService.completePartial(user.agencyId as string, id, user, dto);
+  }
+
+  /** The agent closes their own order, or asks to, depending on the agency setting. */
+  @Patch(':id/complete-mine')
+  @Roles(Role.DELIVERY_AGENT)
+  completeMine(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() dto: CompleteByAgentDto,
+  ) {
+    return this.ordersService.completeByAgent(user.agencyId as string, id, user.userId as string, dto);
+  }
+
+  @Patch(':id/reject-completion')
+  @Roles(Role.ADMIN, Role.MANAGER)
+  rejectCompletion(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.ordersService.rejectCompletion(user.agencyId as string, id, user);
   }
 
   @Get(':id/tax-invoice')

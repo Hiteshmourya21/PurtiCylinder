@@ -29,6 +29,7 @@ import { VisitAgainButton } from "@/module/orders/component/VisitAgainButton";
 import { CompletePartialDialog } from "@/module/orders/component/CompletePartialDialog";
 import { ConfirmSlotDialog } from "@/module/orders/component/ConfirmSlotDialog";
 import { ExtraLoadDialog } from "@/module/orders/component/ExtraLoadDialog";
+import { RejectCompletionButton } from "@/module/orders/component/RejectCompletionButton";
 import { VerifyOrderButton } from "@/module/orders/component/VerifyOrderButton";
 import { deliveredSoFar, totalCylinders } from "@/module/orders/util/partialOrder";
 import { SetupCard } from "@/module/setup/component/SetupCard";
@@ -60,6 +61,7 @@ const byUrgency = (a: Order, b: Order) =>
   a.createdAt.localeCompare(b.createdAt);
 
 const orderHref = (order: Order) => `/admin/orders/${order._id}`;
+const isAskedToComplete = (order: Order) => order.completionRequest?.status === "pending" && !!order.deliveryAgent;
 const orderTitle = (order: Order) => `#${order._id.slice(-6).toUpperCase()} · ${refName(order.consumer)}`;
 
 // Everything waiting for the owner or manager in one list, most urgent first,
@@ -202,13 +204,29 @@ export function TodayPage() {
       "check",
       `rest-${order._id}`,
       <QueueRow
+        highlight={isAskedToComplete(order)}
         title={orderTitle(order)}
         href={orderHref(order)}
-        detail={t("{{delivered}} of {{ordered}} delivered. Customer does not need the rest", {
-          delivered: totalCylinders(deliveredSoFar(order)),
-          ordered: totalCylinders(order.originQuantity),
-        })}
-        actions={<CompletePartialDialog order={order} />}
+        detail={
+          isAskedToComplete(order)
+            ? [
+                t("{{agent}} asks to complete this order.", { agent: refName(order.deliveryAgent!) }),
+                t("{{delivered}} of {{ordered}} delivered", {
+                  delivered: totalCylinders(deliveredSoFar(order)),
+                  ordered: totalCylinders(order.originQuantity),
+                }),
+              ].join(" ")
+            : t("{{delivered}} of {{ordered}} delivered. Customer does not need the rest", {
+                delivered: totalCylinders(deliveredSoFar(order)),
+                ordered: totalCylinders(order.originQuantity),
+              })
+        }
+        actions={
+          <>
+            <CompletePartialDialog order={order} />
+            {isAskedToComplete(order) && <RejectCompletionButton orderId={order._id} />}
+          </>
+        }
       />,
     ),
   );
@@ -219,10 +237,16 @@ export function TodayPage() {
       <QueueRow
         title={orderTitle(order)}
         href={orderHref(order)}
-        detail={`${formatCylinderMap(order.originQuantity)} · ${formatMoney(order.totalAmount)} · ${
+        highlight={isAskedToComplete(order)}
+        detail={`${isAskedToComplete(order) ? `${t("{{agent}} asks to complete this order.", { agent: refName(order.deliveryAgent!) })} ` : ""}${formatCylinderMap(order.originQuantity)} · ${formatMoney(order.totalAmount)} · ${
           order.customerVerifiedAt ? t("Customer confirmed") : t("Customer has not confirmed yet")
         }`}
-        actions={<VerifyOrderButton order={order} size="sm" label="Check and complete" />}
+        actions={
+          <>
+            <VerifyOrderButton order={order} size="sm" label="Check and complete" />
+            {isAskedToComplete(order) && <RejectCompletionButton orderId={order._id} />}
+          </>
+        }
       />,
     ),
   );

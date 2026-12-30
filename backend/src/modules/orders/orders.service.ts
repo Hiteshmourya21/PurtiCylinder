@@ -23,7 +23,7 @@ import { TransactionContext, UNIT_OF_WORK, UnitOfWork } from '../../common/persi
 import { OrderEventType } from './schemas/order-event.schema';
 import { PlaceOrderDto } from './dto/place-order.dto';
 import { DeliverOrderDto, PaymentInputDto } from './dto/deliver-order.dto';
-import { CompletePartialDto } from './dto/complete-partial.dto';
+import { CompleteByAgentDto, CompletePartialDto } from './dto/complete-partial.dto';
 import { OrderSettlementDto } from './dto/settle-order.dto';
 import { Role } from '../../common/enums/role.enum';
 import { ManagerPermissionKey } from '../../common/enums/manager-permission.enum';
@@ -83,6 +83,8 @@ const INTERNAL_EVENT_TYPES = [
   OrderEventType.EXTRA_LOAD_APPROVED,
   OrderEventType.EXTRA_LOAD_REJECTED,
   OrderEventType.LOADED_MORE,
+  OrderEventType.COMPLETION_REQUESTED,
+  OrderEventType.COMPLETION_REJECTED,
 ];
 
 const describeCylinders = (quantity: Record<string, number>) =>
@@ -108,6 +110,9 @@ export function spareOnTruck(
 const sumAmounts = (payments: { amount: number }[]) =>
   toPaisa(payments.reduce((sum, payment) => sum + payment.amount, 0));
 
+/** Who closes an order. An agent only their own, and only right after delivering. */
+type Closer = { userId: string; isAgent?: boolean };
+
 type Settlement = OrderSettlementDto | OrderSettlementDto[];
 /** A manager's request saved before split payments holds one payment, not a list. */
 const asList = (settlement?: Settlement | null): OrderSettlementDto[] =>
@@ -116,6 +121,7 @@ const asList = (settlement?: Settlement | null): OrderSettlementDto[] =>
 const MONEY_EVENTS: Partial<Record<OrderEventType, string>> = {
   [OrderEventType.PAYMENT_RECORDED]: 'payment',
   [OrderEventType.ADMIN_VERIFIED]: 'order_closed',
+  [OrderEventType.COMPLETED_BY_AGENT]: 'order_closed',
   [OrderEventType.COMPLETED_PARTIAL]: 'order_closed_short',
   [OrderEventType.CANCELLED]: 'order_cancelled',
 };
@@ -654,6 +660,7 @@ export class OrdersService {
       delayFlaggedAt: null,
       // The request belonged to whoever was going to load the truck.
       extraLoad: null,
+      completionRequest: null,
       // Choosing another agent answers it. The count of tries stays.
       ...(order.failedVisit ? { failedVisit: { ...order.failedVisit, waiting: false } } : {}),
     };
@@ -1833,7 +1840,7 @@ export class OrdersService {
 
       // Payment is deliberately decoupled from delivered *quantity*: a customer
       // can pay for the whole order on a visit that brings only part of it.
-      const patch: Partial<OrderRecord> = { quantity };
+      const patch: Partial<OrderRecord> = { quantity, completionRequest: null };
       if (hasExtra) {
         patch.originQuantity = order.originQuantity;
         patch.totalAmount = order.totalAmount;
@@ -2060,67 +2067,17 @@ export class OrdersService {
       }
     }
 
-    const { updated, settled: closing } = await this.unitOfWork.runInTransaction(async (ctx) => {
-      // Re-read inside the transaction: two people closing the order at the
-      // same moment must not charge the customer twice.
-      const order = await this.orders.findById(orderId, ctx);
-      if (order?.status !== OrderStatus.DELIVERED) {
-        throw new ConflictAppException('ORDER_ALREADY_CLOSED', 'This order is already closed.');
-      }
-      const settled = await this.settleDue(agencyId, order, order, settlement, adminUserId, ctx);
-
-      let pendingRepaymentAmount = order.pendingRepaymentAmount;
-      if (pendingRepaymentAmount > 0) {
-        await this.ledgerService.recordRepayment(
-          {
-            agencyId,
-            customerId: order.consumer.toString(),
-            amount: pendingRepaymentAmount,
-            note: `Overpayment on order #${order._id.toString().slice(-6).toUpperCase()} applied as repayment`,
-            createdBy: adminUserId,
-            relatedOrderId: order._id,
-          },
-          ctx,
-        );
-        pendingRepaymentAmount = 0;
-      }
-
-      const consumer = await this.usersService.findByIdOrThrow(order.consumer, ctx);
-      if (consumer.udharLimit != null && (consumer.udharBalanceCache ?? 0) > consumer.udharLimit) {
-        throw new ConflictAppException(
-          'UDHAR_LIMIT_EXCEEDED_BLOCKS_COMPLETION',
-          `This customer's udhar balance (${consumer.udharBalanceCache}) is over their limit (${consumer.udharLimit}). Raise the limit or have them repay before completing this order.`,
-        );
-      }
-
-      const result = (await this.orders.update(
-        orderId,
-        {
-          ...settled.money,
-          pendingRepaymentAmount,
-          adminVerifiedAt: new Date(),
-          status: OrderStatus.COMPLETED,
-          isDone: true,
-        },
-        ctx,
-      ))!;
-
-      await this.logEvent(
-        { agencyId, orderId: order._id, type: OrderEventType.ADMIN_VERIFIED, actorId: adminUserId },
-        ctx,
-      );
-      await this.taxInvoices.issueIfPossible(agencyId, result, ctx);
-      return { updated: result, settled };
-    });
-
-    await this.notificationsService.create({
-      agencyId,
-      recipientId: found.consumer.toString(),
-      type: NotificationType.ORDER_COMPLETED,
-      title: 'Order completed',
-      message: `Your order has been verified and completed.${this.settledNotice(closing)}`,
-      relatedOrderId: found._id,
-    });
+    const updated = await this.closeDelivered(agencyId, orderId, { userId: adminUserId }, settlement);
+    if (found.completionRequest && found.deliveryAgent) {
+      await this.notificationsService.create({
+        agencyId,
+        recipientId: found.deliveryAgent.toString(),
+        type: NotificationType.GENERAL,
+        title: 'Order completed',
+        message: `Your agency completed order #${orderId.slice(-6).toUpperCase()}.`,
+        relatedOrderId: found._id,
+      });
+    }
 
     if (actor?.role === Role.MANAGER) {
       await this.usersService.recordManagerAudit({
@@ -2133,6 +2090,244 @@ export class OrdersService {
       });
     }
     return updated;
+  }
+
+  /** Closes a fully delivered order: settles the money, issues the invoice, tells the customer. */
+  private async closeDelivered(agencyId: string, orderId: string, closer: Closer, settlement?: Settlement) {
+    const { updated, settled: closing } = await this.unitOfWork.runInTransaction(async (ctx) => {
+      // Re-read inside the transaction: two people closing the order at the
+      // same moment must not charge the customer twice.
+      const order = await this.orders.findById(orderId, ctx);
+      if (order?.status !== OrderStatus.DELIVERED) {
+        throw new ConflictAppException('ORDER_ALREADY_CLOSED', 'This order is already closed.');
+      }
+      if (closer.isAgent) this.assertAgentCanClose(order, closer.userId);
+      const settled = await this.settleDue(agencyId, order, order, settlement, closer, ctx);
+
+      let pendingRepaymentAmount = order.pendingRepaymentAmount;
+      if (pendingRepaymentAmount > 0) {
+        await this.ledgerService.recordRepayment(
+          {
+            agencyId,
+            customerId: order.consumer.toString(),
+            amount: pendingRepaymentAmount,
+            note: `Overpayment on order #${order._id.toString().slice(-6).toUpperCase()} applied as repayment`,
+            createdBy: closer.userId,
+            relatedOrderId: order._id,
+          },
+          ctx,
+        );
+        pendingRepaymentAmount = 0;
+      }
+
+      const consumer = await this.usersService.findByIdOrThrow(order.consumer, ctx);
+      this.assertWithinUdharLimit(consumer, closer);
+
+      const result = (await this.orders.update(
+        orderId,
+        {
+          ...settled.money,
+          pendingRepaymentAmount,
+          adminVerifiedAt: new Date(),
+          completionRequest: null,
+          status: OrderStatus.COMPLETED,
+          isDone: true,
+        },
+        ctx,
+      ))!;
+
+      await this.logEvent(
+        {
+          agencyId,
+          orderId: order._id,
+          type: closer.isAgent ? OrderEventType.COMPLETED_BY_AGENT : OrderEventType.ADMIN_VERIFIED,
+          actorId: closer.userId,
+        },
+        ctx,
+      );
+      await this.taxInvoices.issueIfPossible(agencyId, result, ctx);
+      return { updated: result, settled };
+    });
+
+    await this.notificationsService.create({
+      agencyId,
+      recipientId: updated.consumer.toString(),
+      type: NotificationType.ORDER_COMPLETED,
+      title: 'Order completed',
+      message: `Your order has been verified and completed.${this.settledNotice(closing)}`,
+      relatedOrderId: updated._id,
+    });
+    return updated;
+  }
+
+  /**
+   * The agent closes their own order, fully or part delivered. What the setting
+   * agentCompleteMode says: not at all, by asking the office, or alone. The
+   * cylinders not given stay on the truck until the agent returns them.
+   */
+  async completeByAgent(agencyId: string, orderId: string, agentId: string, dto: CompleteByAgentDto) {
+    const agency = await this.agenciesService.findByIdOrThrow(agencyId);
+    const mode = agency.config?.agentCompleteMode ?? 'off';
+    if (mode === 'off') {
+      throw new ConflictAppException(
+        'AGENT_COMPLETE_NOT_ALLOWED',
+        'Your agency completes the orders. You do not need to do anything.',
+      );
+    }
+    const order = await this.findByIdScopedOrThrow(orderId, agencyId);
+    this.assertAgentCanClose(order, agentId);
+    const isShort = order.status === OrderStatus.PARTIAL_DELIVERY;
+    const { reason, settlements } = dto;
+    if (isShort && !reason) {
+      throw new ConflictAppException('CLOSE_REASON_REQUIRED', 'Choose why the rest is not being delivered.');
+    }
+    if (mode === 'approval') {
+      return this.askToComplete(agencyId, orderId, agentId, isShort ? reason! : null, settlements);
+    }
+
+    const closer = { userId: agentId, isAgent: true };
+    const closed = isShort
+      ? await this.closePartial(agencyId, orderId, closer, { reason: reason!, settlements })
+      : await this.closeDelivered(agencyId, orderId, closer, settlements);
+    const agent = await this.usersService.findByIdOrThrow(agentId);
+    await this.notifyAdmins(agencyId, {
+      type: NotificationType.GENERAL,
+      title: 'Agent completed an order',
+      message: `${agent.name} completed order #${orderId.slice(-6).toUpperCase()}${isShort ? ' with fewer cylinders' : ''}.`,
+      relatedOrderId: closed._id,
+      relatedCustomerId: closed.consumer.toString(),
+    });
+    return this.stripOtpForAgent(closed);
+  }
+
+  /**
+   * Money the agent took now is recorded at once: it is in their hands whatever
+   * the office answers. Only the closing waits. The office approves by
+   * completing the order the usual way, or calls rejectCompletion.
+   */
+  private async askToComplete(
+    agencyId: string,
+    orderId: string,
+    agentId: string,
+    reason: string | null,
+    settlement: Settlement | undefined,
+  ) {
+    const updated = await this.unitOfWork.runInTransaction(async (ctx) => {
+      const order = await this.orders.findById(orderId, ctx);
+      if (!order) throw new NotFoundAppException('ORDER_NOT_FOUND', 'Order not found.');
+      this.assertAgentCanClose(order, agentId);
+      const isShort = order.status === OrderStatus.PARTIAL_DELIVERY;
+      if (isShort !== (reason !== null)) {
+        throw new ConflictAppException('ORDER_CHANGED', 'This order just changed. Open it again and retry.');
+      }
+      if (order.completionRequest?.status === 'pending') {
+        throw new ConflictAppException(
+          'COMPLETION_ALREADY_ASKED',
+          'You already asked. Wait for your agency.',
+        );
+      }
+      const bill = isShort ? this.billAfterVisit(order, {}) : order.totalAmount;
+      this.assertSettlementFits(toPaisa(Math.max(0, bill - order.amountCollected)), settlement);
+      const patch: Partial<OrderRecord> = {
+        completionRequest: { status: 'pending', reason, at: new Date() },
+        // Frees the agent for the next delivery and the cylinders for other orders.
+        restNotNeeded: isShort,
+      };
+      const paid = asList(settlement);
+      if (paid.length > 0) {
+        await this.recordPayments(agencyId, order, paid, agentId, null, ctx);
+        patch.amountCollected = toPaisa(order.amountCollected + sumAmounts(paid));
+        patch.amountRemaining = toPaisa(Math.max(0, order.totalAmount - patch.amountCollected));
+        patch.paymentStatus = patch.amountRemaining === 0 ? PaymentStatus.PAID : PaymentStatus.PARTIAL_PAID;
+      }
+      const result = (await this.orders.update(orderId, patch, ctx))!;
+      await this.logEvent(
+        {
+          agencyId,
+          orderId: order._id,
+          type: OrderEventType.COMPLETION_REQUESTED,
+          actorId: agentId,
+          metadata: reason ? { reason } : undefined,
+        },
+        ctx,
+      );
+      return result;
+    });
+    const agent = await this.usersService.findByIdOrThrow(agentId);
+    await this.notifyAdmins(agencyId, {
+      type: NotificationType.GENERAL,
+      title: 'Agent asks to complete an order',
+      message: `${agent.name} asks you to complete order #${orderId.slice(-6).toUpperCase()}${reason ? ' with fewer cylinders' : ''}.`,
+      relatedOrderId: updated._id,
+      relatedCustomerId: updated.consumer.toString(),
+    });
+    return this.stripOtpForAgent(updated);
+  }
+
+  /** The office says no: a part-delivered order goes on, and the agent may ask again. */
+  async rejectCompletion(agencyId: string, orderId: string, actor: AuthenticatedUser) {
+    await this.usersService.assertManagerAllowed(actor, ManagerPermissionKey.COMPLETE_DELIVERY);
+    await this.findByIdScopedOrThrow(orderId, agencyId);
+    const updated = await this.unitOfWork.runInTransaction(async (ctx) => {
+      const order = await this.orders.findById(orderId, ctx);
+      if (order?.completionRequest?.status !== 'pending') {
+        throw new ConflictAppException('COMPLETION_REQUEST_CLOSED', 'This request is no longer open.');
+      }
+      const result = (await this.orders.update(
+        orderId,
+        { completionRequest: { ...order.completionRequest, status: 'rejected' }, restNotNeeded: false },
+        ctx,
+      ))!;
+      await this.logEvent(
+        {
+          agencyId,
+          orderId: order._id,
+          type: OrderEventType.COMPLETION_REJECTED,
+          actorId: actor.userId as string,
+        },
+        ctx,
+      );
+      return result;
+    });
+    if (updated.deliveryAgent) {
+      const isShort = updated.status === OrderStatus.PARTIAL_DELIVERY;
+      await this.notificationsService.create({
+        agencyId,
+        recipientId: updated.deliveryAgent.toString(),
+        type: NotificationType.GENERAL,
+        title: 'Order not completed yet',
+        message: `Your agency did not complete order #${orderId.slice(-6).toUpperCase()}.${isShort ? ' Deliver the rest, or ask again.' : ''}`,
+        relatedOrderId: updated._id,
+      });
+    }
+    return updated;
+  }
+
+  private assertAgentCanClose(order: OrderRecord, agentId: string): void {
+    if (order.deliveryAgent?.toString() !== agentId) {
+      throw new ConflictAppException('NOT_ASSIGNED_TO_YOU', 'This order is not assigned to you.');
+    }
+    if (![OrderStatus.DELIVERED, OrderStatus.PARTIAL_DELIVERY].includes(order.status)) {
+      throw new ConflictAppException('ORDER_NOT_YET_DELIVERED', 'This order has not been delivered yet.');
+    }
+  }
+
+  /** An agent is not told what the customer owes. */
+  private assertWithinUdharLimit(
+    customer: { udharBalanceCache?: number; udharLimit?: number | null },
+    closer: Closer,
+  ): void {
+    if (customer.udharLimit == null || (customer.udharBalanceCache ?? 0) <= customer.udharLimit) return;
+    if (closer.isAgent) {
+      throw new ConflictAppException(
+        'UDHAR_LIMIT_BLOCKS_AGENT',
+        'The customer is over their udhar limit. Take a payment now, or let your agency complete the order.',
+      );
+    }
+    throw new ConflictAppException(
+      'UDHAR_LIMIT_EXCEEDED_BLOCKS_COMPLETION',
+      `This customer's udhar balance (${customer.udharBalanceCache}) is over their limit (${customer.udharLimit}). Raise the limit or have them repay before completing this order.`,
+    );
   }
 
   private assertSettlementFits(due: number, settlement?: Settlement): void {
@@ -2156,7 +2351,7 @@ export class OrdersService {
     order: Pick<OrderRecord, '_id' | 'consumer'>,
     bill: Pick<OrderRecord, 'totalAmount' | 'amountCollected'>,
     settlement: Settlement | undefined,
-    actorId: string,
+    closer: Closer,
     ctx: TransactionContext,
   ) {
     const due = toPaisa(Math.max(0, bill.totalAmount - bill.amountCollected));
@@ -2175,7 +2370,9 @@ export class OrdersService {
         khata = khata.filter((payment) => payment.method !== PaymentMethod.CREDIT);
       }
     }
-    await this.recordPayments(agencyId, order, [...paid, ...khata], actorId, OFFICE_CASH, ctx);
+    // Cash an agent takes while closing is in the agent's hands, to be counted at day close.
+    const cashHandover = closer.isAgent ? null : OFFICE_CASH;
+    await this.recordPayments(agencyId, order, [...paid, ...khata], closer.userId, cashHandover, ctx);
 
     const amountRemaining = toPaisa(rest - sumAmounts(khata));
     const amountCollected = toPaisa(bill.totalAmount - amountRemaining);
@@ -2357,33 +2554,10 @@ export class OrdersService {
     bypassApprovalGate = false,
   ) {
     await this.usersService.assertManagerAllowed(actor, ManagerPermissionKey.COMPLETE_DELIVERY);
-    const assertClosable = (o: OrderRecord) => {
-      // Part of it can be delivered in any of these: a second visit may have
-      // failed, or another agent may be bringing the rest.
-      const isOpen = [
-        OrderStatus.ASSIGNED,
-        OrderStatus.PICKED_UP,
-        OrderStatus.IN_TRANSIT,
-        OrderStatus.PARTIAL_DELIVERY,
-      ].includes(o.status);
-      if (!isOpen) {
-        throw new ConflictAppException(
-          'ORDER_NOT_PARTLY_DELIVERED',
-          'Only a part-delivered order can be completed this way.',
-        );
-      }
-      if (!this.hasDeliveredAny(o)) {
-        throw new ConflictAppException(
-          'NOTHING_DELIVERED',
-          'No cylinders were delivered on this order. Cancel it instead.',
-        );
-      }
-    };
     const found = await this.findByIdScopedOrThrow(orderId, agencyId);
-    assertClosable(found);
+    this.assertClosableShort(found);
     const shortId = orderId.slice(-6).toUpperCase();
     const settlement = dto.settlements ?? dto.settlement;
-    let addedToKhata = 0;
 
     if (actor.role === Role.MANAGER && !bypassApprovalGate) {
       const requiresApproval = await this.usersService.managerActionRequiresApproval(
@@ -2412,12 +2586,64 @@ export class OrdersService {
       }
     }
 
+    const updated = await this.closePartial(agencyId, orderId, { userId: actor.userId as string }, dto);
+    if (updated.deliveryAgent) {
+      await this.notificationsService.create({
+        agencyId,
+        recipientId: updated.deliveryAgent.toString(),
+        type: NotificationType.GENERAL,
+        title: 'Order completed',
+        message: `Order #${shortId} is complete. The rest does not need to be delivered.`,
+        relatedOrderId: updated._id,
+      });
+    }
+    if (actor.role === Role.MANAGER) {
+      await this.usersService.recordManagerAudit({
+        agencyId,
+        actor,
+        permission: ManagerPermissionKey.COMPLETE_DELIVERY,
+        targetType: 'order',
+        targetId: orderId,
+        summary: `Completed part-delivered order #${shortId}`,
+      });
+    }
+    return updated;
+  }
+
+  private assertClosableShort(o: OrderRecord): void {
+    // Part of it can be delivered in any of these: a second visit may have
+    // failed, or another agent may be bringing the rest.
+    const isOpen = [
+      OrderStatus.ASSIGNED,
+      OrderStatus.PICKED_UP,
+      OrderStatus.IN_TRANSIT,
+      OrderStatus.PARTIAL_DELIVERY,
+    ].includes(o.status);
+    if (!isOpen) {
+      throw new ConflictAppException(
+        'ORDER_NOT_PARTLY_DELIVERED',
+        'Only a part-delivered order can be completed this way.',
+      );
+    }
+    if (!this.hasDeliveredAny(o)) {
+      throw new ConflictAppException(
+        'NOTHING_DELIVERED',
+        'No cylinders were delivered on this order. Cancel it instead.',
+      );
+    }
+  }
+
+  private async closePartial(agencyId: string, orderId: string, closer: Closer, dto: CompletePartialDto) {
+    const shortId = orderId.slice(-6).toUpperCase();
+    const settlement = dto.settlements ?? dto.settlement;
+    let addedToKhata = 0;
     const { updated, settled: closing } = await this.unitOfWork.runInTransaction(async (ctx) => {
       // Re-read inside the transaction: money and stock are computed from
       // these fields, and the agent may have delivered more meanwhile.
       const order = await this.orders.findById(orderId, ctx);
       if (!order) throw new NotFoundAppException('ORDER_NOT_FOUND', 'Order not found.');
-      assertClosable(order);
+      this.assertClosableShort(order);
+      if (closer.isAgent) this.assertAgentCanClose(order, closer.userId);
 
       const undelivered: Record<string, number> = {};
       const delivered: Record<string, number> = {};
@@ -2438,7 +2664,7 @@ export class OrdersService {
             customerId: order.consumer.toString(),
             amount: creditBack,
             note: `Order #${shortId} completed with fewer cylinders`,
-            createdBy: actor.userId as string,
+            createdBy: closer.userId,
             relatedOrderId: order._id,
           },
           ctx,
@@ -2449,17 +2675,12 @@ export class OrdersService {
         order,
         { totalAmount, amountCollected },
         settlement,
-        actor.userId as string,
+        closer,
         ctx,
       );
 
       const consumer = await this.usersService.findByIdOrThrow(order.consumer, ctx);
-      if (consumer.udharLimit != null && (consumer.udharBalanceCache ?? 0) > consumer.udharLimit) {
-        throw new ConflictAppException(
-          'UDHAR_LIMIT_EXCEEDED_BLOCKS_COMPLETION',
-          `This customer's udhar balance (${consumer.udharBalanceCache}) is over their limit (${consumer.udharLimit}). Raise the limit or have them repay before completing this order.`,
-        );
-      }
+      this.assertWithinUdharLimit(consumer, closer);
 
       if (dto.returnToWarehouse && order.deliveryAgent) {
         const agentId = order.deliveryAgent.toString();
@@ -2481,7 +2702,7 @@ export class OrdersService {
             warehouseId: order.sourceWarehouse.toString(),
             type: FactoryMovementType.ORDER_RETURN,
             changes: { filled: returned },
-            recordedBy: actor.userId as string,
+            recordedBy: closer.userId,
             relatedOrder: order._id.toString(),
             relatedAgent: agentId,
             ctx,
@@ -2504,13 +2725,14 @@ export class OrdersService {
           adminVerifiedAt: now,
           deliveryOtp: null,
           restNotNeeded: false,
+          completionRequest: null,
           closedShort: {
             orderedQuantity: order.originQuantity,
             orderedTotal: order.totalAmount,
             undeliveredQuantity: undelivered,
             reason: dto.reason,
             note: dto.note?.trim() || null,
-            closedBy: actor.userId as string,
+            closedBy: closer.userId,
             closedAt: now,
           },
         },
@@ -2522,7 +2744,7 @@ export class OrdersService {
           agencyId,
           orderId: order._id,
           type: OrderEventType.COMPLETED_PARTIAL,
-          actorId: actor.userId as string,
+          actorId: closer.userId,
           metadata: { deliveredQuantity: delivered, undeliveredQuantity: undelivered, reason: dto.reason },
         },
         ctx,
@@ -2539,26 +2761,6 @@ export class OrdersService {
       message: `Your order was completed with the cylinders you received. You are billed only for those.${this.settledNotice({ ...closing, addedToKhata })}`,
       relatedOrderId: updated._id,
     });
-    if (updated.deliveryAgent) {
-      await this.notificationsService.create({
-        agencyId,
-        recipientId: updated.deliveryAgent.toString(),
-        type: NotificationType.GENERAL,
-        title: 'Order completed',
-        message: `Order #${shortId} is complete. The rest does not need to be delivered.`,
-        relatedOrderId: updated._id,
-      });
-    }
-    if (actor.role === Role.MANAGER) {
-      await this.usersService.recordManagerAudit({
-        agencyId,
-        actor,
-        permission: ManagerPermissionKey.COMPLETE_DELIVERY,
-        targetType: 'order',
-        targetId: orderId,
-        summary: `Completed part-delivered order #${shortId}`,
-      });
-    }
     return updated;
   }
 

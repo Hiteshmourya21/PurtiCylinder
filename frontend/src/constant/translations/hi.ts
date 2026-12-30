@@ -548,6 +548,30 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   "Read this out to the delivery agent when they arrive to confirm your delivery.":
     "जब डिलीवरी एजेंट पहुंचे, तो अपनी डिलीवरी की पुष्टि के लिए यह OTP उन्हें बताएं।",
 
+  // Agent completes the order
+  "You asked your agency to complete this order. Nothing more to do.": "आपने एजेंसी से यह ऑर्डर पूरा करने को कहा है। अब आपको कुछ नहीं करना है।",
+  "Your agency did not complete this order yet. You can ask again.": "एजेंसी ने यह ऑर्डर अभी पूरा नहीं किया है। आप फिर से कह सकते हैं।",
+  "Order completed.": "ऑर्डर पूरा हुआ।",
+  "Ask to complete the order": "ऑर्डर पूरा करने को कहें",
+  "Cylinders you did not give stay on your truck. Use them for another order, or return them on My Truck.":
+    "जो सिलेंडर नहीं दिए, वे आपकी गाड़ी में रहेंगे। उन्हें दूसरे ऑर्डर में दें, या मेरी गाड़ी से लौटाएं।",
+  "Not paid now, my agency decides": "अभी पेमेंट नहीं हुआ, एजेंसी तय करेगी",
+  "The delivery is saved. One step is left: complete the order.": "डिलीवरी सेव हो गई। एक काम बाकी है: ऑर्डर पूरा करें।",
+  "{{agent}} asks to complete this order.": "{{agent}} इस ऑर्डर को पूरा करने को कह रहे हैं।",
+  "{{delivered}} of {{ordered}} delivered": "{{ordered}} में से {{delivered}} डिलीवर",
+  "Completed by the agent": "एजेंट ने पूरा किया",
+  "Agent asked to complete the order": "एजेंट ने ऑर्डर पूरा करने को कहा",
+  "Not completed yet": "अभी पूरा नहीं हुआ",
+  "When an agent has delivered all or part of an order": "जब एजेंट पूरा या कुछ ऑर्डर डिलीवर कर दे",
+  "Only you complete orders": "ऑर्डर सिर्फ़ आप पूरा करते हैं",
+  "You, or a manager with permission, complete each order after the delivery.":
+    "डिलीवरी के बाद हर ऑर्डर आप या अनुमति वाला मैनेजर पूरा करता है।",
+  "The agent asks after the delivery. You see it on Today and complete the order, or say no.":
+    "डिलीवरी के बाद एजेंट पूछता है। आपको यह 'आज' में दिखता है, आप ऑर्डर पूरा करें या मना करें।",
+  "Agent completes": "एजेंट पूरा करता है",
+  "The agent completes the order at once, and money not paid goes to the customer's udhar. You get a notification.":
+    "एजेंट तुरंत ऑर्डर पूरा करता है, और बाकी पैसे ग्राहक के उधार में जाते हैं। आपको सूचना मिलती है।",
+
   // Pickup request/approve flow
   "Collect empties from customer": "ग्राहक से खाली सिलेंडर लें",
   "The customer must approve it in their app before you take them.": "लेने से पहले ग्राहक को अपने ऐप में मंज़ूरी देनी होगी।",

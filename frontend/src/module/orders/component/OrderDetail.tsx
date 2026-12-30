@@ -45,6 +45,7 @@ import { DeliveryMapCard } from "./DeliveryMapCard";
 import { FAILED_VISIT_LABEL } from "@/constant/failedVisit";
 import { OrderStepper } from "./OrderStepper";
 import { OrderProblemsCard } from "@/module/cylinderProblems/component/OrderProblemsCard";
+import { RejectCompletionButton } from "./RejectCompletionButton";
 import { VisitAgainButton } from "./VisitAgainButton";
 import { VerifyOrderButton } from "./VerifyOrderButton";
 import { OrderInvoice } from "./OrderInvoice";
@@ -62,6 +63,9 @@ const EVENT_LABELS: Record<string, string> = {
   delivered: "Delivered",
   partial_delivery: "Partially delivered",
   completed_partial: "Completed with fewer cylinders",
+  completed_by_agent: "Completed by the agent",
+  completion_requested: "Agent asked to complete the order",
+  completion_rejected: "Not completed yet",
   extra_load_requested: "Extra cylinders requested",
   extra_load_approved: "Extra cylinders approved",
   extra_load_rejected: "Extra cylinders not approved",
@@ -100,6 +104,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
   if (isLoading) return <Skeleton className="h-96 w-full" />;
   if (!order) return <LoadError error={error} notFound={t("Order not found.")} onRetry={refetch} />;
 
+  const isAskedToComplete = order.completionRequest?.status === "pending" && !!order.deliveryAgent;
   const hasUdhar = agencyConfig?.features.udharManagement ?? true;
   const overUdharLimit = hasUdhar && ledger?.udharLimit != null && ledger.currentBalance > ledger.udharLimit;
   const hasManagingPro = agencyConfig?.features.managingPro ?? false;
@@ -121,7 +126,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
               <Badge variant={order.priority === "urgent" ? "destructive" : "warning"}>{t(order.priority)}</Badge>
             )}
             {order.delayFlaggedAt && <Badge variant="destructive">{t("Delayed")}</Badge>}
-            {canCompletePartial(order) && <CompletePartialDialog order={order} />}
+            {canCompletePartial(order) && !isAskedToComplete && <CompletePartialDialog order={order} />}
             {canCancelOrder(order) && <CancelOrderDialog order={order} />}
           </>
         }
@@ -159,7 +164,23 @@ export function OrderDetail({ orderId }: { orderId: string }) {
           </div>
         </div>
       )}
-      {order.restNotNeeded && canCompletePartial(order) && (
+      {isAskedToComplete && (
+        <div className="space-y-2 rounded-md border border-warn/30 bg-warn-bg p-3 text-sm text-warn">
+          <p>
+            {t("{{agent}} asks to complete this order.", { agent: refName(order.deliveryAgent!) })}
+            {order.completionRequest?.reason && ` ${t(CLOSED_SHORT_REASON_LABELS[order.completionRequest.reason])}.`}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {order.status === "delivered" ? (
+              <VerifyOrderButton order={order} size="sm" label="Check and complete" />
+            ) : (
+              <CompletePartialDialog order={order} />
+            )}
+            <RejectCompletionButton orderId={order._id} />
+          </div>
+        </div>
+      )}
+      {order.restNotNeeded && !isAskedToComplete && canCompletePartial(order) && (
         <p className="rounded-md border border-warn/30 bg-warn-bg text-warn p-3 text-sm">
           {t("The agent says the customer does not need the rest. Complete the order to bill only what was delivered.")}
         </p>
