@@ -68,6 +68,11 @@ export class UpdateAgencyConfigDto {
   @IsBoolean()
   agentsCanTakeOrders?: boolean;
 
+  @ApiProperty({ required: false, example: false })
+  @IsOptional()
+  @IsBoolean()
+  agentsCanSellExtra?: boolean;
+
   // The same rule as the frontend's utils/upi.ts. Null removes it.
   @ApiProperty({ required: false, nullable: true, example: 'agency@okhdfcbank' })
   @IsOptional()

@@ -27,6 +27,7 @@ export function OrderSettings({ config }: { config: AgencyConfiguration }) {
   const update = useUpdateAgencyConfigApi();
   const saved = config.businessConfig;
   const [agentsCanTakeOrders, setAgentsCanTakeOrders] = useState(saved.agentsCanTakeOrders ?? false);
+  const [agentsCanSellExtra, setAgentsCanSellExtra] = useState(saved.agentsCanSellExtra ?? false);
   const [extraLoadMode, setExtraLoadMode] = useState<ExtraLoadMode>(saved.extraLoadMode ?? "off");
   const [slaMinutes, setSlaMinutes] = useState(
     saved.defaultSlaMinutes ?? { enabled: true, normal: 240, high: 120, urgent: 60 },
@@ -35,7 +36,7 @@ export function OrderSettings({ config }: { config: AgencyConfiguration }) {
 
   function save() {
     update.mutate(
-      { agentsCanTakeOrders, extraLoadMode, ...(hasDeliveryPro ? { defaultSlaMinutes: slaMinutes } : {}) },
+      { agentsCanTakeOrders, agentsCanSellExtra, extraLoadMode, ...(hasDeliveryPro ? { defaultSlaMinutes: slaMinutes } : {}) },
       { onSuccess: () => toast.success(t("Settings saved.")) },
     );
   }
@@ -59,6 +60,26 @@ export function OrderSettings({ config }: { config: AgencyConfiguration }) {
             aria-describedby="agents-take-orders-hint"
             checked={agentsCanTakeOrders}
             onCheckedChange={setAgentsCanTakeOrders}
+          />
+        </div>
+
+        <div className="flex max-w-md items-center justify-between gap-3">
+          <div>
+            <Label htmlFor="agents-sell-extra">{t("Agents can give more than ordered")}</Label>
+            <p id="agents-sell-extra-hint" className="text-xs text-muted-foreground">
+              {t("When a customer asks for more at the door, the agent gives spare cylinders from the truck. They are added to the order's bill at the same price, and you get a notification.")}
+              {agentsCanSellExtra && extraLoadMode === "off" && (
+                <span className="mt-1 block text-warn">
+                  {t("Agents can't load spare cylinders now. Change that below, or they have nothing extra to give.")}
+                </span>
+              )}
+            </p>
+          </div>
+          <Switch
+            id="agents-sell-extra"
+            aria-describedby="agents-sell-extra-hint"
+            checked={agentsCanSellExtra}
+            onCheckedChange={setAgentsCanSellExtra}
           />
         </div>
 

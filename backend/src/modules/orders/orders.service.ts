@@ -1190,12 +1190,12 @@ export class OrdersService {
   }
 
   async deliver(agencyId: string, orderId: string, deliveryAgentUserId: string, dto: DeliverOrderDto) {
-    const order = await this.findByIdScopedOrThrow(orderId, agencyId);
-    if (!order.deliveryAgent || order.deliveryAgent.toString() !== deliveryAgentUserId) {
+    const placed = await this.findByIdScopedOrThrow(orderId, agencyId);
+    if (!placed.deliveryAgent || placed.deliveryAgent.toString() !== deliveryAgentUserId) {
       throw new ConflictAppException('NOT_ASSIGNED_TO_YOU', 'This order is not assigned to you.');
     }
     if (
-      ![OrderStatus.PICKED_UP, OrderStatus.IN_TRANSIT, OrderStatus.PARTIAL_DELIVERY].includes(order.status)
+      ![OrderStatus.PICKED_UP, OrderStatus.IN_TRANSIT, OrderStatus.PARTIAL_DELIVERY].includes(placed.status)
     ) {
       throw new ConflictAppException('ORDER_NOT_DELIVERABLE', 'Order is not in a deliverable state.');
     }
@@ -1203,7 +1203,7 @@ export class OrdersService {
     // enforced whenever the order has one (every order going forward);
     // orders created before this feature shipped have none and skip the
     // check entirely.
-    if (order.deliveryOtp && order.deliveryOtp !== dto.otp) {
+    if (placed.deliveryOtp && placed.deliveryOtp !== dto.otp) {
       throw new ConflictAppException(
         'INVALID_DELIVERY_OTP',
         'The OTP you entered is incorrect. Ask the customer for their delivery OTP.',
@@ -1218,15 +1218,9 @@ export class OrdersService {
       );
     }
 
-    for (const [type, qty] of Object.entries(dto.deliveredQuantity)) {
-      const remaining = order.quantity[type] ?? 0;
-      if (qty > remaining) {
-        throw new ConflictAppException(
-          'DELIVERED_EXCEEDS_REMAINING',
-          `Delivered quantity for ${type} exceeds what's remaining.`,
-        );
-      }
-    }
+    // From here on `order` is the order as the customer now wants it.
+    const { order, extra } = await this.addExtra(agencyId, placed, dto.deliveredQuantity);
+    const hasExtra = Object.keys(extra).length > 0;
 
     // If no method is chosen, it goes on udhar rather than being dropped.
     const payments = (dto.payments ?? (dto.payment ? [dto.payment] : [])).map((payment) => ({
@@ -1256,6 +1250,9 @@ export class OrdersService {
       );
     }
 
+    const extraNote = hasExtra
+      ? ` ${describeCylinders(extra)} more than ordered. The bill is now ${rupees(order.totalAmount)}.`
+      : '';
     let fullyDelivered = false;
     let exceededCreditLimit = false;
     const updated = await this.unitOfWork.runInTransaction(async (ctx) => {
@@ -1293,6 +1290,20 @@ export class OrdersService {
             'INSUFFICIENT_TRUCK_INVENTORY',
             `You only have ${inTruck} × ${type}kg in your truck — can't deliver ${qty}.`,
           );
+        }
+      }
+
+      if (hasExtra) {
+        const loaded = await this.orders.listLoadedQuantities(agencyId, deliveryAgentUserId, ctx);
+        for (const [type, qty] of Object.entries(extra)) {
+          const needed = loaded.reduce((sum, quantity) => sum + (quantity[type] ?? 0), 0);
+          const spare = Math.max(0, (agentFilled[type] ?? 0) - needed);
+          if (qty > spare) {
+            throw new ConflictAppException(
+              'INSUFFICIENT_TRUCK_INVENTORY',
+              `You have ${spare} spare × ${type}kg. The rest is for your loaded orders.`,
+            );
+          }
         }
       }
 
@@ -1367,10 +1378,19 @@ export class OrdersService {
       // Payment is deliberately decoupled from delivered *quantity*: a customer
       // can pay for the whole order on a visit that brings only part of it.
       const patch: Partial<OrderRecord> = { quantity };
-      if (paidNow > 0) {
+      if (hasExtra) {
+        patch.originQuantity = order.originQuantity;
+        patch.totalAmount = order.totalAmount;
+      }
+      if (paidNow > 0 || hasExtra) {
         patch.amountCollected = toPaisa(order.amountCollected + paidNow);
         patch.amountRemaining = toPaisa(due - paidNow);
-        patch.paymentStatus = patch.amountRemaining === 0 ? PaymentStatus.PAID : PaymentStatus.PARTIAL_PAID;
+        patch.paymentStatus =
+          patch.amountRemaining === 0
+            ? PaymentStatus.PAID
+            : patch.amountCollected > 0
+              ? PaymentStatus.PARTIAL_PAID
+              : PaymentStatus.UNPAID;
         // Never blocked by the udhar limit (see chargeOrderToCredit): a real
         // delivery isn't held up. Closing the order is, see verifyAdmin.
         exceededCreditLimit = await this.recordPayments(
@@ -1398,8 +1418,10 @@ export class OrdersService {
           orderId: order._id,
           type: fullyDelivered ? OrderEventType.DELIVERED : OrderEventType.PARTIAL_DELIVERY,
           actorId: deliveryAgentUserId,
+          note: extraNote.trim() || undefined,
           metadata: {
             deliveredQuantity: dto.deliveredQuantity,
+            ...(hasExtra ? { extraQuantity: extra } : {}),
             collectedEmpties: dto.collectedEmpties ?? {},
             ...(patch.restNotNeeded ? { restNotNeeded: true } : {}),
           },
@@ -1415,11 +1437,21 @@ export class OrdersService {
       recipientId: order.consumer.toString(),
       type: NotificationType.DELIVERY_COMPLETED,
       title: fullyDelivered ? 'Delivery completed' : 'Partial delivery completed',
-      message: fullyDelivered
-        ? 'Your order has been delivered — please confirm you received it.'
-        : 'Part of your order was delivered — the rest is still pending.',
+      message:
+        (fullyDelivered
+          ? 'Your order has been delivered — please confirm you received it.'
+          : 'Part of your order was delivered — the rest is still pending.') + extraNote,
       relatedOrderId: order._id,
     });
+    if (hasExtra) {
+      await this.notifyAdmins(agencyId, {
+        type: NotificationType.GENERAL,
+        title: 'Customer took extra cylinders',
+        message: `Order #${orderId.slice(-6).toUpperCase()}:${extraNote}`,
+        relatedOrderId: order._id,
+        relatedCustomerId: order.consumer.toString(),
+      });
+    }
     if (updated.restNotNeeded) {
       await this.notifyAdmins(agencyId, {
         type: NotificationType.GENERAL,
@@ -1461,6 +1493,37 @@ export class OrdersService {
     }
 
     return this.stripOtpForAgent(updated);
+  }
+
+  /**
+   * The customer wants more than was still to be delivered: the order and its
+   * bill grow by that much, at the price they were quoted. Only sizes that are
+   * on the order, and only when the owner allows it (`agentsCanSellExtra`).
+   */
+  private async addExtra(agencyId: string, order: OrderRecord, giving: Record<string, number>) {
+    const extra: Record<string, number> = {};
+    for (const [type, qty] of Object.entries(giving)) {
+      const over = qty - (order.quantity[type] ?? 0);
+      if (over > 0) extra[type] = over;
+    }
+    if (Object.keys(extra).length === 0) return { order, extra };
+
+    const agency = await this.agenciesService.findByIdOrThrow(agencyId);
+    const isOnOrder = Object.keys(extra).every((type) => (order.originQuantity[type] ?? 0) > 0);
+    if (!agency.config?.agentsCanSellExtra || !isOnOrder) {
+      throw new ConflictAppException(
+        'DELIVERED_EXCEEDS_REMAINING',
+        `More than what is left to deliver on this order: ${describeCylinders(extra)}.`,
+      );
+    }
+    const quantity = { ...order.quantity };
+    const originQuantity = { ...order.originQuantity };
+    for (const [type, qty] of Object.entries(extra)) {
+      quantity[type] = (quantity[type] ?? 0) + qty;
+      originQuantity[type] += qty;
+    }
+    const totalAmount = toPaisa(order.totalAmount + this.priceDelivered(order, extra));
+    return { order: { ...order, quantity, originQuantity, totalAmount }, extra };
   }
 
   /** Consumer confirms they actually received the delivery — step 1 of 2 before an order can close. */
