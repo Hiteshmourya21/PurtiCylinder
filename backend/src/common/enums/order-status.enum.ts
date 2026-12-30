@@ -24,4 +24,6 @@ export enum PaymentMethod {
   UPI = 'upi',
   CARD = 'card',
   CREDIT = 'credit', // udhar
+  // Money the customer paid earlier, taken from their khata. Not new money.
+  ADVANCE = 'advance',
 }

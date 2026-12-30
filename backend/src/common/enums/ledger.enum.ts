@@ -3,6 +3,7 @@ export enum LedgerEntryType {
   UDHAR_GIVEN = 'udhar_given', // cylinder handed out without payment
   PAYMENT_RECEIVED = 'payment_received', // customer repaid part/all of their balance
   ORDER_CREDIT_CHARGE = 'order_credit_charge', // an order was paid via credit/udhar
+  ADVANCE_USED = 'advance_used', // money the customer had paid ahead went to an order
   ADJUSTMENT = 'adjustment', // manual correction by admin
 }
 

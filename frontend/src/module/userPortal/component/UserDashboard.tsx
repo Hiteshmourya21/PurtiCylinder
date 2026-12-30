@@ -15,6 +15,7 @@ import { useUserOrdersListApi } from "@/hooks/api/orders/useUserOrdersApi";
 import { useUserSelfApi } from "@/hooks/api/users/useUserSelfApi";
 import { OrderStepper } from "@/module/orders/component/OrderStepper";
 import { formatCylinderMap, formatMoney, sumCylinderMaps } from "@/utils/format";
+import { balanceCard } from "@/utils/khata";
 import { currentOrder, lastOrderQuantity } from "../util/customerOrders";
 import { OrderRow } from "./OrderRow";
 import { PickupRequestsCard } from "./PickupRequestsCard";
@@ -26,6 +27,7 @@ export function UserDashboard() {
   const { data: agencyConfig } = useUserAgencyConfigurationApi();
   const hasUdhar = agencyConfig?.features.udharManagement ?? true;
 
+  const balance = self?.udharBalanceCache ?? 0;
   const orders = data?.data ?? [];
   const current = currentOrder(orders);
   const lastQuantity = lastOrderQuantity(orders, agencyConfig?.businessConfig.cylinderTypes ?? []);
@@ -82,13 +84,8 @@ export function UserDashboard() {
       </Button>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 [&>:only-child]:col-span-2">
-        {hasUdhar && (
-          <KpiCard
-            label={t("Udhar Balance")}
-            value={self && formatMoney(self.udharBalanceCache ?? 0)}
-            icon={Wallet}
-            tone={self?.udharBalanceCache ? "destructive" : "default"}
-          />
+        {(hasUdhar || balance < 0) && (
+          <KpiCard {...balanceCard(t, balance)} value={self && formatMoney(Math.abs(balance))} icon={Wallet} />
         )}
         <KpiCard
           label={t("Cylinders at Home")}

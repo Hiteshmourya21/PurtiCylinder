@@ -1,6 +1,16 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsIn, IsNumber, IsOptional, IsPositive, IsString, MaxLength, ValidateNested } from 'class-validator';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsIn,
+  IsNumber,
+  IsOptional,
+  IsPositive,
+  IsString,
+  MaxLength,
+  ValidateNested,
+} from 'class-validator';
 import { PaymentMethod } from '../../../common/enums/order-status.enum';
 
 // Udhar is not a choice here: whatever this does not cover goes there by itself.
@@ -26,6 +36,15 @@ export class OrderSettlementDto {
 
 // See OrdersService.verifyAdmin.
 export class CompleteOrderDto {
+  @ApiProperty({ required: false, type: [OrderSettlementDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(8)
+  @ValidateNested({ each: true })
+  @Type(() => OrderSettlementDto)
+  settlements?: OrderSettlementDto[];
+
+  // One payment, as sent by pages opened before `settlements` existed.
   @ApiProperty({ required: false, type: OrderSettlementDto })
   @IsOptional()
   @ValidateNested()

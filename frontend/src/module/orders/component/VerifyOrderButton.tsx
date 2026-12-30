@@ -26,9 +26,9 @@ export function VerifyOrderButton({
   const [open, setOpen] = useState(false);
   const verify = useVerifyAdminOrderApi();
 
-  const complete = (settlement?: OrderSettlement) =>
+  const complete = (settlements?: OrderSettlement[]) =>
     verify.mutate(
-      { orderId: order._id, settlement },
+      { orderId: order._id, settlements },
       {
         onSuccess: (result) => {
           if (isPendingManagerAction(result)) toast.info(t("Submitted for admin approval."));
@@ -69,7 +69,7 @@ function SettleAndComplete({
   order: Order;
   saving: boolean;
   onCancel: () => void;
-  onComplete: (settlement?: OrderSettlement) => void;
+  onComplete: (settlements?: OrderSettlement[]) => void;
 }) {
   const { t } = useTranslation();
   const rest = useRestSettlement(order, order.amountRemaining, { creditBack: order.pendingRepaymentAmount });
@@ -97,7 +97,7 @@ function SettleAndComplete({
           {t("Go back")}
         </Button>
         <Button
-          onClick={() => onComplete(rest.settlement)}
+          onClick={() => onComplete(rest.settlements)}
           disabled={saving || rest.amountIsWrong || rest.overLimit}
         >
           <CompleteOrderLabel state={rest} />

@@ -1,8 +1,10 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
-  IsEnum,
+  IsIn,
   IsNotEmpty,
   IsNumber,
   IsObject,
@@ -13,19 +15,27 @@ import {
 } from 'class-validator';
 import { PaymentMethod } from '../../../common/enums/order-status.enum';
 
+// An advance is not a choice: whatever goes on udhar is taken from it first.
+export const DELIVERY_METHODS = [
+  PaymentMethod.CASH,
+  PaymentMethod.UPI,
+  PaymentMethod.CARD,
+  PaymentMethod.CREDIT,
+];
+
 export class PaymentInputDto {
   @ApiProperty()
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 2 })
   @IsPositive()
   amount: number;
 
   @ApiProperty({
-    enum: PaymentMethod,
+    enum: DELIVERY_METHODS,
     required: false,
     description: 'Defaults to credit/udhar when omitted.',
   })
   @IsOptional()
-  @IsEnum(PaymentMethod)
+  @IsIn(DELIVERY_METHODS)
   method?: PaymentMethod;
 
   @ApiProperty({ required: false })
@@ -44,7 +54,20 @@ export class DeliverOrderDto {
   @IsObject()
   collectedEmpties?: Record<string, number>;
 
-  @ApiProperty({ required: false, type: PaymentInputDto })
+  @ApiProperty({
+    required: false,
+    type: [PaymentInputDto],
+    description: 'Everything paid on this visit, e.g. part UPI, part cash, part udhar.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(8)
+  @ValidateNested({ each: true })
+  @Type(() => PaymentInputDto)
+  payments?: PaymentInputDto[];
+
+  // One payment, as sent by pages opened before `payments` existed.
+  @ApiProperty({ required: false, type: PaymentInputDto, deprecated: true })
   @IsOptional()
   @ValidateNested()
   @Type(() => PaymentInputDto)

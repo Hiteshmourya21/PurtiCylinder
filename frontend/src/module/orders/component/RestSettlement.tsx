@@ -3,21 +3,17 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Choices } from "@/components/Choices";
+import { PaymentSplit } from "@/components/PaymentSplit";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { useLedgerStatementApi } from "@/hooks/api/ledger/useLedgerApi";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
-import type { Order, OrderSettlement } from "@/types";
+import type { Order } from "@/types";
 import { formatMoney, refId, refName } from "@/utils/format";
+import { hasNegative, NOTHING_PAID, paymentsOf, splitRest, toPaisa, totalOf, type SplitAmounts } from "@/utils/paymentSplit";
 
 type RestChoice = "later" | "now";
-
-const METHODS: { value: OrderSettlement["method"]; label: string }[] = [
-  { value: "cash", label: "Cash" },
-  { value: "upi", label: "UPI" },
-  { value: "card", label: "Card" },
-];
 
 /**
  * What happens to the money still owed when an order closes: paid now, moved
@@ -26,55 +22,59 @@ const METHODS: { value: OrderSettlement["method"]; label: string }[] = [
  */
 export function useRestSettlement(order: Order, due: number, { creditBack = 0, enabled = true } = {}) {
   const [choice, setChoice] = useState<RestChoice>("later");
-  const [typedAmount, setTypedAmount] = useState<string | null>(null);
-  const [method, setMethod] = useState<OrderSettlement["method"]>("cash");
+  // Null until something is typed: then all of it is cash, the usual case.
+  const [typed, setTyped] = useState<SplitAmounts | null>(null);
   const [receiptNumber, setReceiptNumber] = useState("");
   const { data: agencyConfig } = useAgencyConfigurationApi();
   const { data: ledger } = useLedgerStatementApi(enabled ? (refId(order.consumer) ?? undefined) : undefined);
 
   const paysNow = due > 0 && choice === "now";
-  const amount = typedAmount === null ? due : Number(typedAmount);
-  const amountIsValid = amount > 0 && amount <= due;
-  const paid = paysNow && amountIsValid ? amount : 0;
-  const rest = Math.round((due - paid) * 100) / 100;
+  const amounts = typed ?? { ...NOTHING_PAID, cash: String(due) };
+  const total = totalOf(amounts);
+  const amountIsValid = total > 0 && total <= due && !hasNegative(amounts);
+  const paid = paysNow && amountIsValid ? total : 0;
   const hasUdhar = agencyConfig?.features.udharManagement ?? true;
   const limit = hasUdhar ? (ledger?.udharLimit ?? null) : null;
-  const balanceAfter = (ledger?.currentBalance ?? 0) - creditBack + (hasUdhar ? rest : 0);
+  const balance = toPaisa((ledger?.currentBalance ?? 0) - creditBack);
+  const { fromAdvance, toUdhar, unpaid } = splitRest(due - paid, Math.max(0, -balance), hasUdhar);
+  const balanceAfter = toPaisa(balance + fromAdvance + toUdhar);
 
   return {
     order,
     due,
     choice,
     setChoice,
-    method,
-    setMethod,
+    amounts,
+    setAmounts: setTyped,
     receiptNumber,
     setReceiptNumber,
-    amountText: typedAmount ?? String(due),
-    setTypedAmount,
-    amountIsValid,
     paysNow,
-    rest,
+    fromAdvance,
+    toUdhar,
+    unpaid,
     hasUdhar,
     limit,
+    // Only an order that changes the khata has something to say about it.
+    advanceAfter: ledger && (creditBack > 0 || fromAdvance > 0) ? Math.max(0, -balanceAfter) : 0,
     overLimit: limit !== null && balanceAfter > limit,
     amountIsWrong: paysNow && !amountIsValid,
-    settlement: paid > 0 ? { amount: paid, method, receiptNumber: receiptNumber.trim() || undefined } : undefined,
+    settlements: paid > 0 ? paymentsOf(amounts, receiptNumber) : undefined,
   };
 }
 
 /** The button names the amount: on a phone the note above it can be out of sight. */
 export function CompleteOrderLabel({ state }: { state: ReturnType<typeof useRestSettlement> }) {
   const { t } = useTranslation();
-  if (state.rest <= 0 || !state.hasUdhar || state.amountIsWrong || state.overLimit) return t("Complete order");
-  return t("Complete, {{amount}} to udhar", { amount: formatMoney(state.rest) });
+  if (state.toUdhar <= 0 || state.amountIsWrong || state.overLimit) return t("Complete order");
+  return t("Complete, {{amount}} to udhar", { amount: formatMoney(state.toUdhar) });
 }
 
 export function RestSettlement({ state }: { state: ReturnType<typeof useRestSettlement> }) {
   const { t } = useTranslation();
-  const { order, due, rest, hasUdhar } = state;
+  const { order, due, fromAdvance, toUdhar, unpaid, hasUdhar } = state;
   const customerHref = `/admin/customers/${refId(order.consumer)}`;
-  const values = { amount: formatMoney(rest), name: refName(order.consumer) };
+  const name = refName(order.consumer);
+  const isClear = !state.amountIsWrong && !state.overLimit;
 
   return (
     <div className="space-y-3">
@@ -99,41 +99,11 @@ export function RestSettlement({ state }: { state: ReturnType<typeof useRestSett
         <div className="space-y-3 rounded-lg border p-3">
           <fieldset>
             <legend className="mb-2 text-sm font-medium">{t("How did they pay?")}</legend>
-            <div className="grid grid-cols-3 gap-2">
-              {METHODS.map(({ value, label }) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={state.method === value}
-                  onClick={() => state.setMethod(value)}
-                  className="min-h-11 rounded-lg border bg-card px-2 aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:font-semibold"
-                >
-                  {t(label)}
-                </button>
-              ))}
-            </div>
+            <PaymentSplit idPrefix="rest-pay" amounts={state.amounts} onChange={state.setAmounts} expected={due} max={due} />
+            {totalOf(state.amounts) === 0 && (
+              <p className="mt-2 text-sm text-destructive">{t("Enter an amount above ₹0.")}</p>
+            )}
           </fieldset>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="rest-amount">{t("Amount")} (₹)</Label>
-              <Input
-                id="rest-amount"
-                type="number"
-                inputMode="decimal"
-                min={0}
-                max={due}
-                step="any"
-                value={state.amountText}
-                onChange={(e) => state.setTypedAmount(e.target.value)}
-                aria-invalid={!state.amountIsValid || undefined}
-                aria-describedby={state.amountIsValid ? undefined : "rest-amount-hint"}
-              />
-              {!state.amountIsValid && (
-                <p id="rest-amount-hint" className="text-sm text-destructive">
-                  {t("Enter an amount from ₹1 to {{due}}.", { due: formatMoney(due) })}
-                </p>
-              )}
-            </div>
             <div className="space-y-1.5">
               <Label htmlFor="rest-receipt">{t("Receipt number (optional)")}</Label>
               <Input
@@ -143,23 +113,35 @@ export function RestSettlement({ state }: { state: ReturnType<typeof useRestSett
                 onChange={(e) => state.setReceiptNumber(e.target.value)}
               />
             </div>
-          </div>
         </div>
       )}
 
-      {rest > 0 && !state.amountIsWrong && !state.overLimit && (
+      {fromAdvance > 0 && isClear && (
+        <p className="rounded-md bg-good-bg p-3 text-sm text-good" role="status">
+          {t("{{amount}} comes from what {{name}} paid ahead.", { amount: formatMoney(fromAdvance), name })}
+        </p>
+      )}
+      {(toUdhar > 0 || unpaid > 0) && isClear && (
         <p className="rounded-md border border-warn/30 bg-warn-bg p-3 text-sm text-warn" role="status">
           {hasUdhar
             ? t(
                 "{{amount}} will move to {{name}}'s udhar. To clear it later, record a repayment on the customer's page.",
-                values,
+                { amount: formatMoney(toUdhar), name },
               )
-            : t("{{amount}} will stay unpaid on this order.", values)}{" "}
+            : t("{{amount}} will stay unpaid on this order.", { amount: formatMoney(unpaid) })}{" "}
           {hasUdhar && (
             <Link href={customerHref} className="font-medium underline">
               {t("View customer")}
             </Link>
           )}
+        </p>
+      )}
+      {state.advanceAfter > 0 && isClear && (
+        <p className="rounded-md bg-good-bg p-3 text-sm text-good" role="status">
+          {t("{{name}} will then have {{amount}} paid ahead. The next order uses it before any udhar.", {
+            amount: formatMoney(state.advanceAfter),
+            name,
+          })}
         </p>
       )}
       {state.overLimit && !state.amountIsWrong && (

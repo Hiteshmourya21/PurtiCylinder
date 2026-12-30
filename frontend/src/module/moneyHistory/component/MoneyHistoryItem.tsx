@@ -21,14 +21,20 @@ const TITLE: Record<MoneyHistoryType, string> = {
 
 export function MoneyHistoryItem({ row }: { row: MoneyHistoryRow }) {
   const { t } = useTranslation();
-  const isUdhar = row.type === "payment" && row.method === "credit";
+  // Neither is new money, so neither is a "payment taken".
+  const khataTitle =
+    row.type === "payment" && row.method === "credit"
+      ? "Order put on udhar"
+      : row.type === "payment" && row.method === "advance"
+        ? "Order paid from advance"
+        : null;
 
   return (
     <li className="flex items-start justify-between gap-3 p-4">
       <div className="min-w-0 space-y-0.5">
         <p className="font-medium">
-          {isUdhar ? t("Order put on udhar") : t(TITLE[row.type])}
-          {row.method && !isUdhar && (
+          {t(khataTitle ?? TITLE[row.type])}
+          {row.method && !khataTitle && (
             <span className="font-normal text-muted-foreground"> · {t(PAYMENT_METHOD_LABEL[row.method])}</span>
           )}
         </p>

@@ -27,17 +27,21 @@ export function canCancelOrder(order: Order): boolean {
   return !["delivered", "completed", "cancelled"].includes(order.status) && !canCompletePartial(order);
 }
 
+/** Null when an older order has no price per cylinder and more than one size. Same rule as the backend. */
+export function unitPriceOf(order: Order, type: string): number | null {
+  const orderedTypes = Object.entries(order.originQuantity).filter(([, qty]) => qty > 0);
+  return order.unitPrices?.[type] ?? (orderedTypes.length === 1 ? order.totalAmount / orderedTypes[0][1] : null);
+}
+
 /**
  * Preview of what the backend's completePartial will bill. Null when an older
  * order has no price per cylinder and more than one size, because the backend
  * refuses those too.
  */
 export function previewPartialBill(order: Order) {
-  const orderedTypes = Object.entries(order.originQuantity).filter(([, qty]) => qty > 0);
   let total = 0;
   for (const [type, qty] of Object.entries(deliveredSoFar(order))) {
-    const price =
-      order.unitPrices?.[type] ?? (orderedTypes.length === 1 ? order.totalAmount / orderedTypes[0][1] : undefined);
+    const price = unitPriceOf(order, type);
     if (price == null) return null;
     total += price * qty;
   }
