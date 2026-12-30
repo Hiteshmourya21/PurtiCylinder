@@ -14,7 +14,7 @@ import { useDeliveryOrdersListApi } from "@/hooks/api/orders/useDeliveryOrdersAp
 import { useDeliveryPickupRequestsListApi } from "@/hooks/api/pickupRequests/useDeliveryPickupRequestsApi";
 import { useDeliverySelfApi } from "@/hooks/api/users/useDeliverySelfApi";
 import { totalCylinders } from "@/module/orders/util/partialOrder";
-import { formatCylinderMap, refName } from "@/utils/format";
+import { formatCylinderMap, pickupQuantityText, refName } from "@/utils/format";
 import { isOnTruck, spareFilled } from "../util/agentRun";
 import { CashLink } from "./CashLink";
 import { RequestPickupDialog } from "./RequestPickupDialog";
@@ -147,7 +147,7 @@ export function TruckPage() {
       {pickupRequests && pickupRequests.data.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle>{t("Recent Pickup Requests")}</CardTitle>
+            <CardTitle>{t("Empties asked from customers")}</CardTitle>
           </CardHeader>
           <CardContent className="divide-y">
             {pickupRequests.data.map((request) => (
@@ -155,7 +155,7 @@ export function TruckPage() {
                 <span className="min-w-0">
                   <span className="block truncate font-medium">{refName(request.customer)}</span>
                   <span className="text-muted-foreground">
-                    {request.cylinderTypes.map((type) => `${type} kg`).join(", ")}
+                    {pickupQuantityText(request)}
                   </span>
                 </span>
                 <Badge variant={REQUEST_STATUS[request.status].variant}>{t(REQUEST_STATUS[request.status].label)}</Badge>

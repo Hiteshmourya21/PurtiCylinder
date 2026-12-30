@@ -11,10 +11,9 @@ export enum PickupRequestStatus {
 
 // An agent asking a customer's permission before collecting cylinders from
 // their home — the customer only ever sees "how many of each type," never
-// filled/empty, so the request is scoped to cylinder TYPES, not an exact
-// quantity, at creation time. On approval the customer confirms their own
-// per-type pickup count (defaulting to snapshotQuantities in the frontend's
-// approval dialog); the backend clamps it to whatever's actually still on
+// filled/empty. The agent asks for a number per type (requestedQuantities). On
+// approval the customer confirms their own per-type count (defaulting to what
+// was asked in the frontend's approval dialog); the backend clamps it to whatever's actually still on
 // hand and never trusts it outright (see
 // OrdersService.collectEmptiesFromCustomer) — a customer can under-report
 // (e.g. some were already used) but never claim more than they have.
@@ -45,6 +44,11 @@ export class PickupRequest {
   // actual transfer on approval re-reads live inventory (see collectedQuantities).
   @Prop({ type: Object, default: () => ({}) })
   snapshotQuantities: Record<string, number>;
+
+  // How many the agent asked for. The customer can hand over fewer, never more.
+  // {} on requests from before this existed: all of each size.
+  @Prop({ type: Object, default: () => ({}) })
+  requestedQuantities: Record<string, number>;
 
   // What was ACTUALLY moved once approved — filled in by respond(); stays
   // {} for a pending or rejected request.

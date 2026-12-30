@@ -334,3 +334,6 @@ Release the website first, then the app. Bump the version (`npm run version:bump
 - [ ] Give one in full and one in part from the same truck. The card then shows what is still needed.
 - [ ] The customer of the unticked order can still cancel. The others can't.
 - [ ] My Truck: Return Filled is greyed out and lists the orders that need the cylinders.
+
+## Collect empties from customer
+- [ ] My Truck: ask a customer for 2 of their 5 empties. The customer approves. Only 2 move.

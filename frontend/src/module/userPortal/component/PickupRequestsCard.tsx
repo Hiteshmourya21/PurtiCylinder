@@ -10,7 +10,7 @@ import {
   useUserPickupRequestsListApi,
   useRespondPickupRequestApi,
 } from "@/hooks/api/pickupRequests/useUserPickupRequestsApi";
-import { refName } from "@/utils/format";
+import { pickupQuantityText, refName } from "@/utils/format";
 import { ConfirmPickupDialog } from "./ConfirmPickupDialog";
 import type { PickupRequest } from "@/types";
 
@@ -30,21 +30,21 @@ export function PickupRequestsCard() {
     <Card className="border-primary/40">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
-          <PackageCheck className="h-4 w-4" /> {t("Cylinder Pickup Requests")}
+          <PackageCheck className="h-4 w-4" /> {t("Empty cylinders to give back")}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         {pending.map((request) => (
-          <div key={request._id} className="flex items-center justify-between gap-3 rounded-md border p-3 text-sm">
+          <div key={request._id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3 text-sm">
             <div>
               <p className="font-medium">
-                {t("{{agent}} wants to pick up", { agent: refName(request.agent) })}
+                {t("{{agent}} wants to collect empty cylinders", { agent: refName(request.agent) })}
               </p>
               <p className="text-xs text-muted-foreground">
-                {request.cylinderTypes.map((type) => `${type}kg`).join(", ")}
+                {pickupQuantityText(request)}
               </p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex gap-2 max-sm:w-full max-sm:*:flex-1">
               <Button
                 size="sm"
                 variant="outline"

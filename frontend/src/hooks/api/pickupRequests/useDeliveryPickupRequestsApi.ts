@@ -14,7 +14,7 @@ export function useDeliveryPickupRequestsListApi(filters: { status?: string; lim
 }
 
 export function useCreatePickupRequestApi() {
-  return useApiMutation<PickupRequest, { customerId: string; cylinderTypes: string[] }>({
+  return useApiMutation<PickupRequest, { customerId: string; quantities: Record<string, number> }>({
     method: "POST",
     url: API_URLS.pickupRequests.create(),
     invalidateKeys: [KEY],

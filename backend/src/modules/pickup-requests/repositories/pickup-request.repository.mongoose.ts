@@ -28,6 +28,7 @@ export class MongoosePickupRequestRepository implements PickupRequestRepository 
       customer: data.customerId,
       cylinderTypes: data.cylinderTypes,
       snapshotQuantities: data.snapshotQuantities,
+      requestedQuantities: data.requestedQuantities,
     });
     return created.toObject();
   }
