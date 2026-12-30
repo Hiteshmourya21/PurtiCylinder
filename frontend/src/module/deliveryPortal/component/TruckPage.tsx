@@ -32,9 +32,11 @@ export function TruckPage() {
 
   const filled = self?.filledInventory ?? {};
   const empty = self?.emptyInventory ?? {};
+  const faulty = self?.faultyInventory ?? {};
+  const hasFaulty = totalCylinders(faulty) > 0;
   const types = [
-    ...new Set([...(agencyConfig?.businessConfig.cylinderTypes ?? []), ...Object.keys(filled), ...Object.keys(empty)]),
-  ].filter((type, _, all) => all.length <= 4 || filled[type] || empty[type]);
+    ...new Set([...(agencyConfig?.businessConfig.cylinderTypes ?? []), ...Object.keys(filled), ...Object.keys(empty), ...Object.keys(faulty)]),
+  ].filter((type, _, all) => all.length <= 4 || filled[type] || empty[type] || faulty[type]);
   const spare = myOrders ? spareFilled(filled, myOrders.data) : {};
 
   return (
@@ -55,6 +57,7 @@ export function TruckPage() {
                   <th className="pb-2 font-medium">{t("Size")}</th>
                   <th className="pb-2 text-right font-medium">{t("Filled")}</th>
                   <th className="pb-2 text-right font-medium">{t("Empty")}</th>
+                  {hasFaulty && <th className="pb-2 text-right font-medium">{t("Faulty")}</th>}
                 </tr>
               </thead>
               <tbody className="divide-y">
@@ -65,6 +68,7 @@ export function TruckPage() {
                     </th>
                     <td className="text-right">{filled[type] ?? 0}</td>
                     <td className="text-right">{empty[type] ?? 0}</td>
+                    {hasFaulty && <td className="text-right text-destructive">{faulty[type] ?? 0}</td>}
                   </tr>
                 ))}
               </tbody>
@@ -91,6 +95,7 @@ export function TruckPage() {
         <RequestPickupDialog />
         <ReturnStockDialog kind="empty" available={empty} />
         {totalCylinders(spare) > 0 && <ReturnStockDialog kind="filled" available={spare} />}
+        {hasFaulty && <ReturnStockDialog kind="faulty" available={faulty} />}
       </div>
 
       {pickupRequests && pickupRequests.data.length > 0 && (

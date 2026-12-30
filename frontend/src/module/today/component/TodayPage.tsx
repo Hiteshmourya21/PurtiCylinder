@@ -21,6 +21,9 @@ import { useMyManagerActionsApi, usePendingManagerActionsApi } from "@/hooks/api
 import { useOrdersListApi } from "@/hooks/api/orders/useOrdersApi";
 import { useLowStockApi } from "@/hooks/api/warehouses/useWarehousesApi";
 import { AssignAgentDialog } from "@/module/orders/component/AssignAgentDialog";
+import { PROBLEM_LABEL } from "@/constant/cylinderProblem";
+import { useCylinderProblemsApi } from "@/hooks/api/cylinderProblems/useCylinderProblemsApi";
+import { ProblemDecision } from "@/module/cylinderProblems/component/ProblemDecision";
 import { FAILED_VISIT_LABEL } from "@/constant/failedVisit";
 import { VisitAgainButton } from "@/module/orders/component/VisitAgainButton";
 import { CompletePartialDialog } from "@/module/orders/component/CompletePartialDialog";
@@ -80,6 +83,7 @@ export function TodayPage() {
   const delivered = useOrdersListApi({ status: "delivered", limit: 50 });
   const restNotNeeded = useOrdersListApi({ restNotNeeded: true, limit: 50 });
   const failedVisits = useOrdersListApi({ visitFailed: true, limit: 50 });
+  const problems = useCylinderProblemsApi({ status: "reported" });
   const unconfirmedSlots = useOrdersListApi({ needsSlotConfirmation: true, limit: 50 });
   // Asked for even when the setting was just switched off, so a request that
   // was already waiting can still be answered.
@@ -90,7 +94,7 @@ export function TodayPage() {
   const approvals = usePendingManagerActionsApi({ enabled: isAdmin && hasManagingPro });
   const myRequests = useMyManagerActionsApi({ enabled: !isAdmin && hasManagingPro });
 
-  const sources = [pending, delivered, restNotNeeded, extraLoads, failedVisits, lowStock];
+  const sources = [pending, delivered, restNotNeeded, extraLoads, failedVisits, problems, lowStock];
   const isLoading = sources.some((query) => query.isLoading);
   const hasError = sources.some((query) => query.isError);
 
@@ -152,6 +156,23 @@ export function TodayPage() {
           .filter(Boolean)
           .join(" · ")}
         actions={<AssignAgentDialog orderId={order._id} />}
+      />,
+    ),
+  );
+  problems.data?.data.forEach((problem) =>
+    add(
+      "check",
+      `problem-${problem._id}`,
+      <QueueRow
+        highlight
+        title={`#${problem.order.slice(-6).toUpperCase()} · ${refName(problem.customer)}`}
+        href={`/admin/orders/${problem.order}`}
+        detail={[
+          t(PROBLEM_LABEL[problem.problem]),
+          `${problem.quantity} × ${problem.cylinderType}kg`,
+          problem.wish === "money" ? t("Wants the money back") : t("Wants another cylinder"),
+        ].join(" · ")}
+        actions={<ProblemDecision problem={problem} />}
       />,
     ),
   );

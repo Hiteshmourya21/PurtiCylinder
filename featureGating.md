@@ -167,3 +167,7 @@ Once every add-on has been re-saved through the utility portal at least once (wh
 
 ### Customers cancel their own order: every plan (2026-12-30)
 - No plan gate. The owner can turn it off in Settings, Orders (`config.customersCanCancel`, on by default). `PATCH /orders/:id/cancel-mine` checks it on the server; `CancelMyOrder.tsx` then shows "call your agency" instead.
+
+### Faulty cylinders: every plan (2026-12-30)
+- No plan gate: it is about safety. `config.problemReportDays` (Settings, Orders; default 7) is how long a customer can report one. The backend checks it in `CylinderProblemsService.report`.
+- A manager needs `assignOrder`. Money back is for the owner only.

@@ -19,7 +19,8 @@ import {
   useUserVerifyOrderApi,
 } from "@/hooks/api/orders/useUserOrdersApi";
 import { FAILED_VISIT_LABEL } from "@/constant/failedVisit";
-import type { OrderStatus } from "@/types";
+import { MyProblemsCard } from "@/module/cylinderProblems/component/MyProblemsCard";
+import type { OrderEvent, OrderStatus } from "@/types";
 import { formatCylinderMap, formatDateTime, formatMoney, refName } from "@/utils/format";
 import { OrderStatusBadge, PaymentStatusBadge } from "@/module/orders/component/StatusBadge";
 import { DeliveryMapCard } from "@/module/orders/component/DeliveryMapCard";
@@ -40,6 +41,10 @@ const EVENT_LABELS: Record<string, string> = {
   visit_again: "To be delivered again",
   completed_partial: "Order completed",
   cancelled: "Cancelled",
+  problem_reported: "Problem with a cylinder reported",
+  problem_rejected: "Cylinder report closed",
+  cylinder_replaced: "Cylinder replaced",
+  cylinder_refunded: "Faulty cylinder taken back for its price",
   location_saved: "Customer's place saved",
   payment_recorded: "Payment recorded",
   customer_verified: "You confirmed this delivery",
@@ -213,9 +218,20 @@ export function UserOrderDetail({ orderId }: { orderId: string }) {
         </div>
       </div>
 
+      {agencyConfig && activity && (
+        <MyProblemsCard
+          order={order}
+          reportUntil={reportUntil(activity, agencyConfig.businessConfig.problemReportDays ?? 7)}
+        />
+      )}
       {agencyConfig && <CancelMyOrder order={order} config={agencyConfig} />}
     </div>
   );
+}
+
+function reportUntil(activity: OrderEvent[], days: number): Date | null {
+  const last = activity.filter((event) => ["delivered", "partial_delivery"].includes(event.type)).pop();
+  return last ? new Date(new Date(last.createdAt).getTime() + days * 86_400_000) : null;
 }
 
 function DeliveryPhotos({ orderId, status }: { orderId: string; status: OrderStatus }) {

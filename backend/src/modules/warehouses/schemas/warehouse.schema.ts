@@ -33,6 +33,10 @@ export class Warehouse {
   @Prop({ type: Object, default: () => ({}) })
   emptyStock: Record<string, number>;
 
+  // Taken back from customers. Never counted as filled or empty.
+  @Prop({ type: Object, default: () => ({}) })
+  faultyStock: Record<string, number>;
+
   @Prop({ default: true })
   isActive: boolean;
 }

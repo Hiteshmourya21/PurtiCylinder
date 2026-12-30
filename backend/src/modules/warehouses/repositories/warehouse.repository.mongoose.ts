@@ -55,6 +55,7 @@ export class MongooseWarehouseRepository implements WarehouseRepository {
     const set: Record<string, unknown> = {};
     if (data.filledStock) set.filledStock = data.filledStock;
     if (data.emptyStock) set.emptyStock = data.emptyStock;
+    if (data.faultyStock) set.faultyStock = data.faultyStock;
     return this.warehouseModel
       .findByIdAndUpdate(id, { $set: set }, { new: true, session: unwrapSession(ctx) })
       .lean();

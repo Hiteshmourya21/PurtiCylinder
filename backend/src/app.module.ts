@@ -22,6 +22,7 @@ import { LedgerModule } from './modules/ledger/ledger.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { DeliveryModule } from './modules/delivery/delivery.module';
+import { CylinderProblemsModule } from './modules/cylinder-problems/cylinder-problems.module';
 import { PickupRequestsModule } from './modules/pickup-requests/pickup-requests.module';
 import { AttendanceModule } from './modules/attendance/attendance.module';
 import { PerformanceTargetsModule } from './modules/performance-targets/performance-targets.module';
@@ -71,6 +72,7 @@ import { ManagerApprovalsModule } from './modules/manager-approvals/manager-appr
     NotificationsModule,
     DeliveryModule,
     PickupRequestsModule,
+    CylinderProblemsModule,
     AttendanceModule,
     PerformanceTargetsModule,
     IntelligenceModule,

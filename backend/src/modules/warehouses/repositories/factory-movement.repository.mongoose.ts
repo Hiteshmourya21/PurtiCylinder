@@ -33,6 +33,7 @@ export class MongooseFactoryMovementRepository implements FactoryMovementReposit
           type: data.type,
           filledChange: data.filledChange,
           emptyChange: data.emptyChange,
+          faultyChange: data.faultyChange ?? {},
           recordedBy: data.recordedBy,
           relatedWarehouse: data.relatedWarehouse ?? null,
           relatedOrder: data.relatedOrder ?? null,

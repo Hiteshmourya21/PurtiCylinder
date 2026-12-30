@@ -116,6 +116,10 @@ export class User {
   @Prop({ type: Object, default: () => ({}) })
   emptyInventory: Record<string, number>;
 
+  // An agent's truck only: faulty cylinders taken back from customers.
+  @Prop({ type: Object, default: () => ({}) })
+  faultyInventory: Record<string, number>;
+
   @Prop({ enum: ['en', 'hi'], default: 'en' })
   locale: 'en' | 'hi';
 

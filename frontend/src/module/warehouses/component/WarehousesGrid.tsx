@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/EmptyState";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useLowStockApi, useWarehousesListApi } from "@/hooks/api/warehouses/useWarehousesApi";
+import { totalCylinders } from "@/module/orders/util/partialOrder";
 import { WarehouseActions } from "./WarehouseActions";
 
 export function WarehousesGrid() {
@@ -53,7 +54,11 @@ export function WarehousesGrid() {
         {warehouses.map((warehouse) => {
           const filled = warehouse.filledStock ?? {};
           const empty = warehouse.emptyStock ?? {};
-          const types = Array.from(new Set([...Object.keys(filled), ...Object.keys(empty)]));
+          const faulty = warehouse.faultyStock ?? {};
+          const hasFaulty = totalCylinders(faulty) > 0;
+          const types = Array.from(
+            new Set([...Object.keys(filled), ...Object.keys(empty), ...(hasFaulty ? Object.keys(faulty) : [])]),
+          );
 
           return (
             <Card key={warehouse._id}>
@@ -74,6 +79,7 @@ export function WarehousesGrid() {
                         <th className="pb-2 text-left font-normal">{t("Cylinder Type")}</th>
                         <th className="pb-2 font-normal">{t("Filled")}</th>
                         <th className="pb-2 font-normal">{t("Empty")}</th>
+                        {hasFaulty && <th className="pb-2 font-normal">{t("Faulty")}</th>}
                       </tr>
                     </thead>
                     <tbody>
@@ -82,6 +88,7 @@ export function WarehousesGrid() {
                           <td className="py-2 text-left font-semibold">{type} kg</td>
                           <td className="py-2 font-semibold">{filled[type] ?? 0}</td>
                           <td className="py-2">{empty[type] ?? 0}</td>
+                          {hasFaulty && <td className="py-2 text-destructive">{faulty[type] ?? 0}</td>}
                         </tr>
                       ))}
                     </tbody>

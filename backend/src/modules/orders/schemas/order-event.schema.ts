@@ -39,6 +39,11 @@ export enum OrderEventType {
   // agency then sent the agent again.
   VISIT_FAILED = 'visit_failed',
   VISIT_AGAIN = 'visit_again',
+  // A faulty cylinder of this order — CylinderProblemsService.
+  PROBLEM_REPORTED = 'problem_reported',
+  PROBLEM_REJECTED = 'problem_rejected',
+  CYLINDER_REPLACED = 'cylinder_replaced',
+  CYLINDER_REFUNDED = 'cylinder_refunded',
   // The agent saved where the customer is — DoorLocationService.
   LOCATION_SAVED = 'location_saved',
 }

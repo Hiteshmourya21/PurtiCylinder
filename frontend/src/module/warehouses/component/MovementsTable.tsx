@@ -29,6 +29,8 @@ const MOVEMENT_LABELS: Record<InventoryMovementType, string> = {
   manual_adjustment: "Manual adjustment",
   agent_empty_return: "Empties returned by agent",
   agent_filled_return: "Spare filled returned by agent",
+  agent_faulty_return: "Faulty returned by agent",
+  faulty_out: "Sent faulty to factory",
 };
 
 function signed(map?: Record<string, number> | null): string {
@@ -150,6 +152,7 @@ export function MovementsTable() {
                 <TableHead>{t("Warehouse")}</TableHead>
                 <TableHead>{t("Filled change")}</TableHead>
                 <TableHead>{t("Empty change")}</TableHead>
+                <TableHead>{t("Faulty change")}</TableHead>
                 <TableHead>{t("Related")}</TableHead>
                 <TableHead>{t("Recorded by")}</TableHead>
               </TableRow>
@@ -166,6 +169,7 @@ export function MovementsTable() {
                   <TableCell label={t("Warehouse")}>{refName(movement.warehouse)}</TableCell>
                   <TableCell label={t("Filled change")} className="text-sm">{signed(movement.filledChange)}</TableCell>
                   <TableCell label={t("Empty change")} className="text-sm">{signed(movement.emptyChange)}</TableCell>
+                  <TableCell label={t("Faulty change")} className="text-sm">{signed(movement.faultyChange)}</TableCell>
                   <TableCell label={t("Related")} className="text-sm text-muted-foreground">
                     {movement.relatedWarehouse
                       ? refName(movement.relatedWarehouse)

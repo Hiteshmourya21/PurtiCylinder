@@ -96,7 +96,7 @@ const rupees = (amount: number) => `₹${amount.toLocaleString('en-IN')}`;
 const toPaisa = (amount: number) => Math.round(amount * 100) / 100;
 
 /** Filled cylinders of one size on the truck that none of these loaded orders needs. */
-function spareOnTruck(
+export function spareOnTruck(
   filled: Record<string, number> | undefined,
   loaded: Record<string, number>[],
   type: string,
@@ -162,7 +162,7 @@ export class OrdersService {
     }
   }
 
-  private generateOtp(): string {
+  generateOtp(): string {
     return String(Math.floor(1000 + Math.random() * 9000));
   }
 
@@ -491,6 +491,27 @@ export class OrdersService {
         note: isPayment ? null : (note ?? null),
       };
     });
+  }
+
+  /** What the agent's loaded orders still need from the truck. */
+  listLoadedQuantities(agencyId: string, agentId: string, ctx?: TransactionContext) {
+    return this.orders.listLoadedQuantities(agencyId, agentId, ctx);
+  }
+
+  /** When the customer last received cylinders of this order. Null: never. */
+  async lastDeliveredAt(agencyId: string, orderId: string): Promise<Date | null> {
+    const events = await this.orderEvents.listForOrder(agencyId, orderId);
+    const types = [OrderEventType.DELIVERED, OrderEventType.PARTIAL_DELIVERY];
+    const last = events.filter((event) => types.includes(event.type)).pop();
+    return last?.createdAt ?? null;
+  }
+
+  /** For another module's step on this order, such as a faulty cylinder. */
+  recordEvent(
+    params: { agencyId: string; orderId: string; type: OrderEventType; actorId: string; note?: string },
+    ctx?: TransactionContext,
+  ) {
+    return this.logEvent(params, ctx);
   }
 
   async getActivity(orderId: string, agencyId: string, user: AuthenticatedUser) {
@@ -2132,7 +2153,7 @@ export class OrdersService {
    * placed before unitPrices existed: still exact if only one size was ordered,
    * otherwise there's no honest way to split the total, so null.
    */
-  private unitPriceOf(order: OrderRecord, type: string): number | null {
+  unitPriceOf(order: OrderRecord, type: string): number | null {
     const quoted = order.unitPrices?.[type];
     if (quoted != null) return quoted;
     const orderedTypes = Object.entries(order.originQuantity).filter(([, qty]) => qty > 0);

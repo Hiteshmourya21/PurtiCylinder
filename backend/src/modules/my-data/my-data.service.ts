@@ -3,6 +3,7 @@ import { Role } from '../../common/enums/role.enum';
 import { AuthenticatedUser } from '../../common/interfaces/authenticated-user.interface';
 import { AgenciesService } from '../agencies/agencies.service';
 import { AttendanceService } from '../attendance/attendance.service';
+import { CylinderProblemsService } from '../cylinder-problems/cylinder-problems.service';
 import { DayCloseService } from '../day-close/day-close.service';
 import { LedgerService } from '../ledger/ledger.service';
 import { AuditLogService } from '../manager-actions/audit-log.service';
@@ -44,6 +45,7 @@ export class MyDataService {
     private readonly dayClose: DayCloseService,
     private readonly auditLog: AuditLogService,
     private readonly notifications: NotificationsService,
+    private readonly cylinderProblems: CylinderProblemsService,
   ) {}
 
   async collect(actor: AuthenticatedUser, now = new Date()) {
@@ -92,10 +94,11 @@ export class MyDataService {
 
   private async collectForCustomer(actor: AuthenticatedUser, user: UserRecord) {
     const agencyId = actor.agencyId as string;
-    const [orders, statement, pickups] = await Promise.all([
+    const [orders, statement, pickups, problems] = await Promise.all([
       allPages((page, limit) => this.orders.listForUser(agencyId, actor, { page, limit })),
       this.ledger.getCustomerStatement(agencyId, user._id),
       allPages((page, limit) => this.pickupRequests.listForCustomer(agencyId, user._id, { page, limit })),
+      allPages((page, limit) => this.cylinderProblems.list(agencyId, actor, { page, limit })),
     ]);
     return {
       customer: {
@@ -137,6 +140,17 @@ export class MyDataService {
         status: request.status,
         collected: request.collectedQuantities,
       })),
+      cylinderProblems: problems.map((problem) => ({
+        at: problem.createdAt,
+        order: problem.order,
+        cylinderType: problem.cylinderType,
+        quantity: problem.quantity,
+        problem: problem.problem,
+        note: problem.note,
+        status: problem.status,
+        answer: problem.decisionNote,
+        credited: problem.creditAmount,
+      })),
     };
   }
 
@@ -151,7 +165,11 @@ export class MyDataService {
       agent: {
         onDuty: user.isAvailable,
         lastLocation: user.currentLocation,
-        cylindersOnTruck: { filled: user.filledInventory, empty: user.emptyInventory },
+        cylindersOnTruck: {
+          filled: user.filledInventory,
+          empty: user.emptyInventory,
+          faulty: user.faultyInventory ?? {},
+        },
       },
       deliveries: deliveries.map((order) => ({
         id: order._id,

@@ -70,6 +70,7 @@ export class DayCloseService {
           collectedToday: collected.byAgent.get(agent._id) ?? emptyTotals(),
           filledInventory: agent.filledInventory ?? {},
           emptyInventory: agent.emptyInventory ?? {},
+          faultyInventory: agent.faultyInventory ?? {},
           waiting: waitingByAgent.get(agent._id) ?? null,
         })),
       settled,

@@ -67,6 +67,7 @@ function build({
     { sendOwnerDeletionAlert: log('mail') } as any,
     { eraseBuyer: log('invoices') } as any,
     { eraseForCustomer: log('photos') } as any,
+    { countOpen: jest.fn(async () => 0), eraseForCustomer: log('problems') } as any,
   );
   return { service, calls, requests, users, agencies, notifications, attendance };
 }
@@ -85,6 +86,7 @@ describe('AccountDeletionService', () => {
       'insights',
       'invoices',
       'photos',
+      'problems',
       'user:c1',
       'done:c1',
     ]);

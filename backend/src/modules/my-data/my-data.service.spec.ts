@@ -38,6 +38,7 @@ function setup(role: Role) {
       { listHandovers: async () => [] },
       { listForAgency: page([]) },
       { listForUser: page([{ title: 'New order', message: 'About SECRET-CUSTOMER' }]) },
+      { list: page([]) },
     ] as unknown as ConstructorParameters<typeof MyDataService>),
   );
   return { users, orders, get: () => service.collect({ userId: 'u1', agencyId: 'ag1', role } as never) };

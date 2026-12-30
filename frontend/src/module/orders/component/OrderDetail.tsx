@@ -44,6 +44,7 @@ import { ConfirmSlotDialog } from "./ConfirmSlotDialog";
 import { DeliveryMapCard } from "./DeliveryMapCard";
 import { FAILED_VISIT_LABEL } from "@/constant/failedVisit";
 import { OrderStepper } from "./OrderStepper";
+import { OrderProblemsCard } from "@/module/cylinderProblems/component/OrderProblemsCard";
 import { VisitAgainButton } from "./VisitAgainButton";
 import { VerifyOrderButton } from "./VerifyOrderButton";
 import { OrderInvoice } from "./OrderInvoice";
@@ -67,6 +68,10 @@ const EVENT_LABELS: Record<string, string> = {
   loaded_more: "More cylinders loaded",
   visit_failed: "Could not deliver",
   visit_again: "To be delivered again",
+  problem_reported: "Problem with a cylinder reported",
+  problem_rejected: "Cylinder report closed",
+  cylinder_replaced: "Cylinder replaced",
+  cylinder_refunded: "Faulty cylinder taken back for its price",
   location_saved: "Customer's place saved",
   cancelled: "Cancelled",
   payment_recorded: "Payment recorded",
@@ -283,6 +288,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
           )}
 
           <DeliveryPhotos orderId={order._id} status={order.status} />
+          <OrderProblemsCard order={order} />
 
           <Card>
             <CardHeader>

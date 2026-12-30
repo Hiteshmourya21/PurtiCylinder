@@ -29,6 +29,7 @@ export function OrderSettings({ config }: { config: AgencyConfiguration }) {
   const [agentsCanTakeOrders, setAgentsCanTakeOrders] = useState(saved.agentsCanTakeOrders ?? false);
   const [agentsCanSellExtra, setAgentsCanSellExtra] = useState(saved.agentsCanSellExtra ?? false);
   const [customersCanCancel, setCustomersCanCancel] = useState(saved.customersCanCancel ?? true);
+  const [reportDays, setReportDays] = useState(saved.problemReportDays ?? 7);
   const [customerPhone, setCustomerPhone] = useState(saved.customerPhone ?? "");
   const [extraLoadMode, setExtraLoadMode] = useState<ExtraLoadMode>(saved.extraLoadMode ?? "off");
   const [slaMinutes, setSlaMinutes] = useState(
@@ -48,6 +49,7 @@ export function OrderSettings({ config }: { config: AgencyConfiguration }) {
         agentsCanSellExtra,
         customersCanCancel,
         customerPhone: phone || null,
+        problemReportDays: Math.min(60, Math.max(1, Math.round(reportDays) || 7)),
         extraLoadMode,
         ...(hasDeliveryPro ? { defaultSlaMinutes: slaMinutes } : {}) },
       { onSuccess: () => toast.success(t("Settings saved.")) },
@@ -166,6 +168,21 @@ export function OrderSettings({ config }: { config: AgencyConfiguration }) {
               checked={customersCanCancel}
               onCheckedChange={setCustomersCanCancel}
             />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="report-days">{t("Days to report a faulty cylinder")}</Label>
+            <Input
+              id="report-days"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={60}
+              value={reportDays || ""}
+              onChange={(e) => setReportDays(Number(e.target.value))}
+            />
+            <p className="text-xs text-muted-foreground">
+              {t("Counted from the delivery. You can still enter a later one yourself, on the order.")}
+            </p>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="customer-phone">{t("Phone number for customers (optional)")}</Label>

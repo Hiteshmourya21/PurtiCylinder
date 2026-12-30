@@ -19,6 +19,7 @@ import { OrderStatusBadge } from "@/module/orders/component/StatusBadge";
 import { formatCylinderMap, formatDateTime, formatMoney, refField, refName } from "@/utils/format";
 import { logNavigationStarted } from "@/utils/activityEventBatcher";
 import type { GeoPoint, Order } from "@/types";
+import { AgentVisits } from "@/module/cylinderProblems/component/AgentVisits";
 import { useOwnStopOrder } from "../hooks/useOwnStopOrder";
 import { isBeingDelivered, isDoneForAgent, isOnHold } from "../util/agentRun";
 import { planRoute, type Stop } from "../util/route";
@@ -55,6 +56,7 @@ export function DeliveryRun() {
         description={data ? t("{{left}} to go, {{done}} delivered", { left: stops.length, done: done.length }) : undefined}
       />
       <DutyCard />
+      {data && <AgentVisits myOrders={orders} />}
 
       {isLoading ? (
         <Skeleton className="h-72 w-full" />
