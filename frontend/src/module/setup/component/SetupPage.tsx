@@ -107,7 +107,7 @@ function Finished() {
   const { t } = useTranslation();
   const links = [
     { href: "/admin/customers/import", label: "Import your customers from Excel" },
-    { href: "/admin/settings?tab=orders", label: "Print the QR sticker customers scan to order" },
+    { href: "/admin/settings?page=order-qr", label: "Print the QR sticker customers scan to order" },
     { href: "/admin/dashboard", label: "Go to Today and add an order" },
   ];
   return (

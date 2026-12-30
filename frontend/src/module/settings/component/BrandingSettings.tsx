@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -65,17 +65,12 @@ export function BrandingSettings() {
   }
 
   return (
-    <Card className="max-w-md">
-      <CardHeader>
-        <CardTitle>{t("Branding")}</CardTitle>
-        <CardDescription>
-          {t("Pick your brand color — it applies across the whole app immediately, for every user in your agency.")}
-        </CardDescription>
-      </CardHeader>
+    <Card>
       <CardContent className="space-y-6">
+        <p className="text-muted-foreground">{t("Everyone in your agency sees this colour.")}</p>
         <ColorField label={t("Brand color (light mode)")} value={lightPrimary} onChange={setLightPrimary} />
         <ColorField label={t("Brand color (dark mode)")} value={darkPrimary} onChange={setDarkPrimary} />
-        <Button onClick={handleSave} disabled={updateTheme.isPending}>
+        <Button className="h-12 text-base max-sm:w-full" onClick={handleSave} disabled={updateTheme.isPending}>
           {t("Save changes")}
         </Button>
       </CardContent>
