@@ -22,7 +22,7 @@ import { CancelOrderDto } from './dto/cancel-order.dto';
 import { DecideExtraLoadDto, RequestExtraLoadDto } from './dto/extra-load.dto';
 import { CustomerCancelDto } from './dto/customer-cancel.dto';
 import { ReportFailedVisitDto } from './dto/failed-visit.dto';
-import { LoadMoreDto, PickupOrderDto } from './dto/pickup-order.dto';
+import { LoadMoreDto, LoadTruckDto, PickupOrderDto } from './dto/pickup-order.dto';
 import { CompletePartialDto } from './dto/complete-partial.dto';
 import { CompleteOrderDto } from './dto/settle-order.dto';
 import { TaxInvoiceService } from './services/tax-invoice.service';
@@ -287,6 +287,13 @@ export class OrdersController {
       reason,
       user,
     );
+  }
+
+  /** Several orders at once, from one godown. */
+  @Patch('load-truck')
+  @Roles(Role.DELIVERY_AGENT)
+  loadTruck(@CurrentUser() user: AuthenticatedUser, @Body() dto: LoadTruckDto) {
+    return this.ordersService.loadTruck(user.agencyId as string, user.userId as string, dto);
   }
 
   @Patch(':id/pickup')

@@ -136,6 +136,8 @@ export const HI_ERRORS: Record<string, string> = {
   CYLINDER_PROBLEM_NOT_FOUND: "शिकायत नहीं मिली।",
   OWNER_DECIDES_MONEY: "पैसे सिर्फ़ मालिक वापस कर सकते हैं।",
   REPORT_CHANGED: "यह शिकायत अभी बदली है। इसे फिर से खोलें।",
+  ORDERS_CHANGED: "इनमें से एक ऑर्डर अभी बदला है। सूची देखें और फिर कोशिश करें।",
+  ONE_GODOWN_AT_A_TIME: "एक बार में एक ही गोदाम के ऑर्डर लोड करें।",
   NOTHING_TO_DELIVER: "इस ऑर्डर के लिए आपकी गाड़ी में सिलेंडर नहीं हैं। गोदाम से लोड करें।",
   LOAD_EXCEEDS_ORDER: "यह इस ऑर्डर की ज़रूरत से ज़्यादा है।",
   PAYMENT_EXCEEDS_DUE: "यह ऑर्डर की बाकी रकम से ज़्यादा है।",

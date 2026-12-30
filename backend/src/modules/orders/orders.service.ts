@@ -964,6 +964,159 @@ export class OrdersService {
   }
 
   /**
+   * One trip to one godown for several assigned orders, and for what this
+   * godown's loaded orders are still short of. All of the chosen orders count as
+   * loaded, even when the agent takes less: the truck is one shared stock.
+   */
+  async loadTruck(
+    agencyId: string,
+    agentId: string,
+    input: { orderIds: string[]; warehouseId: string; quantity: Record<string, number> },
+  ) {
+    const { orderIds, warehouseId } = input;
+    const quantity = await this.cleanQuantity(agencyId, input.quantity);
+    if (orderIds.length === 0 && Object.keys(quantity).length === 0) {
+      throw new ConflictAppException(
+        'INVALID_CYLINDER_QUANTITY',
+        'Enter how many cylinders you are loading.',
+      );
+    }
+    const mode = await this.getExtraLoadMode(agencyId);
+
+    await this.unitOfWork.runInTransaction(async (ctx) => {
+      const chosen: OrderRecord[] = [];
+      for (const orderId of orderIds) {
+        const order = await this.orders.findById(orderId, ctx);
+        if (!order) throw new NotFoundAppException('ORDER_NOT_FOUND', 'Order not found.');
+        assertSameAgency(order.agency, agencyId, 'ORDER_NOT_IN_AGENCY');
+        // Cancelled, moved to another agent, or a second tap.
+        if (order.status !== OrderStatus.ASSIGNED || order.deliveryAgent?.toString() !== agentId) {
+          throw new ConflictAppException(
+            'ORDERS_CHANGED',
+            'One of these orders just changed. Check the list and try again.',
+          );
+        }
+        if (order.sourceWarehouse.toString() !== warehouseId) {
+          throw new ConflictAppException('ONE_GODOWN_AT_A_TIME', 'Load the orders of one godown at a time.');
+        }
+        chosen.push(order);
+      }
+
+      const agent = await this.usersService.findByIdOrThrow(agentId, ctx);
+      const loaded = await this.orders.listLoadedOrders(agencyId, agentId, ctx);
+      const isHere = (order: { sourceWarehouse: string }) => order.sourceWarehouse.toString() === warehouseId;
+      const here = [...chosen, ...loaded.filter(isHere)].map((order) => order.quantity);
+      const elsewhere = loaded.filter((order) => !isHere(order)).map((order) => order.quantity);
+
+      const forOrders: Record<string, number> = {};
+      const extra: Record<string, number> = {};
+      for (const [type, qty] of Object.entries(quantity)) {
+        const needed = here.reduce((sum, each) => sum + (each[type] ?? 0), 0);
+        const missing = Math.max(0, needed - spareOnTruck(agent.filledInventory, elsewhere, type));
+        if (missing > 0) forOrders[type] = Math.min(qty, missing);
+        if (qty > missing) extra[type] = qty - missing;
+      }
+      this.assertExtraAllowed(mode, chosen, extra);
+
+      const filledInventory = { ...agent.filledInventory };
+      for (const [type, qty] of Object.entries(quantity)) {
+        filledInventory[type] = (filledInventory[type] ?? 0) + qty;
+      }
+      const allLoaded = loaded.map((order) => order.quantity);
+      const canGiveSomething = chosen.some((order) =>
+        Object.entries(order.quantity).some(
+          ([type, qty]) =>
+            qty > 0 && (quantity[type] > 0 || spareOnTruck(agent.filledInventory, allLoaded, type) > 0),
+        ),
+      );
+      if (chosen.length > 0 && !canGiveSomething) {
+        throw new ConflictAppException(
+          'NOTHING_TO_DELIVER',
+          'Your truck has no spare cylinders for this order. Load it from the godown.',
+        );
+      }
+
+      // The extra apart, so the stock history shows it.
+      const extraOrder = chosen.find((order) => order.extraLoad?.status === 'approved') ?? chosen[0];
+      const movements = [
+        { filled: forOrders, note: `Loaded for ${chosen.length} orders`, relatedOrder: undefined },
+        { filled: extra, note: 'Extra cylinders loaded', relatedOrder: extraOrder?._id.toString() },
+      ];
+      for (const { filled, note, relatedOrder } of movements) {
+        if (Object.keys(filled).length === 0) continue;
+        await this.warehousesService.recordMovement({
+          agencyId,
+          warehouseId,
+          type: FactoryMovementType.ORDER_DISPATCH,
+          changes: { filled: Object.fromEntries(Object.entries(filled).map(([type, qty]) => [type, -qty])) },
+          recordedBy: agentId,
+          relatedOrder,
+          relatedAgent: agentId,
+          note,
+          ctx,
+        });
+      }
+      await this.usersService.setInventory(agentId, { filledInventory }, ctx);
+
+      for (const order of chosen) {
+        const hasExtra = order === extraOrder && Object.keys(extra).length > 0;
+        await this.orders.update(
+          order._id.toString(),
+          {
+            status: OrderStatus.PICKED_UP,
+            extraLoad: hasExtra
+              ? {
+                  status: 'loaded',
+                  quantity: extra,
+                  note: order.extraLoad?.note ?? null,
+                  decidedBy: order.extraLoad?.decidedBy ?? null,
+                }
+              : null,
+          },
+          ctx,
+        );
+        await this.logEvent(
+          {
+            agencyId,
+            orderId: order._id,
+            type: OrderEventType.PICKED_UP,
+            actorId: agentId,
+            metadata: { loadedTogether: chosen.length, ...(hasExtra ? { extraQuantity: extra } : {}) },
+          },
+          ctx,
+        );
+      }
+    });
+    return { loaded: orderIds.length };
+  }
+
+  /** `extra` is over what these orders need. Approvals are given per order, so they add up. */
+  private assertExtraAllowed(
+    mode: Awaited<ReturnType<OrdersService['getExtraLoadMode']>>,
+    orders: OrderRecord[],
+    extra: Record<string, number>,
+  ) {
+    if (Object.keys(extra).length === 0 || mode === 'allowed') return;
+    if (mode === 'off') {
+      throw new ConflictAppException(
+        'EXTRA_LOAD_NOT_ALLOWED',
+        'Your agency does not allow loading more than the order.',
+      );
+    }
+    const approved = orders.filter((order) => order.extraLoad?.status === 'approved');
+    const isApproved = Object.entries(extra).every(
+      ([type, qty]) =>
+        qty <= approved.reduce((sum, order) => sum + (order.extraLoad!.quantity[type] ?? 0), 0),
+    );
+    if (!isApproved) {
+      throw new ConflictAppException(
+        'EXTRA_LOAD_NEEDS_APPROVAL',
+        'Extra cylinders need approval from your agency first.',
+      );
+    }
+  }
+
+  /**
    * The rest of an order that started with fewer cylinders on the truck than
    * it needs. Never more than that shortage: carrying extra has its own rules.
    */

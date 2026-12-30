@@ -28,9 +28,14 @@ export function hasOtherDelivery(order: Order, myOrders: Order[]): boolean {
   return myOrders.some((other) => other._id !== order._id && isBeingDelivered(other));
 }
 
+/** Its cylinders should be on the truck. */
+export function isOnTruck(order: Order): boolean {
+  return order.status === "pickedup" || isBeingDelivered(order);
+}
+
 /** Filled cylinders on the truck that no loaded order needs. */
 export function spareFilled(filled: Record<string, number>, myOrders: Order[]): Record<string, number> {
-  const loaded = myOrders.filter((order) => order.status === "pickedup" || isBeingDelivered(order));
+  const loaded = myOrders.filter(isOnTruck);
   return Object.fromEntries(
     Object.entries(filled).map(([type, qty]) => [
       type,

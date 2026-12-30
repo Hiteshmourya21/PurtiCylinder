@@ -8,7 +8,7 @@ import { useDeliveryInTransitOrderApi } from "@/hooks/api/orders/useDeliveryOrde
 import type { Order } from "@/types";
 import { useDeliverySelfApi } from "@/hooks/api/users/useDeliverySelfApi";
 import { totalCylinders } from "@/module/orders/util/partialOrder";
-import { hasOtherDelivery, isBeingDelivered, isOnHold, isWaitingForAgency, shortOf } from "../util/agentRun";
+import { hasOtherDelivery, isBeingDelivered, isOnHold, isOnTruck, isWaitingForAgency, shortOf } from "../util/agentRun";
 import { LoadMoreButton } from "./LoadMoreButton";
 import { StartPickupButton } from "./StartPickupButton";
 import { VisitFailedDialog } from "./VisitFailedDialog";
@@ -18,8 +18,15 @@ export function OrderActionButton({ order, myOrders }: { order: Order; myOrders:
   const { t } = useTranslation();
   const inTransit = useDeliveryInTransitOrderApi();
   const { data: self } = useDeliverySelfApi();
-  const needsCylinders = order.status === "pickedup" || isBeingDelivered(order);
-  const missing = self && needsCylinders ? shortOf(order, self.filledInventory ?? {}, myOrders) : {};
+  const filled = self?.filledInventory ?? {};
+  // The truck is one shared stock: while it can fill this order, a shortage
+  // for a later one belongs to the "Load truck" card.
+  const missing =
+    self && isOnTruck(order)
+      ? Object.fromEntries(
+          Object.entries(shortOf(order, filled, myOrders)).filter(([type]) => (filled[type] ?? 0) < order.quantity[type]),
+        )
+      : {};
   const loadMore = totalCylinders(missing) > 0 && <LoadMoreButton order={order} missing={missing} />;
 
   if (order.status === "assigned") return <StartPickupButton order={order} myOrders={myOrders} className="h-12 w-full text-base" />;

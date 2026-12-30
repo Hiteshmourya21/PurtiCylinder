@@ -67,6 +67,13 @@ export interface OrderRepository {
   findByIdWithFullRelations(id: string): Promise<OrderWithRelations | null>;
   /** Is this agent already mid-delivery on some other order? (in-transit/partial-delivery, excluding `excludeOrderId` and orders whose remainder isn't needed) */
   existsActiveForAgent(agencyId: string, agentId: string, excludeOrderId: string): Promise<boolean>;
+  /** The orders `listLoadedQuantities` is about, with their godown. */
+  listLoadedOrders(
+    agencyId: string,
+    agentId: string,
+    ctx?: TransactionContext,
+    exceptOrderId?: string,
+  ): Promise<Pick<OrderRecord, '_id' | 'quantity' | 'sourceWarehouse'>[]>;
   /** Remaining `quantity` of every order loaded on this agent's truck, skipping orders whose remainder isn't needed. */
   listLoadedQuantities(
     agencyId: string,
