@@ -160,16 +160,16 @@ Once every add-on has been re-saved through the utility portal at least once (wh
 - No plan gate. `/day-close` is for the admin only, apart from `/day-close/mine` for the agent. `/search` is for admin and manager and follows the same access rules as the lists.
 
 ### Agents take orders themselves: every plan (2026-12-29)
-- No plan gate. The owner turns it on in Settings (`config.agentsCanTakeOrders`, off by default). `PATCH /orders/:id/take` checks it on the server; `DeliveryNearbyOrders.tsx` hides the button without it. Distances on Nearby Orders still need `liveTracking` or `deliveryPro`, because only those let an agent share their location. Without either, `getNearbyOrders` lists the newest order first and the card shows when it was placed.
+- No plan gate. The owner turns it on in Settings (`config.agentsCanTakeOrders`, off by default). `PATCH /orders/:id/take` checks it on the server; `DeliveryNearbyOrders.tsx` hides the button without it. Distances on Nearby Orders still need `liveTracking` or `deliveryPro`, because only those let an agent share their location. Without either, `getNearbyOrders` lists the newest order first and the card shows when it was placed. One person can have their own rule (`User.permissionOverrides`), so the server checks `resolvePermissions()`, never the setting alone.
 
 ### Agents give more than ordered: every plan (2026-12-30)
-- No plan gate. The owner turns it on in Settings, What agents can do (`config.agentsCanSellExtra`, off by default). `PATCH /orders/:id/deliver` checks it on the server and refuses the extra without it (`DELIVERED_EXCEEDS_REMAINING`); `DeliverySteps.tsx` then stops the count at what is left to deliver.
+- No plan gate. The owner turns it on in Settings, What agents can do (`config.agentsCanSellExtra`, off by default). `PATCH /orders/:id/deliver` checks it on the server and refuses the extra without it (`DELIVERED_EXCEEDS_REMAINING`); `DeliverySteps.tsx` then stops the count at what is left to deliver. One person can have their own rule (`User.permissionOverrides`), so the server checks `resolvePermissions()`, never the setting alone.
 
 ### Agents complete orders themselves: every plan (2026-12-30)
-- No plan gate. The owner chooses in Settings, What agents can do (`config.agentCompleteMode`: `off` by default, `approval`, `allowed`). `PATCH /orders/:id/complete-mine` checks it on the server; `CompleteMyOrder.tsx` shows nothing when it is off.
+- No plan gate. The owner chooses in Settings, What agents can do (`config.agentCompleteMode`: `off` by default, `approval`, `allowed`). `PATCH /orders/:id/complete-mine` checks it on the server; `CompleteMyOrder.tsx` shows nothing when it is off. One person can have their own rule (`User.permissionOverrides`), so the server checks `resolvePermissions()`, never the setting alone.
 
 ### Customers cancel their own order: every plan (2026-12-30)
-- No plan gate. The owner can turn it off in Settings, What customers can do (`config.customersCanCancel`, on by default). `PATCH /orders/:id/cancel-mine` checks it on the server; `CancelMyOrder.tsx` then shows "call your agency" instead.
+- No plan gate. The owner can turn it off in Settings, What customers can do (`config.customersCanCancel`, on by default). `PATCH /orders/:id/cancel-mine` checks it on the server; `CancelMyOrder.tsx` then shows "call your agency" instead. One person can have their own rule (`User.permissionOverrides`), so the server checks `resolvePermissions()`, never the setting alone.
 
 ### Faulty cylinders: every plan (2026-12-30)
 - No plan gate: it is about safety. `config.problemReportDays` (Settings, What customers can do; default 7) is how long a customer can report one. The backend checks it in `CylinderProblemsService.report`.

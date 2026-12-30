@@ -8,6 +8,7 @@ import { IdGeneratorService } from '../../../common/identifiers/id-generator.ser
 import { ENTITY_CODES } from '../../../common/identifiers/id-format.util';
 import { Role } from '../../../common/enums/role.enum';
 import { DELETED_USER_NAME } from '../../../common/utils/deleted-user.util';
+import { PermissionOverrides } from '../permissions/personal-permissions';
 import { User, UserDocument } from '../schemas/user.schema';
 import { PiiCipher, looksLikeEmail, looksLikePhone } from '../../../common/crypto/pii-cipher';
 import {
@@ -234,6 +235,19 @@ export class MongooseUserRepository implements UserRepository {
 
   update(id: string, data: Record<string, unknown>): Promise<UserRecord | null> {
     return this.userModel.findByIdAndUpdate(id, data, { new: true }).select('-passwordHash').lean();
+  }
+
+  setPermissionOverrides(id: string, changes: PermissionOverrides): Promise<UserRecord | null> {
+    const $set: Record<string, unknown> = {};
+    const $unset: Record<string, ''> = {};
+    for (const [key, value] of Object.entries(changes)) {
+      if (value === null) $unset[`permissionOverrides.${key}`] = '';
+      else if (value !== undefined) $set[`permissionOverrides.${key}`] = value;
+    }
+    return this.userModel
+      .findByIdAndUpdate(id, { $set, $unset }, { new: true })
+      .select('-passwordHash')
+      .lean();
   }
 
   updateLocation(id: string, location: { lat: number; lng: number }): Promise<UserRecord | null> {

@@ -20,6 +20,7 @@ import { formatCylinderMap, formatDate, formatMoney, realEmail, sumCylinderMaps 
 import { balanceCard } from "@/utils/khata";
 import { udharReminderMessage } from "@/utils/whatsapp";
 import { OrderHistoryTable } from "@/module/orders/component/OrderHistoryTable";
+import { PersonPermissions } from "@/module/users/component/PersonPermissions";
 import { ProfileEditForm } from "@/module/users/component/ProfileEditForm";
 import { InventoryAdjustmentDialog } from "@/module/inventoryAdjustments/component/InventoryAdjustmentDialog";
 import { InventoryAdjustmentHistory } from "@/module/inventoryAdjustments/component/InventoryAdjustmentHistory";
@@ -167,6 +168,7 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
         </TabsContent>
 
         <TabsContent value="profile" className="space-y-4 pt-2">
+          <PersonPermissions user={customer} />
           <ProfileEditForm user={customer} role="consumer" showLocation showGst={!!agencyConfig?.businessConfig.gst} />
           {customer.legalConsent && <InviteCustomerDialog customer={customer} />}
           <DeletePersonCard user={customer} />

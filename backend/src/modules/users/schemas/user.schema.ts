@@ -2,6 +2,7 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, SchemaTypes } from 'mongoose';
 import { Role } from '../../../common/enums/role.enum';
 import { ManagerPermissionKey } from '../../../common/enums/manager-permission.enum';
+import { PermissionOverrides } from '../permissions/personal-permissions';
 import { userPiiPlugin } from './user-pii.plugin';
 
 export type UserDocument = HydratedDocument<User>;
@@ -196,6 +197,11 @@ export class User {
   // the route-level @Roles(...) guard alone.
   @Prop({ type: Object, default: () => ({}) })
   managerPermissions: ManagerPermissions;
+
+  // Agent and customer only: rules that differ from the agency's settings for
+  // this one person. Read it only through resolvePermissions.
+  @Prop({ type: Object, default: () => ({}) })
+  permissionOverrides?: PermissionOverrides;
 
   // When this person agreed to the terms and privacy policy, which version,
   // and in which language they read it. Someone else creates most accounts, so

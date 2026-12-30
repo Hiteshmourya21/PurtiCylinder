@@ -15,11 +15,6 @@ import { UpdateThemeDto } from './dto/update-theme.dto';
 export class AgenciesController {
   constructor(private readonly agenciesService: AgenciesService) {}
 
-  @Get('agency/configuration')
-  getMyConfiguration(@CurrentUser() user: AuthenticatedUser) {
-    return this.agenciesService.getResolvedConfiguration(user.agencyId as string);
-  }
-
   @Patch('agency/config')
   @Roles(Role.ADMIN)
   updateConfig(@CurrentUser() user: AuthenticatedUser, @Body() dto: UpdateAgencyConfigDto) {

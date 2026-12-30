@@ -14,6 +14,7 @@ import { assertSameAgency } from '../../common/utils/tenant.util';
 import { Role } from '../../common/enums/role.enum';
 import { ManagerPermissionKey } from '../../common/enums/manager-permission.enum';
 import { CreateUserDto } from './dto/create-user.dto';
+import { PERMISSIONS_BY_ROLE, PermissionOverrides } from './permissions/personal-permissions';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UpdateSelfDto } from './dto/update-self.dto';
 import { LegalConsentDto } from './dto/legal-consent.dto';
@@ -531,6 +532,25 @@ export class UsersService {
       });
     }
     return updated;
+  }
+
+  /** One agent's or customer's own rules. Null follows Settings again. */
+  async setPermissions(agencyId: string, id: string, changes: PermissionOverrides) {
+    const person = await this.findByIdScopedOrThrow(id, agencyId);
+    if (person.deletedAt) {
+      throw new ConflictAppException(
+        'ACCOUNT_DELETED',
+        'This account was deleted and can no longer be changed.',
+      );
+    }
+    const allowed: string[] = PERMISSIONS_BY_ROLE[person.role] ?? [];
+    const keys = Object.entries(changes)
+      .filter(([, value]) => value !== undefined)
+      .map(([key]) => key);
+    if (keys.length === 0 || keys.some((key) => !allowed.includes(key))) {
+      throw new AppException('PERMISSION_NOT_FOR_ROLE', 'This permission is not for this person.');
+    }
+    return this.users.setPermissionOverrides(id, changes);
   }
 
   async updateSelf(userId: string, dto: UpdateSelfDto) {

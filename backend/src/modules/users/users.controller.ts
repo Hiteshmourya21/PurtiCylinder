@@ -12,6 +12,7 @@ import { toCsv } from '../../common/utils/csv.util';
 import { UsersService } from './users.service';
 import { AgenciesService } from '../agencies/agencies.service';
 import { CreateUserDto } from './dto/create-user.dto';
+import { UpdatePermissionsDto } from './dto/update-permissions.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UpdateSelfDto } from './dto/update-self.dto';
 import { LegalConsentDto } from './dto/legal-consent.dto';
@@ -141,6 +142,16 @@ export class UsersController {
   @Roles(Role.ADMIN, Role.MANAGER)
   update(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: UpdateUserDto) {
     return this.usersService.update(id, user.agencyId as string, dto, user);
+  }
+
+  @Patch(':id/permissions')
+  @Roles(Role.ADMIN)
+  setPermissions(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() dto: UpdatePermissionsDto,
+  ) {
+    return this.usersService.setPermissions(user.agencyId as string, id, dto);
   }
 
   @Put(':id/password')
