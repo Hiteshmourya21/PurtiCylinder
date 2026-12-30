@@ -86,6 +86,11 @@ export class AgencyConfig {
   @Prop({ default: true })
   customersCanCancel: boolean;
 
+  // How long after a delivery a customer can report a faulty cylinder. The
+  // office can always. See CylinderProblemsService.
+  @Prop({ default: 7 })
+  problemReportDays: number;
+
   // The number customers call. The agency's own, shown to all its customers.
   @Prop({ type: String, default: null })
   customerPhone: string | null;

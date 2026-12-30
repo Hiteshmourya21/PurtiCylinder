@@ -37,6 +37,9 @@ export class FactoryMovement {
   @Prop({ type: Object, default: () => ({}) })
   emptyChange: Record<string, number>;
 
+  @Prop({ type: Object, default: () => ({}) })
+  faultyChange: Record<string, number>;
+
   @Prop({ type: SchemaTypes.String, ref: 'User', required: true })
   recordedBy: string;
 

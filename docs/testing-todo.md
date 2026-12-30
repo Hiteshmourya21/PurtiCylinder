@@ -320,3 +320,11 @@ Release the website first, then the app. Bump the version (`npm run version:bump
 - [ ] Customer cancels before loading: owner and agent are told, and the agent can't load it.
 - [ ] After loading the customer sees "call your agency" with a call button.
 - [ ] Turn the setting off: no Cancel button.
+
+## Faulty cylinder
+- [ ] Customer reports a leak on a delivered order: the safety steps and the 1906 call button come first.
+- [ ] Owner chooses an agent. The customer sees an OTP; the agent does not.
+- [ ] Agent loads one, finishes with the OTP: faulty 1 on the truck, the bill unchanged.
+- [ ] Money back: the khata shows the price as an advance.
+- [ ] Return Faulty to the godown, then Send Faulty to Factory: filled and empty counts don't change.
+- [ ] After 7 days the customer has no button, but the office can still enter it.

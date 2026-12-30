@@ -9,6 +9,7 @@ import { AuthenticatedUser } from '../../common/interfaces/authenticated-user.in
 import { MailService } from '../../common/mail/mail.service';
 import { AgenciesService } from '../agencies/agencies.service';
 import { AttendanceService } from '../attendance/attendance.service';
+import { CylinderProblemsService } from '../cylinder-problems/cylinder-problems.service';
 import { DeliveryPhotosService } from '../delivery-photos/delivery-photos.service';
 import { IntelligenceActionsService } from '../intelligence/intelligence-actions.service';
 import { AuditLogService } from '../manager-actions/audit-log.service';
@@ -73,6 +74,7 @@ export class AccountDeletionService {
     private readonly mail: MailService,
     private readonly taxInvoices: TaxInvoiceService,
     private readonly deliveryPhotos: DeliveryPhotosService,
+    private readonly cylinderProblems: CylinderProblemsService,
   ) {}
 
   async getOwnState(actor: AuthenticatedUser): Promise<DeletionState> {
@@ -204,18 +206,20 @@ export class AccountDeletionService {
 
   private async findBlockers(user: UserRecord): Promise<DeletionBlocker[]> {
     const agencyId = user.agency as string;
-    const cylinders = countCylinders(user.filledInventory, user.emptyInventory);
+    const cylinders = countCylinders(user.filledInventory, user.emptyInventory, user.faultyInventory);
+    // A faulty cylinder to swap is work left, like an open order.
+    const openProblems = await this.cylinderProblems.countOpen(agencyId, user._id);
     let found: DeletionBlocker[] = [];
     if (user.role === Role.CONSUMER) {
       found = [
-        { type: 'open_orders', amount: await this.orders.countOpenForCustomer(agencyId, user._id) },
+        { type: 'open_orders', amount: (await this.orders.countOpenForCustomer(agencyId, user._id)) + openProblems },
         // Negative means the agency owes the customer. That is unsettled too.
         { type: 'udhar', amount: user.udharBalanceCache ?? 0 },
         { type: 'cylinders', amount: cylinders },
       ];
     } else if (user.role === Role.DELIVERY_AGENT) {
       found = [
-        { type: 'open_orders', amount: await this.orders.countActiveForAgent(agencyId, user._id) },
+        { type: 'open_orders', amount: (await this.orders.countActiveForAgent(agencyId, user._id)) + openProblems },
         { type: 'cash', amount: await this.agentCash.uncountedFor(agencyId, user._id) },
         { type: 'cylinders', amount: cylinders },
       ];
@@ -234,6 +238,7 @@ export class AccountDeletionService {
     if (user.role === Role.CONSUMER) {
       await this.taxInvoices.eraseBuyer(agencyId, user._id);
       await this.deliveryPhotos.eraseForCustomer(agencyId, user._id);
+      await this.cylinderProblems.eraseForCustomer(agencyId, user._id);
     }
     await this.users.erasePersonalData(user._id);
     await this.requests.finish(user._id, 'done');

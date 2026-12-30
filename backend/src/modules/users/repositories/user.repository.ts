@@ -64,6 +64,7 @@ export interface ListUsersFilters {
 export interface InventoryUpdate {
   filledInventory?: Record<string, number>;
   emptyInventory?: Record<string, number>;
+  faultyInventory?: Record<string, number>;
 }
 
 // Bespoke to what the app actually needs — not a generic CRUD box. Every

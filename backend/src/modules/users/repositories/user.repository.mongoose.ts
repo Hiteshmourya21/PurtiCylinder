@@ -264,6 +264,7 @@ export class MongooseUserRepository implements UserRepository {
     const set: Record<string, unknown> = {};
     if (data.filledInventory) set.filledInventory = data.filledInventory;
     if (data.emptyInventory) set.emptyInventory = data.emptyInventory;
+    if (data.faultyInventory) set.faultyInventory = data.faultyInventory;
     const user = await this.userModel
       .findByIdAndUpdate(id, { $set: set }, { new: true, session: unwrapSession(ctx) })
       .lean();

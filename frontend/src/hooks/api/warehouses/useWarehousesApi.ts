@@ -54,13 +54,15 @@ export function useCreateWarehouseApi() {
   });
 }
 
-export function useFactoryMovementApi(direction: "in" | "out") {
+export function useFactoryMovementApi(direction: "in" | "out" | "faulty") {
   return useApiMutation<Warehouse, { warehouseId: string; quantities: Record<string, number> }>({
     method: "POST",
     url: (variables) =>
-      direction === "in"
-        ? API_URLS.warehouses.factoryIn(variables.warehouseId)
-        : API_URLS.warehouses.factoryOut(variables.warehouseId),
+      ({
+        in: API_URLS.warehouses.factoryIn,
+        out: API_URLS.warehouses.factoryOut,
+        faulty: API_URLS.warehouses.faultyOut,
+      })[direction](variables.warehouseId),
     // warehouseId is only for the URL — FactoryMovementDto's whitelist only
     // knows about `quantities`.
     body: ({ quantities }) => ({ quantities }),

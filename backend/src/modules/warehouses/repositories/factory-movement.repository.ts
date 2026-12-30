@@ -10,6 +10,7 @@ export interface CreateFactoryMovementData {
   type: FactoryMovementType;
   filledChange: Record<string, number>;
   emptyChange: Record<string, number>;
+  faultyChange?: Record<string, number>;
   recordedBy: string;
   relatedWarehouse?: string | null;
   relatedOrder?: string | null;

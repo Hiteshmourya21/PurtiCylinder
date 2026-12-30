@@ -83,6 +83,7 @@ export class WarehousesController {
       'Related Warehouse': m.relatedWarehouse?.name ?? '',
       'Filled Change': JSON.stringify(m.filledChange ?? {}),
       'Empty Change': JSON.stringify(m.emptyChange ?? {}),
+      'Faulty Change': JSON.stringify(m.faultyChange ?? {}),
       'Recorded By': m.recordedBy?.name ?? '',
       Note: m.note ?? '',
     }));
@@ -139,6 +140,23 @@ export class WarehousesController {
       agencyId: user.agencyId as string,
       warehouseId: id,
       type: FactoryMovementType.EMPTY_OUT,
+      quantities: dto.quantities,
+      recordedBy: user.userId as string,
+      actor: user,
+    });
+  }
+
+  @Post(':id/faulty-out')
+  @Roles(Role.ADMIN, Role.MANAGER)
+  faultyOut(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() dto: FactoryMovementDto,
+  ) {
+    return this.warehousesService.recordFactoryMovement({
+      agencyId: user.agencyId as string,
+      warehouseId: id,
+      type: FactoryMovementType.FAULTY_OUT,
       quantities: dto.quantities,
       recordedBy: user.userId as string,
       actor: user,

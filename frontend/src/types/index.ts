@@ -37,6 +37,7 @@ export interface User {
   udharBalanceCache?: number;
   filledInventory?: Record<string, number>;
   emptyInventory?: Record<string, number>;
+  faultyInventory?: Record<string, number>;
   locale: Locale;
   isActive: boolean;
   createdAt?: string;
@@ -296,6 +297,8 @@ export interface AgencyConfiguration {
     agentsCanSellExtra?: boolean;
     // May a customer cancel until the order is loaded? Absent: yes.
     customersCanCancel?: boolean;
+    // Days a customer has to report a faulty cylinder. Absent: 7.
+    problemReportDays?: number;
     // The number customers call. Null or absent until the owner adds one.
     customerPhone?: string | null;
     // Where customers pay by UPI. Null or absent until the owner adds one.
@@ -486,6 +489,38 @@ export interface Warehouse {
   isActive: boolean;
   filledStock: Record<string, number>;
   emptyStock: Record<string, number>;
+  // Taken back from customers. Absent on older rows.
+  faultyStock?: Record<string, number>;
+}
+
+export type CylinderProblemKind = "leak" | "valve" | "underweight" | "damaged" | "other";
+export type CylinderProblemWish = "replacement" | "money";
+
+export interface CylinderProblem {
+  _id: string;
+  order: string;
+  customer: PopulatedRef<{ name: string; phone?: string; address?: string; location?: GeoPoint | null }>;
+  agent: PopulatedRef<{ name: string; phone?: string }> | null;
+  cylinderType: string;
+  quantity: number;
+  problem: CylinderProblemKind;
+  note: string | null;
+  wish: CylinderProblemWish;
+  status: "reported" | "assigned" | "done" | "rejected";
+  // The customer and the owner only.
+  otp: string | null;
+  decisionNote: string | null;
+  creditAmount: number;
+  createdAt: string;
+}
+
+export interface ReportCylinderProblem {
+  orderId: string;
+  cylinderType: string;
+  quantity: number;
+  problem: CylinderProblemKind;
+  wish: CylinderProblemWish;
+  note?: string;
 }
 
 export type InventoryMovementType =
@@ -497,7 +532,9 @@ export type InventoryMovementType =
   | "order_return"
   | "manual_adjustment"
   | "agent_empty_return"
-  | "agent_filled_return";
+  | "agent_filled_return"
+  | "agent_faulty_return"
+  | "faulty_out";
 
 export interface InventoryMovement {
   _id: string;
@@ -509,6 +546,7 @@ export interface InventoryMovement {
   type: InventoryMovementType;
   filledChange: Record<string, number>;
   emptyChange: Record<string, number>;
+  faultyChange?: Record<string, number>;
   recordedBy: PopulatedRef<{ name: string }>;
   note?: string;
   orderedAt: string;
@@ -974,6 +1012,7 @@ export interface DayCloseAgent {
   collectedToday: CollectedByMethod;
   filledInventory: Record<string, number>;
   emptyInventory: Record<string, number>;
+  faultyInventory: Record<string, number>;
   waiting: AgentHandover | null;
 }
 

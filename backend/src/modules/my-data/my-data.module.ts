@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AgenciesModule } from '../agencies/agencies.module';
 import { AttendanceModule } from '../attendance/attendance.module';
+import { CylinderProblemsModule } from '../cylinder-problems/cylinder-problems.module';
 import { DayCloseModule } from '../day-close/day-close.module';
 import { LedgerModule } from '../ledger/ledger.module';
 import { ManagerActionsModule } from '../manager-actions/manager-actions.module';
@@ -16,6 +17,7 @@ import { MyDataService } from './my-data.service';
   imports: [
     AgenciesModule,
     AttendanceModule,
+    CylinderProblemsModule,
     DayCloseModule,
     LedgerModule,
     ManagerActionsModule,

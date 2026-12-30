@@ -49,6 +49,7 @@ export const API_URLS = {
     movements: (id: string) => `/warehouses/${id}/movements`,
     factoryIn: (id: string) => `/warehouses/${id}/factory-in`,
     factoryOut: (id: string) => `/warehouses/${id}/factory-out`,
+    faultyOut: (id: string) => `/warehouses/${id}/faulty-out`,
     transfer: (id: string) => `/warehouses/${id}/transfer`,
     adjust: (id: string) => `/warehouses/${id}/adjust`,
   },
@@ -135,6 +136,14 @@ export const API_URLS = {
     detail: (id: string) => `/expenses/${id}`,
   },
   search: () => "/search",
+  cylinderProblems: {
+    list: () => "/cylinder-problems",
+    assign: (id: string) => `/cylinder-problems/${id}/assign`,
+    reject: (id: string) => `/cylinder-problems/${id}/reject`,
+    load: (id: string) => `/cylinder-problems/${id}/load`,
+    complete: (id: string) => `/cylinder-problems/${id}/complete`,
+    returnFaulty: () => "/cylinder-problems/return-faulty",
+  },
   pickupRequests: {
     list: () => "/pickup-requests",
     create: () => "/pickup-requests",

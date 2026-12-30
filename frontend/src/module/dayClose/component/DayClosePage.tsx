@@ -156,13 +156,15 @@ export function DayClosePage() {
 function AgentRow({ row }: { row: DayCloseAgent }) {
   const { t } = useTranslation();
   const hasEmpties = totalCylinders(row.emptyInventory) > 0;
-  const nothingToCount = !mustSettle(row) && !hasEmpties;
+  const hasFaulty = totalCylinders(row.faultyInventory ?? {}) > 0;
+  const nothingToCount = !mustSettle(row) && !hasEmpties && !hasFaulty;
   const details = nothingToCount
     ? [t("Nothing to hand over")]
     : [
         t("Expected cash {{amount}}", { amount: formatMoney(row.cash) }),
         ...(row.collectedToday.upi > 0 ? [t("UPI today {{amount}}", { amount: formatMoney(row.collectedToday.upi) })] : []),
         ...(hasEmpties ? [t("Empties: {{quantity}}", { quantity: formatCylinderMap(row.emptyInventory) })] : []),
+        ...(hasFaulty ? [t("Faulty: {{quantity}}", { quantity: formatCylinderMap(row.faultyInventory) })] : []),
       ];
 
   return (

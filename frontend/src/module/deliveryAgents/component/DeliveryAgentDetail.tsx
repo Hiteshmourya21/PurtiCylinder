@@ -205,6 +205,12 @@ export function DeliveryAgentDetail({ agentId }: { agentId: string }) {
                 <p className="text-muted-foreground">{t("Empty")}</p>
                 <p className="font-heading text-xl font-bold">{formatCylinderMap(agent.emptyInventory)}</p>
               </div>
+              {Object.values(agent.faultyInventory ?? {}).some((qty) => qty > 0) && (
+                <div>
+                  <p className="text-muted-foreground">{t("Faulty")}</p>
+                  <p className="font-heading text-xl font-bold">{formatCylinderMap(agent.faultyInventory)}</p>
+                </div>
+              )}
             </CardContent>
           </Card>
           {hasDeliveryPro && <InventoryAdjustmentHistory targetUserId={agentId} />}

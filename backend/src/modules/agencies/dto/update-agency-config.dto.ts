@@ -4,11 +4,13 @@ import {
   IsArray,
   IsBoolean,
   IsIn,
+  IsInt,
   IsNumber,
   IsObject,
   IsOptional,
   IsString,
   Matches,
+  Max,
   MaxLength,
   Min,
 } from 'class-validator';
@@ -77,6 +79,13 @@ export class UpdateAgencyConfigDto {
   @IsOptional()
   @IsBoolean()
   customersCanCancel?: boolean;
+
+  @ApiProperty({ required: false, example: 7 })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(60)
+  problemReportDays?: number;
 
   // Null removes it.
   @ApiProperty({ required: false, nullable: true, example: '98765 43210' })
