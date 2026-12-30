@@ -1,3 +1,5 @@
+import type { PickupRequest } from "@/types";
+
 // Hardcoded to INR/en-IN for now (the target market) — once multi-currency
 // agencies matter, read `agency.config.currency` from useAgencyConfigurationApi
 // and pass it through here instead.
@@ -33,6 +35,13 @@ export function formatCylinderMap(map: Record<string, number> | undefined | null
     .filter(([, qty]) => qty > 0)
     .map(([type, qty]) => `${qty} × ${type}kg`)
     .join(", ") || "—";
+}
+
+/** What was handed over, or what was asked. Older requests name only the sizes. */
+export function pickupQuantityText(request: PickupRequest): string {
+  if (request.status === "approved") return formatCylinderMap(request.collectedQuantities);
+  if (Object.keys(request.requestedQuantities ?? {}).length > 0) return formatCylinderMap(request.requestedQuantities);
+  return request.cylinderTypes.map((type) => `${type}kg`).join(", ");
 }
 
 export function formatDate(value: string | Date): string {

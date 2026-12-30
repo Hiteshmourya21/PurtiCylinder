@@ -8,6 +8,7 @@ export interface CreatePickupRequestData {
   customerId: string;
   cylinderTypes: string[];
   snapshotQuantities: Record<string, number>;
+  requestedQuantities: Record<string, number>;
 }
 
 export interface PickupRequestFilters {

@@ -722,6 +722,8 @@ export interface PickupRequest {
   customer: PopulatedRef<{ name: string; phone?: string; address?: string }>;
   cylinderTypes: string[];
   snapshotQuantities: Record<string, number>;
+  // How many the agent asked for. Empty on older requests: all of each size.
+  requestedQuantities?: Record<string, number>;
   collectedQuantities: Record<string, number>;
   status: PickupRequestStatus;
   respondedAt: string | null;
