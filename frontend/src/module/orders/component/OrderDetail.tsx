@@ -42,7 +42,9 @@ import { ConfirmPickupDialog } from "./ConfirmPickupDialog";
 import { ExtraLoadDialog } from "./ExtraLoadDialog";
 import { ConfirmSlotDialog } from "./ConfirmSlotDialog";
 import { DeliveryMapCard } from "./DeliveryMapCard";
+import { FAILED_VISIT_LABEL } from "@/constant/failedVisit";
 import { OrderStepper } from "./OrderStepper";
+import { VisitAgainButton } from "./VisitAgainButton";
 import { VerifyOrderButton } from "./VerifyOrderButton";
 import { OrderInvoice } from "./OrderInvoice";
 import { CLOSED_SHORT_REASON_LABELS, canCancelOrder, canCompletePartial, totalCylinders } from "../util/partialOrder";
@@ -63,6 +65,8 @@ const EVENT_LABELS: Record<string, string> = {
   extra_load_approved: "Extra cylinders approved",
   extra_load_rejected: "Extra cylinders not approved",
   loaded_more: "More cylinders loaded",
+  visit_failed: "Could not deliver",
+  visit_again: "To be delivered again",
   location_saved: "Customer's place saved",
   cancelled: "Cancelled",
   payment_recorded: "Payment recorded",
@@ -128,6 +132,23 @@ export function OrderDetail({ orderId }: { orderId: string }) {
             })}
           </p>
           <ExtraLoadDialog order={order} request={order.extraLoad} />
+        </div>
+      )}
+      {order.status === "pickedup" && order.failedVisit?.waiting && (
+        <div className="space-y-2 rounded-md border border-warn/30 bg-warn-bg p-3 text-sm text-warn">
+          <p className="font-medium">
+            {t("Could not deliver")}: {t(FAILED_VISIT_LABEL[order.failedVisit.reason])}
+          </p>
+          <p>
+            {[
+              order.failedVisit.note,
+              t("Try {{count}}", { count: order.failedVisit.count }),
+              formatDateTime(order.failedVisit.at),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+          <VisitAgainButton orderId={order._id} />
         </div>
       )}
       {order.restNotNeeded && canCompletePartial(order) && (

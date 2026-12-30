@@ -40,6 +40,8 @@ export interface OrderFilters {
   restNotNeeded?: boolean;
   // Orders whose agent is waiting for permission to load extra cylinders.
   extraLoadPending?: boolean;
+  // Orders nobody took at the door, waiting for a decision.
+  visitFailed?: boolean;
 }
 
 export function useOrdersListApi(filters: OrderFilters = {}) {
@@ -110,11 +112,19 @@ export function useAssignDeliveryAgentApi() {
   });
 }
 
+export function useVisitAgainApi() {
+  return useApiMutation<Order, { orderId: string }>({
+    method: "PATCH",
+    url: (variables) => API_URLS.orders.visitAgain(variables.orderId),
+    invalidateKeys: [["orders"]],
+  });
+}
+
 export function useCancelOrderApi() {
-  return useApiMutation<OrderOrPending, { orderId: string; reason?: string }>({
+  return useApiMutation<OrderOrPending, { orderId: string; reason?: string; returnToWarehouse?: boolean }>({
     method: "PATCH",
     url: (variables) => API_URLS.orders.cancel(variables.orderId),
-    body: ({ reason }) => ({ reason }),
+    body: ({ reason, returnToWarehouse }) => ({ reason, returnToWarehouse }),
     invalidateKeys: [["orders"]],
   });
 }

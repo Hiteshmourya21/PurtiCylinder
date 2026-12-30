@@ -20,7 +20,7 @@ import { formatCylinderMap, formatDateTime, formatMoney, refField, refName } fro
 import { logNavigationStarted } from "@/utils/activityEventBatcher";
 import type { GeoPoint, Order } from "@/types";
 import { useOwnStopOrder } from "../hooks/useOwnStopOrder";
-import { isBeingDelivered, isDoneForAgent } from "../util/agentRun";
+import { isBeingDelivered, isDoneForAgent, isOnHold } from "../util/agentRun";
 import { planRoute, type Stop } from "../util/route";
 import { CallButton } from "@/components/CallButton";
 import { CashLink } from "./CashLink";
@@ -43,7 +43,7 @@ export function DeliveryRun() {
   const { ownOrder, save } = useOwnStopOrder();
   const [isReordering, setIsReordering] = useState(false);
   const stops = planRoute(orders, nearby, ownOrder);
-  const movable = stops.map((stop) => stop.order).filter((order) => !isBeingDelivered(order));
+  const movable = stops.map((stop) => stop.order).filter((order) => !isBeingDelivered(order) && !isOnHold(order));
   const hasOwnOrder = movable.some((order) => ownOrder.includes(order._id));
   const done = orders.filter(isDoneForAgent);
   const [next, ...later] = stops;

@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
 
 export class CancelOrderDto {
   // Older app versions send the id in the body too. Accepted and ignored.
@@ -12,4 +12,13 @@ export class CancelOrderDto {
   @IsString()
   @MaxLength(200)
   reason?: string;
+
+  @ApiProperty({
+    required: false,
+    description:
+      'false = the loaded cylinders stay on the agent truck. Omitted or true = they are back in the godown.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  returnToWarehouse?: boolean;
 }

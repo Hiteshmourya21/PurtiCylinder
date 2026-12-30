@@ -1,7 +1,7 @@
 import { useApiQuery } from "@/hooks/utilities/delivery/useApiQuery";
 import { useApiMutation } from "@/hooks/utilities/delivery/useApiMutation";
 import { API_URLS, buildQuery } from "@/config/apiUrls";
-import type { NearbyOrder, Order, OrderEvent, PaginatedResult } from "@/types";
+import type { FailedVisitReason, NearbyOrder, Order, OrderEvent, PaginatedResult } from "@/types";
 import type { OrderFilters } from "./useOrdersApi";
 
 export function useDeliveryOrdersListApi(filters: OrderFilters = {}) {
@@ -86,6 +86,15 @@ export function useDeliveryInTransitOrderApi() {
   return useApiMutation<Order, { orderId: string }>({
     method: "PATCH",
     url: (variables) => API_URLS.orders.inTransit(variables.orderId),
+    invalidateKeys: [["delivery", "orders"]],
+  });
+}
+
+export function useDeliveryVisitFailedApi() {
+  return useApiMutation<Order, { orderId: string; reason: FailedVisitReason; note?: string }>({
+    method: "PATCH",
+    url: (variables) => API_URLS.orders.visitFailed(variables.orderId),
+    body: ({ reason, note }) => ({ reason, note }),
     invalidateKeys: [["delivery", "orders"]],
   });
 }

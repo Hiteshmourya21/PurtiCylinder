@@ -18,6 +18,7 @@ import {
   useUserTaxInvoiceApi,
   useUserVerifyOrderApi,
 } from "@/hooks/api/orders/useUserOrdersApi";
+import { FAILED_VISIT_LABEL } from "@/constant/failedVisit";
 import type { OrderStatus } from "@/types";
 import { formatCylinderMap, formatDateTime, formatMoney, refName } from "@/utils/format";
 import { OrderStatusBadge, PaymentStatusBadge } from "@/module/orders/component/StatusBadge";
@@ -34,6 +35,8 @@ const EVENT_LABELS: Record<string, string> = {
   in_transit: "Out for delivery",
   delivered: "Delivered",
   partial_delivery: "Partially delivered",
+  visit_failed: "Could not deliver",
+  visit_again: "To be delivered again",
   completed_partial: "Order completed",
   cancelled: "Cancelled",
   location_saved: "Customer's place saved",
@@ -111,6 +114,20 @@ export function UserOrderDetail({ orderId }: { orderId: string }) {
 
       {order.status === "pending" && (
         <p className="rounded-lg bg-muted p-3 text-sm">{t("Waiting for an agent to be assigned.")}</p>
+      )}
+
+      {order.failedVisit && order.status === "pickedup" && (
+        <section className="rounded-xl border border-warn/30 bg-warn-bg p-4 text-warn">
+          <h2 className="font-semibold">{t("We came but could not deliver")}</h2>
+          <p className="text-sm">
+            {[t(FAILED_VISIT_LABEL[order.failedVisit.reason]), order.failedVisit.note, formatDateTime(order.failedVisit.at)]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+          <p className="mt-1 text-sm">
+            {order.failedVisit.waiting ? t("Your agency will tell you what happens next.") : t("The agent will come again.")}
+          </p>
+        </section>
       )}
 
       {order.closedShort && (

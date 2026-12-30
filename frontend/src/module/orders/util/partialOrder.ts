@@ -20,7 +20,8 @@ export function totalCylinders(quantity: Record<string, number>): number {
 
 /** Part of it was handed over, so it can be completed short but not cancelled. */
 export function canCompletePartial(order: Order): boolean {
-  return order.status === "partial-delivery" && totalCylinders(deliveredSoFar(order)) > 0;
+  const isOpen = ["assigned", "pickedup", "in-transit", "partial-delivery"].includes(order.status);
+  return isOpen && totalCylinders(deliveredSoFar(order)) > 0;
 }
 
 export function canCancelOrder(order: Order): boolean {

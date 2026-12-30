@@ -143,6 +143,7 @@ export class ManagerApprovalsService implements OnModuleInit {
           managerActor,
           true,
           payload.reason ?? undefined,
+          payload.returnToWarehouse,
         );
 
       case ManagerPermissionKey.APPROVE_EXTRA_LOAD:

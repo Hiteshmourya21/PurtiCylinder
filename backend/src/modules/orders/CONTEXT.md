@@ -29,6 +29,9 @@ Owns the order lifecycle from placement to completion: assignment, pickup, deliv
 - Extra cylinders an agent loads (`extraLoad`) are truck stock only: loading them never changes `quantity`, `originQuantity` or the bill. Loading the order alone is always allowed, whatever the setting or request says.
 - Extra cylinders the customer takes at the door do go on the bill, at the quoted price (`addExtra`). Needs the agency setting `agentsCanSellExtra` (off by default, every plan), a size that is on the order, and spare stock that no loaded order needs. The payment rules then use the new bill.
 - A loaded order can need more than the truck has. Pickup takes `fromGodown` (omitted: the whole order) and the rest is spare truck stock or comes later through `loadMore`, never more than the shortage. So never assume a loaded order's cylinders are all on the truck: use `spareOnTruck` with `listLoadedQuantities`.
+- `reportFailedVisit`: nobody took the cylinders. The order goes back to `pickedup` (also after a part delivery), the cylinders stay on the truck, and `failedVisit.waiting` blocks the agent until the agency answers: `allowAnotherVisit`, another agent, cancel, or `completePartial`.
+- So a part-delivered order can be `pickedup`, `assigned` or `in-transit`. Ask `hasDeliveredAny`, never the status alone.
+- Cancelling a loaded order: `returnToWarehouse: false` leaves the cylinders on the truck. Omitted means back in the godown, as before.
 - An agent can return only spare filled cylinders: on the truck, minus what loaded orders still need.
 - `takeOrder`: an agent takes a pending order when the agency setting `agentsCanTakeOrders` is on (off by default, every plan). `assignIfPending` does it in one database step, so only one agent gets it. The agent can't give it back; the owner reassigns.
 - Extra-load events are hidden from customers (`INTERNAL_EVENT_TYPES`).
@@ -60,6 +63,7 @@ Owns the order lifecycle from placement to completion: assignment, pickup, deliv
 | 2026-12-22 | Limit on OTP tries | V2-26 |
 | 2026-12-22 | Customer rating after delivery | V2-18 |
 | 2026-12-22 | Payment required when cylinders are handed over | V2-21 |
+| 2026-12-30 | "Could not deliver" | user ask |
 | 2026-12-30 | Start an order from cylinders on the truck; load the rest later | user ask |
 | 2026-12-30 | Extra cylinders at the door go on the order's bill | user ask |
 | 2026-12-30 | Several payments at once, paying ahead, advance used before udhar | user ask |
