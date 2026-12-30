@@ -299,3 +299,8 @@ Release the website first, then the app. Bump the version (`npm run version:bump
 - [ ] Agent has another loaded order: its cylinders are not offered as spare.
 - [ ] Close the order: the invoice shows 7.
 - [ ] Give fewer, "Customer does not need them": the Saved screen leads to returning the filled ones.
+
+## Use cylinders on the truck, load the rest later
+- [ ] Agent has 4 spare, next order is 10: Start Pickup offers 6 from the godown.
+- [ ] Take 0 from the godown, give 4, then "Load 6 more from the godown" and give the rest.
+- [ ] Godown stock and truck stock are right after each step.

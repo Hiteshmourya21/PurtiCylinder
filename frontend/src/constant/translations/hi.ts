@@ -771,6 +771,15 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   // Loading extra cylinders
   "Extra cylinders requested": "अतिरिक्त सिलेंडर मांगे गए",
   "Extra cylinders approved": "अतिरिक्त सिलेंडर मंज़ूर",
+  "More cylinders loaded": "और सिलेंडर लोड किए",
+  "Load {{quantity}} more from the godown": "गोदाम से {{quantity}} और लोड करें",
+  "Loaded.": "लोड हो गया।",
+  "Load {{count}} cylinders": "{{count}} सिलेंडर लोड करें",
+  "Take from the godown": "गोदाम से लें",
+  "{{ordered}} ordered, {{count}} spare on your truck": "ऑर्डर {{ordered}}, आपकी गाड़ी में {{count}} बचे हुए",
+  "{{count}} missing on your truck": "आपकी गाड़ी में {{count}} कम हैं",
+  "You will have {{count}} of {{total}}. Give these first, then load the rest from the godown.":
+    "आपके पास {{total}} में से {{count}} होंगे। पहले ये दें, फिर बाकी गोदाम से लोड करें।",
   "Extra cylinders not approved": "अतिरिक्त सिलेंडर मंज़ूर नहीं हुए",
   "Request sent to your agency.": "आपकी एजेंसी को अनुरोध भेज दिया गया।",
   "Waiting for approval": "मंज़ूरी का इंतज़ार",

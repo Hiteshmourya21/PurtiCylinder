@@ -59,16 +59,25 @@ export function useDeliveryRequestExtraLoadApi() {
 }
 
 export function useDeliveryPickupOrderApi() {
-  return useApiMutation<Order, { orderId: string; extraQuantity?: Record<string, number> }>({
+  return useApiMutation<Order, { orderId: string; extraQuantity?: Record<string, number>; fromGodown?: Record<string, number> }>({
     method: "PATCH",
     url: (variables) => API_URLS.orders.pickup(variables.orderId),
-    body: ({ extraQuantity }) => ({ extraQuantity }),
+    body: ({ extraQuantity, fromGodown }) => ({ extraQuantity, fromGodown }),
     // Pickup loads the order's cylinders onto the agent's truck
     // (User.filledInventory) — without invalidating "me" too, the truck
     // stock shown in the UI (and the delivery steps' client-side
     // "enough in truck?" check) stays stale until a full page reload, which
     // wipes any in-progress delivery state (amount typed, payment
     // checkbox, etc.) — a real incident traced back to exactly this.
+    invalidateKeys: [["delivery", "orders"], ["delivery", "me"]],
+  });
+}
+
+export function useDeliveryLoadMoreApi() {
+  return useApiMutation<Order, { orderId: string; quantity: Record<string, number> }>({
+    method: "PATCH",
+    url: (variables) => API_URLS.orders.loadMore(variables.orderId),
+    body: ({ quantity }) => ({ quantity }),
     invalidateKeys: [["delivery", "orders"], ["delivery", "me"]],
   });
 }

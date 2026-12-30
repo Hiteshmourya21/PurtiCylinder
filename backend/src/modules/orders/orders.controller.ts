@@ -20,7 +20,7 @@ import { DeliverOrderDto } from './dto/deliver-order.dto';
 import { ConfirmSlotDto } from './dto/confirm-slot.dto';
 import { CancelOrderDto } from './dto/cancel-order.dto';
 import { DecideExtraLoadDto, RequestExtraLoadDto } from './dto/extra-load.dto';
-import { PickupOrderDto } from './dto/pickup-order.dto';
+import { LoadMoreDto, PickupOrderDto } from './dto/pickup-order.dto';
 import { CompletePartialDto } from './dto/complete-partial.dto';
 import { CompleteOrderDto } from './dto/settle-order.dto';
 import { TaxInvoiceService } from './services/tax-invoice.service';
@@ -293,7 +293,15 @@ export class OrdersController {
       id,
       user.userId as string,
       dto.extraQuantity,
+      dto.fromGodown,
     );
+  }
+
+  /** What a loaded order still needs from the godown. Part-delivered orders too. */
+  @Patch(':id/load-more')
+  @Roles(Role.DELIVERY_AGENT)
+  loadMore(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: LoadMoreDto) {
+    return this.ordersService.loadMore(user.agencyId as string, id, user.userId as string, dto.quantity);
   }
 
   @Patch(':id/take')

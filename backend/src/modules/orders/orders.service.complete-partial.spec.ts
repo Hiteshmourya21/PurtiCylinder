@@ -36,6 +36,7 @@ function build(
 ) {
   let balance = opts.balance ?? 0;
   const ordersRepo = {
+    listLoadedQuantities: jest.fn(async () => []),
     findById: jest.fn(async () => order),
     update: jest.fn(async (_id: string, patch: any) => ({ ...order, ...patch })),
     addPayment: jest.fn(async () => {}),

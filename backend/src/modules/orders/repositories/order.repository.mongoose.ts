@@ -104,6 +104,7 @@ export class MongooseOrderRepository implements OrderRepository {
     agencyId: string,
     agentId: string,
     ctx?: TransactionContext,
+    exceptOrderId?: string,
   ): Promise<Record<string, number>[]> {
     const rows = await this.orderModel
       .find({
@@ -111,6 +112,7 @@ export class MongooseOrderRepository implements OrderRepository {
         deliveryAgent: agentId,
         status: { $in: [OrderStatus.PICKED_UP, OrderStatus.IN_TRANSIT, OrderStatus.PARTIAL_DELIVERY] },
         restNotNeeded: { $ne: true },
+        ...(exceptOrderId ? { _id: { $ne: exceptOrderId } } : {}),
       })
       .select('quantity')
       .session(unwrapSession(ctx) ?? null)

@@ -850,6 +850,7 @@ export type OrderEventType =
   | "extra_load_requested"
   | "extra_load_approved"
   | "extra_load_rejected"
+  | "loaded_more"
   | "location_saved"
   | "cancelled"
   | "payment_recorded"
