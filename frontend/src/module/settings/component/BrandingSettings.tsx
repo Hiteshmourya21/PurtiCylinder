@@ -45,7 +45,7 @@ export function BrandingSettings() {
 
   useEffect(() => {
     // Deliberate: seeding editable local form state once server data
-    // arrives — see the identical note in AgencyConfigForm.tsx.
+    // arrives. `data` only changes when the query result does, so no loop.
     if (data) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setLightPrimary(data.light.primary);
