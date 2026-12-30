@@ -28,7 +28,10 @@ function build(opts: { order?: any; allowed?: boolean; loadedMeanwhile?: boolean
     {} as any,
     { create: jest.fn(async () => ({})) } as any,
     { findByIdOrThrow: jest.fn(async () => ({ config: { customersCanCancel: opts.allowed } })) } as any,
-    { listByAgency: jest.fn(async () => [{ _id: 'admin-1' }]) } as any,
+    {
+      listByAgency: jest.fn(async () => [{ _id: 'admin-1' }]),
+      findByIdOrThrow: jest.fn(async (id: string) => ({ _id: id })),
+    } as any,
     {} as any,
     {} as any,
     notifications as any,

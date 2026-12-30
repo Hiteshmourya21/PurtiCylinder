@@ -1,7 +1,7 @@
 import { useApiQuery } from "@/hooks/utilities/useApiQuery";
 import { useApiMutation } from "@/hooks/utilities/useApiMutation";
 import { API_URLS, buildQuery } from "@/config/apiUrls";
-import type { ManagerPermissions, PaginatedResult, PendingManagerActionResult, Role, User } from "@/types";
+import type { ManagerPermissions, PaginatedResult, PermissionOverrides, PendingManagerActionResult, Role, User } from "@/types";
 
 export interface UserListFilters {
   search?: string;
@@ -74,6 +74,16 @@ export function useSetCustomerPasswordApi() {
     method: "PUT",
     url: ({ id }) => API_URLS.users.password(id),
     body: ({ password }) => ({ password }),
+  });
+}
+
+/** One person's own rules. Null follows Settings again. */
+export function useSetPermissionsApi() {
+  return useApiMutation<User, { id: string; changes: PermissionOverrides }>({
+    method: "PATCH",
+    url: ({ id }) => API_URLS.users.permissions(id),
+    body: ({ changes }) => changes,
+    invalidateKeys: [["users"]],
   });
 }
 

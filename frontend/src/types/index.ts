@@ -56,6 +56,8 @@ export interface User {
   warehouse?: string | null;
   // Manager role only — see ManagerPermissionKey/ManagerPermissions below.
   managerPermissions?: ManagerPermissions;
+  // Agent and customer only: rules that differ from Settings. Missing or null: as in Settings.
+  permissionOverrides?: PermissionOverrides;
   // The terms and privacy version this person agreed to, set only by them.
   legalConsent?: LegalConsent | null;
   // Set when the person's data was erased. Nothing about them can change any more.
@@ -276,6 +278,17 @@ export interface TaxInvoiceState {
 }
 
 export type ExtraLoadMode = "off" | "approval" | "allowed";
+
+/** What the owner allows, for everyone in Settings or for one person on their profile. */
+export interface Permissions {
+  agentsCanTakeOrders: boolean;
+  agentCompleteMode: ExtraLoadMode;
+  extraLoadMode: ExtraLoadMode;
+  agentsCanSellExtra: boolean;
+  customersCanCancel: boolean;
+}
+
+export type PermissionOverrides = { [K in keyof Permissions]?: Permissions[K] | null };
 
 export interface AgencyConfiguration {
   agency: { id: string; name: string; subscriptionStatus: "active" | "suspended" };

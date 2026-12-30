@@ -8,6 +8,7 @@ import { ManagerActionsModule } from '../manager-actions/manager-actions.module'
 import { User, UserSchema } from './schemas/user.schema';
 import { UsersService } from './users.service';
 import { UsersController } from './users.controller';
+import { MyConfigurationController } from './my-configuration.controller';
 import { LocationLinksController } from './location-links.controller';
 import { LocationLinksService } from './location-links.service';
 import { USER_REPOSITORY } from './repositories/user.repository';
@@ -22,7 +23,7 @@ import { MongooseUserRepository } from './repositories/user.repository.mongoose'
     ManagerActionsModule,
     JwtModule.register({}),
   ],
-  controllers: [UsersController, LocationLinksController],
+  controllers: [UsersController, MyConfigurationController, LocationLinksController],
   providers: [
     UsersService,
     LocationLinksService,

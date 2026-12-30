@@ -15,6 +15,7 @@ import { CylinderMovementType, FactoryMovementType } from '../../common/enums/le
 import { OrderStatus, PaymentMethod, PaymentStatus } from '../../common/enums/order-status.enum';
 import { AgenciesService } from '../agencies/agencies.service';
 import { UsersService } from '../users/users.service';
+import { PermissionMode, resolvePermissions } from '../users/permissions/personal-permissions';
 import { WarehousesService } from '../warehouses/warehouses.service';
 import { LedgerService } from '../ledger/ledger.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -764,10 +765,10 @@ export class OrdersService {
     return updated;
   }
 
-  /** An agent takes an unassigned order. The owner allows it in Settings (`agentsCanTakeOrders`). */
+  /** An agent takes an unassigned order. The owner allows it (`agentsCanTakeOrders`). */
   async takeOrder(agencyId: string, orderId: string, agentId: string) {
-    const agency = await this.agenciesService.findByIdOrThrow(agencyId);
-    if (!agency.config?.agentsCanTakeOrders) {
+    const { agentsCanTakeOrders } = await this.permissionsOf(agencyId, agentId);
+    if (!agentsCanTakeOrders) {
       throw new ConflictAppException(
         'TAKING_ORDERS_OFF',
         'Your agency gives out the orders. Ask them for this one.',
@@ -855,7 +856,7 @@ export class OrdersService {
     if (order.status !== OrderStatus.ASSIGNED) {
       throw new ConflictAppException('ORDER_NOT_ASSIGNED', 'Order must be in "assigned" status to pick up.');
     }
-    const extra = await this.resolveExtraLoad(agencyId, order, extraQuantity);
+    const extra = await this.resolveExtraLoad(agencyId, order, deliveryAgentUserId, extraQuantity);
     const hasExtra = Object.keys(extra).length > 0;
 
     // `quantity`, not `originQuantity`: part of it may be delivered already.
@@ -988,7 +989,7 @@ export class OrdersService {
         'Enter how many cylinders you are loading.',
       );
     }
-    const mode = await this.getExtraLoadMode(agencyId);
+    const { extraLoadMode: mode } = await this.permissionsOf(agencyId, agentId);
 
     await this.unitOfWork.runInTransaction(async (ctx) => {
       const chosen: OrderRecord[] = [];
@@ -1098,11 +1099,7 @@ export class OrdersService {
   }
 
   /** `extra` is over what these orders need. Approvals are given per order, so they add up. */
-  private assertExtraAllowed(
-    mode: Awaited<ReturnType<OrdersService['getExtraLoadMode']>>,
-    orders: OrderRecord[],
-    extra: Record<string, number>,
-  ) {
+  private assertExtraAllowed(mode: PermissionMode, orders: OrderRecord[], extra: Record<string, number>) {
     if (Object.keys(extra).length === 0 || mode === 'allowed') return;
     if (mode === 'off') {
       throw new ConflictAppException(
@@ -1198,21 +1195,26 @@ export class OrdersService {
     return Object.fromEntries(entries);
   }
 
-  private async getExtraLoadMode(agencyId: string) {
-    const agency = await this.agenciesService.findByIdOrThrow(agencyId);
-    return agency.config?.extraLoadMode ?? 'off';
+  /** What this agent or customer may do: their own rules first, then the agency's settings. */
+  private async permissionsOf(agencyId: string, personId: string) {
+    const [agency, person] = await Promise.all([
+      this.agenciesService.findByIdOrThrow(agencyId),
+      this.usersService.findByIdOrThrow(personId),
+    ]);
+    return resolvePermissions(agency.config, person);
   }
 
   /** What the agent may load on top of this order. Loading the order alone is always allowed. */
   private async resolveExtraLoad(
     agencyId: string,
     order: OrderRecord,
+    agentId: string,
     requested?: Record<string, number>,
   ): Promise<Record<string, number>> {
     const extra = await this.cleanQuantity(agencyId, requested);
     if (Object.keys(extra).length === 0) return extra;
 
-    const mode = await this.getExtraLoadMode(agencyId);
+    const { extraLoadMode: mode } = await this.permissionsOf(agencyId, agentId);
     if (mode === 'off') {
       throw new ConflictAppException(
         'EXTRA_LOAD_NOT_ALLOWED',
@@ -1248,7 +1250,7 @@ export class OrdersService {
     if (order.status !== OrderStatus.ASSIGNED) {
       throw new ConflictAppException('ORDER_NOT_ASSIGNED', 'This order is already loaded.');
     }
-    const mode = await this.getExtraLoadMode(agencyId);
+    const { extraLoadMode: mode } = await this.permissionsOf(agencyId, agentId);
     if (mode !== 'approval') {
       throw new ConflictAppException(
         mode === 'off' ? 'EXTRA_LOAD_NOT_ALLOWED' : 'EXTRA_LOAD_NO_APPROVAL_NEEDED',
@@ -1971,9 +1973,9 @@ export class OrdersService {
     }
     if (Object.keys(extra).length === 0) return { order, extra };
 
-    const agency = await this.agenciesService.findByIdOrThrow(agencyId);
+    const { agentsCanSellExtra } = await this.permissionsOf(agencyId, order.deliveryAgent!.toString());
     const isOnOrder = Object.keys(extra).every((type) => (order.originQuantity[type] ?? 0) > 0);
-    if (!agency.config?.agentsCanSellExtra || !isOnOrder) {
+    if (!agentsCanSellExtra || !isOnOrder) {
       throw new ConflictAppException(
         'DELIVERED_EXCEEDS_REMAINING',
         `More than what is left to deliver on this order: ${describeCylinders(extra)}.`,
@@ -2166,8 +2168,7 @@ export class OrdersService {
    * cylinders not given stay on the truck until the agent returns them.
    */
   async completeByAgent(agencyId: string, orderId: string, agentId: string, dto: CompleteByAgentDto) {
-    const agency = await this.agenciesService.findByIdOrThrow(agencyId);
-    const mode = agency.config?.agentCompleteMode ?? 'off';
+    const { agentCompleteMode: mode } = await this.permissionsOf(agencyId, agentId);
     if (mode === 'off') {
       throw new ConflictAppException(
         'AGENT_COMPLETE_NOT_ALLOWED',
@@ -2870,8 +2871,8 @@ export class OrdersService {
     if (order.consumer.toString() !== consumerId) {
       throw new ForbiddenAppException('NOT_YOUR_ORDER', 'This is not your order.');
     }
-    const agency = await this.agenciesService.findByIdOrThrow(agencyId);
-    if (agency.config?.customersCanCancel === false) {
+    const { customersCanCancel } = await this.permissionsOf(agencyId, consumerId);
+    if (!customersCanCancel) {
       throw new ConflictAppException('CUSTOMER_CANCEL_OFF', 'Call your agency to cancel this order.');
     }
     // A part-delivered order can be waiting for a new agent to load the rest.

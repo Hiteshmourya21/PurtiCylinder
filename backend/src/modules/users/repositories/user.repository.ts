@@ -1,6 +1,7 @@
 import { TransactionContext } from '../../../common/persistence/transaction.interface';
 import { Role } from '../../../common/enums/role.enum';
 import { ManagerPermissionKey } from '../../../common/enums/manager-permission.enum';
+import { PermissionOverrides } from '../permissions/personal-permissions';
 import { ManagerPermissionSetting, User } from '../schemas/user.schema';
 
 export type UserRecord = User & { _id: string; createdAt?: Date; updatedAt?: Date };
@@ -113,6 +114,8 @@ export interface UserRepository {
   /** Part of a name, or a whole phone number. Removed customers too: their orders stay. */
   findCustomerIds(agencyId: string, search: string): Promise<string[]>;
   update(id: string, data: Record<string, unknown>): Promise<UserRecord | null>;
+  /** Only the given ones change. Null removes one. */
+  setPermissionOverrides(id: string, changes: PermissionOverrides): Promise<UserRecord | null>;
   updateLocation(id: string, location: { lat: number; lng: number }): Promise<UserRecord | null>;
   setDestination(id: string, location: { lat: number; lng: number }): Promise<UserRecord | null>;
   setAvailability(id: string, isAvailable: boolean): Promise<UserRecord | null>;
