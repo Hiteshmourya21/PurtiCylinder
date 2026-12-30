@@ -18,6 +18,11 @@ export function isWaitingForAgency(order: Order): boolean {
   return order.status === "partial-delivery" && !!order.restNotNeeded;
 }
 
+/** Nobody took it at the door. The agency decides before the agent may go again. */
+export function isOnHold(order: Order): boolean {
+  return order.status === "pickedup" && !!order.failedVisit?.waiting;
+}
+
 /** Only one delivery can be out at a time. */
 export function hasOtherDelivery(order: Order, myOrders: Order[]): boolean {
   return myOrders.some((other) => other._id !== order._id && isBeingDelivered(other));

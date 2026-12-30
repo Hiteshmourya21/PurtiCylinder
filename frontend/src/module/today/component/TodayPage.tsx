@@ -21,6 +21,8 @@ import { useMyManagerActionsApi, usePendingManagerActionsApi } from "@/hooks/api
 import { useOrdersListApi } from "@/hooks/api/orders/useOrdersApi";
 import { useLowStockApi } from "@/hooks/api/warehouses/useWarehousesApi";
 import { AssignAgentDialog } from "@/module/orders/component/AssignAgentDialog";
+import { FAILED_VISIT_LABEL } from "@/constant/failedVisit";
+import { VisitAgainButton } from "@/module/orders/component/VisitAgainButton";
 import { CompletePartialDialog } from "@/module/orders/component/CompletePartialDialog";
 import { ConfirmSlotDialog } from "@/module/orders/component/ConfirmSlotDialog";
 import { ExtraLoadDialog } from "@/module/orders/component/ExtraLoadDialog";
@@ -77,6 +79,7 @@ export function TodayPage() {
   const pending = useOrdersListApi({ status: "pending", limit: 50 });
   const delivered = useOrdersListApi({ status: "delivered", limit: 50 });
   const restNotNeeded = useOrdersListApi({ restNotNeeded: true, limit: 50 });
+  const failedVisits = useOrdersListApi({ visitFailed: true, limit: 50 });
   const unconfirmedSlots = useOrdersListApi({ needsSlotConfirmation: true, limit: 50 });
   // Asked for even when the setting was just switched off, so a request that
   // was already waiting can still be answered.
@@ -87,7 +90,7 @@ export function TodayPage() {
   const approvals = usePendingManagerActionsApi({ enabled: isAdmin && hasManagingPro });
   const myRequests = useMyManagerActionsApi({ enabled: !isAdmin && hasManagingPro });
 
-  const sources = [pending, delivered, restNotNeeded, extraLoads, lowStock];
+  const sources = [pending, delivered, restNotNeeded, extraLoads, failedVisits, lowStock];
   const isLoading = sources.some((query) => query.isLoading);
   const hasError = sources.some((query) => query.isError);
 
@@ -152,6 +155,22 @@ export function TodayPage() {
       />,
     ),
   );
+  failedVisits.data?.data.forEach((order) => {
+    if (!order.failedVisit) return;
+    add(
+      "check",
+      `visit-${order._id}`,
+      <QueueRow
+        highlight
+        title={orderTitle(order)}
+        href={orderHref(order)}
+        detail={`${t("Could not deliver")}: ${t(FAILED_VISIT_LABEL[order.failedVisit.reason])} · ${t("Try {{count}}", {
+          count: order.failedVisit.count,
+        })}`}
+        actions={<VisitAgainButton orderId={order._id} />}
+      />,
+    );
+  });
   restNotNeeded.data?.data.forEach((order) =>
     add(
       "check",

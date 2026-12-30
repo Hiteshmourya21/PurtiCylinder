@@ -6,7 +6,6 @@ import { PackageCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
@@ -21,6 +20,7 @@ import {
   stillToDeliver,
   totalCylinders,
 } from "../util/partialOrder";
+import { CylindersPlace } from "./CylindersPlace";
 
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
@@ -128,23 +128,7 @@ export function CompletePartialDialog({ order }: { order: Order }) {
         </div>
 
         {order.deliveryAgent && (
-          <div className="space-y-2">
-            <Label>{t("Where are the undelivered cylinders?")}</Label>
-            <RadioGroup value={returnTo} onValueChange={(v) => setReturnTo(v as "truck" | "warehouse")}>
-              <div className="flex items-center gap-2">
-                <RadioGroupItem id="rest-truck" value="truck" />
-                <Label htmlFor="rest-truck" className="font-normal">
-                  {t("On the agent's truck")}
-                </Label>
-              </div>
-              <div className="flex items-center gap-2">
-                <RadioGroupItem id="rest-warehouse" value="warehouse" />
-                <Label htmlFor="rest-warehouse" className="font-normal">
-                  {t("Back in {{name}}", { name: refName(order.sourceWarehouse) })}
-                </Label>
-              </div>
-            </RadioGroup>
-          </div>
+          <CylindersPlace order={order} value={returnTo} onChange={setReturnTo} />
         )}
 
         <div className="space-y-1.5">

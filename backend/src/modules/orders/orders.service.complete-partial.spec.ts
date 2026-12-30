@@ -213,7 +213,7 @@ describe('OrdersService.completePartial', () => {
   it('refuses orders in any other state, from another agency, or with nothing delivered', async () => {
     const run = (o: any, agency = 'agency-1') =>
       build(o).service.completePartial(agency, 'order-1', admin, dto);
-    await expect(run(partialOrder({ status: OrderStatus.IN_TRANSIT }))).rejects.toMatchObject({
+    await expect(run(partialOrder({ status: OrderStatus.DELIVERED }))).rejects.toMatchObject({
       response: { code: 'ORDER_NOT_PARTLY_DELIVERED' },
     });
     await expect(run(partialOrder({ quantity: { '19': 10 } }))).rejects.toMatchObject({

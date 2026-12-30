@@ -1,7 +1,7 @@
 import type { GeoPoint, NearbyOrder, Order } from "@/types";
 import { distanceKm } from "@/utils/geo";
 import { refField } from "@/utils/format";
-import { isBeingDelivered, isWaitingForAgency } from "./agentRun";
+import { isBeingDelivered, isOnHold, isWaitingForAgency } from "./agentRun";
 
 export interface Stop {
   order: Order;
@@ -14,7 +14,8 @@ export interface Stop {
  * The agent's stops in the order to make them: the delivery that is out, then
  * the agent's own order, then loaded orders, then the ones still in the godown.
  * Within the last two, always the stop nearest to the one before it, or the
- * oldest order when no place is known (`nearby` needs Delivery Pro).
+ * oldest order when no place is known (`nearby` needs Delivery Pro). Orders the
+ * agent may not go to yet come last.
  */
 export function planRoute(myOrders: Order[], nearby: NearbyOrder[] = [], ownOrder: string[] = []): Stop[] {
   const places = new Map(
@@ -47,7 +48,7 @@ export function planRoute(myOrders: Order[], nearby: NearbyOrder[] = [], ownOrde
   const open = myOrders.filter(
     (order) => isBeingDelivered(order) || order.status === "pickedup" || order.status === "assigned",
   );
-  const waiting = open.filter((order) => !isBeingDelivered(order) && !isWaitingForAgency(order));
+  const waiting = open.filter((order) => !isBeingDelivered(order) && !isWaitingForAgency(order) && !isOnHold(order));
   const placed = ownOrder.flatMap((id) => waiting.find((order) => order._id === id) ?? []);
   const rest = waiting.filter((order) => !ownOrder.includes(order._id));
 
@@ -55,5 +56,6 @@ export function planRoute(myOrders: Order[], nearby: NearbyOrder[] = [], ownOrde
   placed.forEach(visit);
   visitNearestFirst(rest.filter((order) => order.status === "pickedup"));
   visitNearestFirst(rest.filter((order) => order.status === "assigned"));
+  open.filter(isOnHold).forEach(visit);
   return stops;
 }

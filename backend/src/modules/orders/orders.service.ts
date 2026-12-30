@@ -1,3 +1,4 @@
+import { FailedVisitReason, ReportFailedVisitDto } from './dto/failed-visit.dto';
 import { Inject, Injectable } from '@nestjs/common';
 import { ENTITY_CODES, padSequence } from '../../common/identifiers/id-format.util';
 import { FeedQuery } from '../../common/utils/feed.util';
@@ -56,7 +57,17 @@ export interface OrderListFilters {
   restNotNeeded?: boolean;
   // Orders whose agent is waiting for permission to load extra cylinders.
   extraLoadPending?: boolean;
+  // Orders nobody took at the door, waiting for the agency to decide.
+  visitFailed?: boolean;
 }
+
+const FAILED_VISIT_TEXT: Record<FailedVisitReason, string> = {
+  [FailedVisitReason.NOT_HOME]: 'Nobody was at home',
+  [FailedVisitReason.REFUSED]: 'The customer did not want it',
+  [FailedVisitReason.WRONG_ADDRESS]: 'The address was wrong',
+  [FailedVisitReason.NO_MONEY]: 'The customer had no money',
+  [FailedVisitReason.OTHER]: 'Another reason',
+};
 
 const INTERNAL_EVENT_TYPES = [
   OrderEventType.EXTRA_LOAD_REQUESTED,
@@ -368,6 +379,10 @@ export class OrdersService {
     if (filters.extraLoadPending) {
       filter.status = OrderStatus.ASSIGNED;
       filter['extraLoad.status'] = 'pending';
+    }
+    if (filters.visitFailed) {
+      filter.status = OrderStatus.PICKED_UP;
+      filter['failedVisit.waiting'] = true;
     }
     const dateRange = normalizeDateRange(filters.from, filters.to);
     if (dateRange) filter.createdAt = dateRange;
@@ -1257,6 +1272,108 @@ export class OrdersService {
     return updated;
   }
 
+  /**
+   * The agent was there, but nobody took the cylinders. They stay on the truck,
+   * the agent is free for the next delivery, and the agency decides what
+   * happens: go again, another agent, or cancel.
+   */
+  async reportFailedVisit(agencyId: string, orderId: string, agentId: string, dto: ReportFailedVisitDto) {
+    const note = dto.note?.trim() || null;
+    const { updated, count } = await this.unitOfWork.runInTransaction(async (ctx) => {
+      const order = await this.orders.findById(orderId, ctx);
+      if (!order) throw new NotFoundAppException('ORDER_NOT_FOUND', 'Order not found.');
+      assertSameAgency(order.agency, agencyId, 'ORDER_NOT_IN_AGENCY');
+      if (order.deliveryAgent?.toString() !== agentId) {
+        throw new ConflictAppException('NOT_ASSIGNED_TO_YOU', 'This order is not assigned to you.');
+      }
+      if (
+        ![OrderStatus.IN_TRANSIT, OrderStatus.PARTIAL_DELIVERY].includes(order.status) ||
+        order.restNotNeeded
+      ) {
+        throw new ConflictAppException('ORDER_NOT_DELIVERABLE', 'Order is not in a deliverable state.');
+      }
+      const tries = (order.failedVisit?.count ?? 0) + 1;
+      const saved = (await this.orders.update(
+        orderId,
+        {
+          // Loaded, also when a part was given before: `quantity` still says what is left.
+          status: OrderStatus.PICKED_UP,
+          failedVisit: { reason: dto.reason, note, at: new Date(), count: tries, waiting: true },
+        },
+        ctx,
+      ))!;
+      await this.logEvent(
+        {
+          agencyId,
+          orderId: order._id,
+          type: OrderEventType.VISIT_FAILED,
+          actorId: agentId,
+          note: [FAILED_VISIT_TEXT[dto.reason], note].filter(Boolean).join(': '),
+          metadata: { reason: dto.reason, count: tries },
+        },
+        ctx,
+      );
+      return { updated: saved, count: tries };
+    });
+
+    const reason = FAILED_VISIT_TEXT[dto.reason];
+    const consumerId = updated.consumer.toString();
+    await this.notifyAdmins(agencyId, {
+      type: NotificationType.GENERAL,
+      title: 'Could not deliver',
+      message: `Order #${orderId.slice(-6).toUpperCase()}: ${reason}. Try ${count}. Choose what happens next.`,
+      relatedOrderId: updated._id,
+      relatedCustomerId: consumerId,
+    });
+    await this.notificationsService.create({
+      agencyId,
+      recipientId: consumerId,
+      type: NotificationType.GENERAL,
+      title: 'We came but could not deliver',
+      message: `Reason: ${reason}. Your agency will tell you what happens next.`,
+      relatedOrderId: updated._id,
+    });
+    return this.stripOtpForAgent(updated);
+  }
+
+  /** The agency's answer to a failed visit: the same agent goes again. */
+  async allowAnotherVisit(agencyId: string, orderId: string, actor: AuthenticatedUser) {
+    await this.usersService.assertManagerAllowed(actor, ManagerPermissionKey.REASSIGN_ORDER);
+    const order = await this.findByIdScopedOrThrow(orderId, agencyId);
+    if (order.status !== OrderStatus.PICKED_UP || !order.failedVisit?.waiting) {
+      throw new ConflictAppException('NO_FAILED_VISIT', 'This order is not waiting for a decision.');
+    }
+    const updated = (await this.orders.update(orderId, {
+      failedVisit: { ...order.failedVisit, waiting: false },
+    }))!;
+    await this.logEvent({
+      agencyId,
+      orderId: order._id,
+      type: OrderEventType.VISIT_AGAIN,
+      actorId: actor.userId as string,
+    });
+    if (order.deliveryAgent) {
+      await this.notificationsService.create({
+        agencyId,
+        recipientId: order.deliveryAgent.toString(),
+        type: NotificationType.GENERAL,
+        title: 'Try this delivery again',
+        message: `Your agency asks you to deliver order #${orderId.slice(-6).toUpperCase()} again.`,
+        relatedOrderId: order._id,
+      });
+    }
+    return updated;
+  }
+
+  private assertVisitAllowed(order: OrderRecord) {
+    if (order.failedVisit?.waiting) {
+      throw new ConflictAppException(
+        'WAITING_FOR_AGENCY',
+        'Your agency decides first what happens with this order.',
+      );
+    }
+  }
+
   async markInTransit(agencyId: string, orderId: string, deliveryAgentUserId: string) {
     const order = await this.findByIdScopedOrThrow(orderId, agencyId);
     if (!order.deliveryAgent || order.deliveryAgent.toString() !== deliveryAgentUserId) {
@@ -1265,6 +1382,7 @@ export class OrdersService {
     if (order.status !== OrderStatus.PICKED_UP) {
       throw new ConflictAppException('ORDER_NOT_PICKED_UP', 'Order must be picked up before transit.');
     }
+    this.assertVisitAllowed(order);
     // An agent can have several orders picked up at once, but only one can
     // actually be "out for delivery" — otherwise "where are you right now"
     // (live tracking, nearby-order suggestions) has no single answer.
@@ -1306,6 +1424,7 @@ export class OrdersService {
     ) {
       throw new ConflictAppException('ORDER_NOT_DELIVERABLE', 'Order is not in a deliverable state.');
     }
+    this.assertVisitAllowed(placed);
     // The OTP is the customer's proof the agent actually reached them —
     // enforced whenever the order has one (every order going forward);
     // orders created before this feature shipped have none and skip the
@@ -2008,7 +2127,15 @@ export class OrdersService {
   ) {
     await this.usersService.assertManagerAllowed(actor, ManagerPermissionKey.COMPLETE_DELIVERY);
     const assertClosable = (o: OrderRecord) => {
-      if (o.status !== OrderStatus.PARTIAL_DELIVERY) {
+      // Part of it can be delivered in any of these: a second visit may have
+      // failed, or another agent may be bringing the rest.
+      const isOpen = [
+        OrderStatus.ASSIGNED,
+        OrderStatus.PICKED_UP,
+        OrderStatus.IN_TRANSIT,
+        OrderStatus.PARTIAL_DELIVERY,
+      ].includes(o.status);
+      if (!isOpen) {
         throw new ConflictAppException(
           'ORDER_NOT_PARTLY_DELIVERED',
           'Only a part-delivered order can be completed this way.',
@@ -2315,6 +2442,7 @@ export class OrdersService {
     actor?: AuthenticatedUser,
     bypassApprovalGate = false,
     reason?: string,
+    returnToWarehouse = true,
   ) {
     if (actor) await this.usersService.assertManagerAllowed(actor, ManagerPermissionKey.CANCEL_ORDER);
     const order = await this.findByIdScopedOrThrow(orderId, agencyId);
@@ -2323,7 +2451,7 @@ export class OrdersService {
     }
     // Cancelling would write off cylinders the customer already has (and may
     // have paid for). Those orders close through completePartial instead.
-    if (order.status === OrderStatus.PARTIAL_DELIVERY && this.hasDeliveredAny(order)) {
+    if (order.status !== OrderStatus.PENDING && this.hasDeliveredAny(order)) {
       throw new ConflictAppException(
         'ORDER_PARTLY_DELIVERED',
         'Part of this order was already delivered. Complete it with the delivered quantity instead of cancelling.',
@@ -2343,7 +2471,7 @@ export class OrdersService {
           targetType: 'order',
           targetId: orderId,
           summary: `Cancel order #${orderId.slice(-6).toUpperCase()}`,
-          payload: { orderId, actorId, reason: reason ?? null },
+          payload: { orderId, actorId, reason: reason ?? null, returnToWarehouse },
         });
         return { pending: true as const, pendingActionId: pending._id };
       }
@@ -2354,7 +2482,8 @@ export class OrdersService {
       OrderStatus.IN_TRANSIT,
       OrderStatus.PARTIAL_DELIVERY,
     ].includes(order.status);
-    if (stockWasTaken && order.deliveryAgent) {
+    // Otherwise they stay on the truck as spare, and the agent returns them.
+    if (stockWasTaken && order.deliveryAgent && returnToWarehouse) {
       await this.unitOfWork.runInTransaction(async (ctx) => {
         const agent = await this.usersService.findByIdOrThrow(order.deliveryAgent!, ctx);
         const others = await this.orders.listLoadedQuantities(

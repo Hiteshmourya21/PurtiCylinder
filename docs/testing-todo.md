@@ -304,3 +304,9 @@ Release the website first, then the app. Bump the version (`npm run version:bump
 - [ ] Agent has 4 spare, next order is 10: Start Pickup offers 6 from the godown.
 - [ ] Take 0 from the godown, give 4, then "Load 6 more from the godown" and give the rest.
 - [ ] Godown stock and truck stock are right after each step.
+
+## Could not deliver
+- [ ] Agent out for delivery taps "Could not deliver", nobody at home. Owner and customer are told; the agent can start the next order.
+- [ ] Agent can't start that order again until the owner taps "Try again".
+- [ ] Same after a part delivery: the part given and its payment stay.
+- [ ] Cancel it with the cylinders on the truck: the agent can return them with "Return Filled".

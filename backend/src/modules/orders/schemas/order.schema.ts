@@ -85,6 +85,17 @@ export interface ExtraLoad {
   decidedBy: string | null;
 }
 
+// The agent went to the customer but could not hand anything over.
+export interface FailedVisit {
+  reason: string;
+  note: string | null;
+  at: Date;
+  // How often this happened on the order, this time included.
+  count: number;
+  // Nobody has decided yet what happens next. The agent can't go again until then.
+  waiting: boolean;
+}
+
 @Schema({ timestamps: true })
 export class Order {
   // App-generated (see common/identifiers/id-generator.service.ts), not
@@ -238,6 +249,9 @@ export class Order {
 
   @Prop({ type: Object, default: null })
   extraLoad: ExtraLoad | null;
+
+  @Prop({ type: Object, default: null })
+  failedVisit: FailedVisit | null;
 
   @Prop({ type: OrderRating, default: null })
   rating: OrderRating | null;

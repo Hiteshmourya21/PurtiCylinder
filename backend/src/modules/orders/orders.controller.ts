@@ -20,6 +20,7 @@ import { DeliverOrderDto } from './dto/deliver-order.dto';
 import { ConfirmSlotDto } from './dto/confirm-slot.dto';
 import { CancelOrderDto } from './dto/cancel-order.dto';
 import { DecideExtraLoadDto, RequestExtraLoadDto } from './dto/extra-load.dto';
+import { ReportFailedVisitDto } from './dto/failed-visit.dto';
 import { LoadMoreDto, PickupOrderDto } from './dto/pickup-order.dto';
 import { CompletePartialDto } from './dto/complete-partial.dto';
 import { CompleteOrderDto } from './dto/settle-order.dto';
@@ -53,6 +54,7 @@ export class OrdersController {
     @Query('needsSlotConfirmation') needsSlotConfirmation?: string,
     @Query('restNotNeeded') restNotNeeded?: string,
     @Query('extraLoadPending') extraLoadPending?: string,
+    @Query('visitFailed') visitFailed?: string,
   ) {
     return this.ordersService.listForUser(user.agencyId as string, user, {
       status,
@@ -67,6 +69,7 @@ export class OrdersController {
       needsSlotConfirmation: needsSlotConfirmation === 'true',
       restNotNeeded: restNotNeeded === 'true',
       extraLoadPending: extraLoadPending === 'true',
+      visitFailed: visitFailed === 'true',
     });
   }
 
@@ -388,7 +391,24 @@ export class OrdersController {
       user,
       false,
       dto.reason,
+      dto.returnToWarehouse,
     );
+  }
+
+  @Patch(':id/visit-failed')
+  @Roles(Role.DELIVERY_AGENT)
+  visitFailed(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() dto: ReportFailedVisitDto,
+  ) {
+    return this.ordersService.reportFailedVisit(user.agencyId as string, id, user.userId as string, dto);
+  }
+
+  @Patch(':id/visit-again')
+  @Roles(Role.ADMIN, Role.MANAGER)
+  visitAgain(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.ordersService.allowAnotherVisit(user.agencyId as string, id, user);
   }
 
   @Patch(':id/rating')

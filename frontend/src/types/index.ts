@@ -581,6 +581,8 @@ export interface AgentRatings {
   latest: (OrderRating & { order: string; customerName: string })[];
 }
 
+export type FailedVisitReason = "not_home" | "refused" | "wrong_address" | "no_money" | "other";
+
 export interface Order {
   _id: string;
   agency: string;
@@ -652,6 +654,9 @@ export interface Order {
   // Absent on orders placed before these two fields existed.
   restNotNeeded?: boolean;
   extraLoad?: ExtraLoad | null;
+  // The agent was at the door but nobody took the cylinders. `waiting`: the
+  // agency has not decided yet what happens next.
+  failedVisit?: { reason: FailedVisitReason; note: string | null; at: string; count: number; waiting: boolean } | null;
   // Set when an order was completed with fewer cylinders than ordered.
   // originQuantity/totalAmount then hold what was delivered and billed; the
   // original figures live here.
@@ -851,6 +856,8 @@ export type OrderEventType =
   | "extra_load_approved"
   | "extra_load_rejected"
   | "loaded_more"
+  | "visit_failed"
+  | "visit_again"
   | "location_saved"
   | "cancelled"
   | "payment_recorded"

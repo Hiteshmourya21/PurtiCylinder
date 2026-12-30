@@ -35,6 +35,10 @@ export enum OrderEventType {
   EXTRA_LOAD_REJECTED = 'extra_load_rejected',
   // Agent fetched the rest of a loaded order from the godown. Internal too.
   LOADED_MORE = 'loaded_more',
+  // Nobody took the cylinders — OrdersService.reportFailedVisit — and the
+  // agency then sent the agent again.
+  VISIT_FAILED = 'visit_failed',
+  VISIT_AGAIN = 'visit_again',
   // The agent saved where the customer is — DoorLocationService.
   LOCATION_SAVED = 'location_saved',
 }

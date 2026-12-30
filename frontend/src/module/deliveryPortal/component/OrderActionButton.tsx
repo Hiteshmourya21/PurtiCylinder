@@ -8,9 +8,10 @@ import { useDeliveryInTransitOrderApi } from "@/hooks/api/orders/useDeliveryOrde
 import type { Order } from "@/types";
 import { useDeliverySelfApi } from "@/hooks/api/users/useDeliverySelfApi";
 import { totalCylinders } from "@/module/orders/util/partialOrder";
-import { hasOtherDelivery, isBeingDelivered, isWaitingForAgency, shortOf } from "../util/agentRun";
+import { hasOtherDelivery, isBeingDelivered, isOnHold, isWaitingForAgency, shortOf } from "../util/agentRun";
 import { LoadMoreButton } from "./LoadMoreButton";
 import { StartPickupButton } from "./StartPickupButton";
+import { VisitFailedDialog } from "./VisitFailedDialog";
 
 // The one thing the agent can do next with an order: load, start, deliver.
 export function OrderActionButton({ order, myOrders }: { order: Order; myOrders: Order[] }) {
@@ -22,6 +23,14 @@ export function OrderActionButton({ order, myOrders }: { order: Order; myOrders:
   const loadMore = totalCylinders(missing) > 0 && <LoadMoreButton order={order} missing={missing} />;
 
   if (order.status === "assigned") return <StartPickupButton order={order} myOrders={myOrders} className="h-12 w-full text-base" />;
+
+  if (isOnHold(order)) {
+    return (
+      <p className="rounded-lg bg-muted p-3 text-sm">
+        {t("Could not deliver. Your agency decides what happens next. Keep the cylinders on your truck.")}
+      </p>
+    );
+  }
 
   if (order.status === "pickedup") {
     const blocked = hasOtherDelivery(order, myOrders);
@@ -58,6 +67,7 @@ export function OrderActionButton({ order, myOrders }: { order: Order; myOrders:
           </Link>
         </Button>
         {loadMore}
+        <VisitFailedDialog order={order} />
       </div>
     );
   }
