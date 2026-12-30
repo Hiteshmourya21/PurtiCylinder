@@ -28,6 +28,8 @@ export function OrderSettings({ config }: { config: AgencyConfiguration }) {
   const saved = config.businessConfig;
   const [agentsCanTakeOrders, setAgentsCanTakeOrders] = useState(saved.agentsCanTakeOrders ?? false);
   const [agentsCanSellExtra, setAgentsCanSellExtra] = useState(saved.agentsCanSellExtra ?? false);
+  const [customersCanCancel, setCustomersCanCancel] = useState(saved.customersCanCancel ?? true);
+  const [customerPhone, setCustomerPhone] = useState(saved.customerPhone ?? "");
   const [extraLoadMode, setExtraLoadMode] = useState<ExtraLoadMode>(saved.extraLoadMode ?? "off");
   const [slaMinutes, setSlaMinutes] = useState(
     saved.defaultSlaMinutes ?? { enabled: true, normal: 240, high: 120, urgent: 60 },
@@ -35,8 +37,19 @@ export function OrderSettings({ config }: { config: AgencyConfiguration }) {
   const hasDeliveryPro = config.features.deliveryPro ?? false;
 
   function save() {
+    const phone = customerPhone.trim();
+    if (phone && !/^\+?[0-9 ]{10,16}$/.test(phone)) {
+      toast.error(t("Check the phone number."));
+      return;
+    }
     update.mutate(
-      { agentsCanTakeOrders, agentsCanSellExtra, extraLoadMode, ...(hasDeliveryPro ? { defaultSlaMinutes: slaMinutes } : {}) },
+      {
+        agentsCanTakeOrders,
+        agentsCanSellExtra,
+        customersCanCancel,
+        customerPhone: phone || null,
+        extraLoadMode,
+        ...(hasDeliveryPro ? { defaultSlaMinutes: slaMinutes } : {}) },
       { onSuccess: () => toast.success(t("Settings saved.")) },
     );
   }
@@ -44,8 +57,8 @@ export function OrderSettings({ config }: { config: AgencyConfiguration }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t("Orders and agents")}</CardTitle>
-        <CardDescription>{t("What your delivery agents may do on their own.")}</CardDescription>
+        <CardTitle>{t("Orders")}</CardTitle>
+        <CardDescription>{t("What your delivery agents and customers may do on their own.")}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         <div className="flex max-w-md items-center justify-between gap-3">
@@ -137,6 +150,35 @@ export function OrderSettings({ config }: { config: AgencyConfiguration }) {
             )}
           </div>
         )}
+
+        <fieldset className="max-w-md space-y-4">
+          <legend className="mb-3 font-medium">{t("Customers")}</legend>
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <Label htmlFor="customers-cancel">{t("Customers can cancel an order")}</Label>
+              <p id="customers-cancel-hint" className="text-xs text-muted-foreground">
+                {t("Only until the agent loads it. You and the agent get a notification.")}
+              </p>
+            </div>
+            <Switch
+              id="customers-cancel"
+              aria-describedby="customers-cancel-hint"
+              checked={customersCanCancel}
+              onCheckedChange={setCustomersCanCancel}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="customer-phone">{t("Phone number for customers (optional)")}</Label>
+            <Input
+              id="customer-phone"
+              type="tel"
+              maxLength={16}
+              value={customerPhone}
+              onChange={(e) => setCustomerPhone(e.target.value)}
+            />
+            <p className="text-xs text-muted-foreground">{t("Your customers see it on their orders, with a call button.")}</p>
+          </div>
+        </fieldset>
 
         <Button className="h-11 max-sm:w-full" onClick={save} disabled={update.isPending}>
           {t("Save changes")}

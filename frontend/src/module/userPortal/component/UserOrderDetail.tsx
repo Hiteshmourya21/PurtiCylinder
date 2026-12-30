@@ -25,6 +25,7 @@ import { OrderStatusBadge, PaymentStatusBadge } from "@/module/orders/component/
 import { DeliveryMapCard } from "@/module/orders/component/DeliveryMapCard";
 import { OrderStepper } from "@/module/orders/component/OrderStepper";
 import { OrderInvoice } from "@/module/orders/component/OrderInvoice";
+import { CancelMyOrder } from "./CancelMyOrder";
 import { RateDeliveryCard } from "./RateDeliveryCard";
 import { totalCylinders } from "@/module/orders/util/partialOrder";
 
@@ -211,6 +212,8 @@ export function UserOrderDetail({ orderId }: { orderId: string }) {
           />
         </div>
       </div>
+
+      {agencyConfig && <CancelMyOrder order={order} config={agencyConfig} />}
     </div>
   );
 }

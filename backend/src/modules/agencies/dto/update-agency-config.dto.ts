@@ -73,6 +73,17 @@ export class UpdateAgencyConfigDto {
   @IsBoolean()
   agentsCanSellExtra?: boolean;
 
+  @ApiProperty({ required: false, example: true })
+  @IsOptional()
+  @IsBoolean()
+  customersCanCancel?: boolean;
+
+  // Null removes it.
+  @ApiProperty({ required: false, nullable: true, example: '98765 43210' })
+  @IsOptional()
+  @Matches(/^\+?[0-9 ]{10,16}$/)
+  customerPhone?: string | null;
+
   // The same rule as the frontend's utils/upi.ts. Null removes it.
   @ApiProperty({ required: false, nullable: true, example: 'agency@okhdfcbank' })
   @IsOptional()

@@ -294,6 +294,10 @@ export interface AgencyConfiguration {
     agentsCanTakeOrders?: boolean;
     // May an agent give more than ordered, from spare stock on the truck? Absent: no.
     agentsCanSellExtra?: boolean;
+    // May a customer cancel until the order is loaded? Absent: yes.
+    customersCanCancel?: boolean;
+    // The number customers call. Null or absent until the owner adds one.
+    customerPhone?: string | null;
     // Where customers pay by UPI. Null or absent until the owner adds one.
     upiId?: string | null;
     upiPayeeName?: string | null;

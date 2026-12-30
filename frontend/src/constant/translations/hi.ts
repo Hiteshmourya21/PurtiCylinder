@@ -150,8 +150,6 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   "Cylinders and prices": "सिलेंडर और दाम",
   "The sizes you sell and what they cost. A customer can have their own price on their page.":
     "आप कौन से साइज़ बेचते हैं और उनका दाम। किसी ग्राहक का अलग दाम उसके पेज पर रख सकते हैं।",
-  "Orders and agents": "ऑर्डर और एजेंट",
-  "What your delivery agents may do on their own.": "आपके डिलीवरी एजेंट खुद क्या कर सकते हैं।",
   "Udhar and UPI": "उधार और UPI",
   "How customers pay you.": "ग्राहक आपको पैसा कैसे देते हैं।",
   "Cylinder types (kg, comma-separated)": "सिलेंडर टाइप (kg, कॉमा से अलग करें)",
@@ -794,6 +792,21 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   "The agent will come again.": "एजेंट फिर आएगा।",
   "The cylinders stay on the first agent's truck, and that agent returns them. The new agent loads from the godown.":
     "सिलेंडर पहले एजेंट की गाड़ी में ही रहेंगे, और वही उन्हें लौटाएगा। नया एजेंट गोदाम से लोड करेगा।",
+  "What your delivery agents and customers may do on their own.": "आपके डिलीवरी एजेंट और ग्राहक खुद क्या कर सकते हैं।",
+  "Customers can cancel an order": "ग्राहक ऑर्डर रद्द कर सकते हैं",
+  "Only until the agent loads it. You and the agent get a notification.":
+    "सिर्फ़ तब तक, जब तक एजेंट लोड न करे। आपको और एजेंट को सूचना मिलती है।",
+  "Phone number for customers (optional)": "ग्राहकों के लिए फ़ोन नंबर (वैकल्पिक)",
+  "Your customers see it on their orders, with a call button.": "ग्राहक इसे अपने ऑर्डर पर कॉल बटन के साथ देखते हैं।",
+  "Check the phone number.": "फ़ोन नंबर जांचें।",
+  "Ordered by mistake": "गलती से ऑर्डर किया",
+  "Not needed any more": "अब ज़रूरत नहीं है",
+  "Taking too long": "बहुत देर हो रही है",
+  "Bought somewhere else": "कहीं और से ले लिया",
+  "To change or cancel this order, call your agency.": "यह ऑर्डर बदलने या रद्द करने के लिए अपनी एजेंसी को कॉल करें।",
+  "Why do you want to cancel?": "आप रद्द क्यों करना चाहते हैं?",
+  "A cancelled order cannot be reopened. To change an order, cancel it and order again.":
+    "रद्द किया हुआ ऑर्डर फिर से नहीं खुलता। ऑर्डर बदलना हो तो रद्द करके नया ऑर्डर दें।",
   "More cylinders loaded": "और सिलेंडर लोड किए",
   "Load {{quantity}} more from the godown": "गोदाम से {{quantity}} और लोड करें",
   "Loaded.": "लोड हो गया।",
