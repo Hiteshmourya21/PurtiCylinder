@@ -805,6 +805,15 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   "Take this order": "यह ऑर्डर लें",
   "This order is yours. It is in My Deliveries.": "यह ऑर्डर आपका है। यह \"मेरी डिलीवरी\" में है।",
   "Find an order": "ऑर्डर खोजें",
+  "Agents can give more than ordered": "एजेंट ऑर्डर से ज़्यादा दे सकते हैं",
+  "When a customer asks for more at the door, the agent gives spare cylinders from the truck. They are added to the order's bill at the same price, and you get a notification.":
+    "ग्राहक मौके पर ज़्यादा मांगे तो एजेंट गाड़ी के बचे हुए सिलेंडर दे सकता है। वे उसी दाम पर ऑर्डर के बिल में जुड़ते हैं, और आपको सूचना मिलती है।",
+  "Agents can't load spare cylinders now. Change that below, or they have nothing extra to give.":
+    "अभी एजेंट बचे हुए सिलेंडर लोड नहीं कर सकते। नीचे इसे बदलें, नहीं तो उनके पास देने को कुछ नहीं होगा।",
+  "{{count}} more than ordered. {{amount}} is added to the bill.": "ऑर्डर से {{count}} ज़्यादा। बिल में {{amount}} जुड़ेंगे।",
+  "{{count}} filled cylinders are still on your truck. Take them back to the godown, or use them for another order.":
+    "{{count}} भरे सिलेंडर अभी आपकी गाड़ी में हैं। इन्हें गोदाम में लौटाएं, या किसी और ऑर्डर में दें।",
+  "Return filled cylinders": "भरे सिलेंडर लौटाएं",
   "When an agent loads more than the order": "जब एजेंट ऑर्डर से ज़्यादा लोड करे",
   "Exact order only": "सिर्फ़ ऑर्डर जितना",
   "The agent can load only what the order says.": "एजेंट सिर्फ़ ऑर्डर जितने सिलेंडर लोड कर सकता है।",

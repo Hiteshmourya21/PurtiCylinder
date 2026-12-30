@@ -51,3 +51,34 @@ export function dueThisVisit(order: Order, deliveredNow: Record<string, number>)
   }
   return toPaisa(Math.min(order.amountRemaining, Math.max(0, bill - order.amountCollected)));
 }
+
+/**
+ * The order as it becomes when the customer takes more than was left to
+ * deliver: the extra goes on the bill, at the quoted price. The backend's
+ * addExtra does the same sums.
+ */
+export function withExtra(order: Order, deliveredNow: Record<string, number>): { billed: Order; extraCount: number } {
+  const quantity = { ...order.quantity };
+  const originQuantity = { ...order.originQuantity };
+  let extraCount = 0;
+  let extraAmount = 0;
+  for (const [type, given] of Object.entries(deliveredNow)) {
+    const extra = given - (order.quantity[type] ?? 0);
+    if (extra <= 0) continue;
+    extraCount += extra;
+    extraAmount += extra * (unitPriceOf(order, type) ?? 0);
+    quantity[type] = given;
+    originQuantity[type] = (originQuantity[type] ?? 0) + extra;
+  }
+  if (extraCount === 0) return { billed: order, extraCount };
+  return {
+    extraCount,
+    billed: {
+      ...order,
+      quantity,
+      originQuantity,
+      totalAmount: toPaisa(order.totalAmount + extraAmount),
+      amountRemaining: toPaisa(order.amountRemaining + extraAmount),
+    },
+  };
+}

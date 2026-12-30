@@ -291,3 +291,10 @@ Release the website first, then the app. Bump the version (`npm run version:bump
 ## Settings in tabs
 - [ ] Agency, Orders and Payments each save, and saving one changes nothing in the others.
 - [ ] Reload on a tab: the same tab opens.
+
+## Customer wants more than ordered
+- [ ] Setting off: the agent can't count past the order.
+- [ ] Setting on, agent has spare cylinders: give 7 on an order of 5. The bill grows, the owner and customer are told.
+- [ ] Agent has another loaded order: its cylinders are not offered as spare.
+- [ ] Close the order: the invoice shows 7.
+- [ ] Give fewer, "Customer does not need them": the Saved screen leads to returning the filled ones.

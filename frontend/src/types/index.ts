@@ -292,6 +292,8 @@ export interface AgencyConfiguration {
     extraLoadMode?: ExtraLoadMode;
     // May an agent take an unassigned order? Absent: no.
     agentsCanTakeOrders?: boolean;
+    // May an agent give more than ordered, from spare stock on the truck? Absent: no.
+    agentsCanSellExtra?: boolean;
     // Where customers pay by UPI. Null or absent until the owner adds one.
     upiId?: string | null;
     upiPayeeName?: string | null;

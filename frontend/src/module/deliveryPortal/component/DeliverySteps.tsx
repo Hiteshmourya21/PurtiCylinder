@@ -13,18 +13,22 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { QuantityStepper } from "@/components/QuantityStepper";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
-import { useDeliveryDeliverOrderApi, useDeliveryOrderDetailApi } from "@/hooks/api/orders/useDeliveryOrdersApi";
+import {
+  useDeliveryDeliverOrderApi,
+  useDeliveryOrderDetailApi,
+  useDeliveryOrdersListApi,
+} from "@/hooks/api/orders/useDeliveryOrdersApi";
 import { useDeliverySelfApi } from "@/hooks/api/users/useDeliverySelfApi";
 import { useDeliveryAgencyConfigurationApi } from "@/hooks/api/agency/useDeliveryAgencyConfigurationApi";
 import { AddDeliveryPhoto } from "./AddDeliveryPhoto";
 import { SaveDoorLocation } from "./SaveDoorLocation";
 import { UpiPayment, upiAccountOf } from "@/components/UpiPayment";
-import { deliveredSoFar, totalCylinders } from "@/module/orders/util/partialOrder";
+import { deliveredSoFar, totalCylinders, unitPriceOf } from "@/module/orders/util/partialOrder";
 import { formatCylinderMap, formatMoney, refField, refName } from "@/utils/format";
 import { visitReceiptMessage } from "@/utils/whatsapp";
 import { amountOf, hasNegative, NOTHING_PAID, paymentsOf, splitRest, toPaisa, totalOf } from "@/utils/paymentSplit";
 import type { GeoPoint, Order, PaymentMethod } from "@/types";
-import { dueThisVisit, isBeingDelivered } from "../util/agentRun";
+import { dueThisVisit, isBeingDelivered, spareFilled, withExtra } from "../util/agentRun";
 
 const STEP_TITLES = [
   "Ask for the delivery OTP",
@@ -39,6 +43,8 @@ interface Done {
   receipt: string;
   /** The OTP just proved that the agent is at the door. */
   hasNoLocation: boolean;
+  /** Not needed by this customer, so still on the truck. */
+  leftOnTruck: number;
 }
 
 export function DeliverySteps({ orderId }: { orderId: string }) {
@@ -59,6 +65,18 @@ export function DeliverySteps({ orderId }: { orderId: string }) {
         </div>
         <AddDeliveryPhoto orderId={orderId} />
         {done.hasNoLocation && <SaveDoorLocation orderId={orderId} />}
+        {done.leftOnTruck > 0 && (
+          <div className="space-y-2 rounded-xl border bg-card p-3">
+            <p>
+              {t("{{count}} filled cylinders are still on your truck. Take them back to the godown, or use them for another order.", {
+                count: done.leftOnTruck,
+              })}
+            </p>
+            <Button asChild variant="outline" className="h-12 w-full text-base">
+              <Link href="/delivery/truck">{t("Return filled cylinders")}</Link>
+            </Button>
+          </div>
+        )}
         <WhatsAppButton
           label="Send receipt on WhatsApp"
           className="h-12 text-base"
@@ -122,10 +140,15 @@ function StepForm({
   const deliver = useDeliveryDeliverOrderApi();
   const { data: agencyConfig } = useDeliveryAgencyConfigurationApi();
   const hasUdhar = agencyConfig?.features.udharManagement ?? true;
+  const canSellExtra = agencyConfig?.businessConfig.agentsCanSellExtra ?? false;
+  const { data: myOrders } = useDeliveryOrdersListApi({ limit: 100 });
   const upi = upiAccountOf(agencyConfig);
 
-  const types = Object.keys(order.quantity).filter((type) => order.quantity[type] > 0);
-  const canGive = (type: string) => Math.min(order.quantity[type], truck[type] ?? 0);
+  // Until the other orders are known, nothing on the truck counts as spare.
+  const spare = canSellExtra && myOrders ? spareFilled(truck, myOrders.data) : {};
+  const spareOf = (type: string) => (unitPriceOf(order, type) === null ? 0 : (spare[type] ?? 0));
+  const types = Object.keys(order.originQuantity).filter((type) => order.quantity[type] > 0 || spareOf(type) > 0);
+  const canGive = (type: string) => Math.min(order.quantity[type] ?? 0, truck[type] ?? 0);
 
   const [otp, setOtp] = useState("");
   const [otpError, setOtpError] = useState<string | null>(null);
@@ -146,19 +169,20 @@ function StepForm({
     types.map((type) => [type, Math.min(typedEmpties[type] ?? 0, heldBefore(type))]),
   );
 
-  const restCount = types.reduce((sum, type) => sum + order.quantity[type] - (delivered[type] ?? 0), 0);
+  const restCount = types.reduce((sum, type) => sum + Math.max(0, (order.quantity[type] ?? 0) - (delivered[type] ?? 0)), 0);
+  const { billed, extraCount } = withExtra(order, delivered);
   // Nothing handed over on any visit means there is nothing to record.
   const deliveredAny = totalCylinders(delivered) > 0 || totalCylinders(deliveredSoFar(order)) > 0;
-  const owes = order.amountRemaining > 0;
+  const owes = billed.amountRemaining > 0;
   // What the agent doesn't type as money goes to the khata by itself, so an
   // agent who skips past this step records the amount as owed, never loses it.
-  const visitDue = dueThisVisit(order, delivered);
+  const visitDue = dueThisVisit(billed, delivered);
   const paid = totalOf(amounts);
   const { fromAdvance, toUdhar, unpaid } = splitRest(visitDue - paid, order.customerAdvance ?? 0, hasUdhar);
   const paidAhead = toPaisa(Math.max(0, paid - visitDue));
   // Without udhar there is no khata to put it in, so some money must be entered.
   const amountMissing = visitDue > 0 && paid + fromAdvance + toUdhar <= 0;
-  const amountWrong = owes && (amountMissing || paid > order.amountRemaining || hasNegative(amounts));
+  const amountWrong = owes && (amountMissing || paid > billed.amountRemaining || hasNegative(amounts));
 
   // The step is in the URL so the phone's back button goes back one step. After
   // a reload the answers are gone, so it starts again from the OTP.
@@ -201,6 +225,7 @@ function StepForm({
                   ? "Saved. Your agency will complete this order."
                   : "Partial delivery recorded.",
             phone: refField<string>(order.consumer, "phone"),
+            leftOnTruck: restNotNeeded ? restCount : 0,
             hasNoLocation: !refField<GeoPoint>(order.consumer, "location"),
             receipt: visitReceiptMessage(
               t,
@@ -286,15 +311,28 @@ function StepForm({
                     key={type}
                     type={type}
                     value={delivered[type] ?? 0}
-                    max={canGive(type)}
-                    hint={t("{{ordered}} to deliver, {{truck}} on your truck", {
-                      ordered: order.quantity[type],
-                      truck: truck[type] ?? 0,
-                    })}
+                    max={canGive(type) + spareOf(type)}
+                    hint={[
+                      t("{{ordered}} to deliver, {{truck}} on your truck", {
+                        ordered: order.quantity[type] ?? 0,
+                        truck: truck[type] ?? 0,
+                      }),
+                      spareOf(type) > 0 && t("{{count}} spare", { count: spareOf(type) }),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                     onChange={(qty) => setDelivered({ ...delivered, [type]: qty })}
                   />
                 ))}
               </div>
+              {extraCount > 0 && (
+                <p className="rounded-lg border border-warn/30 bg-warn-bg p-3 text-warn" role="status">
+                  {t("{{count}} more than ordered. {{amount}} is added to the bill.", {
+                    count: extraCount,
+                    amount: formatMoney(toPaisa(billed.totalAmount - order.totalAmount)),
+                  })}
+                </p>
+              )}
               {!deliveredAny && <p className="text-warn">{t("Enter at least one cylinder to continue.")}</p>}
               {restCount > 0 && deliveredAny && (
                 <fieldset>
@@ -342,8 +380,8 @@ function StepForm({
               <dl className="space-y-1.5 rounded-xl border bg-card p-4 text-sm">
                 <SummaryRow label={t("Delivered")} value={formatCylinderMap(delivered)} />
                 <SummaryRow label={t("Empties collected")} value={formatCylinderMap(empties)} />
-                <SummaryRow label={t("Left on this order")} value={formatMoney(order.amountRemaining)} />
-                {visitDue !== order.amountRemaining && (
+                <SummaryRow label={t("Left on this order")} value={formatMoney(billed.amountRemaining)} />
+                {visitDue !== billed.amountRemaining && (
                   <SummaryRow label={t("For the cylinders given")} value={formatMoney(visitDue)} />
                 )}
               </dl>
@@ -360,16 +398,16 @@ function StepForm({
                       idPrefix="pay"
                       amounts={amounts}
                       onChange={setAmounts}
-                      expected={paid > visitDue || visitDue === 0 ? order.amountRemaining : visitDue}
-                      max={order.amountRemaining}
+                      expected={paid > visitDue || visitDue === 0 ? billed.amountRemaining : visitDue}
+                      max={billed.amountRemaining}
                     />
-                    {visitDue < order.amountRemaining && (
+                    {visitDue < billed.amountRemaining && (
                       <p className="text-sm text-muted-foreground">
                         {t(
                           restPlan === "not_needed"
                             ? "If they pay for the whole order, up to {{amount}}, the extra goes to their khata for next time."
                             : "They can also pay now for the cylinders you bring later, up to {{amount}} in all.",
-                          { amount: formatMoney(order.amountRemaining) },
+                          { amount: formatMoney(billed.amountRemaining) },
                         )}
                       </p>
                     )}
