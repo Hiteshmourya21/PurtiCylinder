@@ -380,6 +380,12 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                     <span className="font-medium">{formatMoney(cashInHand.cashInHand)}</span>
                   </div>
                 )}
+                {!!order.customerAdvance && order.status !== "completed" && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">{t("Paid ahead by the customer")}</span>
+                    <span className="font-medium text-good">{formatMoney(order.customerAdvance)}</span>
+                  </div>
+                )}
                 {overUdharLimit && (
                   <p className="rounded-md bg-destructive/10 p-2 text-xs text-destructive">
                     {t("This customer is over their udhar limit — raise their limit or record a repayment before completing.")}{" "}

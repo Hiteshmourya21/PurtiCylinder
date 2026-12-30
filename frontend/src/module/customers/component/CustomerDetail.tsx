@@ -17,6 +17,7 @@ import { useUserDetailApi } from "@/hooks/api/users/useUsersApi";
 import { useOrdersListApi } from "@/hooks/api/orders/useOrdersApi";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { formatCylinderMap, formatDate, formatMoney, realEmail, sumCylinderMaps } from "@/utils/format";
+import { balanceCard } from "@/utils/khata";
 import { udharReminderMessage } from "@/utils/whatsapp";
 import { OrderHistoryTable } from "@/module/orders/component/OrderHistoryTable";
 import { ProfileEditForm } from "@/module/users/component/ProfileEditForm";
@@ -84,14 +85,7 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
       <DeletionNotice user={customer} />
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        {hasUdhar && (
-          <KpiCard
-            label={t("Udhar Balance")}
-            value={formatMoney(customer.udharBalanceCache ?? 0)}
-            icon={Wallet}
-            tone={customer.udharBalanceCache ? "destructive" : "default"}
-          />
-        )}
+        {(hasUdhar || udharBalance < 0) && <KpiCard {...balanceCard(t, udharBalance)} icon={Wallet} />}
         <KpiCard label={t("Total Orders")} value={orders?.total} icon={ClipboardList} />
         <KpiCard
           label={
@@ -112,7 +106,7 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
       <Tabs key={isDeleted ? "deleted" : "active"} defaultValue="orders">
         <TabsList>
           <TabsTrigger value="orders">{t("Orders")}</TabsTrigger>
-          {hasUdhar && <TabsTrigger value="khata">{t("Khata")}</TabsTrigger>}
+          {(hasUdhar || udharBalance < 0) && <TabsTrigger value="khata">{t("Khata")}</TabsTrigger>}
           <TabsTrigger value="cylinders">{t("Cylinders")}</TabsTrigger>
           {!isDeleted && <TabsTrigger value="pricing">{t("Pricing")}</TabsTrigger>}
           {!isDeleted && <TabsTrigger value="profile">{t("Profile")}</TabsTrigger>}

@@ -279,3 +279,11 @@ Release the website first, then the app. Bump the version (`npm run version:bump
 - [ ] Turn the setting off: the button is gone.
 - [ ] Agency without Live Tracking and Delivery Pro: the newest order is first, with its date and time instead of a distance.
 - [ ] Phone, with live location on: the nearest order is first and the distances look right.
+
+## Several payments on one order, and advances
+- [ ] Order of 10,000: agent enters 3,000 UPI and 2,000 cash. 5,000 goes to udhar. The order, day close and khata agree.
+- [ ] Try more than the order owes: the agent can't save.
+- [ ] Give 6 of 10, take the full payment, "I will bring them later". The second visit asks for no payment.
+- [ ] Give 6 of 10, take the full payment, "Customer does not need them". Close it as the owner: the customer shows an advance.
+- [ ] Same customer, next order: the advance is used first, then udhar.
+- [ ] Customer's own app: dashboard and khata show "Advance paid".

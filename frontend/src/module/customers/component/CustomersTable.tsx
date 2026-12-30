@@ -19,7 +19,7 @@ import { useDebounce } from "@/hooks/utilities/useDebounce";
 import { useUsersListApi } from "@/hooks/api/users/useUsersApi";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { API_URLS, buildQuery } from "@/config/apiUrls";
-import { formatMoney } from "@/utils/format";
+import { formatBalance } from "@/utils/khata";
 import { InviteCustomerDialog } from "./InviteCustomerDialog";
 import { CreateTenantUserDialog } from "@/module/users/component/CreateTenantUserDialog";
 
@@ -126,11 +126,9 @@ export function CustomersTable() {
                   <TableCell label={t("Phone")}>{customer.phone ?? "—"}</TableCell>
                   {hasUdhar && (
                     <TableCell label={t("Udhar Balance")}>
-                      {customer.udharBalanceCache ? (
-                        <span className="text-destructive">{formatMoney(customer.udharBalanceCache)}</span>
-                      ) : (
-                        formatMoney(0)
-                      )}
+                      <span className={(customer.udharBalanceCache ?? 0) > 0 ? "text-destructive" : undefined}>
+                        {formatBalance(t, customer.udharBalanceCache ?? 0)}
+                      </span>
                     </TableCell>
                   )}
                   <TableCell label={t("Status")}>

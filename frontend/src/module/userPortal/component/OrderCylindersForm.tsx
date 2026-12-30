@@ -174,6 +174,14 @@ export function OrderCylindersForm({ again }: { again: boolean }) {
             </fieldset>
           )}
 
+          {(self?.udharBalanceCache ?? 0) < 0 && (
+            <p className="rounded-lg bg-good-bg p-3 text-good">
+              {t("You have paid {{amount}} ahead. It can be used for this order.", {
+                amount: formatMoney(-(self?.udharBalanceCache ?? 0)),
+              })}
+            </p>
+          )}
+
           <DeliveryLocationNotice location={self?.location} />
 
           {/* Stays in view above the bottom tabs while the list scrolls. */}

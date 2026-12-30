@@ -81,7 +81,7 @@ export class MongooseOrderRepository implements OrderRepository {
       this.orderModel
         .findById(id)
         // The inventories tell the agent how many empties can be collected.
-        .populate('consumer', 'name phone address location emptyInventory filledInventory')
+        .populate('consumer', 'name phone address location emptyInventory filledInventory udharBalanceCache')
         .populate('deliveryAgent', 'name phone currentLocation')
         .populate('sourceWarehouse', 'name address')
         .lean() as unknown as Promise<OrderWithRelations | null>

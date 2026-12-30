@@ -16,10 +16,13 @@ Owns the order lifecycle from placement to completion: assignment, pickup, deliv
 - On a short completion (`completePartial`), `originQuantity` and `totalAmount` become what was delivered. The original order is kept in `closedShort`.
 - A part-delivered order can't be cancelled (`ORDER_PARTLY_DELIVERED`); it is closed with `completePartial`.
 - Empties collected on delivery: never more than the customer held on record before that visit (D-21). More needs the admin to correct the count first. The agent's screen uses the same rule.
-- Cylinders handed over while the order owes need a payment above ₹0, as money or udhar (`DELIVERY_PAYMENT_REQUIRED`). The agent's screen has the same rule.
+- One visit can have several payments (`payments[]`): cash, UPI, card and udhar together. Never more than the order still owes (`PAYMENT_EXCEEDS_DUE`).
+- Cylinders handed over that earlier payments don't cover need a payment, as money or udhar (`DELIVERY_PAYMENT_REQUIRED`). Someone who paid for all on the first visit pays nothing on the second. The agent's screen has the same rule (`dueThisVisit`).
+- A khata balance below zero is an advance: money the customer paid ahead. Whatever would go on udhar is taken from it first (`takeFromAdvance`), recorded as method `advance`, which is never counted as new money. It works without `udharManagement` too.
+- `customerAdvance` on the order detail tells the agent the advance only, never what the customer owes.
 - `restNotNeeded` is the agent's report only. It closes nothing, but frees the agent to start the next delivery.
 - The truck (`filledInventory`) is a shared pool, so a return to the godown never takes more than the truck holds.
-- Payment above what the order owes waits in `pendingRepaymentAmount` until the order is completed, then goes to the customer's ledger.
+- `pendingRepaymentAmount`: payment above what the order owed, from before 2026-12-30. It goes to the customer's ledger when the order is completed.
 - An order never closes with money left that no khata shows (`settleDue`): the closer records a payment, and the rest is charged to udhar. Without `udharManagement` the rest stays unpaid on the order. Cash taken this way has `handover: 'office'`, so day close never waits for it.
 - Completing (either way) is refused while the customer is over their udhar limit.
 - Manager actions may return `{ pending: true }`. The replay is in `manager-approvals.service.ts`, so a new argument must be added to the payload **and** the replay.
@@ -55,5 +58,6 @@ Owns the order lifecycle from placement to completion: assignment, pickup, deliv
 | 2026-12-22 | Limit on OTP tries | V2-26 |
 | 2026-12-22 | Customer rating after delivery | V2-18 |
 | 2026-12-22 | Payment required when cylinders are handed over | V2-21 |
+| 2026-12-30 | Several payments at once, paying ahead, advance used before udhar | user ask |
 | 2026-12-29 | Agents can take an unassigned order (setting) | user ask |
 | 2026-12-23 | Closing settles what is left: paid now, or moved to udhar | user ask |

@@ -8,10 +8,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Choices } from "@/components/Choices";
+import { PaymentSplit } from "@/components/PaymentSplit";
 import { Skeleton } from "@/components/ui/skeleton";
 import { QuantityStepper } from "@/components/QuantityStepper";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
-import { cn } from "@/lib/utils";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useDeliveryDeliverOrderApi, useDeliveryOrderDetailApi } from "@/hooks/api/orders/useDeliveryOrdersApi";
 import { useDeliverySelfApi } from "@/hooks/api/users/useDeliverySelfApi";
@@ -22,8 +22,9 @@ import { UpiPayment, upiAccountOf } from "@/components/UpiPayment";
 import { deliveredSoFar, totalCylinders } from "@/module/orders/util/partialOrder";
 import { formatCylinderMap, formatMoney, refField, refName } from "@/utils/format";
 import { visitReceiptMessage } from "@/utils/whatsapp";
+import { amountOf, hasNegative, NOTHING_PAID, paymentsOf, splitRest, toPaisa, totalOf } from "@/utils/paymentSplit";
 import type { GeoPoint, Order, PaymentMethod } from "@/types";
-import { isBeingDelivered, suggestAmount } from "../util/agentRun";
+import { dueThisVisit, isBeingDelivered } from "../util/agentRun";
 
 const STEP_TITLES = [
   "Ask for the delivery OTP",
@@ -133,11 +134,7 @@ function StepForm({
   );
   const [restPlan, setRestPlan] = useState<"later" | "not_needed">("later");
   const [typedEmpties, setTypedEmpties] = useState<Record<string, number>>({});
-  // Null until the agent chooses, so the suggestion follows the cylinders.
-  const [typedAmount, setTypedAmount] = useState<string | null>(null);
-  // Starts on udhar, like the backend's own default: an agent who skips past
-  // this step records the amount as owed instead of losing it.
-  const [chosenMethod, setChosenMethod] = useState<PaymentMethod | null>(null);
+  const [amounts, setAmounts] = useState(NOTHING_PAID);
   const [receiptNumber, setReceiptNumber] = useState("");
 
   const customer = typeof order.consumer === "string" ? null : order.consumer;
@@ -149,29 +146,25 @@ function StepForm({
     types.map((type) => [type, Math.min(typedEmpties[type] ?? 0, heldBefore(type))]),
   );
 
-  const method = chosenMethod ?? (hasUdhar ? "credit" : "cash");
-  const amount = typedAmount === null ? suggestAmount(order, delivered) : Number(typedAmount) || 0;
   const restCount = types.reduce((sum, type) => sum + order.quantity[type] - (delivered[type] ?? 0), 0);
   // Nothing handed over on any visit means there is nothing to record.
   const deliveredAny = totalCylinders(delivered) > 0 || totalCylinders(deliveredSoFar(order)) > 0;
   const owes = order.amountRemaining > 0;
-  // Cylinders handed over on this visit must come with a payment above ₹0, as
-  // money or as udhar. A visit that only closes out the rest can record nothing.
-  const amountMissing = owes && totalCylinders(delivered) > 0 && !(amount > 0);
+  // What the agent doesn't type as money goes to the khata by itself, so an
+  // agent who skips past this step records the amount as owed, never loses it.
+  const visitDue = dueThisVisit(order, delivered);
+  const paid = totalOf(amounts);
+  const { fromAdvance, toUdhar, unpaid } = splitRest(visitDue - paid, order.customerAdvance ?? 0, hasUdhar);
+  const paidAhead = toPaisa(Math.max(0, paid - visitDue));
+  // Without udhar there is no khata to put it in, so some money must be entered.
+  const amountMissing = visitDue > 0 && paid + fromAdvance + toUdhar <= 0;
+  const amountWrong = owes && (amountMissing || paid > order.amountRemaining || hasNegative(amounts));
 
   // The step is in the URL so the phone's back button goes back one step. After
   // a reload the answers are gone, so it starts again from the OTP.
   const requested = Number(searchParams.get("step")) || 1;
   const step = otp.trim() ? Math.min(Math.max(requested, 1), STEP_TITLES.length) : 1;
   const isLast = step === STEP_TITLES.length;
-
-  // No "don't record" choice: what the customer paid, or owes, is always written down.
-  const methods: { value: PaymentMethod; label: string }[] = [
-    { value: "cash", label: "Cash" },
-    { value: "upi", label: "UPI" },
-    { value: "card", label: "Card" },
-    ...(hasUdhar ? [{ value: "credit" as const, label: "Credit (Udhar)" }] : []),
-  ];
 
   function goBack() {
     if (step > 1) router.back();
@@ -180,13 +173,21 @@ function StepForm({
 
   function save() {
     const restNotNeeded = restCount > 0 && restPlan === "not_needed";
-    const paid = owes && amount > 0 ? { amount, method } : undefined;
+    const money = owes ? paymentsOf(amounts, receiptNumber) : [];
+    // The backend takes this from the customer's advance first, like the note above the button.
+    const khata = toPaisa(fromAdvance + toUdhar);
+    const payments = khata > 0 ? [...money, { amount: khata, method: "credit" }] : money;
+    const forReceipt: { amount: number; method: PaymentMethod }[] = [
+      ...money,
+      { amount: fromAdvance, method: "advance" },
+      { amount: toUdhar, method: "credit" },
+    ];
     deliver.mutate(
       {
         orderId: order._id,
         deliveredQuantity: delivered,
         collectedEmpties: empties,
-        payment: paid && { ...paid, receiptNumber: receiptNumber.trim() || undefined },
+        payments: payments.length > 0 ? payments : undefined,
         otp: otp.trim(),
         restNotNeeded: restNotNeeded || undefined,
       },
@@ -204,7 +205,7 @@ function StepForm({
             receipt: visitReceiptMessage(
               t,
               order,
-              { delivered, empties, payment: paid },
+              { delivered, empties, payments: forReceipt },
               agencyConfig?.agency.name,
             ),
           }),
@@ -341,43 +342,64 @@ function StepForm({
               <dl className="space-y-1.5 rounded-xl border bg-card p-4 text-sm">
                 <SummaryRow label={t("Delivered")} value={formatCylinderMap(delivered)} />
                 <SummaryRow label={t("Empties collected")} value={formatCylinderMap(empties)} />
-                <SummaryRow label={t("Amount remaining")} value={formatMoney(order.amountRemaining)} />
+                <SummaryRow label={t("Left on this order")} value={formatMoney(order.amountRemaining)} />
+                {visitDue !== order.amountRemaining && (
+                  <SummaryRow label={t("For the cylinders given")} value={formatMoney(visitDue)} />
+                )}
               </dl>
               {owes ? (
                 <>
-                  <fieldset>
-                    <legend className="mb-2 font-semibold">{t("How did they pay?")}</legend>
-                    <Choices idPrefix="pay" twoColumns value={method} onChange={setChosenMethod} options={methods} />
+                  <fieldset className="space-y-2">
+                    <legend className="mb-1 font-semibold">{t("How did they pay?")}</legend>
+                    <p className="text-sm text-muted-foreground">
+                      {hasUdhar
+                        ? t("Fill in one or more. What is left goes to udhar.")
+                        : t("Fill in one or more.")}
+                    </p>
+                    <PaymentSplit
+                      idPrefix="pay"
+                      amounts={amounts}
+                      onChange={setAmounts}
+                      expected={paid > visitDue || visitDue === 0 ? order.amountRemaining : visitDue}
+                      max={order.amountRemaining}
+                    />
+                    {visitDue < order.amountRemaining && (
+                      <p className="text-sm text-muted-foreground">
+                        {t(
+                          restPlan === "not_needed"
+                            ? "If they pay for the whole order, up to {{amount}}, the extra goes to their khata for next time."
+                            : "They can also pay now for the cylinders you bring later, up to {{amount}} in all.",
+                          { amount: formatMoney(order.amountRemaining) },
+                        )}
+                      </p>
+                    )}
+                    {amountMissing && <p className="text-sm text-destructive">{t("Enter an amount above ₹0.")}</p>}
                   </fieldset>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="amount">{t("Amount")} (₹)</Label>
-                      <Input
-                        id="amount"
-                        type="number"
-                        inputMode="decimal"
-                        min={0}
-                        step="any"
-                        value={typedAmount ?? amount}
-                        onChange={(e) => setTypedAmount(e.target.value)}
-                        aria-invalid={amountMissing || undefined}
-                        aria-describedby={amountMissing ? "amount-hint" : undefined}
-                        className="text-lg font-bold md:text-lg"
-                      />
-                      {amountMissing && (
-                        <p id="amount-hint" className="text-sm text-destructive">
-                          {t("Enter an amount above ₹0.")}
-                        </p>
+                  {!amountWrong && (
+                    <dl className="space-y-1.5 rounded-xl border bg-card p-4" role="status">
+                      <SummaryRow label={t("Paid now")} value={formatMoney(paid)} />
+                      {paidAhead > 0 && (
+                        <SummaryRow label={t(restCount > 0 && restPlan === "not_needed" ? "Extra, goes to their khata" : "Of this, for cylinders to come")} value={formatMoney(paidAhead)} />
                       )}
-                    </div>
+                      {fromAdvance > 0 && <SummaryRow label={t("From their advance")} value={formatMoney(fromAdvance)} />}
+                      {toUdhar > 0 && <SummaryRow warn label={t("Goes to udhar")} value={formatMoney(toUdhar)} />}
+                      {unpaid > 0 && <SummaryRow warn label={t("Still to be paid")} value={formatMoney(unpaid)} />}
+                    </dl>
+                  )}
+                  {paid > 0 && (
                     <div className="space-y-1.5">
                       <Label htmlFor="receipt">{t("Receipt number (optional)")}</Label>
-                      <Input id="receipt" value={receiptNumber} onChange={(e) => setReceiptNumber(e.target.value)} />
+                      <Input
+                        id="receipt"
+                        maxLength={100}
+                        value={receiptNumber}
+                        onChange={(e) => setReceiptNumber(e.target.value)}
+                      />
                     </div>
-                  </div>
-                  {method === "upi" && upi && amount > 0 && (
+                  )}
+                  {upi && amountOf(amounts, "upi") > 0 && !amountWrong && (
                     <div className="space-y-3 rounded-xl border bg-card p-4">
-                      <UpiPayment {...upi} amount={amount} note={`Order ${order._id.slice(-6).toUpperCase()}`} />
+                      <UpiPayment {...upi} amount={amountOf(amounts, "upi")} note={`Order ${order._id.slice(-6).toUpperCase()}`} />
                       <p className="text-center text-sm text-muted-foreground">
                         {t("Ask the customer to scan this. Save only after they show you the payment went through.")}
                       </p>
@@ -394,20 +416,26 @@ function StepForm({
         <Button
           type="submit"
           className="h-12 shrink-0 text-base"
-          disabled={deliver.isPending || (step === 1 && !otp.trim()) || (step === 2 && !deliveredAny) || (isLast && amountMissing)}
+          disabled={deliver.isPending || (step === 1 && !otp.trim()) || (step === 2 && !deliveredAny) || (isLast && amountWrong)}
         >
-          {isLast ? (deliver.isPending ? t("Saving...") : t("Save delivery")) : t("Next")}
+          {!isLast
+            ? t("Next")
+            : deliver.isPending
+              ? t("Saving...")
+              : owes && toUdhar > 0 && !amountWrong
+                ? t("Save, {{amount}} to udhar", { amount: formatMoney(toUdhar) })
+                : t("Save delivery")}
         </Button>
       </form>
     </Frame>
   );
 }
 
-function SummaryRow({ label, value }: { label: string; value: string }) {
+function SummaryRow({ label, value, warn }: { label: string; value: string; warn?: boolean }) {
   return (
     <div className="flex justify-between gap-4">
       <dt className="text-muted-foreground">{label}</dt>
-      <dd className="text-right font-semibold tabular-nums">{value}</dd>
+      <dd className={`text-right font-semibold tabular-nums ${warn ? "text-warn" : ""}`}>{value}</dd>
     </div>
   );
 }

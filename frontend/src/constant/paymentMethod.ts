@@ -6,4 +6,5 @@ export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
   upi: "UPI",
   card: "Card",
   credit: "Credit (Udhar)",
+  advance: "Advance",
 };

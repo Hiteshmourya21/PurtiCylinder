@@ -122,6 +122,8 @@ export const HI_ERRORS: Record<string, string> = {
   INVALID_AMOUNT: "रकम शून्य से ज़्यादा होनी चाहिए।",
   UDHAR_LIMIT_EXCEEDED: "इससे ग्राहक की उधार लिमिट पार हो जाएगी।",
   UDHAR_LIMIT_EXCEEDED_BLOCKS_COMPLETION: "ग्राहक का उधार लिमिट से ज़्यादा है। ऑर्डर पूरा करने से पहले लिमिट बढ़ाएँ या पेमेंट लें।",
+  PAYMENT_EXCEEDS_DUE: "यह ऑर्डर की बाकी रकम से ज़्यादा है।",
+  ORDER_CHANGED: "यह ऑर्डर अभी बदला है। इसे दोबारा खोलकर कोशिश करें।",
   SETTLEMENT_EXCEEDS_DUE: "यह ऑर्डर की बाकी रकम से ज़्यादा है।",
   STATEMENT_TOO_LONG: "इन तारीखों में बहुत ज़्यादा एंट्री हैं। कम दिन चुनें।",
   AGENTS_NOT_SETTLED: "दिन बंद करने से पहले हर एजेंट का हिसाब करें।",

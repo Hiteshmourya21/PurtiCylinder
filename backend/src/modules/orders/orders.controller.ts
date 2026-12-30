@@ -414,7 +414,7 @@ export class OrdersController {
       user.userId as string,
       user,
       false,
-      dto.settlement,
+      dto.settlements ?? dto.settlement,
     );
   }
 

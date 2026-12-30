@@ -124,7 +124,7 @@ export function useCancelOrderApi() {
 export function useCompletePartialOrderApi() {
   return useApiMutation<
     OrderOrPending,
-    { orderId: string; reason: ClosedShortReason; note?: string; returnToWarehouse?: boolean; settlement?: OrderSettlement }
+    { orderId: string; reason: ClosedShortReason; note?: string; returnToWarehouse?: boolean; settlements?: OrderSettlement[] }
   >({
     method: "PATCH",
     url: (variables) => API_URLS.orders.completePartial(variables.orderId),
@@ -191,10 +191,10 @@ export function useIssueTaxInvoiceApi() {
 }
 
 export function useVerifyAdminOrderApi() {
-  return useApiMutation<OrderOrPending, { orderId: string; settlement?: OrderSettlement }>({
+  return useApiMutation<OrderOrPending, { orderId: string; settlements?: OrderSettlement[] }>({
     method: "PATCH",
     url: (variables) => API_URLS.orders.verifyAdmin(variables.orderId),
-    body: ({ settlement }) => ({ settlement }),
+    body: ({ settlements }) => ({ settlements }),
     // What was left to pay can go to the customer's udhar, so that is refreshed too.
     invalidateKeys: [["orders"], ["admin"]],
   });

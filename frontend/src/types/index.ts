@@ -519,12 +519,13 @@ export type OrderStatus =
   | "cancelled";
 
 export type PaymentStatus = "unpaid" | "partial-paid" | "paid";
-export type PaymentMethod = "cash" | "upi" | "card" | "credit";
+// "advance": money the customer had paid ahead, taken from their khata.
+export type PaymentMethod = "cash" | "upi" | "card" | "credit" | "advance";
 
 /** Money the office took for an order just before closing it. */
 export interface OrderSettlement {
   amount: number;
-  method: Exclude<PaymentMethod, "credit">;
+  method: Exclude<PaymentMethod, "credit" | "advance">;
   receiptNumber?: string;
 }
 
@@ -604,6 +605,8 @@ export interface Order {
   totalAmount: number;
   amountCollected: number;
   amountRemaining: number;
+  // What the customer has paid ahead. On the order's own page only.
+  customerAdvance?: number;
   paymentHistory: PaymentHistoryEntry[];
   status: OrderStatus;
   paymentStatus: PaymentStatus;
@@ -862,7 +865,7 @@ export interface OrderEvent {
   createdAt: string;
 }
 
-export type LedgerEntryType = "udhar_given" | "payment_received" | "order_credit_charge" | "adjustment";
+export type LedgerEntryType = "udhar_given" | "payment_received" | "order_credit_charge" | "advance_used" | "adjustment";
 
 export interface LedgerEntry {
   _id: string;
@@ -926,7 +929,7 @@ export interface AppNotification {
 }
 
 // Money an agent took, by how it was paid. `credit` is udhar, not money.
-export type CollectedByMethod = Record<"cash" | "upi" | "card" | "credit", number>;
+export type CollectedByMethod = Record<PaymentMethod, number>;
 
 // Number of notes per note value, e.g. { "500": 12 }.
 export type NoteCount = Record<string, number>;

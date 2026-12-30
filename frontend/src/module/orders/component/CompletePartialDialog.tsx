@@ -56,7 +56,7 @@ export function CompletePartialDialog({ order }: { order: Order }) {
         reason,
         note: note.trim() || undefined,
         returnToWarehouse: returnTo === "warehouse",
-        settlement: rest.settlement,
+        settlements: rest.settlements,
       },
       {
         onSuccess: (result) => {
