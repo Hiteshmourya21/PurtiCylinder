@@ -42,6 +42,7 @@ export const HI_ERRORS: Record<string, string> = {
   INVALID_CURRENT_PASSWORD: "मौजूदा पासवर्ड गलत है।",
   EMAIL_ALREADY_REGISTERED: "यह ईमेल पहले से रजिस्टर है।",
   INVALID_PHONE: "10 अंकों का मोबाइल नंबर डालें।",
+  PERMISSION_NOT_FOR_ROLE: "यह अनुमति इस व्यक्ति के लिए नहीं है।",
   ACCOUNT_DELETED: "यह अकाउंट डिलीट हो चुका है।",
   CANNOT_DELETE_THIS_ACCOUNT: "आप सिर्फ़ ग्राहक, डिलीवरी एजेंट और मैनेजर के अकाउंट डिलीट कर सकते हैं।",
   DELETION_REQUEST_NOT_FOUND: "यह रिक्वेस्ट अब बाकी नहीं है।",

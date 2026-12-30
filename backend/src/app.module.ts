@@ -43,6 +43,7 @@ import { MapsModule } from './modules/maps/maps.module';
 import { SystemStatsModule } from './modules/system-stats/system-stats.module';
 import { DemoRequestsModule } from './modules/demo-requests/demo-requests.module';
 import { THROTTLERS } from './common/throttling/limits';
+import { ApprovalsModule } from './modules/approvals/approvals.module';
 import { ManagerApprovalsModule } from './modules/manager-approvals/manager-approvals.module';
 
 @Module({
@@ -80,6 +81,7 @@ import { ManagerApprovalsModule } from './modules/manager-approvals/manager-appr
     InventoryAdjustmentsModule,
     ManagerActionsModule,
     ManagerApprovalsModule,
+    ApprovalsModule,
     DemoRequestsModule,
     SystemStatsModule,
     MapsModule,

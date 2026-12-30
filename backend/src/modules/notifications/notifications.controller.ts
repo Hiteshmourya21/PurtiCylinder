@@ -16,17 +16,20 @@ export class NotificationsController {
     @Query('page') page?: string,
     @Query('limit') limit?: string,
     @Query('unreadOnly') unreadOnly?: string,
+    @Query('exceptPending') exceptPending?: string,
   ) {
     return this.notificationsService.listForUser(user.userId as string, {
       page: page ? Number(page) : undefined,
       limit: limit ? Number(limit) : undefined,
       unreadOnly: unreadOnly === 'true',
+      exceptPendingFor: exceptPending === 'true' ? user : undefined,
     });
   }
 
   @Get('unread-count')
-  unreadCount(@CurrentUser() user: AuthenticatedUser) {
-    return this.notificationsService.getUnreadCount(user.userId as string).then((count) => ({ count }));
+  async unreadCount(@CurrentUser() user: AuthenticatedUser, @Query('exceptPending') exceptPending?: string) {
+    const exceptFor = exceptPending === 'true' ? user : undefined;
+    return { count: await this.notificationsService.getUnreadCount(user.userId as string, exceptFor) };
   }
 
   @Patch(':id/read')

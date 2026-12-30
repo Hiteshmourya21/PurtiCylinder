@@ -20,6 +20,7 @@ import { useOrdersListApi, useAgentActivityApi, useAgentCashInHandApi } from "@/
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { formatCylinderMap, formatDateTime, formatMoney } from "@/utils/format";
 import { OrderHistoryTable } from "@/module/orders/component/OrderHistoryTable";
+import { PersonPermissions } from "@/module/users/component/PersonPermissions";
 import { ProfileEditForm } from "@/module/users/component/ProfileEditForm";
 import { InventoryAdjustmentDialog } from "@/module/inventoryAdjustments/component/InventoryAdjustmentDialog";
 import { InventoryAdjustmentHistory } from "@/module/inventoryAdjustments/component/InventoryAdjustmentHistory";
@@ -220,6 +221,7 @@ export function DeliveryAgentDetail({ agentId }: { agentId: string }) {
         </TabsContent>
 
         <TabsContent value="profile" className="space-y-4 pt-2">
+          <PersonPermissions user={agent} />
           <ProfileEditForm user={agent} role="delivery_agent" />
           <DeletePersonCard user={agent} />
         </TabsContent>

@@ -6,6 +6,7 @@ import { TransactionContext, UNIT_OF_WORK, UnitOfWork } from '../../common/persi
 import { indiaDate, nextDate } from '../../common/utils/india-date.util';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationType } from '../notifications/schemas/notification.schema';
+import { requestRef } from '../notifications/request-ref';
 import { OrdersService } from '../orders/orders.service';
 import { AgentCashService, emptyTotals } from '../orders/services/agent-cash.service';
 import { UsersService } from '../users/users.service';
@@ -77,6 +78,19 @@ export class DayCloseService {
     };
   }
 
+  /** Handovers sent and not counted yet, with the agent's name. */
+  async listWaiting(agencyId: string) {
+    const [waiting, agents] = await Promise.all([
+      this.handovers.listWaiting(agencyId),
+      this.usersService.listByAgency(agencyId, Role.DELIVERY_AGENT),
+    ]);
+    const nameOf = new Map(agents.map((agent) => [agent._id, agent.name]));
+    return waiting.map((handover) => {
+      const _id = String(handover.agent);
+      return { ...handover, agent: { _id, name: nameOf.get(_id) ?? '' } };
+    });
+  }
+
   /** The agent's own page. */
   async getMine(agencyId: string, agentId: string) {
     const date = indiaDate();
@@ -111,6 +125,7 @@ export class DayCloseService {
       NotificationType.HANDOVER_SUBMITTED,
       'Cash handover to count',
       `${agent.name} sent a handover of ${rupees(total)}. Count it with them.`,
+      requestRef('handover', handover._id),
     );
     return handover;
   }
@@ -249,10 +264,11 @@ export class DayCloseService {
     type: NotificationType,
     title: string,
     message: string,
+    ref?: string,
   ): Promise<void> {
     const results = await Promise.allSettled(
       recipientIds.map((recipientId) =>
-        this.notificationsService.create({ agencyId, recipientId, type, title, message }),
+        this.notificationsService.create({ agencyId, recipientId, type, title, message, requestRef: ref }),
       ),
     );
     if (results.some((result) => result.status === 'rejected')) {

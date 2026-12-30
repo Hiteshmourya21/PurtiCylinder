@@ -97,12 +97,19 @@ export class MongoosePendingManagerActionRepository implements PendingManagerAct
     rejectionReason: string | null,
   ): Promise<PendingManagerActionRecord | null> {
     const record = await this.model
-      .findByIdAndUpdate(
-        id,
+      .findOneAndUpdate(
+        { _id: id, status: 'pending' },
         { status, decidedBy, decidedByName, decidedAt: new Date(), rejectionReason },
         { new: true },
       )
       .lean();
     return record ? this.read(record) : null;
+  }
+
+  async reopen(id: string): Promise<void> {
+    await this.model.updateOne(
+      { _id: id, status: 'approved' },
+      { status: 'pending', decidedBy: null, decidedByName: null, decidedAt: null },
+    );
   }
 }

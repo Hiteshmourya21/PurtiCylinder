@@ -26,6 +26,7 @@ export function useApproveManagerActionApi() {
     method: "PATCH",
     url: (variables) => API_URLS.managerActions.approve(variables.id),
     invalidateKeys: [
+      ["notifications"],
       ["admin", "manager-actions"],
       ["admin", "audit-log"],
       ["admin", "orders"],
@@ -41,6 +42,7 @@ export function useRejectManagerActionApi() {
     url: (variables) => API_URLS.managerActions.reject(variables.id),
     body: ({ reason }) => ({ reason }),
     invalidateKeys: [
+      ["notifications"],
       ["admin", "manager-actions"],
       ["admin", "audit-log"],
     ],

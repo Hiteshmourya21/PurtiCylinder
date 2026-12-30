@@ -56,6 +56,8 @@ export interface User {
   warehouse?: string | null;
   // Manager role only — see ManagerPermissionKey/ManagerPermissions below.
   managerPermissions?: ManagerPermissions;
+  // Agent and customer only: rules that differ from Settings. Missing or null: as in Settings.
+  permissionOverrides?: PermissionOverrides;
   // The terms and privacy version this person agreed to, set only by them.
   legalConsent?: LegalConsent | null;
   // Set when the person's data was erased. Nothing about them can change any more.
@@ -276,6 +278,17 @@ export interface TaxInvoiceState {
 }
 
 export type ExtraLoadMode = "off" | "approval" | "allowed";
+
+/** What the owner allows, for everyone in Settings or for one person on their profile. */
+export interface Permissions {
+  agentsCanTakeOrders: boolean;
+  agentCompleteMode: ExtraLoadMode;
+  extraLoadMode: ExtraLoadMode;
+  agentsCanSellExtra: boolean;
+  customersCanCancel: boolean;
+}
+
+export type PermissionOverrides = { [K in keyof Permissions]?: Permissions[K] | null };
 
 export interface AgencyConfiguration {
   agency: { id: string; name: string; subscriptionStatus: "active" | "suspended" };
@@ -976,6 +989,25 @@ export type NotificationType =
   | "manager_approval_requested"
   | "manager_action_decided"
   | "general";
+
+// GET /approvals: requests that wait for the reader's own answer, newest first.
+interface ApprovalOf<Kind extends string, Subject> {
+  ref: string;
+  kind: Kind;
+  requestedAt: string;
+  subject: Subject;
+}
+export type OfficeApproval =
+  | ApprovalOf<"completion" | "extra_load" | "delivery_slot", Order>
+  | ApprovalOf<"manager_action", PendingManagerAction>
+  | ApprovalOf<"cylinder_problem", CylinderProblem>
+  | ApprovalOf<"handover", AgentHandover>;
+export type CustomerApproval = ApprovalOf<"pickup", PickupRequest>;
+
+export interface Approvals<Approval> {
+  data: Approval[];
+  total: number;
+}
 
 export interface AppNotification {
   _id: string;

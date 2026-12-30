@@ -125,7 +125,7 @@ export function useCancelOrderApi() {
     method: "PATCH",
     url: (variables) => API_URLS.orders.cancel(variables.orderId),
     body: ({ reason, returnToWarehouse }) => ({ reason, returnToWarehouse }),
-    invalidateKeys: [["orders"]],
+    invalidateKeys: [["notifications"], ["orders"]],
   });
 }
 
@@ -139,7 +139,7 @@ export function useCompletePartialOrderApi() {
     method: "PATCH",
     url: (variables) => API_URLS.orders.completePartial(variables.orderId),
     body: ({ orderId: _orderId, ...rest }) => rest,
-    invalidateKeys: [["orders"], ["admin"]],
+    invalidateKeys: [["notifications"], ["orders"], ["admin"]],
   });
 }
 
@@ -147,7 +147,7 @@ export function useRejectCompletionApi() {
   return useApiMutation<Order, { orderId: string }>({
     method: "PATCH",
     url: (variables) => API_URLS.orders.rejectCompletion(variables.orderId),
-    invalidateKeys: [["orders"]],
+    invalidateKeys: [["notifications"], ["orders"]],
   });
 }
 
@@ -156,7 +156,7 @@ export function useDecideExtraLoadApi() {
     method: "PATCH",
     url: (variables) => API_URLS.orders.extraLoad(variables.orderId),
     body: ({ approve, quantity }) => ({ approve, quantity }),
-    invalidateKeys: [["orders"]],
+    invalidateKeys: [["notifications"], ["orders"]],
   });
 }
 
@@ -214,7 +214,7 @@ export function useVerifyAdminOrderApi() {
     url: (variables) => API_URLS.orders.verifyAdmin(variables.orderId),
     body: ({ settlements }) => ({ settlements }),
     // What was left to pay can go to the customer's udhar, so that is refreshed too.
-    invalidateKeys: [["orders"], ["admin"]],
+    invalidateKeys: [["notifications"], ["orders"], ["admin"]],
   });
 }
 
@@ -238,7 +238,7 @@ export function useConfirmSlotApi() {
     method: "PATCH",
     url: (variables) => API_URLS.orders.confirmSlot(variables.orderId),
     body: ({ windowStart, windowEnd }) => ({ windowStart, windowEnd }),
-    invalidateKeys: [["orders"]],
+    invalidateKeys: [["notifications"], ["orders"]],
   });
 }
 

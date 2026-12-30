@@ -4,7 +4,7 @@ import { useApiMutation } from "@/hooks/utilities/delivery/useApiMutation";
 import { API_URLS, buildQuery } from "@/config/apiUrls";
 import type { AppNotification, PaginatedResult } from "@/types";
 
-export function useDeliveryNotificationsListApi(params: { page?: number; limit?: number; unreadOnly?: boolean } = {}) {
+export function useDeliveryNotificationsListApi(params: { page?: number; limit?: number; unreadOnly?: boolean; exceptPending?: boolean } = {}) {
   const refetchInterval = useFallbackInterval(30_000);
   const query = buildQuery(params);
   return useApiQuery<PaginatedResult<AppNotification>>(

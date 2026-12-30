@@ -30,6 +30,7 @@ export const API_URLS = {
     create: () => "/users",
     detail: (id: string) => `/users/${id}`,
     password: (id: string) => `/users/${id}/password`,
+    permissions: (id: string) => `/users/${id}/permissions`,
     locationLink: (id: string) => `/users/${id}/location-link`,
     me: () => "/users/me",
     changePassword: () => "/users/me/password",
@@ -106,6 +107,7 @@ export const API_URLS = {
     comparison: () => "/analytics/comparison",
     usage: () => "/analytics/usage",
   },
+  approvals: { list: () => "/approvals" },
   notifications: {
     list: () => "/notifications",
     unreadCount: () => "/notifications/unread-count",

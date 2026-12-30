@@ -537,6 +537,18 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   "Read this out to the delivery agent when they arrive to confirm your delivery.":
     "जब डिलीवरी एजेंट पहुंचे, तो अपनी डिलीवरी की पुष्टि के लिए यह OTP उन्हें बताएं।",
 
+  // Approvals in the bell
+  "Pending approvals": "मंज़ूरी बाकी",
+  "Other notifications": "दूसरी सूचनाएँ",
+  "{{name}} asks for a delivery time": "{{name}} ने डिलीवरी का समय माँगा है",
+  "{{name}} has a faulty cylinder": "{{name}} का सिलेंडर खराब है",
+
+  // One person's own rules
+  "What {{name}} can do": "{{name}} क्या कर सकते हैं",
+  "Same as Settings ({{value}})": "सेटिंग्स जैसा ({{value}})",
+  "Own rule": "अलग नियम",
+  "Changes when you change Settings.": "सेटिंग्स बदलने पर यह भी बदलेगा।",
+
   // Settings
   "Everyone in your agency sees this colour.": "आपकी एजेंसी में सबको यही रंग दिखेगा।",
   "Price of each size": "हर साइज़ का दाम",

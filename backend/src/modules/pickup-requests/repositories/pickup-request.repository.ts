@@ -1,3 +1,4 @@
+import { TransactionContext } from '../../../common/persistence/transaction.interface';
 import { PickupRequest, PickupRequestStatus } from '../schemas/pickup-request.schema';
 
 export type PickupRequestRecord = PickupRequest & { _id: string; createdAt?: Date; updatedAt?: Date };
@@ -39,7 +40,12 @@ export interface PickupRequestRepository {
     customerId: string,
     filters: PickupRequestFilters,
   ): Promise<{ data: PickupRequestRecord[]; total: number }>;
-  resolve(id: string, data: ResolvePickupRequestData): Promise<PickupRequestRecord | null>;
+  /** Null when it was already answered. */
+  resolve(
+    id: string,
+    data: ResolvePickupRequestData,
+    ctx?: TransactionContext,
+  ): Promise<PickupRequestRecord | null>;
 }
 
 export const PICKUP_REQUEST_REPOSITORY = Symbol('PICKUP_REQUEST_REPOSITORY');

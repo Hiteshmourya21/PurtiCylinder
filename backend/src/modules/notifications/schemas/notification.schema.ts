@@ -65,6 +65,10 @@ export class Notification {
   @Prop({ type: SchemaTypes.String, ref: 'User', default: null })
   relatedCustomer: string | null;
 
+  // The request this is about, when somebody has to answer it (see request-ref.ts).
+  @Prop({ type: String, default: null })
+  requestRef: string | null;
+
   @Prop({ default: false })
   isRead: boolean;
 }

@@ -175,7 +175,7 @@ describe('OrdersService.requestExtraLoad / decideExtraLoad', () => {
     ).resolves.toMatchObject({ extraLoad: { status: 'approved', quantity: { '19': 3 } } });
     expect(orderEvents.create).toHaveBeenCalledWith(
       expect.objectContaining({ type: OrderEventType.EXTRA_LOAD_APPROVED }),
-      undefined,
+      'ctx',
     );
     await expect(
       service.decideExtraLoad('agency-1', 'order-1', admin, { approve: true, quantity: { '19': 6 } }),
@@ -192,6 +192,17 @@ describe('OrdersService.requestExtraLoad / decideExtraLoad', () => {
         build(opts).service.decideExtraLoad('agency-1', 'order-1', admin, { approve: false }),
       ).rejects.toMatchObject(refused('EXTRA_LOAD_REQUEST_CLOSED'));
     }
+  });
+
+  it('counts only the first of two answers at the same moment', async () => {
+    const { service, ordersRepo, notificationsService } = build({ extraLoad: pending });
+    const order = await ordersRepo.findById();
+    ordersRepo.findById.mockResolvedValueOnce(order).mockResolvedValueOnce({ ...order, extraLoad: approved });
+    await expect(
+      service.decideExtraLoad('agency-1', 'order-1', admin, { approve: false }),
+    ).rejects.toMatchObject(refused('EXTRA_LOAD_REQUEST_CLOSED'));
+    expect(ordersRepo.update).not.toHaveBeenCalled();
+    expect(notificationsService.create).not.toHaveBeenCalled();
   });
 
   it('queues a manager decision that needs admin approval', async () => {

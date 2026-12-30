@@ -6,13 +6,13 @@ import { ChoiceRow, InputRow, SettingsGroup, SwitchRow } from "./SettingsRows";
 
 type ModeOptions = { value: ExtraLoadMode; label: string; description: string }[];
 
-const EXTRA_LOAD_OPTIONS: ModeOptions = [
+export const EXTRA_LOAD_OPTIONS: ModeOptions = [
   { value: "off", label: "Not allowed", description: "Only what the orders need." },
   { value: "approval", label: "With your approval", description: "The agent asks, you approve the number." },
   { value: "allowed", label: "Allowed", description: "The agent decides alone." },
 ];
 
-const AGENT_COMPLETE_OPTIONS: ModeOptions = [
+export const AGENT_COMPLETE_OPTIONS: ModeOptions = [
   { value: "off", label: "Not allowed", description: "Only you, or a manager with permission." },
   { value: "approval", label: "With your approval", description: "The agent asks. You see it on Today." },
   { value: "allowed", label: "Allowed", description: "Money not paid goes to the customer's udhar." },

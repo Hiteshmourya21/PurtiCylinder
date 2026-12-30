@@ -76,34 +76,34 @@ export function SwitchRow<K extends keyof SettingPatch>({
   );
 }
 
-/** Shows what is chosen now. The choices open in a sheet, and a tap on one saves it. */
-export function ChoiceRow<T extends string>({
+/** Shows what is chosen now. The choices open in a sheet, and a tap on one chooses it. */
+export function PickRow<T extends string>({
   title,
   icon,
+  detail,
+  badge,
   value,
   options,
-  toPatch,
+  isSaving,
+  onPick,
 }: {
   title: string;
   icon?: LucideIcon;
+  detail?: string;
+  badge?: ReactNode;
   value: T;
   options: { value: T; label: string; description?: string }[];
-  toPatch: (value: T) => SettingPatch;
+  isSaving: boolean;
+  onPick: (value: T, close: () => void) => void;
 }) {
-  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const { save, isSaving } = useSaveSetting();
-  const current = options.find((option) => option.value === value);
-
-  function choose(next: T) {
-    if (next === value) setOpen(false);
-    else save(toPatch(next), () => setOpen(false));
-  }
+  const close = () => setOpen(false);
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger className={ROW}>
-        <RowText icon={icon} title={title} detail={current && t(current.label)} />
+        <RowText icon={icon} title={title} detail={detail} />
+        {badge}
         <Chevron />
       </DialogTrigger>
       <DialogContent>
@@ -118,15 +118,49 @@ export function ChoiceRow<T extends string>({
               className={ROW}
               aria-pressed={option.value === value}
               disabled={isSaving}
-              onClick={() => choose(option.value)}
+              onClick={() => (option.value === value ? close() : onPick(option.value, close))}
             >
-              <RowText title={t(option.label)} detail={option.description && t(option.description)} />
+              <RowText title={option.label} detail={option.description} />
               <Check className={cn("size-5 shrink-0 text-primary", option.value !== value && "invisible")} aria-hidden />
             </button>
           ))}
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** One of the agency's settings with a few choices. */
+export function ChoiceRow<T extends string>({
+  title,
+  icon,
+  value,
+  options,
+  toPatch,
+}: {
+  title: string;
+  icon?: LucideIcon;
+  value: T;
+  options: { value: T; label: string; description?: string }[];
+  toPatch: (value: T) => SettingPatch;
+}) {
+  const { t } = useTranslation();
+  const { save, isSaving } = useSaveSetting();
+  const current = options.find((option) => option.value === value);
+  return (
+    <PickRow
+      title={title}
+      icon={icon}
+      detail={current && t(current.label)}
+      value={value}
+      options={options.map(({ label, description, ...option }) => ({
+        ...option,
+        label: t(label),
+        description: description && t(description),
+      }))}
+      isSaving={isSaving}
+      onPick={(next, close) => save(toPatch(next), close)}
+    />
   );
 }
 

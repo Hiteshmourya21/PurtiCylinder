@@ -5,7 +5,8 @@ import { ManagerPermissionKey } from '../../common/enums/manager-permission.enum
 function buildService(pendingAction: Record<string, any>) {
   const pendingActions = {
     findByIdScopedOrThrow: jest.fn(async () => pendingAction),
-    markDecided: jest.fn(async () => undefined),
+    markDecided: jest.fn(async (): Promise<any> => ({ _id: pendingAction._id })),
+    reopen: jest.fn(async () => undefined),
     notifyManagerOfDecision: jest.fn(async () => undefined),
     listForAgency: jest.fn(async () => ({ data: [], total: 0 })),
     onRequested: jest.fn(),
@@ -59,6 +60,38 @@ function buildService(pendingAction: Record<string, any>) {
 }
 
 const admin = { userId: 'admin-1', role: Role.ADMIN, agencyId: 'agency-1', email: 'admin@x.test' };
+
+describe('ManagerApprovalsService — two answers at the same moment', () => {
+  const waiting = {
+    _id: 'pma-1',
+    agency: 'agency-1',
+    manager: 'manager-1',
+    managerName: 'Manager One',
+    permission: ManagerPermissionKey.CANCEL_ORDER,
+    targetType: 'order',
+    targetId: 'order-1',
+    summary: 'Cancel order',
+    payload: { orderId: 'order-1', actorId: 'manager-1' },
+    status: 'pending',
+  };
+
+  it('does nothing for the second one', async () => {
+    const { service, pendingActions, ordersService, notificationsService } = buildService(waiting);
+    pendingActions.markDecided.mockResolvedValue(null);
+    const late = { response: { code: 'MANAGER_ACTION_ALREADY_DECIDED' } };
+    await expect(service.approve('agency-1', 'pma-1', admin as any)).rejects.toMatchObject(late);
+    await expect(service.reject('agency-1', 'pma-1', admin as any)).rejects.toMatchObject(late);
+    expect(ordersService.cancel).not.toHaveBeenCalled();
+    expect(notificationsService.create).not.toHaveBeenCalled();
+  });
+
+  it('waits again when what was approved cannot be done', async () => {
+    const { service, pendingActions, ordersService } = buildService(waiting);
+    ordersService.cancel.mockRejectedValue(new Error('too late'));
+    await expect(service.approve('agency-1', 'pma-1', admin as any)).rejects.toThrow('too late');
+    expect(pendingActions.reopen).toHaveBeenCalledWith('pma-1');
+  });
+});
 
 describe('ManagerApprovalsService.approve — replay dispatch', () => {
   it('replays cancelOrder against OrdersService.cancel with the original manager as actor', async () => {

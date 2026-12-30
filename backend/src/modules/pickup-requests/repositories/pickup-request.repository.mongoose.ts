@@ -3,7 +3,9 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { IdGeneratorService } from '../../../common/identifiers/id-generator.service';
 import { ENTITY_CODES } from '../../../common/identifiers/id-format.util';
-import { PickupRequest, PickupRequestDocument } from '../schemas/pickup-request.schema';
+import { TransactionContext } from '../../../common/persistence/transaction.interface';
+import { unwrapSession } from '../../../common/persistence/mongoose/mongoose-transaction-context';
+import { PickupRequest, PickupRequestDocument, PickupRequestStatus } from '../schemas/pickup-request.schema';
 import {
   CreatePickupRequestData,
   PickupRequestFilters,
@@ -85,10 +87,14 @@ export class MongoosePickupRequestRepository implements PickupRequestRepository 
     return { data, total };
   }
 
-  resolve(id: string, data: ResolvePickupRequestData): Promise<PickupRequestRecord | null> {
+  resolve(
+    id: string,
+    data: ResolvePickupRequestData,
+    ctx?: TransactionContext,
+  ): Promise<PickupRequestRecord | null> {
     return this.model
-      .findByIdAndUpdate(
-        id,
+      .findOneAndUpdate(
+        { _id: id, status: PickupRequestStatus.PENDING },
         {
           $set: {
             status: data.status,
@@ -96,7 +102,7 @@ export class MongoosePickupRequestRepository implements PickupRequestRepository 
             ...(data.collectedQuantities ? { collectedQuantities: data.collectedQuantities } : {}),
           },
         },
-        { new: true },
+        { new: true, session: unwrapSession(ctx) },
       )
       .lean();
   }

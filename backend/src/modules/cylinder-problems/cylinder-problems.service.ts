@@ -14,6 +14,7 @@ import { AgenciesService } from '../agencies/agencies.service';
 import { LedgerService } from '../ledger/ledger.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationType } from '../notifications/schemas/notification.schema';
+import { requestRef } from '../notifications/request-ref';
 import { OrdersService, spareOnTruck } from '../orders/orders.service';
 import { OrderEventType } from '../orders/schemas/order-event.schema';
 import { UsersService } from '../users/users.service';
@@ -115,6 +116,7 @@ export class CylinderProblemsService {
           message: `${cylinders(problem)}. Choose an agent to visit.`,
           relatedOrderId: order._id,
           relatedCustomerId: customerId,
+          requestRef: requestRef('cylinder_problem', problem._id),
         })),
       );
     }
