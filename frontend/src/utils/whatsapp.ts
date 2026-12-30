@@ -136,10 +136,11 @@ export function visitReceiptMessage(
     delivered: Record<string, number>;
     empties: Record<string, number>;
     payments: { amount: number; method: PaymentMethod }[];
+    unpaid: number;
   },
   agencyName?: string,
 ): string {
-  const { delivered, empties, payments } = visit;
+  const { delivered, empties, payments, unpaid } = visit;
   const money = payments.filter(({ method }) => method !== "credit" && method !== "advance");
   const total = (method: PaymentMethod) =>
     payments.filter((payment) => payment.method === method).reduce((sum, { amount }) => sum + amount, 0);
@@ -152,6 +153,7 @@ export function visitReceiptMessage(
       `${t("Paid")}: ${money.map(({ amount, method }) => `${formatMoney(amount)} ${t(PAYMENT_METHOD_LABEL[method])}`).join(" + ")}`,
     total("advance") > 0 && `${t("Paid from advance")}: ${formatMoney(total("advance"))}`,
     total("credit") > 0 && `${t("Added to udhar")}: ${formatMoney(total("credit"))}`,
+    unpaid > 0 && `${t("Still to be paid")}: ${formatMoney(unpaid)}`,
     signature(t, agencyName),
   );
 }

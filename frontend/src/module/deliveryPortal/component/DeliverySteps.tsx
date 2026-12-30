@@ -174,15 +174,19 @@ function StepForm({
   // Nothing handed over on any visit means there is nothing to record.
   const deliveredAny = totalCylinders(delivered) > 0 || totalCylinders(deliveredSoFar(order)) > 0;
   const owes = billed.amountRemaining > 0;
-  // What the agent doesn't type as money goes to the khata by itself, so an
-  // agent who skips past this step records the amount as owed, never loses it.
+  // Only what the agent typed is recorded. The rest stays unpaid on the order,
+  // and the agency decides when completing it: paid, or udhar.
   const visitDue = dueThisVisit(billed, delivered);
   const paid = totalOf(amounts);
-  const { fromAdvance, toUdhar, unpaid } = splitRest(visitDue - paid, order.customerAdvance ?? 0, hasUdhar);
+  const khataAmount = amountOf(amounts, "credit");
+  const paidMoney = toPaisa(paid - khataAmount);
+  const advance = order.customerAdvance ?? 0;
+  const { fromAdvance, toUdhar, unpaid: overAdvance } = splitRest(khataAmount, advance, hasUdhar);
+  const unpaid = toPaisa(Math.max(0, visitDue - paid));
   const paidAhead = toPaisa(Math.max(0, paid - visitDue));
-  // Without udhar there is no khata to put it in, so some money must be entered.
-  const amountMissing = visitDue > 0 && paid + fromAdvance + toUdhar <= 0;
-  const amountWrong = owes && (amountMissing || paid > billed.amountRemaining || hasNegative(amounts));
+  const amountMissing = visitDue > 0 && paid <= 0;
+  const amountWrong =
+    owes && (amountMissing || overAdvance > 0 || paid > billed.amountRemaining || hasNegative(amounts));
 
   // The step is in the URL so the phone's back button goes back one step. After
   // a reload the answers are gone, so it starts again from the OTP.
@@ -198,9 +202,8 @@ function StepForm({
   function save() {
     const restNotNeeded = restCount > 0 && restPlan === "not_needed";
     const money = owes ? paymentsOf(amounts, receiptNumber) : [];
-    // The backend takes this from the customer's advance first, like the note above the button.
-    const khata = toPaisa(fromAdvance + toUdhar);
-    const payments = khata > 0 ? [...money, { amount: khata, method: "credit" }] : money;
+    // The backend takes this from the customer's advance first, like the summary above the button.
+    const payments = owes && khataAmount > 0 ? [...money, { amount: khataAmount, method: "credit" }] : money;
     const forReceipt: { amount: number; method: PaymentMethod }[] = [
       ...money,
       { amount: fromAdvance, method: "advance" },
@@ -230,7 +233,7 @@ function StepForm({
             receipt: visitReceiptMessage(
               t,
               order,
-              { delivered, empties, payments: forReceipt },
+              { delivered, empties, payments: forReceipt, unpaid },
               agencyConfig?.agency.name,
             ),
           }),
@@ -390,9 +393,8 @@ function StepForm({
                   <fieldset className="space-y-2">
                     <legend className="mb-1 font-semibold">{t("How did they pay?")}</legend>
                     <p className="text-sm text-muted-foreground">
-                      {hasUdhar
-                        ? t("Fill in one or more. What is left goes to udhar.")
-                        : t("Fill in one or more.")}
+                      {t("Fill in one or more.")}
+                      {advance > 0 && ` ${t("They have {{amount}} paid ahead.", { amount: formatMoney(advance) })}`}
                     </p>
                     <PaymentSplit
                       idPrefix="pay"
@@ -400,7 +402,19 @@ function StepForm({
                       onChange={setAmounts}
                       expected={paid > visitDue || visitDue === 0 ? billed.amountRemaining : visitDue}
                       max={billed.amountRemaining}
+                      khata={
+                        hasUdhar
+                          ? { label: "Udhar", expected: visitDue }
+                          : advance > 0
+                            ? { label: "Advance", expected: Math.min(visitDue, toPaisa(paidMoney + advance)) }
+                            : undefined
+                      }
                     />
+                    {overAdvance > 0 && (
+                      <p className="text-sm text-destructive">
+                        {t("Only {{amount}} is paid ahead.", { amount: formatMoney(advance) })}
+                      </p>
+                    )}
                     {visitDue < billed.amountRemaining && (
                       <p className="text-sm text-muted-foreground">
                         {t(
@@ -415,16 +429,21 @@ function StepForm({
                   </fieldset>
                   {!amountWrong && (
                     <dl className="space-y-1.5 rounded-xl border bg-card p-4" role="status">
-                      <SummaryRow label={t("Paid now")} value={formatMoney(paid)} />
+                      <SummaryRow label={t("Paid now")} value={formatMoney(paidMoney)} />
                       {paidAhead > 0 && (
                         <SummaryRow label={t(restCount > 0 && restPlan === "not_needed" ? "Extra, goes to their khata" : "Of this, for cylinders to come")} value={formatMoney(paidAhead)} />
                       )}
                       {fromAdvance > 0 && <SummaryRow label={t("From their advance")} value={formatMoney(fromAdvance)} />}
                       {toUdhar > 0 && <SummaryRow warn label={t("Goes to udhar")} value={formatMoney(toUdhar)} />}
                       {unpaid > 0 && <SummaryRow warn label={t("Still to be paid")} value={formatMoney(unpaid)} />}
+                      {unpaid > 0 && (
+                        <p className="text-sm text-muted-foreground">
+                          {t("Your agency decides about this when it completes the order.")}
+                        </p>
+                      )}
                     </dl>
                   )}
-                  {paid > 0 && (
+                  {paidMoney > 0 && (
                     <div className="space-y-1.5">
                       <Label htmlFor="receipt">{t("Receipt number (optional)")}</Label>
                       <Input
@@ -460,9 +479,7 @@ function StepForm({
             ? t("Next")
             : deliver.isPending
               ? t("Saving...")
-              : owes && toUdhar > 0 && !amountWrong
-                ? t("Save, {{amount}} to udhar", { amount: formatMoney(toUdhar) })
-                : t("Save delivery")}
+              : t("Save delivery")}
         </Button>
       </form>
     </Frame>
