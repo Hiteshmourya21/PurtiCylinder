@@ -10,6 +10,7 @@ import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useCancelOrderApi } from "@/hooks/api/orders/useOrdersApi";
 import { formatCylinderMap, isPendingManagerAction, refName } from "@/utils/format";
 import type { Order } from "@/types";
+import { isLoadedOrder } from "../util/partialOrder";
 import { CylindersPlace, type CylindersAt } from "./CylindersPlace";
 
 export function CancelOrderDialog({
@@ -26,7 +27,7 @@ export function CancelOrderDialog({
   const [reason, setReason] = useState("");
   const [cylindersAt, setCylindersAt] = useState<CylindersAt>("truck");
   const cancelOrder = useCancelOrderApi();
-  const isLoaded = ["pickedup", "in-transit", "partial-delivery"].includes(order.status);
+  const isLoaded = isLoadedOrder(order);
 
   function handleCancel() {
     cancelOrder.mutate(

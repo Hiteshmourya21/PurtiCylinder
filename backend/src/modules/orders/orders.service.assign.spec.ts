@@ -48,7 +48,7 @@ function buildService(order: any, agencyOverrides: Record<string, any> = {}) {
     notificationsService as any,
     {} as any, // agentSuggestionService
     {} as any, // attendanceService
-    {} as any, // unitOfWork
+    { runInTransaction: jest.fn(async (fn: any) => fn('ctx')) } as any, // unitOfWork
     { issueIfPossible: jest.fn(async () => null) } as any,
   );
   return { service, ordersRepo, orderEvents, notificationsService };
@@ -105,12 +105,54 @@ describe('OrdersService.assignDeliveryAgent — reassignment and SLA', () => {
     );
   });
 
-  it('rejects assignment once the order has already been picked up', async () => {
-    const { service } = buildService(baseOrder({ status: OrderStatus.PICKED_UP, deliveryAgent: 'agent-a' }));
+  it('moves a loaded order: the cylinders stay on the first truck, everyone is told', async () => {
+    const failedVisit = { reason: 'not_home', note: null, at: new Date(), count: 2, waiting: true };
+    const { service, notificationsService } = buildService(
+      baseOrder({ status: OrderStatus.PICKED_UP, deliveryAgent: 'agent-a', failedVisit }),
+    );
+    // The mocked users and warehouses can't move stock: any attempt would throw.
+    const result = await service.assignDeliveryAgent(
+      'agency-1',
+      'order-1',
+      'agent-b',
+      undefined,
+      undefined,
+      'Van broke down',
+    );
+    expect(result).toMatchObject({
+      status: OrderStatus.ASSIGNED,
+      deliveryAgent: 'agent-b',
+      failedVisit: { count: 2, waiting: false },
+    });
+    expect(notificationsService.createMany).toHaveBeenCalledWith([
+      expect.objectContaining({ recipientId: 'agent-b' }),
+      expect.objectContaining({
+        recipientId: 'agent-a',
+        message: expect.stringContaining('stay on your truck'),
+      }),
+      expect.objectContaining({ recipientId: 'consumer-1' }),
+    ]);
+  });
 
-    await expect(
-      service.assignDeliveryAgent('agency-1', 'order-1', 'agent-b', 'normal', undefined, 'Too late'),
-    ).rejects.toThrow('Only pending or not-yet-picked-up orders can be assigned.');
+  it('refuses the same agent, a finished order, and one that changed meanwhile', async () => {
+    const run = (order: any, agent = 'agent-b', later: any = order) => {
+      const { service, ordersRepo } = buildService(order);
+      ordersRepo.findById.mockResolvedValueOnce(order).mockResolvedValue(later);
+      return service.assignDeliveryAgent('agency-1', 'order-1', agent, undefined, undefined, 'Because');
+    };
+    const out = baseOrder({ status: OrderStatus.IN_TRANSIT, deliveryAgent: 'agent-a' });
+    await expect(run(out, 'agent-a')).rejects.toMatchObject({ response: { code: 'ALREADY_THIS_AGENT' } });
+    await expect(run(out, 'agent-b', { ...out, status: OrderStatus.DELIVERED })).rejects.toMatchObject({
+      response: { code: 'ORDER_CHANGED' },
+    });
+    for (const over of [
+      { status: OrderStatus.DELIVERED },
+      { status: OrderStatus.PARTIAL_DELIVERY, restNotNeeded: true },
+    ]) {
+      await expect(run({ ...out, ...over })).rejects.toMatchObject({
+        response: { code: 'ORDER_CANNOT_BE_ASSIGNED' },
+      });
+    }
   });
 
   it('does not compute a deadline when no priority is set and no explicit date is given', async () => {

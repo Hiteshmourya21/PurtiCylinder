@@ -310,3 +310,7 @@ Release the website first, then the app. Bump the version (`npm run version:bump
 - [ ] Agent can't start that order again until the owner taps "Try again".
 - [ ] Same after a part delivery: the part given and its payment stay.
 - [ ] Cancel it with the cylinders on the truck: the agent can return them with "Return Filled".
+
+## Move a loaded order to another agent
+- [ ] Loaded order of 10, reassign: the first agent still has 10 on the truck and can return them.
+- [ ] Part-delivered order: the new agent loads only the rest; the first agent's cash stays in their day close.

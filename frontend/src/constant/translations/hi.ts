@@ -792,6 +792,8 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   "We came but could not deliver": "हम आए थे, पर डिलीवर नहीं हो सका",
   "Your agency will tell you what happens next.": "आगे क्या होगा, आपकी एजेंसी बताएगी।",
   "The agent will come again.": "एजेंट फिर आएगा।",
+  "The cylinders stay on the first agent's truck, and that agent returns them. The new agent loads from the godown.":
+    "सिलेंडर पहले एजेंट की गाड़ी में ही रहेंगे, और वही उन्हें लौटाएगा। नया एजेंट गोदाम से लोड करेगा।",
   "More cylinders loaded": "और सिलेंडर लोड किए",
   "Load {{quantity}} more from the godown": "गोदाम से {{quantity}} और लोड करें",
   "Loaded.": "लोड हो गया।",

@@ -30,7 +30,7 @@ import { VerifyOrderButton } from "@/module/orders/component/VerifyOrderButton";
 import { deliveredSoFar, totalCylinders } from "@/module/orders/util/partialOrder";
 import { SetupCard } from "@/module/setup/component/SetupCard";
 import { insightDrillDownUrl } from "@/utils/insightLinks";
-import { formatCylinderMap, formatDateTime, formatMoney, refName } from "@/utils/format";
+import { formatCylinderMap, formatDateTime, formatMoney, refId, refName } from "@/utils/format";
 import type { Order } from "@/types";
 import { ManagerApprovalRow } from "./ManagerApprovalRow";
 import { NewMenu } from "./NewMenu";
@@ -167,7 +167,12 @@ export function TodayPage() {
         detail={`${t("Could not deliver")}: ${t(FAILED_VISIT_LABEL[order.failedVisit.reason])} · ${t("Try {{count}}", {
           count: order.failedVisit.count,
         })}`}
-        actions={<VisitAgainButton orderId={order._id} />}
+        actions={
+          <>
+            <VisitAgainButton orderId={order._id} />
+            <AssignAgentDialog orderId={order._id} currentAgentId={refId(order.deliveryAgent)} isLoaded />
+          </>
+        }
       />,
     );
   });
