@@ -4,12 +4,14 @@ import {
   ForbiddenAppException,
   NotFoundAppException,
 } from '../../common/exceptions/app.exception';
+import { UNIT_OF_WORK, UnitOfWork } from '../../common/persistence/transaction.interface';
 import { assertSameAgency } from '../../common/utils/tenant.util';
 import { Role } from '../../common/enums/role.enum';
 import { UsersService } from '../users/users.service';
 import { OrdersService } from '../orders/orders.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationType } from '../notifications/schemas/notification.schema';
+import { requestRef } from '../notifications/request-ref';
 import { PickupRequestStatus } from './schemas/pickup-request.schema';
 import { CreatePickupRequestDto } from './dto/create-pickup-request.dto';
 import {
@@ -30,6 +32,7 @@ export class PickupRequestsService {
     private readonly usersService: UsersService,
     private readonly ordersService: OrdersService,
     private readonly notificationsService: NotificationsService,
+    @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
   ) {}
 
   async create(agencyId: string, agentId: string, dto: CreatePickupRequestDto) {
@@ -62,6 +65,7 @@ export class PickupRequestsService {
       title: 'Cylinder pickup requested',
       message: `${agent.name} wants to pick up ${describe(requestedQuantities) || 'your empty cylinders'}. Approve to confirm.`,
       relatedCustomerId: dto.customerId,
+      requestRef: requestRef('pickup', request._id),
     });
 
     return request;
@@ -80,6 +84,13 @@ export class PickupRequestsService {
       );
     }
     return Object.fromEntries(wanted);
+  }
+
+  private alreadyAnswered() {
+    return new ConflictAppException(
+      'PICKUP_REQUEST_ALREADY_RESOLVED',
+      'This request has already been responded to.',
+    );
   }
 
   listForAgent(agencyId: string, agentId: string, filters: PickupRequestFilters = {}) {
@@ -115,10 +126,7 @@ export class PickupRequestsService {
       );
     }
     if (request.status !== PickupRequestStatus.PENDING) {
-      throw new ConflictAppException(
-        'PICKUP_REQUEST_ALREADY_RESOLVED',
-        'This request has already been responded to.',
-      );
+      throw this.alreadyAnswered();
     }
 
     if (!approve) {
@@ -126,6 +134,7 @@ export class PickupRequestsService {
         status: PickupRequestStatus.REJECTED,
         respondedAt: new Date(),
       });
+      if (!rejected) throw this.alreadyAnswered();
       await this.notificationsService.create({
         agencyId,
         recipientId: request.agent.toString(),
@@ -148,17 +157,23 @@ export class PickupRequestsService {
               Math.min(collectedQuantities?.[type] ?? qty, qty),
             ]),
           );
-    const collected = await this.ordersService.collectEmptiesFromCustomer(
-      agencyId,
-      request.agent.toString(),
-      customerId,
-      request.cylinderTypes,
-      confirmed,
-    );
-    const approved = await this.pickupRequests.resolve(requestId, {
-      status: PickupRequestStatus.APPROVED,
-      respondedAt: new Date(),
-      collectedQuantities: collected,
+    // Together, so that a second tap can't move the cylinders again.
+    const { approved, collected } = await this.unitOfWork.runInTransaction(async (ctx) => {
+      const collected = await this.ordersService.collectEmptiesFromCustomer(
+        agencyId,
+        request.agent.toString(),
+        customerId,
+        request.cylinderTypes,
+        confirmed,
+        ctx,
+      );
+      const approved = await this.pickupRequests.resolve(
+        requestId,
+        { status: PickupRequestStatus.APPROVED, respondedAt: new Date(), collectedQuantities: collected },
+        ctx,
+      );
+      if (!approved) throw this.alreadyAnswered();
+      return { approved, collected };
     });
 
     const collectedSummary = describe(collected);

@@ -20,6 +20,7 @@ import { WarehousesService } from '../warehouses/warehouses.service';
 import { LedgerService } from '../ledger/ledger.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationType } from '../notifications/schemas/notification.schema';
+import { requestRef } from '../notifications/request-ref';
 import { TransactionContext, UNIT_OF_WORK, UnitOfWork } from '../../common/persistence/transaction.interface';
 import { OrderEventType } from './schemas/order-event.schema';
 import { PlaceOrderDto } from './dto/place-order.dto';
@@ -59,6 +60,8 @@ export interface OrderListFilters {
   restNotNeeded?: boolean;
   // Orders whose agent is waiting for permission to load extra cylinders.
   extraLoadPending?: boolean;
+  // Orders whose agent asked the agency to complete them.
+  completionPending?: boolean;
   // Orders nobody took at the door, waiting for the agency to decide.
   visitFailed?: boolean;
 }
@@ -395,6 +398,11 @@ export class OrdersService {
     if (filters.extraLoadPending) {
       filter.status = OrderStatus.ASSIGNED;
       filter['extraLoad.status'] = 'pending';
+    }
+    if (filters.completionPending) {
+      filter.status = { $in: [OrderStatus.DELIVERED, OrderStatus.PARTIAL_DELIVERY] };
+      filter['completionRequest.status'] = 'pending';
+      filter.deliveryAgent = { $ne: null };
     }
     if (filters.visitFailed) {
       filter.status = OrderStatus.PICKED_UP;
@@ -1265,7 +1273,13 @@ export class OrdersService {
     }
 
     const updated = (await this.orders.update(orderId, {
-      extraLoad: { status: 'pending', quantity: extra, note: note?.trim() || null, decidedBy: null },
+      extraLoad: {
+        status: 'pending',
+        quantity: extra,
+        note: note?.trim() || null,
+        decidedBy: null,
+        requestedAt: new Date(),
+      },
     }))!;
     await this.logEvent({
       agencyId,
@@ -1281,6 +1295,7 @@ export class OrdersService {
       title: 'Extra cylinders requested',
       message: `${agent.name} wants to load ${describeCylinders(extra)} extra.`,
       relatedOrderId: orderId,
+      requestRef: requestRef('extra_load', orderId),
     });
     return this.stripOtpForAgent(updated);
   }
@@ -1332,20 +1347,35 @@ export class OrdersService {
       }
     }
 
-    const updated = (await this.orders.update(orderId, {
-      extraLoad: {
-        ...order.extraLoad,
-        status: decision.approve ? 'approved' : 'rejected',
-        quantity: allowed,
-        decidedBy: actor.userId as string,
-      },
-    }))!;
-    await this.logEvent({
-      agencyId,
-      orderId,
-      type: decision.approve ? OrderEventType.EXTRA_LOAD_APPROVED : OrderEventType.EXTRA_LOAD_REJECTED,
-      actorId: actor.userId as string,
-      metadata: { quantity: allowed },
+    const updated = await this.unitOfWork.runInTransaction(async (ctx) => {
+      // Re-read: of two answers at the same moment only the first counts.
+      const current = await this.orders.findById(orderId, ctx);
+      if (current?.status !== OrderStatus.ASSIGNED || current.extraLoad?.status !== 'pending') {
+        throw new ConflictAppException('EXTRA_LOAD_REQUEST_CLOSED', 'This request is no longer open.');
+      }
+      const result = (await this.orders.update(
+        orderId,
+        {
+          extraLoad: {
+            ...current.extraLoad,
+            status: decision.approve ? 'approved' : 'rejected',
+            quantity: allowed,
+            decidedBy: actor.userId as string,
+          },
+        },
+        ctx,
+      ))!;
+      await this.logEvent(
+        {
+          agencyId,
+          orderId,
+          type: decision.approve ? OrderEventType.EXTRA_LOAD_APPROVED : OrderEventType.EXTRA_LOAD_REJECTED,
+          actorId: actor.userId as string,
+          metadata: { quantity: allowed },
+        },
+        ctx,
+      );
+      return result;
     });
     await this.notificationsService.create({
       agencyId,
@@ -2260,6 +2290,7 @@ export class OrdersService {
       title: 'Agent asks to complete an order',
       message: `${agent.name} asks you to complete order #${orderId.slice(-6).toUpperCase()}${reason ? ' with fewer cylinders' : ''}.`,
       relatedOrderId: updated._id,
+      requestRef: requestRef('completion', orderId),
       relatedCustomerId: updated.consumer.toString(),
     });
     return this.stripOtpForAgent(updated);
@@ -3163,61 +3194,60 @@ export class OrdersService {
     agentId: string,
     customerId: string,
     cylinderTypes: string[],
-    requestedQuantities?: Record<string, number>,
+    requestedQuantities: Record<string, number> | undefined,
+    ctx: TransactionContext,
   ): Promise<Record<string, number>> {
     const customerCheck = await this.usersService.findByIdScopedOrThrow(customerId, agencyId);
     if (customerCheck.role !== Role.CONSUMER) {
       throw new ConflictAppException('NOT_A_CUSTOMER', 'This user is not a customer.');
     }
 
-    return this.unitOfWork.runInTransaction(async (ctx) => {
-      const collected: Record<string, number> = {};
-      const agent = await this.usersService.findByIdOrThrow(agentId, ctx);
-      const customer = await this.usersService.findByIdOrThrow(customerId, ctx);
-      const agentEmpty = { ...agent.emptyInventory };
-      const customerEmpty = { ...customer.emptyInventory };
-      const customerFilled = { ...customer.filledInventory };
+    const collected: Record<string, number> = {};
+    const agent = await this.usersService.findByIdOrThrow(agentId, ctx);
+    const customer = await this.usersService.findByIdOrThrow(customerId, ctx);
+    const agentEmpty = { ...agent.emptyInventory };
+    const customerEmpty = { ...customer.emptyInventory };
+    const customerFilled = { ...customer.filledInventory };
 
-      for (const type of cylinderTypes) {
-        const availableEmpty = customerEmpty[type] ?? 0;
-        const availableFilled = customerFilled[type] ?? 0;
-        const available = availableEmpty + availableFilled;
-        if (available <= 0) continue;
+    for (const type of cylinderTypes) {
+      const availableEmpty = customerEmpty[type] ?? 0;
+      const availableFilled = customerFilled[type] ?? 0;
+      const available = availableEmpty + availableFilled;
+      if (available <= 0) continue;
 
-        const requested = requestedQuantities?.[type];
-        const qty = requested == null ? available : Math.min(Math.max(Math.trunc(requested), 0), available);
-        if (qty <= 0) continue;
+      const requested = requestedQuantities?.[type];
+      const qty = requested == null ? available : Math.min(Math.max(Math.trunc(requested), 0), available);
+      if (qty <= 0) continue;
 
-        const fromEmpty = Math.min(qty, availableEmpty);
-        const fromFilled = qty - fromEmpty;
-        customerEmpty[type] = availableEmpty - fromEmpty;
-        customerFilled[type] = availableFilled - fromFilled;
-        agentEmpty[type] = (agentEmpty[type] ?? 0) + qty;
-        collected[type] = qty;
-      }
-      if (Object.keys(collected).length === 0) return collected;
+      const fromEmpty = Math.min(qty, availableEmpty);
+      const fromFilled = qty - fromEmpty;
+      customerEmpty[type] = availableEmpty - fromEmpty;
+      customerFilled[type] = availableFilled - fromFilled;
+      agentEmpty[type] = (agentEmpty[type] ?? 0) + qty;
+      collected[type] = qty;
+    }
+    if (Object.keys(collected).length === 0) return collected;
 
-      await this.usersService.setInventory(
-        customerId,
-        { emptyInventory: customerEmpty, filledInventory: customerFilled },
-        ctx,
-      );
-      await this.usersService.setInventory(agentId, { emptyInventory: agentEmpty }, ctx);
+    await this.usersService.setInventory(
+      customerId,
+      { emptyInventory: customerEmpty, filledInventory: customerFilled },
+      ctx,
+    );
+    await this.usersService.setInventory(agentId, { emptyInventory: agentEmpty }, ctx);
 
-      await this.cylinderTransactions.create(
-        {
-          agencyId,
-          orderId: null,
-          type: CylinderMovementType.PICKUP,
-          from: customerId,
-          to: agentId,
-          cylinders: collected,
-        },
-        ctx,
-      );
+    await this.cylinderTransactions.create(
+      {
+        agencyId,
+        orderId: null,
+        type: CylinderMovementType.PICKUP,
+        from: customerId,
+        to: agentId,
+        cylinders: collected,
+      },
+      ctx,
+    );
 
-      return collected;
-    });
+    return collected;
   }
 
   /**

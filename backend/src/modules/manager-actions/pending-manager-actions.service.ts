@@ -62,6 +62,12 @@ export class PendingManagerActionsService {
     return { data, total, page, limit };
   }
 
+  /** What was approved could not be done, so it waits again. */
+  reopen(id: string) {
+    return this.actions.reopen(id);
+  }
+
+  /** Null when somebody else decided first. */
   async markDecided(
     id: string,
     status: 'approved' | 'rejected',

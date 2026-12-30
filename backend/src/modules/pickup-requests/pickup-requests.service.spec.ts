@@ -26,13 +26,32 @@ function build(request: any = {}) {
   };
   const orders = { collectEmptiesFromCustomer: jest.fn(async (..._args: any[]) => ({ '19': 1 })) };
   const notifications = { create: jest.fn(async (_data: any) => ({})) };
-  const service = new PickupRequestsService(repo as any, users as any, orders as any, notifications as any);
+  const service = new PickupRequestsService(
+    repo as any,
+    users as any,
+    orders as any,
+    notifications as any,
+    {
+      runInTransaction: (work: any) => work('ctx'),
+    } as any,
+  );
   const ask = (dto: any) => service.create('ag1', 'a1', { customerId: 'c1', ...dto });
   const taken = () => orders.collectEmptiesFromCustomer.mock.calls[0][4];
-  return { service, ask, taken, notifications };
+  return { service, ask, taken, notifications, repo, orders };
 }
 
 describe('PickupRequestsService', () => {
+  it('counts only the first of two answers', async () => {
+    for (const approve of [true, false]) {
+      const { service, repo, notifications } = build();
+      repo.resolve.mockResolvedValue(null as any);
+      await expect(service.respond('ag1', 'r1', 'c1', approve)).rejects.toMatchObject(
+        refused('PICKUP_REQUEST_ALREADY_RESOLVED'),
+      );
+      expect(notifications.create).not.toHaveBeenCalled();
+    }
+  });
+
   it('asks for the number the agent typed', async () => {
     const { ask, notifications } = build();
     await expect(ask({ quantities: { '19': 2, '5': 0 } })).resolves.toMatchObject({

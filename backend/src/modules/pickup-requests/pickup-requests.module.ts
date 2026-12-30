@@ -7,6 +7,7 @@ import { UsersModule } from '../users/users.module';
 import { OrdersModule } from '../orders/orders.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { IdentifiersModule } from '../../common/identifiers/identifiers.module';
+import { PersistenceModule } from '../../common/persistence/persistence.module';
 import { PICKUP_REQUEST_REPOSITORY } from './repositories/pickup-request.repository';
 import { MongoosePickupRequestRepository } from './repositories/pickup-request.repository.mongoose';
 
@@ -17,6 +18,7 @@ import { MongoosePickupRequestRepository } from './repositories/pickup-request.r
     OrdersModule,
     NotificationsModule,
     IdentifiersModule,
+    PersistenceModule,
   ],
   controllers: [PickupRequestsController],
   providers: [

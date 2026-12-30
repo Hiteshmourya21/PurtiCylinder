@@ -28,6 +28,6 @@ export function useRespondPickupRequestApi() {
     method: "PATCH",
     url: (variables) => API_URLS.pickupRequests.respond(variables.requestId),
     body: ({ requestId: _requestId, ...rest }) => rest,
-    invalidateKeys: [KEY, ["user", "me"]],
+    invalidateKeys: [KEY, ["user", "me"], ["user", "notifications"]],
   });
 }

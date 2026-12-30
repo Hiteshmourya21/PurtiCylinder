@@ -107,6 +107,7 @@ export const API_URLS = {
     comparison: () => "/analytics/comparison",
     usage: () => "/analytics/usage",
   },
+  approvals: { list: () => "/approvals" },
   notifications: {
     list: () => "/notifications",
     unreadCount: () => "/notifications/unread-count",

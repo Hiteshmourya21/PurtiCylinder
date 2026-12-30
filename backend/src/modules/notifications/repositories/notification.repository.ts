@@ -10,6 +10,7 @@ export interface CreateNotificationData {
   message: string;
   relatedOrderId?: string | null;
   relatedCustomerId?: string | null;
+  requestRef?: string | null;
 }
 
 export interface NotificationRepository {
@@ -23,9 +24,9 @@ export interface NotificationRepository {
   deleteForUser(agencyId: string, userId: string): Promise<void>;
   listForRecipient(
     recipientId: string,
-    params: { page: number; limit: number; unreadOnly?: boolean },
+    params: { page: number; limit: number; unreadOnly?: boolean; exceptRefs?: string[] },
   ): Promise<{ data: NotificationRecord[]; total: number }>;
-  countUnread(recipientId: string): Promise<number>;
+  countUnread(recipientId: string, exceptRefs?: string[]): Promise<number>;
   markRead(recipientId: string, id: string): Promise<void>;
   markAllRead(recipientId: string): Promise<void>;
 }
