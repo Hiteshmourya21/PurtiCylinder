@@ -6,12 +6,11 @@ import { StatementDialog } from "@/components/StatementDialog";
 import { SectionPending } from "@/components/SectionPending";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { LEDGER_ENTRY_LABEL } from "@/constant/ledger";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { useLedgerStatementApi, usePeriodStatementApi } from "@/hooks/api/ledger/useLedgerApi";
 import { formatMoney, formatDate } from "@/utils/format";
-import { formatBalance } from "@/utils/khata";
+import { formatBalance, ledgerEntryTitle } from "@/utils/khata";
 import type { User } from "@/types";
 import { UdharActions } from "./UdharActions";
 
@@ -72,7 +71,7 @@ export function LedgerStatementCard({ customer }: { customer: User }) {
             {data.entries.map((entry) => (
               <TableRow key={entry._id}>
                 <TableCell>{formatDate(entry.createdAt)}</TableCell>
-                <TableCell label={t("Type")}>{t(LEDGER_ENTRY_LABEL[entry.type])}</TableCell>
+                <TableCell label={t("Type")}>{ledgerEntryTitle(t, entry)}</TableCell>
                 <TableCell label={t("Note")} className="text-muted-foreground">{entry.note ?? "—"}</TableCell>
                 <TableCell label={t("Amount")} className={`text-right ${entry.amount > 0 ? "text-destructive" : "text-good"}`}>
                   {entry.amount > 0 ? "+" : ""}

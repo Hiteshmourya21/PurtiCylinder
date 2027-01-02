@@ -84,7 +84,7 @@ export const ORDER_STORY: { title: string; text: string; picture: (t: Translate)
   },
   {
     title: "The day closes",
-    text: "Count cash and empties with each agent before they leave.",
+    text: "See what each agent collected, take it, and close the day.",
     picture: (t) => (
       <SampleCard className={cn(card, "gap-1.5 text-sm")}>
         <div className={line}>
@@ -92,7 +92,7 @@ export const ORDER_STORY: { title: string; text: string; picture: (t: Translate)
           <b className="tabular-nums">₹14,640</b>
         </div>
         <div className={line}>
-          <span>{t("Counted")}</span>
+          <span>{t("Received")}</span>
           <b className="tabular-nums">₹14,640</b>
         </div>
         <p className="mt-1 rounded-lg bg-good-bg p-2 font-medium text-good">{t("Everything matches")}</p>

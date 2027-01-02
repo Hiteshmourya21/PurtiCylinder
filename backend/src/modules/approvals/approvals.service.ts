@@ -74,6 +74,7 @@ export class ApprovalsService implements OnModuleInit {
       this.ordersFor(user, 'extra_load', ManagerPermissionKey.APPROVE_EXTRA_LOAD, { extraLoadPending: true }),
       this.slotsFor(user),
       this.problemsFor(user),
+      this.pickupsWithoutPhone(user),
     ];
     return user.role === Role.ADMIN
       ? [...forOffice, this.managerActionsOf(user), this.handoversOf(user)]
@@ -139,6 +140,11 @@ export class ApprovalsService implements OnModuleInit {
       limit: EACH,
     });
     return data.map((request) => this.approval('pickup', request, request.createdAt));
+  }
+
+  private async pickupsWithoutPhone(user: AuthenticatedUser): Promise<Approval[]> {
+    const requests = await this.pickups.listForOffice(user, EACH);
+    return requests.map((request) => this.approval('pickup', request, request.createdAt));
   }
 
   private approval(kind: ApprovalKind, subject: { _id: string }, at?: Date | string | null): Approval {

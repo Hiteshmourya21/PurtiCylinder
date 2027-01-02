@@ -4,9 +4,9 @@ import { HydratedDocument, SchemaTypes } from 'mongoose';
 export type AgentHandoverDocument = HydratedDocument<AgentHandover>;
 
 export enum HandoverStatus {
-  // Sent by the agent, waiting to be counted.
+  // Sent by the agent, waiting to be collected.
   SUBMITTED = 'submitted',
-  // Counted by an admin. Never changes again.
+  // Received by an admin. Never changes again.
   SETTLED = 'settled',
 }
 
@@ -30,10 +30,7 @@ export class AgentHandover {
   @Prop({ type: String, default: null })
   date: string | null;
 
-  // The agent's own count: notes by value ("500": 10), and their sum.
-  @Prop({ type: Object, default: {} })
-  declaredNotes: Record<string, number>;
-
+  // What the agent says they are giving.
   @Prop({ type: Number, default: null })
   declaredCash: number | null;
 
@@ -44,23 +41,17 @@ export class AgentHandover {
   @Prop({ type: Number, default: 0 })
   expectedCash: number;
 
-  // The admin's count.
-  @Prop({ type: Object, default: {} })
-  countedNotes: Record<string, number>;
-
+  // What the agency received.
   @Prop({ type: Number, default: null })
   countedCash: number | null;
 
-  // Why counted and expected differ. Required when they do.
+  // Why received and expected differ. Required when they do.
   @Prop({ type: String, default: null })
   reason: string | null;
 
-  // Empties taken off the truck with this handover, and where they went.
+  // Only on older handovers, which could take empties too. Agents return them on My Truck now.
   @Prop({ type: Object, default: {} })
   empties: Record<string, number>;
-
-  @Prop({ type: SchemaTypes.String, ref: 'Warehouse', default: null })
-  warehouse: string | null;
 
   @Prop({ type: SchemaTypes.String, ref: 'User', default: null })
   settledBy: string | null;

@@ -5,6 +5,7 @@ import { ManagerPermissionKey } from '../../common/enums/manager-permission.enum
 import { FactoryMovementType } from '../../common/enums/ledger.enum';
 import { UNIT_OF_WORK, UnitOfWork } from '../../common/persistence/transaction.interface';
 import { AuthenticatedUser } from '../../common/interfaces/authenticated-user.interface';
+import { FeedQuery } from '../../common/utils/feed.util';
 import { AgenciesService } from '../agencies/agencies.service';
 import { UsersService } from '../users/users.service';
 import { WarehousesService } from '../warehouses/warehouses.service';
@@ -189,6 +190,11 @@ export class InventoryAdjustmentsService {
         }
         return result;
       });
+  }
+
+  /** Corrections of a truck or a customer that no warehouse movement shows. */
+  listFeed(agencyId: string, query: FeedQuery) {
+    return this.adjustments.listFeed(agencyId, query);
   }
 
   async listForTarget(agencyId: string, targetUserId: string, opts: { page?: number; limit?: number } = {}) {

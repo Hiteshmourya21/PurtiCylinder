@@ -1,0 +1,14 @@
+# Stock: where cylinders are, and how they got there (branch `v2/stock-audit`)
+- New place "at the factory": `FactoryStock`, one document per agency (its id is the agency id). Every change goes through `recordMovement`, in one transaction with the warehouse.
+  - Send for refill, send faulty: warehouse down, factory up. The agency's total stays the same.
+  - Receive filled: warehouse up, factory down. More than was sent is accepted; the extra adds to the total and the form says so.
+  - Manual adjustment has a third part for the factory: existing agencies enter their opening count there.
+- New movement types `purchased` (one-time price, gas, other charges; arrive filled or empty) and `given_back` (empties returned for good, with the refund). Owner only.
+- Money is on the movement (`cost`, `refund`). The Expenses month reads it from there, so it is typed once. Managers can't enter or see it.
+- Factory quantities must now be whole and above zero (`INVALID_CYLINDER_QUANTITY`). Transfers, factory moves and adjustments run in a transaction.
+- New module `cylinder-stock`: `GET /cylinder-stock` (by size and place, trucks, 20 customers with the most) and `GET /cylinder-stock/history` (warehouse movements, deliveries, empties collected, personal corrections, merged like money history). Managers see the whole agency, as they did in Movements.
+- Stock page: tabs Where they are, Movements, Warehouses. Movements is a list "from → to" by day with filter chips instead of the 8-column table. The CSV export stays.
+- Removed: `GET /warehouses/movements` and `GET /warehouses/:id/movements` (no other user).
+- `FeedPager` is shared with Money history.
+- The total counts what the app knows. An agency with cylinders not entered yet sees less than it owns until it corrects the numbers.
+- **Not built:** supplier credit, a deadline for refills, a per-factory split.

@@ -27,3 +27,7 @@ export enum PaymentMethod {
   // Money the customer paid earlier, taken from their khata. Not new money.
   ADVANCE = 'advance',
 }
+
+/** Ways to pay udhar back. */
+export const REPAYMENT_METHODS = [PaymentMethod.CASH, PaymentMethod.UPI, PaymentMethod.CARD] as const;
+export type RepaymentMethod = (typeof REPAYMENT_METHODS)[number];

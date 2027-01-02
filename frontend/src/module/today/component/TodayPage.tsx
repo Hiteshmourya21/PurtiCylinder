@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState } from "@/components/EmptyState";
 import { KpiCard } from "@/components/KpiCard";
+import { TUTORIALS } from "@/constant/tutorials";
 import { PageHeader } from "@/components/PageHeader";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAppSelector } from "@/redux/hooks";
@@ -19,6 +20,7 @@ import { useDashboardApi } from "@/hooks/api/dashboard/useDashboardApi";
 import { useInsightActionsApi, useUpdateInsightActionApi } from "@/hooks/api/intelligence/useIntelligenceApi";
 import { useMyManagerActionsApi, usePendingManagerActionsApi } from "@/hooks/api/managerActions/useManagerActionsApi";
 import { useOrdersListApi } from "@/hooks/api/orders/useOrdersApi";
+import { useOfficePickupRequestsApi } from "@/hooks/api/pickupRequests/usePickupRequestsApi";
 import { useLowStockApi } from "@/hooks/api/warehouses/useWarehousesApi";
 import { AssignAgentDialog } from "@/module/orders/component/AssignAgentDialog";
 import { PROBLEM_LABEL } from "@/constant/cylinderProblem";
@@ -38,6 +40,7 @@ import { formatCylinderMap, formatDateTime, formatMoney, refId, refName } from "
 import type { Order } from "@/types";
 import { ManagerApprovalRow } from "./ManagerApprovalRow";
 import { NewMenu } from "./NewMenu";
+import { PickupApprovalRow } from "./PickupApprovalRow";
 import { QueueRow } from "./QueueRow";
 import { RefillDueCard } from "./RefillDueCard";
 import { RestockDialog } from "./RestockDialog";
@@ -45,7 +48,7 @@ import { UdharRemindersCard } from "./UdharRemindersCard";
 
 const TAB_LABELS = {
   approvals: "Approvals",
-  cash: "Cash to count",
+  cash: "Cash to collect",
   assign: "To assign",
   check: "To check",
   slots: "Delivery times",
@@ -90,13 +93,14 @@ export function TodayPage() {
   // Asked for even when the setting was just switched off, so a request that
   // was already waiting can still be answered.
   const extraLoads = useOrdersListApi({ extraLoadPending: true, limit: 50 });
+  const pickups = useOfficePickupRequestsApi();
   const lowStock = useLowStockApi();
   const insights = useInsightActionsApi("open");
   const updateInsight = useUpdateInsightActionApi();
   const approvals = usePendingManagerActionsApi({ enabled: isAdmin && hasManagingPro });
   const myRequests = useMyManagerActionsApi({ enabled: !isAdmin && hasManagingPro });
 
-  const sources = [pending, delivered, restNotNeeded, extraLoads, failedVisits, problems, lowStock];
+  const sources = [pending, delivered, restNotNeeded, extraLoads, pickups, failedVisits, problems, lowStock];
   const isLoading = sources.some((query) => query.isLoading);
   const hasError = sources.some((query) => query.isError);
 
@@ -122,6 +126,9 @@ export function TodayPage() {
       />,
     );
   });
+  pickups.data?.data.forEach((request) =>
+    add("approvals", request._id, <PickupApprovalRow request={request} />),
+  );
   dayClose?.agents.forEach(({ agent, waiting }) => {
     if (!waiting) return;
     add(
@@ -134,7 +141,7 @@ export function TodayPage() {
         detail={t("Sent {{amount}}", { amount: formatMoney(waiting.declaredCash ?? 0) })}
         actions={
           <Button asChild size="sm">
-            <Link href="/admin/day-close">{t("Count and settle")}</Link>
+            <Link href="/admin/day-close">{t("Collect cash")}</Link>
           </Button>
         }
       />,
@@ -333,6 +340,7 @@ export function TodayPage() {
     <div className="space-y-4">
       <PageHeader
         title={t("Today")}
+        help={TUTORIALS.admin.orders}
         description={t("Everything waiting for you, most urgent first.")}
         actions={<NewMenu canAddPeople={isAdmin} />}
       />

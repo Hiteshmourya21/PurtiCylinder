@@ -12,23 +12,11 @@ export interface AgentHandoverWithNames extends Omit<AgentHandoverRecord, 'agent
   settledBy: { _id: string; name: string } | null;
 }
 
-export type SubmitHandoverData = Pick<
-  AgentHandover,
-  'agency' | 'agent' | 'declaredNotes' | 'declaredCash' | 'expectedCash'
->;
+export type SubmitHandoverData = Pick<AgentHandover, 'agency' | 'agent' | 'declaredCash' | 'expectedCash'>;
 
 export type SettleHandoverData = Pick<
   AgentHandover,
-  | 'agency'
-  | 'agent'
-  | 'date'
-  | 'expectedCash'
-  | 'countedNotes'
-  | 'countedCash'
-  | 'reason'
-  | 'empties'
-  | 'warehouse'
-  | 'settledBy'
+  'agency' | 'agent' | 'date' | 'expectedCash' | 'countedCash' | 'reason' | 'settledBy'
 >;
 
 export interface AgentHandoverRepository {

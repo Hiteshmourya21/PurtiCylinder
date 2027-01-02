@@ -1,9 +1,15 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { FeedQuery } from '../../common/utils/feed.util';
+import { RepaymentMethod } from '../../common/enums/order-status.enum';
 import { LedgerEntryType } from '../../common/enums/ledger.enum';
-import { ConflictAppException } from '../../common/exceptions/app.exception';
+import { ConflictAppException, ForbiddenAppException } from '../../common/exceptions/app.exception';
 import { assertSameAgency } from '../../common/utils/tenant.util';
 import { TransactionContext, UNIT_OF_WORK, UnitOfWork } from '../../common/persistence/transaction.interface';
+import { Role } from '../../common/enums/role.enum';
+import { AgenciesService } from '../agencies/agencies.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { NotificationType } from '../notifications/schemas/notification.schema';
+import { resolvePermissions } from '../users/permissions/personal-permissions';
 import { UsersService } from '../users/users.service';
 import {
   LEDGER_REPOSITORY,
@@ -12,6 +18,8 @@ import {
   OPENING_BALANCE_NOTE,
 } from './repositories/ledger.repository';
 
+const rupees = (amount: number) => `₹${amount.toLocaleString('en-IN')}`;
+
 export interface RecordLedgerEntryInput {
   agencyId: string;
   customerId: string;
@@ -19,6 +27,10 @@ export interface RecordLedgerEntryInput {
   amount: number; // positive increases the balance owed, negative decreases it
   relatedOrderId?: string | null;
   note?: string;
+  method?: RepaymentMethod | null;
+  collectedBy?: string | null;
+  /** Refuse to take more than the customer owes. */
+  upToBalance?: boolean;
   createdBy: string;
   /** For udhar_given / order_credit_charge: check the customer's udhar ceiling. */
   enforceLimit?: boolean;
@@ -51,9 +63,13 @@ const MONEY_HISTORY_TYPES: Partial<Record<LedgerEntryType, string>> = {
 
 @Injectable()
 export class LedgerService {
+  private readonly logger = new Logger(LedgerService.name);
+
   constructor(
     @Inject(LEDGER_REPOSITORY) private readonly ledger: LedgerRepository,
     private readonly usersService: UsersService,
+    private readonly agenciesService: AgenciesService,
+    private readonly notificationsService: NotificationsService,
     @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
   ) {}
 
@@ -79,6 +95,10 @@ export class LedgerService {
       const nextBalance = (customer.udharBalanceCache ?? 0) + input.amount;
       let exceededLimit = false;
 
+      if (input.upToBalance && nextBalance < -0.005) {
+        throw new ConflictAppException('MORE_THAN_UDHAR', 'This is more than the customer owes.');
+      }
+
       if (input.enforceLimit && input.amount > 0 && customer.udharLimit != null) {
         exceededLimit = nextBalance > customer.udharLimit;
         if (exceededLimit && blockOnExceed) {
@@ -97,6 +117,8 @@ export class LedgerService {
           amount: input.amount,
           relatedOrderId: input.relatedOrderId ?? null,
           note: input.note,
+          method: input.method ?? null,
+          collectedBy: input.collectedBy ?? null,
           createdBy: input.createdBy,
           balanceAfter: nextBalance,
         },
@@ -137,6 +159,8 @@ export class LedgerService {
       customerId: string;
       amount: number;
       note?: string;
+      /** How it was paid, when the customer really paid. */
+      method?: RepaymentMethod;
       createdBy: string;
       /** Set when an order's own bill caused it, so it is not counted as new money. */
       relatedOrderId?: string;
@@ -154,6 +178,71 @@ export class LedgerService {
       },
       ctx,
     );
+  }
+
+  /**
+   * An agent takes udhar money from a customer. It counts at once, and the
+   * customer is told, so a wrong amount doesn't stay unseen. Cash stays with the
+   * agent until the day close counts it (see AgentCashService).
+   */
+  async collectByAgent(params: {
+    agencyId: string;
+    agentId: string;
+    customerId: string;
+    amount: number;
+    method: RepaymentMethod;
+    note?: string;
+  }): Promise<LedgerEntryRecord> {
+    const { agencyId, agentId, customerId, amount, method, note } = params;
+    const [agency, agent, customer] = await Promise.all([
+      this.agenciesService.findByIdOrThrow(agencyId),
+      this.usersService.findByIdOrThrow(agentId),
+      this.usersService.findByIdScopedOrThrow(customerId, agencyId),
+    ]);
+    if (!resolvePermissions(agency.config, agent).agentsCanCollectUdhar) {
+      throw new ForbiddenAppException('COLLECTING_UDHAR_OFF', 'Your agency does not let you collect udhar.');
+    }
+    if (customer.role !== Role.CONSUMER) {
+      throw new ConflictAppException('NOT_A_CUSTOMER', 'This user is not a customer.');
+    }
+    const { entry } = await this.recordEntry({
+      agencyId,
+      customerId,
+      type: LedgerEntryType.PAYMENT_RECEIVED,
+      amount: -amount,
+      method,
+      note,
+      createdBy: agentId,
+      collectedBy: agentId,
+      upToBalance: true,
+    });
+    // Already saved, so a failed message must not look like a failed payment.
+    await this.notificationsService
+      .create({
+        agencyId,
+        recipientId: customerId,
+        type: NotificationType.PAYMENT_RECEIVED,
+        title: 'Udhar payment received',
+        message: `${agent.name} took ${rupees(amount)} from you. Your udhar is now ${rupees(entry.balanceAfter)}. If this is wrong, call your agency.`,
+      })
+      .catch(() => this.logger.warn(`Could not tell a customer about a repayment, agency ${agencyId}`));
+    return entry;
+  }
+
+  sumUncountedCash(agencyId: string, agentId?: string, ctx?: TransactionContext) {
+    return this.ledger.sumUncountedCash(agencyId, agentId, ctx);
+  }
+
+  markCashCounted(agencyId: string, agentId: string, handoverId: string, ctx?: TransactionContext) {
+    return this.ledger.markCashCounted(agencyId, agentId, handoverId, ctx);
+  }
+
+  listTakenByAgents(agencyId: string, since: Date) {
+    return this.ledger.listTakenByAgents(agencyId, since);
+  }
+
+  sumCollectedByAgents(agencyId: string, from: Date, before: Date) {
+    return this.ledger.sumCollectedByAgents(agencyId, from, before);
   }
 
   /**
@@ -275,7 +364,7 @@ export class LedgerService {
       // The type says whether it was given or paid back; only a correction needs its sign.
       amount: entry.type === LedgerEntryType.ADJUSTMENT ? entry.amount : Math.abs(entry.amount),
       expected: null,
-      method: null,
+      method: entry.method ?? null,
       note: entry.note ?? null,
     }));
   }

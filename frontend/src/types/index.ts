@@ -228,11 +228,13 @@ export interface Expense {
   category: ExpenseCategory;
   amount: number;
   note: string | null;
+  // Set when it comes from a stock movement: changed on the Stock page, not here.
+  movement?: CylinderHistoryRow["type"];
 }
 
 export interface ExpenseMonth {
   month: string; // yyyy-mm
-  moneyIn: { orders: number; udhar: number; total: number };
+  moneyIn: { orders: number; udhar: number; refunds: number; total: number };
   moneyOut: { byCategory: { category: ExpenseCategory; amount: number; count: number }[]; total: number };
   left: number;
   expenses: Expense[];
@@ -283,8 +285,11 @@ export type ExtraLoadMode = "off" | "approval" | "allowed";
 export interface Permissions {
   agentsCanTakeOrders: boolean;
   agentCompleteMode: ExtraLoadMode;
+  pickupWithoutPhoneMode: ExtraLoadMode;
   extraLoadMode: ExtraLoadMode;
   agentsCanSellExtra: boolean;
+  agentsCanLoadSpare: boolean;
+  agentsCanCollectUdhar: boolean;
   customersCanCancel: boolean;
 }
 
@@ -306,10 +311,16 @@ export interface AgencyConfiguration {
     extraLoadMode?: ExtraLoadMode;
     // May an agent complete an order after delivering all or part of it? Absent: no.
     agentCompleteMode?: ExtraLoadMode;
+    // May an agent collect empties from a customer who can't approve in the app? Absent: with approval.
+    pickupWithoutPhoneMode?: ExtraLoadMode;
     // May an agent take an unassigned order? Absent: no.
     agentsCanTakeOrders?: boolean;
     // May an agent give more than ordered, from spare stock on the truck? Absent: no.
     agentsCanSellExtra?: boolean;
+    // May an agent take spare cylinders from a warehouse without an order? Absent: no.
+    agentsCanLoadSpare?: boolean;
+    // May an agent take udhar money from a customer? Absent: yes.
+    agentsCanCollectUdhar?: boolean;
     // May a customer cancel until the order is loaded? Absent: yes.
     customersCanCancel?: boolean;
     // Days a customer has to report a faulty cylinder. Absent: 7.
@@ -538,33 +549,81 @@ export interface ReportCylinderProblem {
   note?: string;
 }
 
-export type InventoryMovementType =
-  | "filled_in"
-  | "empty_out"
-  | "transfer_in"
-  | "transfer_out"
-  | "order_dispatch"
-  | "order_return"
-  | "manual_adjustment"
-  | "agent_empty_return"
-  | "agent_filled_return"
-  | "agent_faulty_return"
-  | "faulty_out";
+export interface CylinderStates {
+  filled: number;
+  empty: number;
+  faulty: number;
+}
 
-export interface InventoryMovement {
+// GET /cylinder-stock: where every cylinder is now.
+export interface CylinderOverview {
+  types: {
+    type: string;
+    total: number;
+    warehouses: CylinderStates;
+    trucks: CylinderStates;
+    customers: number;
+    factory: number;
+    // Since the agency records it.
+    bought: number;
+    givenBack: number;
+  }[];
+  agents: {
+    _id: string;
+    name: string;
+    filled: Record<string, number>;
+    empty: Record<string, number>;
+    faulty: Record<string, number>;
+  }[];
+  // Those with the most. `customerCount` is everyone who has one.
+  customers: { _id: string; name: string; quantities: Record<string, number> }[];
+  customerCount: number;
+}
+
+export type CylinderHistoryGroup = "factory" | "agents" | "customers" | "warehouses" | "corrections";
+
+export interface CylinderPlace {
+  kind: "factory" | "warehouse" | "agent" | "customer";
+  _id: string | null;
+  name: string | null;
+}
+
+export interface CylinderHistoryRow {
   _id: string;
-  agency: string;
-  warehouse: PopulatedRef<{ name: string }>;
-  relatedWarehouse: PopulatedRef<{ name: string }> | null;
-  relatedOrder: string | null;
-  relatedAgent: PopulatedRef<{ name: string }> | null;
-  type: InventoryMovementType;
-  filledChange: Record<string, number>;
-  emptyChange: Record<string, number>;
-  faultyChange?: Record<string, number>;
-  recordedBy: PopulatedRef<{ name: string }>;
-  note?: string;
-  orderedAt: string;
+  at: string;
+  type:
+    | "purchased"
+    | "given_back"
+    | "filled_in"
+    | "empty_out"
+    | "faulty_out"
+    | "transfer_in"
+    | "transfer_out"
+    | "order_dispatch"
+    | "agent_spare_load"
+    | "order_return"
+    | "agent_empty_return"
+    | "agent_filled_return"
+    | "agent_faulty_return"
+    | "manual_adjustment"
+    | "delivered"
+    | "collected"
+    | "person_corrected";
+  // Null for a correction. Its quantities carry a sign.
+  from: CylinderPlace | null;
+  to: CylinderPlace | null;
+  filled: Record<string, number>;
+  empty: Record<string, number>;
+  faulty: Record<string, number>;
+  factory: Record<string, number>;
+  actor: { _id: string; name: string } | null;
+  // Who said yes to collecting empties. The agent themselves: nobody else did.
+  approvedBy: { _id: string; name: string } | null;
+  order: string | null;
+  note: string | null;
+  // For the owner only.
+  cost: { cylinders: number; gas: number; other: number } | null;
+  refund: number | null;
 }
 
 export type OrderStatus =
@@ -745,6 +804,10 @@ export interface PickupRequest {
   collectedQuantities: Record<string, number>;
   status: PickupRequestStatus;
   respondedAt: string | null;
+  // The customer can't approve, so the office does.
+  noPhone?: boolean;
+  // Populated only in the agent's own list.
+  answeredBy?: PopulatedRef<{ name: string }> | null;
   createdAt: string;
 }
 
@@ -940,6 +1003,7 @@ export interface OrderEvent {
   createdAt: string;
 }
 
+export type RepaymentMethod = "cash" | "upi" | "card";
 export type LedgerEntryType = "udhar_given" | "payment_received" | "order_credit_charge" | "advance_used" | "adjustment";
 
 export interface LedgerEntry {
@@ -950,6 +1014,8 @@ export interface LedgerEntry {
   amount: number;
   relatedOrder: string | null;
   note?: string;
+  // How a repayment was paid. Null or absent on other and older entries.
+  method?: RepaymentMethod | null;
   createdBy: PopulatedRef<{ name: string }>;
   balanceAfter: number;
   createdAt: string;
@@ -1001,7 +1067,8 @@ export type OfficeApproval =
   | ApprovalOf<"completion" | "extra_load" | "delivery_slot", Order>
   | ApprovalOf<"manager_action", PendingManagerAction>
   | ApprovalOf<"cylinder_problem", CylinderProblem>
-  | ApprovalOf<"handover", AgentHandover>;
+  | ApprovalOf<"handover", AgentHandover>
+  | ApprovalOf<"pickup", PickupRequest>;
 export type CustomerApproval = ApprovalOf<"pickup", PickupRequest>;
 
 export interface Approvals<Approval> {
@@ -1025,33 +1092,41 @@ export interface AppNotification {
 // Money an agent took, by how it was paid. `credit` is udhar, not money.
 export type CollectedByMethod = Record<PaymentMethod, number>;
 
-// Number of notes per note value, e.g. { "500": 12 }.
-export type NoteCount = Record<string, number>;
-
 // Cash an agent brings back: what they declared, then what the agency counted.
 export interface AgentHandover {
   _id: string;
   agent: PopulatedRef<{ name: string }> | null;
   status: "submitted" | "settled";
-  declaredNotes: NoteCount | null;
   declaredCash: number | null;
   submittedAt: string | null;
   // From recorded payments, never from what the agent declared.
   expectedCash: number;
-  countedNotes: NoteCount | null;
   countedCash: number | null;
   reason: string | null;
+  // Only on older handovers.
   empties: Record<string, number>;
-  warehouse: string | null;
   settledBy: PopulatedRef<{ name: string }> | null;
   settledAt: string | null;
   date: string | null;
+}
+
+// Udhar an agent took, for the owner to check.
+export interface UdharTaken {
+  _id: string;
+  customer: { _id: string; name: string } | null;
+  amount: number;
+  method: RepaymentMethod;
+  at: string;
+  // Why the app's message can't have reached the customer. Null: it could.
+  notTold: "no_phone" | "no_app" | null;
 }
 
 export interface DayCloseAgent {
   agent: { _id: string; name: string };
   cash: number;
   collectedToday: CollectedByMethod;
+  // Not counted yet, or taken today. Newest first.
+  udharTaken: UdharTaken[];
   filledInventory: Record<string, number>;
   emptyInventory: Record<string, number>;
   faultyInventory: Record<string, number>;

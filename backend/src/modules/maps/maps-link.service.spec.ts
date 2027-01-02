@@ -17,6 +17,13 @@ describe('MapsLinkService', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it('returns the long link of a named place, which has no numbers', async () => {
+    const url =
+      'https://www.google.com/maps/place/Some+School/data=!4m2!3m1!1s0x3962fd86259a2961:0xee1a!18m1!1e1';
+    fetchMock.mockResolvedValueOnce(redirectTo(url));
+    await expect(service.expand('https://maps.app.goo.gl/abc')).resolves.toEqual({ url });
+  });
+
   it.each([
     'http://maps.app.goo.gl/abc',
     'https://maps.app.goo.gl:8080/abc',

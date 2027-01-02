@@ -18,6 +18,12 @@ export const AGENT_COMPLETE_OPTIONS: ModeOptions = [
   { value: "allowed", label: "Allowed", description: "Money not paid goes to the customer's udhar." },
 ];
 
+export const PICKUP_WITHOUT_PHONE_OPTIONS: ModeOptions = [
+  { value: "off", label: "Not allowed", description: "The customer must approve it in the app." },
+  { value: "approval", label: "With your approval", description: "The agent asks. You see it on Today." },
+  { value: "allowed", label: "Allowed", description: "The agent decides alone. Stock history shows it." },
+];
+
 export const DEFAULT_SLA = { enabled: true, normal: 240, high: 120, urgent: 60 };
 
 export function AgentSettings({ config }: { config: AgencyConfiguration }) {
@@ -25,7 +31,7 @@ export function AgentSettings({ config }: { config: AgencyConfiguration }) {
   const saved = config.businessConfig;
   const extraLoadMode = saved.extraLoadMode ?? "off";
   const agentsCanSellExtra = saved.agentsCanSellExtra ?? false;
-  const hasNothingToSell = agentsCanSellExtra && extraLoadMode === "off";
+  const hasNothingToSell = agentsCanSellExtra && extraLoadMode === "off" && !saved.agentsCanLoadSpare;
 
   return (
     <>
@@ -43,12 +49,34 @@ export function AgentSettings({ config }: { config: AgencyConfiguration }) {
           toPatch={(agentCompleteMode) => ({ agentCompleteMode })}
         />
       </SettingsGroup>
+      <SettingsGroup title={t("Empty cylinders")}>
+        <ChoiceRow
+          title={t("Collect empties if the customer has no phone")}
+          value={saved.pickupWithoutPhoneMode ?? "approval"}
+          options={PICKUP_WITHOUT_PHONE_OPTIONS}
+          toPatch={(pickupWithoutPhoneMode) => ({ pickupWithoutPhoneMode })}
+        />
+      </SettingsGroup>
+      <SettingsGroup title={t("Money")}>
+        <SwitchRow
+          field="agentsCanCollectUdhar"
+          title={t("Collect udhar")}
+          detail={t("Day close shows you each customer and amount")}
+          checked={saved.agentsCanCollectUdhar ?? true}
+        />
+      </SettingsGroup>
       <SettingsGroup title={t("Extra cylinders")}>
         <ChoiceRow
           title={t("Load more than the orders need")}
           value={extraLoadMode}
           options={EXTRA_LOAD_OPTIONS}
           toPatch={(mode) => ({ extraLoadMode: mode })}
+        />
+        <SwitchRow
+          field="agentsCanLoadSpare"
+          title={t("Load spare without an order")}
+          detail={t("From any warehouse, on My Truck")}
+          checked={saved.agentsCanLoadSpare ?? false}
         />
         <SwitchRow
           field="agentsCanSellExtra"

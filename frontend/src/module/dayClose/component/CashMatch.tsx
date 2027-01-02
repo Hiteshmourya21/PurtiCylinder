@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { cn } from "@/lib/utils";
 import { formatMoney } from "@/utils/format";
-import { cashDifference } from "../util/notes";
+import { cashDifference } from "../util/cash";
 
 /** Says in words whether the count fits, so it never depends on colour alone. */
 export function CashMatchNote({ counted, expected }: { counted: number; expected: number }) {

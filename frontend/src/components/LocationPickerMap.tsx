@@ -6,7 +6,9 @@ import { toast } from "sonner";
 import { LocateFixed } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { HowToUse } from "@/components/HowToUse";
 import { MapsLinkInput } from "@/components/MapsLinkInput";
+import { TUTORIALS } from "@/constant/tutorials";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import type { GeoPoint } from "@/types";
 
@@ -34,6 +36,13 @@ export function LocationPickerMap({
 }) {
   const { t } = useTranslation();
   const [isLocating, setIsLocating] = useState(false);
+  // Near the place, but not exact: only moves the map, until the person picks the spot.
+  const [area, setArea] = useState<GeoPoint | null>(null);
+
+  function handlePick(point: GeoPoint) {
+    setArea(null);
+    onChange(point);
+  }
 
   function handleUseCurrentLocation() {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
@@ -44,7 +53,7 @@ export function LocationPickerMap({
     navigator.geolocation.getCurrentPosition(
       (position) => {
         setIsLocating(false);
-        onChange({ lat: position.coords.latitude, lng: position.coords.longitude });
+        handlePick({ lat: position.coords.latitude, lng: position.coords.longitude });
       },
       () => {
         setIsLocating(false);
@@ -57,12 +66,20 @@ export function LocationPickerMap({
   return (
     <div className="space-y-2">
       {canPaste && (
-        <div className="pt-1">
-          <MapsLinkInput onFound={onChange} />
+        <div>
+          <div className="flex justify-end">
+            <HowToUse tutorial={TUTORIALS.admin.location} />
+          </div>
+          <MapsLinkInput onFound={handlePick} onArea={setArea} />
         </div>
       )}
+      {area && (
+        <p role="status" className="rounded-md bg-warn-bg px-3 py-2 text-sm text-warn">
+          {t("This link shows only the area. Tap the exact place on the map.")}
+        </p>
+      )}
       <div className={`overflow-hidden rounded-md border ${heightClassName}`}>
-        <LocationPickerMapInner value={value} onChange={onChange} />
+        <LocationPickerMapInner value={value} area={area} onChange={handlePick} />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">

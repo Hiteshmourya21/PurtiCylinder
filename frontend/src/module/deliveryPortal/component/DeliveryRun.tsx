@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/EmptyState";
 import { NavigateButton } from "@/components/NavigateButton";
+import { TUTORIALS } from "@/constant/tutorials";
 import { PageHeader } from "@/components/PageHeader";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import {
@@ -54,6 +55,7 @@ export function DeliveryRun() {
     <div className="space-y-4">
       <PageHeader
         title={t("My Deliveries")}
+        help={TUTORIALS.delivery.deliver}
         description={data ? t("{{left}} to go, {{done}} delivered", { left: stops.length, done: done.length }) : undefined}
       />
       <DutyCard />

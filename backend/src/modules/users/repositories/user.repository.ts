@@ -72,6 +72,12 @@ export interface InventoryUpdate {
 // method here is the DB-agnostic replacement for a direct Mongoose call that
 // used to live in UsersService (or, for inventory/session-aware reads, in
 // OrdersService via the now-removed UsersService.getModel() escape hatch).
+export interface CustomerCylinders {
+  byType: Record<string, number>;
+  holders: number;
+  top: { _id: string; name: string; quantities: Record<string, number> }[];
+}
+
 export interface UserRepository {
   existsByEmail(email: string): Promise<boolean>;
   /** Generates its own _id internally (agency-scoped) — callers never see or supply one. */
@@ -121,6 +127,8 @@ export interface UserRepository {
   setAvailability(id: string, isAvailable: boolean): Promise<UserRecord | null>;
   listAgentsWithLocation(agencyId: string): Promise<UserRecord[]>;
   /** Persists the full updated inventory map(s) — caller computes the new values and any business-rule checks first. */
+  /** Cylinders customers hold, by size, and who holds the most. */
+  sumCustomerCylinders(agencyId: string, top: number): Promise<CustomerCylinders>;
   setInventory(id: string, data: InventoryUpdate, ctx?: TransactionContext): Promise<UserRecord>;
   /** Persists the caller-computed new udhar balance — caller (LedgerService) owns the balance math and limit checks. */
   setUdharBalance(id: string, balance: number, ctx?: TransactionContext): Promise<UserRecord>;

@@ -1,4 +1,4 @@
-import { DEMO_DAYS, DemoData, generateDemo, toNotes } from './generate-demo';
+import { DEMO_DAYS, DemoData, generateDemo } from './generate-demo';
 
 const options = { agencyId: 'demo-gas', agencyName: 'Demo', emailDomain: 'demo.test' };
 const at = (iso: string) => ({ ...options, now: new Date(iso) });
@@ -66,6 +66,12 @@ describe.each(['2026-12-22T09:30:00Z', '2026-12-21T18:40:00Z', '2026-12-20T06:00
       }
     });
 
+    it('has at the factory what was sent and did not come back', () => {
+      const atFactory = sum(demo.factoryMovements.map((move) => move.factoryChange));
+      expect(sum([demo.factoryStock.quantities])).toEqual(atFactory);
+      expect(Object.values(atFactory).every((qty) => qty >= 0)).toBe(true);
+    });
+
     it('no cylinder appears or disappears between a truck and a customer', () => {
       for (const customer of byRole('consumer')) {
         const net = sum(
@@ -111,8 +117,6 @@ describe.each(['2026-12-22T09:30:00Z', '2026-12-21T18:40:00Z', '2026-12-20T06:00
           .filter((p) => p.handover === handover._id)
           .reduce((total, p) => total + p.amount, 0);
         expect(paid).toBe(handover.expectedCash);
-        const notes = Object.entries(handover.countedNotes as Record<string, number>);
-        expect(notes.reduce((total, [value, n]) => total + Number(value) * n, 0)).toBe(handover.countedCash);
         expect(handover.countedCash === handover.expectedCash).toBe(handover.reason === null);
       }
       const lastClose = Math.max(...demo.businessDays.map((day) => +day.closedAt));
@@ -145,7 +149,3 @@ describe.each(['2026-12-22T09:30:00Z', '2026-12-21T18:40:00Z', '2026-12-20T06:00
     it('is the same every time', () => expect(generateDemo(input)).toEqual(demo));
   },
 );
-
-it('counts an amount in notes', () => {
-  expect(toNotes(2870)).toEqual({ '500': 5, '200': 1, '100': 1, '50': 1, '20': 1 });
-});

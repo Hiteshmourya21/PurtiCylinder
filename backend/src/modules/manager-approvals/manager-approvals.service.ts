@@ -184,6 +184,7 @@ export class ManagerApprovalsService implements OnModuleInit {
             warehouseId: payload.warehouseId,
             type: payload.type as FactoryExchange,
             quantities: payload.quantities,
+            note: payload.note,
             recordedBy: payload.recordedBy,
             actor: managerActor,
             bypassApprovalGate: true,

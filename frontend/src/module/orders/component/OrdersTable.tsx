@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { TUTORIALS } from "@/constant/tutorials";
 import { PageHeader } from "@/components/PageHeader";
 import { LoadError } from "@/components/LoadError";
 import { EmptyState } from "@/components/EmptyState";
@@ -83,6 +84,7 @@ export function OrdersTable({
     <div className="space-y-4">
       <PageHeader
         title={t("Orders")}
+        help={TUTORIALS.admin.orders}
         description={t("View, filter, and manage every order placed by your customers.")}
         actions={
           <>

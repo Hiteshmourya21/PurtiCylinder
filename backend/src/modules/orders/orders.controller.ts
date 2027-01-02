@@ -25,6 +25,7 @@ import { ReportFailedVisitDto } from './dto/failed-visit.dto';
 import { LoadMoreDto, LoadTruckDto, PickupOrderDto } from './dto/pickup-order.dto';
 import { CompleteByAgentDto, CompletePartialDto } from './dto/complete-partial.dto';
 import { CompleteOrderDto } from './dto/settle-order.dto';
+import { AgentCashService } from './services/agent-cash.service';
 import { TaxInvoiceService } from './services/tax-invoice.service';
 
 @ApiTags('orders')
@@ -38,6 +39,7 @@ export class OrdersController {
     private readonly refillDueService: RefillDueService,
     private readonly orderRatingService: OrderRatingService,
     private readonly doorLocation: DoorLocationService,
+    private readonly agentCash: AgentCashService,
   ) {}
 
   @Get()
@@ -193,8 +195,8 @@ export class OrdersController {
 
   @Get('agent/:agentId/cash-in-hand')
   @Roles(Role.ADMIN, Role.MANAGER)
-  agentCashInHand(@CurrentUser() user: AuthenticatedUser, @Param('agentId') agentId: string) {
-    return this.ordersService.getAgentCashInHand(user.agencyId as string, agentId);
+  async agentCashInHand(@CurrentUser() user: AuthenticatedUser, @Param('agentId') agentId: string) {
+    return { cashInHand: await this.agentCash.uncountedFor(user.agencyId as string, agentId) };
   }
 
   @Get('agent/:agentId/cylinder-stats')

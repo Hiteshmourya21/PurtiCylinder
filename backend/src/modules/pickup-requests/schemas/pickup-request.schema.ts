@@ -60,6 +60,15 @@ export class PickupRequest {
 
   @Prop({ type: Date, default: null })
   respondedAt: Date | null;
+
+  // The customer has no phone to approve on, so the office answers (or the
+  // agent alone, see AgencyConfig.pickupWithoutPhoneMode).
+  @Prop({ default: false })
+  noPhone: boolean;
+
+  // Who answered. Null while pending, and on answers from before this existed.
+  @Prop({ type: SchemaTypes.String, ref: 'User', default: null })
+  answeredBy: string | null;
 }
 
 export const PickupRequestSchema = SchemaFactory.createForClass(PickupRequest);

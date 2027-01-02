@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, SchemaTypes } from 'mongoose';
+import { REPAYMENT_METHODS, RepaymentMethod } from '../../../common/enums/order-status.enum';
 import { LedgerEntryType } from '../../../common/enums/ledger.enum';
 
 export type LedgerEntryDocument = HydratedDocument<LedgerEntry>;
@@ -34,6 +35,18 @@ export class LedgerEntry {
   @Prop()
   note?: string;
 
+  // How a repayment was paid. Null on every other entry, and on older repayments.
+  @Prop({ type: String, enum: REPAYMENT_METHODS, default: null })
+  method: RepaymentMethod | null;
+
+  // The agent who took the money from the customer. Null when the office did.
+  @Prop({ type: SchemaTypes.String, ref: 'User', default: null })
+  collectedBy: string | null;
+
+  // The day-close handover that counted an agent's cash. Null until then.
+  @Prop({ type: String, default: null })
+  handover: string | null;
+
   @Prop({ type: SchemaTypes.String, ref: 'User', required: true })
   createdBy: string;
 
@@ -45,3 +58,7 @@ export class LedgerEntry {
 
 export const LedgerEntrySchema = SchemaFactory.createForClass(LedgerEntry);
 LedgerEntrySchema.index({ agency: 1, createdAt: -1 });
+LedgerEntrySchema.index(
+  { agency: 1, collectedBy: 1, createdAt: -1 },
+  { name: 'collected_by_agents', partialFilterExpression: { collectedBy: { $type: 'string' } } },
+);

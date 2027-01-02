@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { TUTORIALS } from "@/constant/tutorials";
 import { PageHeader } from "@/components/PageHeader";
 import { QuantityStepper } from "@/components/QuantityStepper";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
@@ -86,7 +87,7 @@ export function OrderCylindersForm({ again }: { again: boolean }) {
 
   return (
     <div className="space-y-4">
-      <PageHeader title={t("Order Cylinders")} description={t("Choose the cylinders you need and place your order.")} />
+      <PageHeader title={t("Order Cylinders")} help={TUTORIALS.user.order} description={t("Choose the cylinders you need and place your order.")} />
 
       {isLoading ? (
         <Skeleton className="h-64 w-full" />

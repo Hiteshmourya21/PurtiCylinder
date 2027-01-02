@@ -5,6 +5,7 @@ import { TransactionContext } from '../../../common/persistence/transaction.inte
 import { unwrapSession } from '../../../common/persistence/mongoose/mongoose-transaction-context';
 import { IdGeneratorService } from '../../../common/identifiers/id-generator.service';
 import { ENTITY_CODES } from '../../../common/identifiers/id-format.util';
+import { feedFilter, FeedQuery } from '../../../common/utils/feed.util';
 import { normalizeDateRange } from '../../../common/utils/date-range.util';
 import { CylinderMovementType } from '../../../common/enums/ledger.enum';
 import { CylinderTransaction, CylinderTransactionDocument } from '../schemas/cylinder-transaction.schema';
@@ -12,7 +13,12 @@ import {
   CreateCylinderTransactionData,
   CylinderTransactionRecord,
   CylinderTransactionRepository,
+  CylinderTransactionWithNames,
 } from './cylinder-transaction.repository';
+
+const HAS_CYLINDERS = {
+  $gt: [{ $sum: { $map: { input: { $objectToArray: '$cylinders' }, in: '$$this.v' } } }, 0],
+};
 
 @Injectable()
 export class MongooseCylinderTransactionRepository implements CylinderTransactionRepository {
@@ -37,6 +43,7 @@ export class MongooseCylinderTransactionRepository implements CylinderTransactio
           from: data.from,
           to: data.to,
           cylinders: data.cylinders,
+          approvedBy: data.approvedBy ?? null,
         },
       ],
       { session },
@@ -58,6 +65,17 @@ export class MongooseCylinderTransactionRepository implements CylinderTransactio
       this.model.find({ ...baseFilter, to: agentId, type: CylinderMovementType.PICKUP }).lean(),
     ]);
     return { delivered, collected };
+  }
+
+  listFeed(agencyId: string, query: FeedQuery): Promise<CylinderTransactionWithNames[]> {
+    return this.model
+      .find({ $and: [{ agency: agencyId }, feedFilter('createdAt', query), { $expr: HAS_CYLINDERS }] })
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(query.limit)
+      .populate('from', 'name')
+      .populate('to', 'name')
+      .populate('approvedBy', 'name')
+      .lean() as unknown as Promise<CylinderTransactionWithNames[]>;
   }
 
   async sumDelivered(
@@ -89,9 +107,7 @@ export class MongooseCylinderTransactionRepository implements CylinderTransactio
       // A visit that only collected empties or money is written as a drop of 0.
       {
         $match: {
-          $expr: {
-            $gt: [{ $sum: { $map: { input: { $objectToArray: '$cylinders' }, in: '$$this.v' } } }, 0],
-          },
+          $expr: HAS_CYLINDERS,
         },
       },
       // One order delivered over several visits is one refill.

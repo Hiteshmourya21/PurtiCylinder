@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -9,8 +10,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -18,76 +19,20 @@ import { CylinderQuantityFields } from "@/components/CylinderQuantityFields";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import {
-  useFactoryMovementApi,
   useManualAdjustmentApi,
   useTransferStockApi,
   useWarehousesListApi,
+  type FactoryTrade,
 } from "@/hooks/api/warehouses/useWarehousesApi";
 import { totalCylinders } from "@/module/orders/util/partialOrder";
+import { useAppSelector } from "@/redux/hooks";
 import type { Warehouse } from "@/types";
+import { FACTORY_TRADES, FactoryDialog } from "./FactoryDialog";
 
-const EXCHANGE_LABEL = {
-  in: "Receive Filled from Factory",
-  out: "Send Empties to Factory",
-  faulty: "Send Faulty to Factory",
-} as const;
-
-function FactoryMovementDialog({ warehouse, direction }: { warehouse: Warehouse; direction: keyof typeof EXCHANGE_LABEL }) {
-  const { t } = useTranslation();
-  const { data: agencyConfig } = useAgencyConfigurationApi();
-  const [open, setOpen] = useState(false);
-  const [quantities, setQuantities] = useState<Record<string, number>>({});
-  const movement = useFactoryMovementApi(direction);
-
-  const label = EXCHANGE_LABEL[direction];
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="outline" size="sm">
-          {t(label)}
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>
-            {t(label)} — {warehouse.name}
-          </DialogTitle>
-        </DialogHeader>
-        <CylinderQuantityFields
-          cylinderTypes={agencyConfig?.businessConfig.cylinderTypes ?? []}
-          values={quantities}
-          onChange={setQuantities}
-        />
-        <DialogFooter>
-          <Button
-            disabled={movement.isPending}
-            onClick={() =>
-              movement.mutate(
-                { warehouseId: warehouse._id, quantities },
-                {
-                  onSuccess: () => {
-                    toast.success(t("Stock updated."));
-                    setQuantities({});
-                    setOpen(false);
-                  },
-                },
-              )
-            }
-          >
-            {t("Save")}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function TransferStockDialog({ warehouse }: { warehouse: Warehouse }) {
+function TransferStockDialog({ warehouse, onClose }: { warehouse: Warehouse; onClose: () => void }) {
   const { t } = useTranslation();
   const { data: agencyConfig } = useAgencyConfigurationApi();
   const { data: warehouses } = useWarehousesListApi();
-  const [open, setOpen] = useState(false);
   const [toWarehouseId, setToWarehouseId] = useState<string>("");
   const [filled, setFilled] = useState<Record<string, number>>({});
   const transfer = useTransferStockApi();
@@ -95,12 +40,7 @@ function TransferStockDialog({ warehouse }: { warehouse: Warehouse }) {
   const otherWarehouses = warehouses?.filter((w) => w._id !== warehouse._id) ?? [];
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="outline" size="sm" disabled={otherWarehouses.length === 0}>
-          {t("Transfer Stock")}
-        </Button>
-      </DialogTrigger>
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
@@ -138,8 +78,7 @@ function TransferStockDialog({ warehouse }: { warehouse: Warehouse }) {
                 {
                   onSuccess: () => {
                     toast.success(t("Stock transferred."));
-                    setFilled({});
-                    setOpen(false);
+                    onClose();
                   },
                 },
               )
@@ -153,22 +92,17 @@ function TransferStockDialog({ warehouse }: { warehouse: Warehouse }) {
   );
 }
 
-function ManualAdjustmentDialog({ warehouse }: { warehouse: Warehouse }) {
+function ManualAdjustmentDialog({ warehouse, onClose }: { warehouse: Warehouse; onClose: () => void }) {
   const { t } = useTranslation();
   const { data: agencyConfig } = useAgencyConfigurationApi();
-  const [open, setOpen] = useState(false);
   const [filled, setFilled] = useState<Record<string, number>>({});
   const [empty, setEmpty] = useState<Record<string, number>>({});
+  const [factory, setFactory] = useState<Record<string, number>>({});
   const [note, setNote] = useState("");
   const adjust = useManualAdjustmentApi();
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="outline" size="sm">
-          {t("Manual Adjustment")}
-        </Button>
-      </DialogTrigger>
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
@@ -176,6 +110,9 @@ function ManualAdjustmentDialog({ warehouse }: { warehouse: Warehouse }) {
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
+          <p className="text-muted-foreground">
+            {t("Type only the difference: 5 to add, -5 to take away. To start, enter what is at the factory today.")}
+          </p>
           <div>
             <Label className="mb-1.5 block">{t("Filled cylinders")}</Label>
             <CylinderQuantityFields
@@ -192,6 +129,17 @@ function ManualAdjustmentDialog({ warehouse }: { warehouse: Warehouse }) {
               values={empty}
               onChange={setEmpty}
               allowNegative
+              idPrefix="empty"
+            />
+          </div>
+          <div>
+            <Label className="mb-1.5 block">{t("At the factory")}</Label>
+            <CylinderQuantityFields
+              cylinderTypes={agencyConfig?.businessConfig.cylinderTypes ?? []}
+              values={factory}
+              onChange={setFactory}
+              allowNegative
+              idPrefix="factory"
             />
           </div>
           <div className="space-y-1.5">
@@ -209,14 +157,11 @@ function ManualAdjustmentDialog({ warehouse }: { warehouse: Warehouse }) {
             disabled={adjust.isPending || !note.trim()}
             onClick={() =>
               adjust.mutate(
-                { warehouseId: warehouse._id, filled, empty, note: note.trim() },
+                { warehouseId: warehouse._id, filled, empty, factory, note: note.trim() },
                 {
                   onSuccess: () => {
                     toast.success(t("Stock adjusted."));
-                    setFilled({});
-                    setEmpty({});
-                    setNote("");
-                    setOpen(false);
+                    onClose();
                   },
                 },
               )
@@ -230,16 +175,55 @@ function ManualAdjustmentDialog({ warehouse }: { warehouse: Warehouse }) {
   );
 }
 
+type Action = FactoryTrade | "transfer" | "adjust";
+
 export function WarehouseActions({ warehouse }: { warehouse: Warehouse }) {
+  const { t } = useTranslation();
+  const { data: warehouses } = useWarehousesListApi();
+  const isOwner = useAppSelector((state) => state.adminUser.user?.role) === "admin";
+  const [action, setAction] = useState<Action | null>(null);
+  const close = () => setAction(null);
+
   return (
     <div className="flex flex-wrap gap-2">
-      <FactoryMovementDialog warehouse={warehouse} direction="in" />
-      <FactoryMovementDialog warehouse={warehouse} direction="out" />
-      {totalCylinders(warehouse.faultyStock ?? {}) > 0 && (
-        <FactoryMovementDialog warehouse={warehouse} direction="faulty" />
+      <Button variant="outline" size="sm" onClick={() => setAction("out")}>
+        {t("Send for refill")}
+      </Button>
+      <Button variant="outline" size="sm" onClick={() => setAction("in")}>
+        {t("Receive filled")}
+      </Button>
+      {isOwner && (
+        <Button variant="outline" size="sm" onClick={() => setAction("buy")}>
+          {t("Buy cylinders")}
+        </Button>
       )}
-      <TransferStockDialog warehouse={warehouse} />
-      <ManualAdjustmentDialog warehouse={warehouse} />
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline" size="sm">
+            {t("More")} <ChevronDown className="h-4 w-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-56">
+          {totalCylinders(warehouse.faultyStock ?? {}) > 0 && (
+            <DropdownMenuItem onSelect={() => setAction("faulty")}>{t(FACTORY_TRADES.faulty.title)}</DropdownMenuItem>
+          )}
+          {(warehouses?.length ?? 0) > 1 && (
+            <DropdownMenuItem onSelect={() => setAction("transfer")}>{t("Transfer Stock")}</DropdownMenuItem>
+          )}
+          <DropdownMenuItem onSelect={() => setAction("adjust")}>{t("Manual Adjustment")}</DropdownMenuItem>
+          {isOwner && (
+            <DropdownMenuItem onSelect={() => setAction("giveBack")}>{t(FACTORY_TRADES.giveBack.title)}</DropdownMenuItem>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      {action === "transfer" ? (
+        <TransferStockDialog warehouse={warehouse} onClose={close} />
+      ) : action === "adjust" ? (
+        <ManualAdjustmentDialog warehouse={warehouse} onClose={close} />
+      ) : (
+        action && <FactoryDialog warehouse={warehouse} trade={action} onClose={close} />
+      )}
     </div>
   );
 }

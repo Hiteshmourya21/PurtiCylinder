@@ -4,7 +4,6 @@ import { Role } from '../../common/enums/role.enum';
 import { ENTITY_CODES, EntityCode, padSequence } from '../../common/identifiers/id-format.util';
 import { indiaDate, indiaDayStart } from '../../common/utils/india-date.util';
 import { HandoverStatus } from '../../modules/day-close/schemas/agent-handover.schema';
-import { NOTE_VALUES } from '../../modules/day-close/util/notes.util';
 import { ExpenseCategory } from '../../modules/expenses/schemas/expense.schema';
 import { OrderEventType } from '../../modules/orders/schemas/order-event.schema';
 import { AGENT_NAMES, AREAS, BUSINESS_NAMES, HOME_NAMES } from './demo-people';
@@ -24,6 +23,7 @@ export interface DemoData {
   orderEvents: Doc[];
   cylinderTransactions: Doc[];
   factoryMovements: Doc[];
+  factoryStock: Doc;
   ledgerEntries: Doc[];
   handovers: Doc[];
   businessDays: Doc[];
@@ -76,18 +76,6 @@ function seededRandom(seed: number): () => number {
   };
 }
 
-/** The notes that make up an amount, largest first. */
-export function toNotes(amount: number): Quantity {
-  const notes: Quantity = {};
-  let left = amount;
-  for (const value of NOTE_VALUES) {
-    const count = Math.floor(left / value);
-    if (count > 0) notes[String(value)] = count;
-    left -= count * value;
-  }
-  return notes;
-}
-
 const add = (into: Quantity, change: Quantity, sign = 1) => {
   for (const [type, qty] of Object.entries(change)) into[type] = (into[type] ?? 0) + sign * qty;
 };
@@ -131,6 +119,7 @@ export function generateDemo(options: DemoOptions): DemoData {
     orderEvents: [],
     cylinderTransactions: [],
     factoryMovements: [],
+    factoryStock: { _id: agencyId, agency: agencyId, quantities: {} },
     ledgerEntries: [],
     handovers: [],
     businessDays: [],
@@ -242,6 +231,18 @@ export function generateDemo(options: DemoOptions): DemoData {
     add(warehouse.filledStock, change.filled ?? {});
     add(warehouse.emptyStock, change.empty ?? {});
     warehouse.updatedAt = at;
+    const atFactory: Quantity = data.factoryStock.quantities;
+    let factoryChange: Quantity = {};
+    if (type === FactoryMovementType.EMPTY_OUT) factoryChange = negated(change.empty ?? {});
+    if (type === FactoryMovementType.FILLED_IN) {
+      factoryChange = Object.fromEntries(
+        Object.entries(change.filled ?? {}).map(([size, qty]) => [
+          size,
+          -Math.min(qty, atFactory[size] ?? 0),
+        ]),
+      );
+    }
+    add(atFactory, factoryChange);
     data.factoryMovements.push({
       _id: nextId(ENTITY_CODES.FACTORY_MOVEMENT),
       agency: agencyId,
@@ -249,6 +250,7 @@ export function generateDemo(options: DemoOptions): DemoData {
       type,
       filledChange: change.filled ?? {},
       emptyChange: change.empty ?? {},
+      factoryChange,
       recordedBy: by,
       orderedAt: at,
       ...more,
@@ -408,7 +410,7 @@ export function generateDemo(options: DemoOptions): DemoData {
     event(order, OrderEventType.ADMIN_VERIFIED, order.adminVerifiedAt, owner._id);
   };
 
-  /** The evening count: cash to the owner, empties to the godown, and the day is closed. */
+  /** The evening: cash to the owner, empties back to the godown, and the day is closed. */
   const closeDay = (date: string, dayOrders: Doc[], at: (part: number) => Date) => {
     let handovers = 0;
     let expected = 0;
@@ -428,17 +430,14 @@ export function generateDemo(options: DemoOptions): DemoData {
         status: HandoverStatus.SETTLED,
         date,
         expectedCash: agent.cash,
-        countedNotes: toNotes(agent.cash - short),
         countedCash: agent.cash - short,
         reason: short ? 'One ₹50 note short, agent will bring it' : null,
-        empties,
-        warehouse: count(empties) > 0 ? agent.warehouse._id : null,
         settledBy: owner._id,
         settledAt,
         createdAt: settledAt,
         updatedAt: settledAt,
       };
-      data.handovers.push(handover);
+      if (agent.cash > 0) data.handovers.push(handover);
       for (const order of dayOrders) {
         for (const payment of order.paymentHistory) {
           if (payment.method === PaymentMethod.CASH && payment.collectedBy === agent.user._id) {
@@ -451,7 +450,7 @@ export function generateDemo(options: DemoOptions): DemoData {
           agent.warehouse,
           FactoryMovementType.AGENT_EMPTY_RETURN,
           settledAt,
-          owner._id,
+          agent.user._id,
           { empty: empties },
           {
             relatedAgent: agent.user._id,
@@ -533,7 +532,9 @@ export function generateDemo(options: DemoOptions): DemoData {
       const load = Object.fromEntries(
         Object.entries(FULL_STOCK).map(([type, full]) => [type, full - warehouse.filledStock[type]]),
       );
-      move(warehouse, FactoryMovementType.FILLED_IN, at(0), owner._id, { filled: load });
+      // The very first load is new cylinders.
+      const loadType = day === 0 ? FactoryMovementType.PURCHASED : FactoryMovementType.FILLED_IN;
+      move(warehouse, loadType, at(0), owner._id, { filled: load });
       refillCost += Object.entries(load).reduce((sum, [type, qty]) => sum + qty * COSTS[type], 0);
     }
 
@@ -566,7 +567,7 @@ export function generateDemo(options: DemoOptions): DemoData {
         ? Math.max(100, Math.round((balance * between(5, 10)) / 1000) * 100)
         : balance;
       charge(customer, LedgerEntryType.PAYMENT_RECEIVED, -Math.min(amount, balance), at(0.5), owner._id, {
-        note: chance(0.5) ? 'Paid by UPI' : 'Paid in cash at the office',
+        method: chance(0.5) ? PaymentMethod.UPI : PaymentMethod.CASH,
       });
     }
 

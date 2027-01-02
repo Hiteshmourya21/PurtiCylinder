@@ -84,7 +84,7 @@ export const INTRO_SLIDES: IntroSlide[] = [
   },
   {
     title: "Close the day with no doubt.",
-    text: "Count cash and empties with each agent before they leave.",
+    text: "See what each agent collected, take it, and close the day.",
     picture: (t) => (
       <SampleCard>
         <div className={line}>
@@ -92,7 +92,7 @@ export const INTRO_SLIDES: IntroSlide[] = [
           <b className="tabular-nums">₹14,640</b>
         </div>
         <div className={line}>
-          <span>{t("Cash counted")}</span>
+          <span>{t("Cash received")}</span>
           <b className="tabular-nums">₹14,640</b>
         </div>
         <p className="rounded-lg bg-good-bg p-2.5 text-sm font-medium text-good short:p-1.5">

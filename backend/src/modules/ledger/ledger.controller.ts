@@ -10,6 +10,7 @@ import { toCsv } from '../../common/utils/csv.util';
 import { LedgerService } from './ledger.service';
 import { AgenciesService } from '../agencies/agencies.service';
 import { LedgerAmountDto } from './dto/ledger-amount.dto';
+import { CollectUdharDto, RepaymentDto } from './dto/repayment.dto';
 import { StatementPeriodDto } from './dto/statement-period.dto';
 
 @ApiTags('ledger')
@@ -69,6 +70,7 @@ export class LedgerController {
       Customer: t.customer?.name ?? '',
       Phone: t.customer?.phone ?? '',
       Type: t.type,
+      Method: t.method ?? '',
       Amount: t.amount,
       'Balance After': t.balanceAfter,
       'Recorded By': t.createdBy?.name ?? '',
@@ -125,16 +127,32 @@ export class LedgerController {
   async recordRepayment(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') customerId: string,
-    @Body() dto: LedgerAmountDto,
+    @Body() dto: RepaymentDto,
   ) {
     const { entry } = await this.ledgerService.recordRepayment({
       agencyId: user.agencyId as string,
       customerId,
       amount: dto.amount,
       note: dto.note,
+      method: dto.method,
       createdBy: user.userId as string,
     });
     return entry;
+  }
+
+  @Post('customers/:id/collect')
+  @Roles(Role.DELIVERY_AGENT)
+  collect(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') customerId: string,
+    @Body() dto: CollectUdharDto,
+  ) {
+    return this.ledgerService.collectByAgent({
+      agencyId: user.agencyId as string,
+      agentId: user.userId as string,
+      customerId,
+      ...dto,
+    });
   }
 
   /** Staff may view any customer's statement; a customer only their own. */

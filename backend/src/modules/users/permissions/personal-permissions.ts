@@ -6,8 +6,11 @@ export type PermissionMode = 'off' | 'approval' | 'allowed';
 export interface Permissions {
   agentsCanTakeOrders: boolean;
   agentCompleteMode: PermissionMode;
+  pickupWithoutPhoneMode: PermissionMode;
   extraLoadMode: PermissionMode;
   agentsCanSellExtra: boolean;
+  agentsCanLoadSpare: boolean;
+  agentsCanCollectUdhar: boolean;
   customersCanCancel: boolean;
 }
 
@@ -17,13 +20,24 @@ export type PermissionOverrides = { [K in keyof Permissions]?: Permissions[K] | 
 const DEFAULTS: Permissions = {
   agentsCanTakeOrders: false,
   agentCompleteMode: 'off',
+  pickupWithoutPhoneMode: 'approval',
   extraLoadMode: 'off',
   agentsCanSellExtra: false,
+  agentsCanLoadSpare: false,
+  agentsCanCollectUdhar: true,
   customersCanCancel: true,
 };
 
 export const PERMISSIONS_BY_ROLE: Partial<Record<Role, (keyof Permissions)[]>> = {
-  [Role.DELIVERY_AGENT]: ['agentsCanTakeOrders', 'agentCompleteMode', 'extraLoadMode', 'agentsCanSellExtra'],
+  [Role.DELIVERY_AGENT]: [
+    'agentsCanTakeOrders',
+    'agentCompleteMode',
+    'pickupWithoutPhoneMode',
+    'extraLoadMode',
+    'agentsCanSellExtra',
+    'agentsCanLoadSpare',
+    'agentsCanCollectUdhar',
+  ],
   [Role.CONSUMER]: ['customersCanCancel'],
 };
 
@@ -38,8 +52,11 @@ export function resolvePermissions(
   return {
     agentsCanTakeOrders: pick('agentsCanTakeOrders'),
     agentCompleteMode: pick('agentCompleteMode'),
+    pickupWithoutPhoneMode: pick('pickupWithoutPhoneMode'),
     extraLoadMode: pick('extraLoadMode'),
     agentsCanSellExtra: pick('agentsCanSellExtra'),
+    agentsCanLoadSpare: pick('agentsCanLoadSpare'),
+    agentsCanCollectUdhar: pick('agentsCanCollectUdhar'),
     customersCanCancel: pick('customersCanCancel'),
   };
 }

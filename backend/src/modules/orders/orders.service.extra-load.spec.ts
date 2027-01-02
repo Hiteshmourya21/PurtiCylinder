@@ -16,6 +16,7 @@ function build(
     truck?: number;
     loaded?: Record<string, number>[];
     approval?: boolean;
+    loadSpare?: boolean;
   } = {},
 ) {
   const order: any = {
@@ -38,7 +39,7 @@ function build(
   const orderEvents = { create: jest.fn(async () => ({})) };
   const agenciesService = {
     findByIdOrThrow: jest.fn(async () => ({
-      config: { cylinderTypes: ['14.2', '19'], extraLoadMode: opts.mode },
+      config: { cylinderTypes: ['14.2', '19'], extraLoadMode: opts.mode, agentsCanLoadSpare: opts.loadSpare },
     })),
   };
   const usersService = {
@@ -214,6 +215,38 @@ describe('OrdersService.requestExtraLoad / decideExtraLoad', () => {
       expect.objectContaining({ payload: { orderId: 'order-1', approve: true, quantity: { '19': 5 } } }),
     );
     expect(ordersRepo.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('OrdersService.loadSpare', () => {
+  it('moves filled cylinders from the warehouse to the truck', async () => {
+    const { service, usersService, warehousesService } = build({ truck: 2, loadSpare: true });
+    await service.loadSpare('agency-1', 'agent-1', 'wh-1', { '19': 5, '14.2': 0 });
+    expect(warehousesService.recordMovement).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: FactoryMovementType.AGENT_SPARE_LOAD,
+        changes: { filled: { '19': -5 } },
+        relatedAgent: 'agent-1',
+      }),
+    );
+    expect(usersService.setInventory).toHaveBeenCalledWith(
+      'agent-1',
+      { filledInventory: { '19': 7 } },
+      'ctx',
+    );
+  });
+
+  it('needs the owner to allow it, and at least one cylinder', async () => {
+    const off = build({ truck: 2 });
+    await expect(off.service.loadSpare('agency-1', 'agent-1', 'wh-1', { '19': 1 })).rejects.toMatchObject(
+      refused('SPARE_LOAD_NOT_ALLOWED'),
+    );
+    const on = build({ loadSpare: true });
+    await expect(on.service.loadSpare('agency-1', 'agent-1', 'wh-1', { '19': 0 })).rejects.toMatchObject(
+      refused('INVALID_CYLINDER_QUANTITY'),
+    );
+    expect(off.warehousesService.recordMovement).not.toHaveBeenCalled();
+    expect(on.warehousesService.recordMovement).not.toHaveBeenCalled();
   });
 });
 

@@ -6,28 +6,32 @@ import { toast } from "sonner";
 import { Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/EmptyState";
+import { TUTORIALS } from "@/constant/tutorials";
 import { PageHeader } from "@/components/PageHeader";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useMyDayCloseApi, useSubmitHandoverApi } from "@/hooks/api/dayClose/useDeliveryDayCloseApi";
 import { useDeliverySelfApi } from "@/hooks/api/users/useDeliverySelfApi";
 import { CashMatchNote } from "@/module/dayClose/component/CashMatch";
 import { HandoverLine } from "@/module/dayClose/component/EarlierDays";
-import { NoteCounter } from "@/module/dayClose/component/NoteCounter";
-import { sumNotes } from "@/module/dayClose/util/notes";
+import { totalCylinders } from "@/module/orders/util/partialOrder";
 import { formatCylinderMap, formatDate, formatDateTime, formatMoney } from "@/utils/format";
-import type { MyDayClose, NoteCount } from "@/types";
+import type { MyDayClose } from "@/types";
+import { TruckStockDialog } from "./TruckStockDialog";
 
-// End of day: the agent counts the cash, sends it, then gives it to the agency.
+// End of day: the agent gives the cash to the agency and the empties to a warehouse.
 export function HandoverPage() {
   const { t } = useTranslation();
   const { data, isLoading, refetch } = useMyDayCloseApi();
   const { data: self } = useDeliverySelfApi();
+  const empties = self?.emptyInventory ?? {};
 
   return (
     <div className="space-y-4">
-      <PageHeader title={t("End of day")} description={t("Count your cash and give it to the agency.")} />
+      <PageHeader title={t("End of day")} help={TUTORIALS.delivery.handover} description={t("Give your cash to the agency and your empties to the warehouse.")} />
 
       {isLoading ? (
         <Skeleton className="h-96 w-full" />
@@ -50,15 +54,25 @@ export function HandoverPage() {
                   <dt className="text-muted-foreground">{t("UPI today, already with the agency")}</dt>
                   <dd className="font-medium tabular-nums">{formatMoney(data.collectedToday.upi)}</dd>
                 </div>
-                <div className="flex justify-between gap-4">
-                  <dt className="text-muted-foreground">{t("Empties on your truck")}</dt>
-                  <dd className="text-right font-medium">{formatCylinderMap(self?.emptyInventory)}</dd>
-                </div>
               </dl>
             </CardContent>
           </Card>
 
-          <CountCard data={data} />
+          <HandOverCard data={data} />
+
+          {totalCylinders(empties) > 0 && (
+            <Card>
+              <CardContent className="space-y-3">
+                <div>
+                  <p className="text-muted-foreground">{t("Empties on your truck")}</p>
+                  <p className="text-lg font-bold">{formatCylinderMap(empties)}</p>
+                </div>
+                <div className="grid">
+                  <TruckStockDialog kind="empty" available={empties} />
+                </div>
+              </CardContent>
+            </Card>
+          )}
 
           {data.recent.length > 0 && (
             <Card>
@@ -84,21 +98,22 @@ export function HandoverPage() {
   );
 }
 
-function CountCard({ data }: { data: MyDayClose }) {
+function HandOverCard({ data }: { data: MyDayClose }) {
   const { t } = useTranslation();
   const submit = useSubmitHandoverApi();
   const [isEditing, setIsEditing] = useState(false);
-  const [draft, setDraft] = useState<NoteCount | null>(null);
+  // Null until something is typed: then it is all of it, the usual case.
+  const [typed, setTyped] = useState<string | null>(null);
   const { waiting } = data;
-  const notes = draft ?? waiting?.declaredNotes ?? {};
-  const counted = sumNotes(notes);
+  const amount = typed ?? String(data.cash);
+  const isValid = Number(amount) > 0;
 
   if (waiting && !isEditing) {
     return (
       <Card>
         <CardContent className="space-y-3">
           <div>
-            <p className="text-lg font-bold">{t("Waiting for the agency to count")}</p>
+            <p className="text-lg font-bold">{t("Waiting for the agency to collect it")}</p>
             <p className="text-muted-foreground">
               {t("You sent {{amount}}", { amount: formatMoney(waiting.declaredCash ?? 0) })}
               {waiting.submittedAt && ` · ${formatDateTime(waiting.submittedAt)}`}
@@ -106,7 +121,7 @@ function CountCard({ data }: { data: MyDayClose }) {
           </div>
           <CashMatchNote counted={waiting.declaredCash ?? 0} expected={data.cash} />
           <Button variant="outline" className="h-12 w-full text-base" onClick={() => setIsEditing(true)}>
-            {t("Change my count")}
+            {t("Change the amount")}
           </Button>
         </CardContent>
       </Card>
@@ -131,25 +146,37 @@ function CountCard({ data }: { data: MyDayClose }) {
   return (
     <Card>
       <CardContent className="space-y-4">
-        <NoteCounter notes={notes} onChange={setDraft} />
-        <CashMatchNote counted={counted} expected={data.cash} />
+        <div className="space-y-1.5">
+          <Label htmlFor="handover-amount">{t("Cash you are giving")} (₹)</Label>
+          <Input
+            id="handover-amount"
+            type="number"
+            inputMode="decimal"
+            min={0.01}
+            step="0.01"
+            className="h-12 text-xl font-bold tabular-nums"
+            value={amount}
+            onChange={(event) => setTyped(event.target.value)}
+          />
+        </div>
+        {isValid && <CashMatchNote counted={Number(amount)} expected={data.cash} />}
         <Button
           className="h-12 w-full text-base"
-          disabled={submit.isPending || counted === 0}
+          disabled={submit.isPending || !isValid}
           onClick={() =>
             submit.mutate(
-              { notes },
+              { amount: Number(amount) },
               {
                 onSuccess: () => {
-                  toast.success(t("Sent. The agency will count it with you."));
+                  toast.success(t("Sent. Now give the cash to the agency."));
                   setIsEditing(false);
-                  setDraft(null);
+                  setTyped(null);
                 },
               },
             )
           }
         >
-          {t("Send {{amount}}", { amount: formatMoney(counted) })}
+          {t("Hand over {{amount}}", { amount: formatMoney(isValid ? Number(amount) : 0) })}
         </Button>
       </CardContent>
     </Card>

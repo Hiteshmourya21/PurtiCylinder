@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LoadError } from "@/components/LoadError";
+import { TUTORIALS } from "@/constant/tutorials";
 import { PageHeader } from "@/components/PageHeader";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useDeliveryAgencyConfigurationApi } from "@/hooks/api/agency/useDeliveryAgencyConfigurationApi";
@@ -14,11 +15,13 @@ import { useDeliveryOrdersListApi } from "@/hooks/api/orders/useDeliveryOrdersAp
 import { useDeliveryPickupRequestsListApi } from "@/hooks/api/pickupRequests/useDeliveryPickupRequestsApi";
 import { useDeliverySelfApi } from "@/hooks/api/users/useDeliverySelfApi";
 import { totalCylinders } from "@/module/orders/util/partialOrder";
-import { formatCylinderMap, pickupQuantityText, refName } from "@/utils/format";
+import { formatCylinderMap, pickupQuantityText, refId, refName } from "@/utils/format";
+import type { PickupRequest } from "@/types";
 import { isOnTruck, spareFilled } from "../util/agentRun";
 import { CashLink } from "./CashLink";
+import { CollectUdharDialog } from "./CollectUdharDialog";
 import { RequestPickupDialog } from "./RequestPickupDialog";
-import { ReturnStockDialog } from "./ReturnStockDialog";
+import { TruckStockDialog } from "./TruckStockDialog";
 
 const REQUEST_STATUS = {
   pending: { label: "Waiting", variant: "warning" },
@@ -32,6 +35,14 @@ export function TruckPage() {
   const { data: myOrders } = useDeliveryOrdersListApi({ limit: 100 });
   const { data: pickupRequests } = useDeliveryPickupRequestsListApi({ limit: 5 });
   const { data: agencyConfig } = useDeliveryAgencyConfigurationApi();
+
+  // Only for a customer without a phone: usually it is the customer.
+  const whoAnswers = (request: PickupRequest) => {
+    if (!request.noPhone) return null;
+    if (request.status === "pending") return t("Your agency must approve it");
+    if (!request.answeredBy || refId(request.answeredBy) === self?._id) return t("Customer has no phone");
+    return t("Answered by {{name}}", { name: refName(request.answeredBy) });
+  };
 
   const filled = self?.filledInventory ?? {};
   const empty = self?.emptyInventory ?? {};
@@ -52,7 +63,7 @@ export function TruckPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title={t("My Truck")} description={t("What you are carrying now.")} />
+      <PageHeader title={t("My Truck")} help={TUTORIALS.delivery.truck} description={t("What you are carrying now.")} />
       <CashLink />
 
       {isLoading ? (
@@ -130,10 +141,14 @@ export function TruckPage() {
       )}
 
       <div className="grid gap-2 sm:grid-cols-3">
+        {agencyConfig?.businessConfig.agentsCanLoadSpare && <TruckStockDialog kind="load" />}
+        {agencyConfig?.features.udharManagement && agencyConfig.businessConfig.agentsCanCollectUdhar !== false && (
+          <CollectUdharDialog />
+        )}
         <RequestPickupDialog />
-        <ReturnStockDialog kind="empty" available={empty} />
+        <TruckStockDialog kind="empty" available={empty} />
         {totalCylinders(spare) > 0 ? (
-          <ReturnStockDialog kind="filled" available={spare} />
+          <TruckStockDialog kind="filled" available={spare} />
         ) : (
           totalCylinders(filled) > 0 && (
             <Button variant="outline" className="h-12 text-base" disabled aria-describedby="kept-hint">
@@ -141,7 +156,7 @@ export function TruckPage() {
             </Button>
           )
         )}
-        {hasFaulty && <ReturnStockDialog kind="faulty" available={faulty} />}
+        {hasFaulty && <TruckStockDialog kind="faulty" available={faulty} />}
       </div>
 
       {pickupRequests && pickupRequests.data.length > 0 && (
@@ -155,7 +170,7 @@ export function TruckPage() {
                 <span className="min-w-0">
                   <span className="block truncate font-medium">{refName(request.customer)}</span>
                   <span className="text-muted-foreground">
-                    {pickupQuantityText(request)}
+                    {[pickupQuantityText(request), whoAnswers(request)].filter(Boolean).join(" · ")}
                   </span>
                 </span>
                 <Badge variant={REQUEST_STATUS[request.status].variant}>{t(REQUEST_STATUS[request.status].label)}</Badge>

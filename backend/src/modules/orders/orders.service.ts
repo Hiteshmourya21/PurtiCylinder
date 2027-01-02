@@ -2,6 +2,8 @@ import { CustomerCancelDto, CustomerCancelReason } from './dto/customer-cancel.d
 import { FailedVisitReason, ReportFailedVisitDto } from './dto/failed-visit.dto';
 import { Inject, Injectable } from '@nestjs/common';
 import { ENTITY_CODES, padSequence } from '../../common/identifiers/id-format.util';
+import { toPaisa } from '../../common/utils/money.util';
+import { addQuantities, negateQuantities } from '../../common/utils/quantity.util';
 import { FeedQuery } from '../../common/utils/feed.util';
 import {
   ConflictAppException,
@@ -97,9 +99,6 @@ const describeCylinders = (quantity: Record<string, number>) =>
     .join(', ');
 
 const rupees = (amount: number) => `₹${amount.toLocaleString('en-IN')}`;
-
-/** Sums of paise-level amounts drift (0.1 + 0.2), and a khata must not. */
-const toPaisa = (amount: number) => Math.round(amount * 100) / 100;
 
 /** Filled cylinders of one size on the truck that none of these loaded orders needs. */
 export function spareOnTruck(
@@ -483,6 +482,11 @@ export class OrdersService {
   }
 
   /** Money taken for orders, and the closing or cancelling that settles their bill. */
+  /** What went to customers and came back from them. */
+  listCylinderFeed(agencyId: string, query: FeedQuery) {
+    return this.cylinderTransactions.listFeed(agencyId, query);
+  }
+
   async listMoneyEvents(agencyId: string, query: FeedQuery) {
     const events = await this.orderEvents.listByTypes(
       agencyId,
@@ -2825,12 +2829,6 @@ export class OrdersService {
     return { data, total, page, limit };
   }
 
-  /** Cash this agent holds: collected, and not yet counted in a day-close handover. */
-  async getAgentCashInHand(agencyId: string, agentId: string) {
-    const [held] = await this.orders.listUncountedCash(agencyId, agentId);
-    return { cashInHand: held?.amount ?? 0 };
-  }
-
   /**
    * Delivered-vs-collected cylinder totals for an agent's performance tab —
    * pulled from the CylinderTransaction audit trail (not OrderEvent), since
@@ -3195,6 +3193,7 @@ export class OrdersService {
     customerId: string,
     cylinderTypes: string[],
     requestedQuantities: Record<string, number> | undefined,
+    approvedBy: string,
     ctx: TransactionContext,
   ): Promise<Record<string, number>> {
     const customerCheck = await this.usersService.findByIdScopedOrThrow(customerId, agencyId);
@@ -3243,6 +3242,7 @@ export class OrdersService {
         from: customerId,
         to: agentId,
         cylinders: collected,
+        approvedBy,
       },
       ctx,
     );
@@ -3268,7 +3268,7 @@ export class OrdersService {
     return this.usersService.findByIdOrThrow(agentId);
   }
 
-  /** The one place empties go from a truck to a godown: the agent's own return, and day close. */
+  /** The one place empties go from a truck to a godown. */
   async moveEmptiesToWarehouse(
     agencyId: string,
     agentId: string,
@@ -3302,6 +3302,41 @@ export class OrdersService {
       relatedAgent: agentId,
       ctx,
     });
+  }
+
+  /** Filled cylinders taken without an order, to sell or to have ready. The owner allows it (`agentsCanLoadSpare`). */
+  async loadSpare(
+    agencyId: string,
+    agentId: string,
+    warehouseId: string,
+    quantities: Record<string, number>,
+  ) {
+    const { agentsCanLoadSpare } = await this.permissionsOf(agencyId, agentId);
+    if (!agentsCanLoadSpare) {
+      throw new ForbiddenAppException(
+        'SPARE_LOAD_NOT_ALLOWED',
+        'Your agency does not let you load without an order.',
+      );
+    }
+    const taking = await this.cleanQuantity(agencyId, quantities);
+    if (Object.keys(taking).length === 0) {
+      throw new ConflictAppException('INVALID_CYLINDER_QUANTITY', 'Enter how many cylinders you are taking.');
+    }
+    await this.unitOfWork.runInTransaction(async (ctx) => {
+      const agent = await this.usersService.findByIdOrThrow(agentId, ctx);
+      await this.warehousesService.recordMovement({
+        agencyId,
+        warehouseId,
+        type: FactoryMovementType.AGENT_SPARE_LOAD,
+        changes: { filled: negateQuantities(taking) },
+        recordedBy: agentId,
+        relatedAgent: agentId,
+        ctx,
+      });
+      const filledInventory = addQuantities(agent.filledInventory, taking);
+      await this.usersService.setInventory(agentId, { filledInventory }, ctx);
+    });
+    return this.usersService.findByIdOrThrow(agentId);
   }
 
   /**

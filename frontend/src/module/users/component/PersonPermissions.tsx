@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { useSetPermissionsApi } from "@/hooks/api/users/useUsersApi";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
-import { AGENT_COMPLETE_OPTIONS, EXTRA_LOAD_OPTIONS } from "@/module/settings/component/OrderSettings";
+import { AGENT_COMPLETE_OPTIONS, EXTRA_LOAD_OPTIONS, PICKUP_WITHOUT_PHONE_OPTIONS } from "@/module/settings/component/OrderSettings";
 import { PickRow, SettingsGroup } from "@/module/settings/component/SettingsRows";
 import { useAppSelector } from "@/redux/hooks";
 import type { Permissions, User } from "@/types";
@@ -32,8 +32,16 @@ const ROWS: Record<"delivery_agent" | "consumer", PermissionRow[]> = {
   delivery_agent: [
     { key: "agentsCanTakeOrders", title: "Take orders themselves", options: YES_NO, fallback: "false" },
     { key: "agentCompleteMode", title: "Complete orders", options: AGENT_COMPLETE_OPTIONS, fallback: "off" },
+    {
+      key: "pickupWithoutPhoneMode",
+      title: "Collect empties if the customer has no phone",
+      options: PICKUP_WITHOUT_PHONE_OPTIONS,
+      fallback: "approval",
+    },
     { key: "extraLoadMode", title: "Load more than the orders need", options: EXTRA_LOAD_OPTIONS, fallback: "off" },
     { key: "agentsCanSellExtra", title: "Give more than ordered", options: YES_NO, fallback: "false" },
+    { key: "agentsCanLoadSpare", title: "Load spare without an order", options: YES_NO, fallback: "false" },
+    { key: "agentsCanCollectUdhar", title: "Collect udhar", options: YES_NO, fallback: "true" },
   ],
   consumer: [{ key: "customersCanCancel", title: "Cancel an order", options: YES_NO, fallback: "true" }],
 };

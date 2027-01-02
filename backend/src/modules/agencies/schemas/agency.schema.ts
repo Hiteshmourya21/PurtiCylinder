@@ -77,6 +77,11 @@ export class AgencyConfig {
   @Prop({ type: String, enum: ['off', 'approval', 'allowed'], default: 'off' })
   agentCompleteMode: 'off' | 'approval' | 'allowed';
 
+  // May an agent collect empties from a customer who can't approve it in the
+  // app, alone or once the office approves? See PickupRequestsService.create.
+  @Prop({ type: String, enum: ['off', 'approval', 'allowed'], default: 'approval' })
+  pickupWithoutPhoneMode: 'off' | 'approval' | 'allowed';
+
   // May an agent take an unassigned order without asking? See OrdersService.takeOrder.
   @Prop({ default: false })
   agentsCanTakeOrders: boolean;
@@ -85,6 +90,16 @@ export class AgencyConfig {
   // cylinders on the truck? They go on the order's bill. See OrdersService.deliver.
   @Prop({ default: false })
   agentsCanSellExtra: boolean;
+
+  // May an agent take spare cylinders from a warehouse without an order?
+  // See OrdersService.loadSpare.
+  @Prop({ default: false })
+  agentsCanLoadSpare: boolean;
+
+  // May an agent take udhar money from a customer? Cash then counts as cash
+  // the agent holds. See LedgerService.collectByAgent.
+  @Prop({ default: true })
+  agentsCanCollectUdhar: boolean;
 
   // May a customer cancel an order that nobody has loaded yet? See
   // OrdersService.cancelByCustomer.

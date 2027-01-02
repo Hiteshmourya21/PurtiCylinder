@@ -70,6 +70,11 @@ export class UpdateAgencyConfigDto {
   @IsIn(['off', 'approval', 'allowed'])
   agentCompleteMode?: 'off' | 'approval' | 'allowed';
 
+  @ApiProperty({ required: false, enum: ['off', 'approval', 'allowed'] })
+  @IsOptional()
+  @IsIn(['off', 'approval', 'allowed'])
+  pickupWithoutPhoneMode?: 'off' | 'approval' | 'allowed';
+
   @ApiProperty({ required: false, example: false })
   @IsOptional()
   @IsBoolean()
@@ -79,6 +84,16 @@ export class UpdateAgencyConfigDto {
   @IsOptional()
   @IsBoolean()
   agentsCanSellExtra?: boolean;
+
+  @ApiProperty({ required: false, example: false })
+  @IsOptional()
+  @IsBoolean()
+  agentsCanLoadSpare?: boolean;
+
+  @ApiProperty({ required: false, example: true })
+  @IsOptional()
+  @IsBoolean()
+  agentsCanCollectUdhar?: boolean;
 
   @ApiProperty({ required: false, example: true })
   @IsOptional()

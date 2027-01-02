@@ -38,7 +38,7 @@ export function EarlierDays({ today }: { today: string }) {
           <TableRow>
             <TableHead>{t("Day")}</TableHead>
             <TableHead className="text-right">{t("Expected cash")}</TableHead>
-            <TableHead className="text-right">{t("Counted")}</TableHead>
+            <TableHead className="text-right">{t("Received")}</TableHead>
             <TableHead>{t("Difference")}</TableHead>
             <TableHead>{t("Status")}</TableHead>
             <TableHead>
@@ -53,7 +53,7 @@ export function EarlierDays({ today }: { today: string }) {
               <TableCell label={t("Expected cash")} className="text-right tabular-nums">
                 {formatMoney(day.expectedCash)}
               </TableCell>
-              <TableCell label={t("Counted")} className="text-right tabular-nums">
+              <TableCell label={t("Received")} className="text-right tabular-nums">
                 {formatMoney(day.countedCash)}
               </TableCell>
               <TableCell label={t("Difference")}>
@@ -74,7 +74,7 @@ export function EarlierDays({ today }: { today: string }) {
                         </Button>
                       }
                       title={t("Close {{date}}?", { date: formatDate(day.date) })}
-                      description={t("Nothing more can be counted on this day. This cannot be undone.")}
+                      description={t("Nothing more can be collected on this day. This cannot be undone.")}
                       confirmLabel={t("Close the day")}
                       isPending={closeDay.isPending}
                       onConfirm={(close) =>
@@ -115,7 +115,7 @@ function DayDialog({ date }: { date: string }) {
       </DialogTrigger>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{t("Counted on {{date}}", { date: formatDate(date) })}</DialogTitle>
+          <DialogTitle>{t("Received on {{date}}", { date: formatDate(date) })}</DialogTitle>
         </DialogHeader>
         {isLoading && <Skeleton className="h-24 w-full" />}
         {isError && <p role="alert">{t("Could not load this. Try again.")}</p>}
@@ -140,7 +140,7 @@ export function HandoverLine({ handover, title }: { handover: AgentHandover; tit
       <div className="min-w-0">
         <p className="font-medium">{title}</p>
         <p className="text-muted-foreground">
-          {t("Counted {{counted}} of {{expected}}", {
+          {t("Received {{counted}} of {{expected}}", {
             counted: formatMoney(counted),
             expected: formatMoney(handover.expectedCash),
           })}

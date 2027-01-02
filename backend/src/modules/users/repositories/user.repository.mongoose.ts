@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { escapeRegex } from '../../../common/utils/regex.util';
+import { addQuantities } from '../../../common/utils/quantity.util';
 import { TransactionContext } from '../../../common/persistence/transaction.interface';
 import { unwrapSession } from '../../../common/persistence/mongoose/mongoose-transaction-context';
 import { IdGeneratorService } from '../../../common/identifiers/id-generator.service';
@@ -12,6 +13,7 @@ import { PermissionOverrides } from '../permissions/personal-permissions';
 import { User, UserDocument } from '../schemas/user.schema';
 import { PiiCipher, looksLikeEmail, looksLikePhone } from '../../../common/crypto/pii-cipher';
 import {
+  CustomerCylinders,
   CreateAgencyAdminData,
   CreatePlatformAdminData,
   Contact,
@@ -269,6 +271,41 @@ export class MongooseUserRepository implements UserRepository {
       .find({ agency: agencyId, role: Role.DELIVERY_AGENT, currentLocation: { $ne: null } })
       .select('-passwordHash')
       .lean();
+  }
+
+  async sumCustomerCylinders(agencyId: string, top: number): Promise<CustomerCylinders> {
+    const toPairs = (field: string) => ({ $objectToArray: { $ifNull: [field, {}] } });
+    const [result] = await this.userModel.aggregate<{
+      byType: { _id: string; quantity: number }[];
+      holders: { _id: string; name: string; held: { k: string; v: number }[] }[];
+      count: { total: number }[];
+    }>([
+      { $match: { agency: agencyId, role: Role.CONSUMER } },
+      {
+        $project: {
+          name: 1,
+          held: { $concatArrays: [toPairs('$filledInventory'), toPairs('$emptyInventory')] },
+        },
+      },
+      { $addFields: { total: { $sum: '$held.v' } } },
+      { $match: { total: { $gt: 0 } } },
+      {
+        $facet: {
+          byType: [{ $unwind: '$held' }, { $group: { _id: '$held.k', quantity: { $sum: '$held.v' } } }],
+          holders: [{ $sort: { total: -1, _id: 1 } }, { $limit: top }],
+          count: [{ $count: 'total' }],
+        },
+      },
+    ]);
+    return {
+      byType: Object.fromEntries(result.byType.map((row) => [row._id, row.quantity])),
+      holders: result.count[0]?.total ?? 0,
+      top: result.holders.map(({ _id, name, held }) => ({
+        _id,
+        name,
+        quantities: addQuantities(...held.map(({ k, v }) => ({ [k]: v }))),
+      })),
+    };
   }
 
   async setInventory(id: string, data: InventoryUpdate, ctx?: TransactionContext): Promise<UserRecord> {

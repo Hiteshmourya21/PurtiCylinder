@@ -57,3 +57,52 @@ export function parseMapPoint(raw: string): GeoPoint | null {
 
 /** The first link in a shared text, such as "Verma Sweets https://maps.app.goo.gl/…". */
 export const findLink = (text: string) => /https?:\/\/\S+/.exec(text)?.[0] ?? null;
+
+// The quarter squares of an S2 cell, in the order its number counts them, and how each one is turned.
+const CELL_ORDER = [
+  [0, 1, 3, 2],
+  [0, 2, 3, 1],
+  [3, 2, 0, 1],
+  [3, 1, 0, 2],
+];
+const CELL_TURN = [1, 0, 0, 3];
+const CELL_LEVELS = 30;
+
+/**
+ * Roughly where a named place is, when its link has no numbers. Sharing a shop
+ * or a school gives only its name and an id (0x<area>:0x<place>). The area is an
+ * S2 cell number. It can be a few metres or a few kilometres off, so it may move
+ * the map, but never set the pin.
+ */
+export function parseMapArea(url: string): GeoPoint | null {
+  const cell = /0x([0-9a-f]{15,16}):0x[0-9a-f]+/i.exec(decode(url))?.[1];
+  if (!cell) return null;
+  // 3 bits for the side of the cube, then 2 bits for each level.
+  const bits = BigInt(`0x${cell}`).toString(2).padStart(64, "0");
+  const side = parseInt(bits.slice(0, 3), 2);
+  if (side > 5) return null;
+
+  let [i, j, turn] = [0, 0, side & 1];
+  for (let level = 0; level < CELL_LEVELS; level++) {
+    const position = parseInt(bits.slice(3 + level * 2, 5 + level * 2), 2);
+    const quarter = CELL_ORDER[turn][position];
+    i = i * 2 + (quarter >> 1);
+    j = j * 2 + (quarter & 1);
+    turn ^= CELL_TURN[position];
+  }
+  const onSide = (step: number) => {
+    const s = (step + 0.5) / 2 ** CELL_LEVELS;
+    return s >= 0.5 ? (4 * s * s - 1) / 3 : (1 - 4 * (1 - s) * (1 - s)) / 3;
+  };
+  const [u, v] = [onSide(i), onSide(j)];
+  const [x, y, z] = [
+    [1, u, v],
+    [-u, 1, v],
+    [-u, -v, 1],
+    [-1, -v, -u],
+    [v, -1, -u],
+    [v, u, -1],
+  ][side];
+  const toDegrees = 180 / Math.PI;
+  return toPoint(Math.atan2(z, Math.hypot(x, y)) * toDegrees, Math.atan2(y, x) * toDegrees);
+}

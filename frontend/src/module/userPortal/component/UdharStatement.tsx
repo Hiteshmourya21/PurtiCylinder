@@ -5,19 +5,19 @@ import { Lock, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { TUTORIALS } from "@/constant/tutorials";
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/EmptyState";
 import { presetToRange } from "@/components/DateRangeFilter";
 import { StatementDialog } from "@/components/StatementDialog";
 import { upiAccountOf } from "@/components/UpiPayment";
-import { LEDGER_ENTRY_LABEL } from "@/constant/ledger";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useUserSelfApi } from "@/hooks/api/users/useUserSelfApi";
 import { useUserLedgerStatementApi, useUserPeriodStatementApi } from "@/hooks/api/ledger/useUserLedgerApi";
 import { useUserAgencyConfigurationApi } from "@/hooks/api/agency/useUserAgencyConfigurationApi";
 import { cn } from "@/lib/utils";
 import { formatDate, formatMoney } from "@/utils/format";
-import { formatBalance } from "@/utils/khata";
+import { formatBalance, ledgerEntryTitle } from "@/utils/khata";
 import { PayUdharCard } from "./PayUdharCard";
 
 export function UdharStatement() {
@@ -33,7 +33,7 @@ export function UdharStatement() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title={t("Udhar & Payments")} description={t("Your credit balance and payment history.")} />
+      <PageHeader title={t("Udhar & Payments")} help={TUTORIALS.user.udhar} description={t("Your credit balance and payment history.")} />
 
       {agencyConfig && !hasUdhar && !((self?.udharBalanceCache ?? 0) < 0) ? (
         <EmptyState
@@ -75,7 +75,7 @@ export function UdharStatement() {
                 {data.entries.map((entry) => (
                   <li key={entry._id} className="flex items-start justify-between gap-4 px-4 py-3">
                     <div className="min-w-0">
-                      <p className="font-semibold">{t(LEDGER_ENTRY_LABEL[entry.type])}</p>
+                      <p className="font-semibold">{ledgerEntryTitle(t, entry)}</p>
                       <p className="text-muted-foreground">
                         {formatDate(entry.createdAt)}
                         {entry.note && ` · ${entry.note}`}

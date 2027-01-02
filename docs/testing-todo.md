@@ -364,3 +364,67 @@ Release the website first, then the app. Bump the version (`npm run version:bump
 - [ ] A manager without a permission doesn't see that request on top.
 - [ ] Customer: an agent asks for empties. Approve from the bell.
 - [ ] Agent: the bell looks as before.
+
+## Google Maps link of a named place
+- [ ] Customer form: paste the link of a shop or school. The map opens in that area and asks for the exact spot. Tap it and save.
+- [ ] In Google Maps, press and hold on a house, Share, paste the link: the pin is exactly there.
+
+## Stock: where cylinders are
+- [ ] Stock opens on "Where they are": for each size, warehouses + trucks + customers + factory = the total.
+- [ ] First use: Warehouses, More, Manual Adjustment: enter how many are at the factory today.
+- [ ] Buy cylinders (filled, with price, gas, other). The total goes up. Expenses shows the amount once, without adding it there.
+- [ ] Send for refill: empties go down, "At the factory" goes up, the total stays.
+- [ ] Receive filled: the other way round. Receive more than was sent: a yellow note, and the total goes up.
+- [ ] Give cylinders back with a refund: the total goes down, the refund is money in on Expenses.
+- [ ] Movements: each row reads from → to. Try every chip, a warehouse, dates, Older and Newer.
+- [ ] A manager sees no amounts and no "Buy cylinders".
+
+## Load spare cylinders without an order
+- [ ] Setting off: My Truck has no "Load spare".
+- [ ] Setting on: load 5. The truck shows 5 spare, the warehouse has 5 fewer, Movements shows who took them.
+- [ ] Try to take more than the warehouse has: refused.
+- [ ] Return what is left with Return Filled.
+- [ ] One agent's profile: "Not allowed". Only that agent loses the button.
+
+## How a repayment was paid
+- [ ] Customer profile, Record Repayment: choose UPI. The khata there and in the customer's app says "Payment Received · UPI".
+- [ ] Money history shows the same. The printed statement too.
+- [ ] Turn data off and save: an error, and the amount is still there.
+
+## Agents collect udhar
+- [ ] Agent, My Truck, Collect udhar: ₹500 cash. "Cash with you" goes up by 500, the customer's udhar goes down by 500 and they get a message.
+- [ ] The same with UPI: a QR shows, and "Cash with you" stays.
+- [ ] Enter more than the customer owes: it can't be saved.
+- [ ] Day close: the agent's cash includes the udhar. Settle: it goes to zero.
+- [ ] Expenses and the daily email show the udhar once.
+- [ ] Setting off: the button is gone.
+
+## Simpler day close
+- [ ] Day close: each agent shows one amount. Tap Collect, Collect: it goes to ₹0 and Close day works.
+- [ ] Change the amount: a reason is needed, and Earlier days shows short or extra.
+- [ ] Agent, End of day: tap Hand over. The owner gets a message and sees "Handing over".
+- [ ] Agent, End of day: empties show with Return Empties.
+- [ ] Earlier days from before this change still open.
+
+## How to use videos
+- [ ] Owner: Today, Orders, Customers, Stock, Day close and Settings show "How to use". The video plays and the steps are below.
+- [ ] Agent: My Deliveries, an order, My Truck, End of day. Customer: Home, Book, Orders, an order, Udhar.
+- [ ] Account page lists the tutorials of that role. A manager does not see Day close or Settings.
+- [ ] Switch to Hindi: video and steps are Hindi.
+- [ ] Airplane mode: the steps still show.
+- [ ] Phone: the video plays in the sheet. Full screen needs the next app release.
+
+## Customers without a phone
+- [ ] Agent, My Truck, Collect empties from customer: choose a customer, turn on "Customer has no phone", Ask the agency. The truck does not change yet.
+- [ ] Owner: the request is in the bell and on Today. Review, lower the number, Approve. The agent's truck goes up, the customer's cylinders go down.
+- [ ] My Truck shows who answered. Stock, Movements shows "Approved by".
+- [ ] Reject another one: nothing moves and the agent gets a message.
+- [ ] Settings, What agents can do: "Allowed" collects at once. "Not allowed" hides the switch.
+- [ ] One agent's profile: a different rule. Only that agent changes.
+- [ ] A manager with "Complete delivery" can answer, one without it sees nothing.
+- [ ] Day close: an agent who took udhar shows each customer and amount. A customer without a phone number, or who never used the app, is marked.
+
+## Video: set a customer's place on the map
+- [ ] Customers, add a customer: "How to use" is above the Google Maps link field. The video plays in English and in Hindi.
+- [ ] Type a name first, open and close the video: the name is still there.
+- [ ] Customer, Profile: the same button. The account page lists the video too.
