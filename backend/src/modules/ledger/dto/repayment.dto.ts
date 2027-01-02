@@ -10,3 +10,9 @@ export class RepaymentDto extends LedgerAmountDto {
   @IsIn(REPAYMENT_METHODS)
   method?: RepaymentMethod;
 }
+
+export class CollectUdharDto extends LedgerAmountDto {
+  @ApiProperty({ enum: REPAYMENT_METHODS })
+  @IsIn(REPAYMENT_METHODS)
+  method: RepaymentMethod;
+}

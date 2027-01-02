@@ -34,5 +34,10 @@ export class UpdatePermissionsDto implements PermissionOverrides {
   @ApiProperty({ required: false, nullable: true })
   @IsOptional()
   @IsBoolean()
+  agentsCanCollectUdhar?: boolean | null;
+
+  @ApiProperty({ required: false, nullable: true })
+  @IsOptional()
+  @IsBoolean()
   customersCanCancel?: boolean | null;
 }

@@ -2365,4 +2365,11 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   "Spare loaded without an order": "बिना ऑर्डर के अतिरिक्त लादे",
   "Load spare without an order": "बिना ऑर्डर के अतिरिक्त लादें",
   "From any warehouse, on My Truck": "मेरी गाड़ी पेज से, किसी भी गोदाम से",
+  "Collect udhar": "उधार लें",
+  "Collect udhar from a customer": "ग्राहक से उधार लें",
+  "The customer gets a message with the amount you enter.": "आप जो रकम डालेंगे उसका संदेश ग्राहक को जाएगा।",
+  "{{amount}} added to the cash with you.": "{{amount}} आपके पास के नकद में जुड़ गए।",
+  "Money": "पैसे",
+  "Cash adds to what they hand over": "नकद उनके जमा करने वाले पैसों में जुड़ता है",
+  "The customer owes {{amount}}.": "ग्राहक पर {{amount}} उधार है।",
 };

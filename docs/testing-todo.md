@@ -390,3 +390,11 @@ Release the website first, then the app. Bump the version (`npm run version:bump
 - [ ] Customer profile, Record Repayment: choose UPI. The khata there and in the customer's app says "Payment Received · UPI".
 - [ ] Money history shows the same. The printed statement too.
 - [ ] Turn data off and save: an error, and the amount is still there.
+
+## Agents collect udhar
+- [ ] Agent, My Truck, Collect udhar: ₹500 cash. "Cash with you" goes up by 500, the customer's udhar goes down by 500 and they get a message.
+- [ ] The same with UPI: a QR shows, and "Cash with you" stays.
+- [ ] Enter more than the customer owes: it can't be saved.
+- [ ] Day close: the agent's cash includes the udhar. Settle: it goes to zero.
+- [ ] Expenses and the daily email show the udhar once.
+- [ ] Setting off: the button is gone.

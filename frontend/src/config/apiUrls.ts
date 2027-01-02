@@ -100,6 +100,7 @@ export const API_URLS = {
     statement: (customerId: string) => `/ledger/customers/${customerId}`,
     periodStatement: (customerId: string) => `/ledger/customers/${customerId}/statement`,
     giveUdhar: (customerId: string) => `/ledger/customers/${customerId}/udhar`,
+    collect: (customerId: string) => `/ledger/customers/${customerId}/collect`,
     recordRepayment: (customerId: string) => `/ledger/customers/${customerId}/repayment`,
   },
   analytics: {

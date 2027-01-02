@@ -17,6 +17,7 @@ import { totalCylinders } from "@/module/orders/util/partialOrder";
 import { formatCylinderMap, pickupQuantityText, refName } from "@/utils/format";
 import { isOnTruck, spareFilled } from "../util/agentRun";
 import { CashLink } from "./CashLink";
+import { CollectUdharDialog } from "./CollectUdharDialog";
 import { RequestPickupDialog } from "./RequestPickupDialog";
 import { TruckStockDialog } from "./TruckStockDialog";
 
@@ -131,6 +132,9 @@ export function TruckPage() {
 
       <div className="grid gap-2 sm:grid-cols-3">
         {agencyConfig?.businessConfig.agentsCanLoadSpare && <TruckStockDialog kind="load" />}
+        {agencyConfig?.features.udharManagement && agencyConfig.businessConfig.agentsCanCollectUdhar !== false && (
+          <CollectUdharDialog />
+        )}
         <RequestPickupDialog />
         <TruckStockDialog kind="empty" available={empty} />
         {totalCylinders(spare) > 0 ? (

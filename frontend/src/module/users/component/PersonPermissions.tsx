@@ -35,6 +35,7 @@ const ROWS: Record<"delivery_agent" | "consumer", PermissionRow[]> = {
     { key: "extraLoadMode", title: "Load more than the orders need", options: EXTRA_LOAD_OPTIONS, fallback: "off" },
     { key: "agentsCanSellExtra", title: "Give more than ordered", options: YES_NO, fallback: "false" },
     { key: "agentsCanLoadSpare", title: "Load spare without an order", options: YES_NO, fallback: "false" },
+    { key: "agentsCanCollectUdhar", title: "Collect udhar", options: YES_NO, fallback: "true" },
   ],
   consumer: [{ key: "customersCanCancel", title: "Cancel an order", options: YES_NO, fallback: "true" }],
 };

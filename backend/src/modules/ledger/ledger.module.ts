@@ -7,6 +7,7 @@ import { IdentifiersModule } from '../../common/identifiers/identifiers.module';
 import { PersistenceModule } from '../../common/persistence/persistence.module';
 import { UsersModule } from '../users/users.module';
 import { AgenciesModule } from '../agencies/agencies.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { LEDGER_REPOSITORY } from './repositories/ledger.repository';
 import { MongooseLedgerRepository } from './repositories/ledger.repository.mongoose';
 
@@ -17,6 +18,7 @@ import { MongooseLedgerRepository } from './repositories/ledger.repository.mongo
     PersistenceModule,
     UsersModule,
     AgenciesModule,
+    NotificationsModule,
   ],
   controllers: [LedgerController],
   providers: [LedgerService, { provide: LEDGER_REPOSITORY, useClass: MongooseLedgerRepository }],

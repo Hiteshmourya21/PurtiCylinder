@@ -288,6 +288,7 @@ export interface Permissions {
   extraLoadMode: ExtraLoadMode;
   agentsCanSellExtra: boolean;
   agentsCanLoadSpare: boolean;
+  agentsCanCollectUdhar: boolean;
   customersCanCancel: boolean;
 }
 
@@ -315,6 +316,8 @@ export interface AgencyConfiguration {
     agentsCanSellExtra?: boolean;
     // May an agent take spare cylinders from a warehouse without an order? Absent: no.
     agentsCanLoadSpare?: boolean;
+    // May an agent take udhar money from a customer? Absent: yes.
+    agentsCanCollectUdhar?: boolean;
     // May a customer cancel until the order is loaded? Absent: yes.
     customersCanCancel?: boolean;
     // Days a customer has to report a faulty cylinder. Absent: 7.

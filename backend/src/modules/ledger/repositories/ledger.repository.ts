@@ -14,6 +14,8 @@ export interface CreateLedgerEntryData {
   relatedOrderId?: string | null;
   note?: string;
   method?: RepaymentMethod | null;
+  /** The agent who took the money. */
+  collectedBy?: string | null;
   createdBy: string;
   balanceAfter: number;
 }
@@ -59,6 +61,25 @@ export interface LedgerRepository {
   sumNewUdhar(agencyId: string, from: Date, before: Date): Promise<number>;
   /** The customer's newest entry older than `date`: it holds the balance at that moment. */
   findLastBefore(agencyId: string, customerId: string, date: Date): Promise<LedgerEntryRecord | null>;
+  /** Udhar cash agents took that no day close has counted yet, by agent. */
+  sumUncountedCash(
+    agencyId: string,
+    agentId?: string,
+    ctx?: TransactionContext,
+  ): Promise<{ agentId: string; amount: number }[]>;
+  /** Must cover exactly the entries sumUncountedCash adds up. */
+  markCashCounted(
+    agencyId: string,
+    agentId: string,
+    handoverId: string,
+    ctx?: TransactionContext,
+  ): Promise<void>;
+  /** Udhar agents took from customers. `from` is included, `before` is not. */
+  sumCollectedByAgents(
+    agencyId: string,
+    from: Date,
+    before: Date,
+  ): Promise<{ agentId: string; method: RepaymentMethod; amount: number }[]>;
   list(
     agencyId: string,
     filters: LedgerTransactionFilters,

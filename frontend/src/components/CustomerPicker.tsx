@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { SearchInput } from "@/components/SearchInput";
@@ -19,11 +19,14 @@ export function CustomerPicker({
   useCustomers,
   value,
   onChange,
+  aside,
 }: {
   /** The portal's own list hook. Always the same one: it is called as a hook. */
   useCustomers: (filters: { search?: string; limit: number }) => UseQueryResult<PaginatedResult<User>>;
   value: User | null;
   onChange: (customer: User | null) => void;
+  /** Shown at the end of each row, such as what the customer owes. */
+  aside?: (customer: User) => ReactNode;
 }) {
   const { t } = useTranslation();
   const [term, setTerm] = useState("");
@@ -33,7 +36,7 @@ export function CustomerPicker({
   if (value) {
     return (
       <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
-        <CustomerLine customer={value} />
+        <CustomerLine customer={value} aside={aside?.(value)} />
         <Button type="button" variant="outline" size="sm" onClick={() => onChange(null)}>
           {t("Change")}
         </Button>
@@ -69,7 +72,7 @@ export function CustomerPicker({
                   className="min-h-11 w-full px-3 py-2 text-left hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
                   onClick={() => onChange(customer)}
                 >
-                  <CustomerLine customer={customer} />
+                  <CustomerLine customer={customer} aside={aside?.(customer)} />
                 </button>
               </li>
             ))}
@@ -88,13 +91,16 @@ export function CustomerPicker({
   );
 }
 
-function CustomerLine({ customer }: { customer: User }) {
+function CustomerLine({ customer, aside }: { customer: User; aside?: ReactNode }) {
   // Two customers can have the same name.
   const details = [customer.phone, customer.address].filter(Boolean).join(" · ");
   return (
-    <span className="block min-w-0 text-sm">
-      <span className="block truncate font-medium">{customer.name}</span>
-      {details && <span className="block truncate text-muted-foreground">{details}</span>}
+    <span className="flex min-w-0 flex-1 items-center justify-between gap-3 text-sm">
+      <span className="block min-w-0">
+        <span className="block truncate font-medium">{customer.name}</span>
+        {details && <span className="block truncate text-muted-foreground">{details}</span>}
+      </span>
+      {aside}
     </span>
   );
 }
