@@ -6,7 +6,9 @@ import { toast } from "sonner";
 import { LocateFixed } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { HowToUse } from "@/components/HowToUse";
 import { MapsLinkInput } from "@/components/MapsLinkInput";
+import { TUTORIALS } from "@/constant/tutorials";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import type { GeoPoint } from "@/types";
 
@@ -64,7 +66,10 @@ export function LocationPickerMap({
   return (
     <div className="space-y-2">
       {canPaste && (
-        <div className="pt-1">
+        <div>
+          <div className="flex justify-end">
+            <HowToUse tutorial={TUTORIALS.admin.location} />
+          </div>
           <MapsLinkInput onFound={handlePick} onArea={setArea} />
         </div>
       )}
