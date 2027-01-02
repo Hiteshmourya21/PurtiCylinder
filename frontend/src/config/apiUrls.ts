@@ -156,6 +156,7 @@ export const API_URLS = {
     list: () => "/pickup-requests",
     create: () => "/pickup-requests",
     respond: (id: string) => `/pickup-requests/${id}/respond`,
+    answer: (id: string) => `/pickup-requests/${id}/answer`,
   },
   attendance: {
     autoClockIn: () => "/attendance/auto-clock-in",

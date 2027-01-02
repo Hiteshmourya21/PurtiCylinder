@@ -22,26 +22,51 @@ export class PickupRequestsController {
 
   // Shared by both roles that can see their own requests — an agent sees
   // what they've asked for, a customer sees what's been asked of them.
+  // The office sees what waits for its answer, whatever the filters say.
   @Get()
-  list(
+  async list(
     @CurrentUser() user: AuthenticatedUser,
     @Query('status') status?: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
   ) {
-    const filters = { status, page: page ? Number(page) : undefined, limit: limit ? Number(limit) : undefined };
+    const filters = {
+      status,
+      page: page ? Number(page) : undefined,
+      limit: limit ? Number(limit) : undefined,
+    };
     if (user.role === Role.DELIVERY_AGENT) {
       return this.pickupRequestsService.listForAgent(user.agencyId as string, user.userId as string, filters);
     }
     if (user.role === Role.CONSUMER) {
-      return this.pickupRequestsService.listForCustomer(user.agencyId as string, user.userId as string, filters);
+      return this.pickupRequestsService.listForCustomer(
+        user.agencyId as string,
+        user.userId as string,
+        filters,
+      );
     }
-    return { data: [], total: 0, page: filters.page ?? 1, limit: filters.limit ?? 20 };
+    const data = await this.pickupRequestsService.listForOffice(user);
+    return { data, total: data.length, page: 1, limit: 100 };
+  }
+
+  // For a customer without a phone. The service checks a manager's permission.
+  @Patch(':id/answer')
+  @Roles(Role.ADMIN, Role.MANAGER)
+  answer(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() dto: RespondPickupRequestDto,
+  ) {
+    return this.pickupRequestsService.answerForCustomer(user, id, dto.approve, dto.collectedQuantities);
   }
 
   @Patch(':id/respond')
   @Roles(Role.CONSUMER)
-  respond(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: RespondPickupRequestDto) {
+  respond(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() dto: RespondPickupRequestDto,
+  ) {
     return this.pickupRequestsService.respond(
       user.agencyId as string,
       id,

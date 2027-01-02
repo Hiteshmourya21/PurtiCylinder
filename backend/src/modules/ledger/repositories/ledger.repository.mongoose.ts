@@ -9,6 +9,7 @@ import { unwrapSession } from '../../../common/persistence/mongoose/mongoose-tra
 import { IdGeneratorService } from '../../../common/identifiers/id-generator.service';
 import { ENTITY_CODES } from '../../../common/identifiers/id-format.util';
 import { normalizeDateRange } from '../../../common/utils/date-range.util';
+import { User } from '../../users/schemas/user.schema';
 import { LedgerEntry, LedgerEntryDocument } from '../schemas/ledger-entry.schema';
 import {
   CreateLedgerEntryData,
@@ -17,6 +18,7 @@ import {
   LedgerRepository,
   LedgerTransactionFilters,
   OPENING_BALANCE_NOTE,
+  UdharTaken,
 } from './ledger.repository';
 
 @Injectable()
@@ -181,6 +183,33 @@ export class MongooseLedgerRepository implements LedgerRepository {
       { $set: { handover: handoverId } },
       { session: unwrapSession(ctx) },
     );
+  }
+
+  async listTakenByAgents(agencyId: string, since: Date): Promise<UdharTaken[]> {
+    const entries = await this.ledgerModel
+      .find({
+        agency: agencyId,
+        collectedBy: { $type: 'string' },
+        $or: [{ createdAt: { $gte: since } }, { method: PaymentMethod.CASH, handover: null }],
+      })
+      .sort({ createdAt: -1, _id: -1 })
+      .populate('customer', 'name phone legalConsent')
+      .lean();
+    return entries.map((entry) => {
+      const customer = entry.customer as unknown as Pick<User, 'name' | 'phone' | 'legalConsent'> & {
+        _id: string;
+      };
+      return {
+        _id: entry._id,
+        agentId: entry.collectedBy as string,
+        customer: customer && { _id: customer._id, name: customer.name },
+        amount: -entry.amount,
+        method: entry.method as RepaymentMethod,
+        at: (entry as LedgerEntryRecord).createdAt as Date,
+        // Accepting the terms is the first thing anyone does in the app.
+        notTold: !customer?.phone ? 'no_phone' : !customer.legalConsent ? 'no_app' : null,
+      };
+    });
   }
 
   async sumCollectedByAgents(

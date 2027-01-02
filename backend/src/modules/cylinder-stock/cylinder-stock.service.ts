@@ -58,6 +58,8 @@ export interface CylinderHistoryRow {
   /** Only for a correction of what is at the factory. */
   factory: Quantities;
   actor: { _id: string; name: string } | null;
+  /** Who said yes to collecting empties. The agent's own id: nobody else did. */
+  approvedBy: { _id: string; name: string } | null;
   order: string | null;
   note: string | null;
   cost: FactoryCost | null;
@@ -171,24 +173,35 @@ export class CylinderStockService {
       wants('customers') ? this.orders.listCylinderFeed(agencyId, page) : [],
       wants('corrections') ? this.adjustments.listFeed(agencyId, page) : [],
     ]);
-    const nothing = { filled: {}, empty: {}, faulty: {}, factory: {}, cost: null, refund: null };
+    const nothing = {
+      filled: {},
+      empty: {},
+      faulty: {},
+      factory: {},
+      approvedBy: null,
+      cost: null,
+      refund: null,
+    };
     const rows: CylinderHistoryRow[] = [
       ...movements.map(toRow),
-      ...deliveries.map(({ _id, createdAt, type, from, to, cylinders, order }): CylinderHistoryRow => {
-        const isDelivery = type === 'drop';
-        return {
-          ...nothing,
-          _id,
-          at: createdAt as Date,
-          type: isDelivery ? 'delivered' : 'collected',
-          from: place(isDelivery ? 'agent' : 'customer', from),
-          to: place(isDelivery ? 'customer' : 'agent', to),
-          ...(isDelivery ? { filled: cylinders } : { empty: cylinders }),
-          actor: isDelivery ? from : to,
-          order,
-          note: null,
-        };
-      }),
+      ...deliveries.map(
+        ({ _id, createdAt, type, from, to, cylinders, order, approvedBy }): CylinderHistoryRow => {
+          const isDelivery = type === 'drop';
+          return {
+            ...nothing,
+            _id,
+            at: createdAt as Date,
+            type: isDelivery ? 'delivered' : 'collected',
+            from: place(isDelivery ? 'agent' : 'customer', from),
+            to: place(isDelivery ? 'customer' : 'agent', to),
+            ...(isDelivery ? { filled: cylinders } : { empty: cylinders }),
+            actor: isDelivery ? from : to,
+            approvedBy: approvedBy ?? null,
+            order,
+            note: null,
+          };
+        },
+      ),
       ...corrections.map((adjustment): CylinderHistoryRow => {
         const changed = (stock: 'filled' | 'empty') =>
           addQuantities(
@@ -245,6 +258,7 @@ function toRow(movement: FactoryMovementWithNames): CylinderHistoryRow {
     faulty: quantity(movement.faultyChange),
     factory: isCorrection ? (movement.factoryChange ?? {}) : {},
     actor: movement.recordedBy,
+    approvedBy: null,
     order: movement.relatedOrder,
     note: movement.note ?? null,
     cost: movement.cost ?? null,

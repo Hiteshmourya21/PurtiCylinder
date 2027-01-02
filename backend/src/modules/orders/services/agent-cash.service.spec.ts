@@ -15,6 +15,11 @@ function build() {
       { agentId: 'a2', amount: 30 },
     ]),
     markCashCounted: jest.fn(async () => {}),
+    listTakenByAgents: jest.fn(async () => [
+      { _id: 'l1', agentId: 'a1' },
+      { _id: 'l2', agentId: 'a2' },
+      { _id: 'l3', agentId: 'a1' },
+    ]),
     sumCollectedByAgents: jest.fn(async () => [{ agentId: 'a1', method: 'cash', amount: 200 }]),
   };
   return { service: new AgentCashService(orders as never, ledger as never), orders, ledger };
@@ -35,6 +40,14 @@ describe('AgentCashService', () => {
     await service.markCounted('ag1', 'a1', 'h1', 'ctx' as never);
     expect(orders.markCashCounted).toHaveBeenCalledWith('ag1', 'a1', 'h1', 'ctx');
     expect(ledger.markCashCounted).toHaveBeenCalledWith('ag1', 'a1', 'h1', 'ctx');
+  });
+
+  it('lists for each agent from whom they took udhar, since the Indian day began', async () => {
+    const { service, ledger } = build();
+    const taken = await service.udharTakenByAgent('ag1', '2026-12-20');
+    expect(taken.get('a1')?.map(({ _id }) => _id)).toEqual(['l1', 'l3']);
+    expect(taken.get('a2')).toHaveLength(1);
+    expect(ledger.listTakenByAgents).toHaveBeenCalledWith('ag1', new Date('2026-12-19T18:30:00.000Z'));
   });
 
   it('keeps udhar apart in the totals, so a report never adds it twice', async () => {

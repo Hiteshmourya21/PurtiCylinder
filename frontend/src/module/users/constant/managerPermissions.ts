@@ -9,7 +9,7 @@ export const MANAGER_PERMISSION_LABELS: Record<ManagerPermissionKey, { label: st
   reassignOrder: { label: "Reassign orders", description: "Move an already-assigned order to a different agent." },
   cancelOrder: { label: "Cancel orders", description: "Cancel an order that hasn't been completed yet." },
   viewDeliveryOtp: { label: "View delivery OTP", description: "See the OTP needed to confirm a delivery." },
-  completeDelivery: { label: "Complete delivery", description: "Verify and close out a delivered order, reconciling payment." },
+  completeDelivery: { label: "Complete delivery", description: "Verify and close out a delivered order, reconciling payment. Also approve empties from customers without a phone." },
   setPriority: { label: "Set priority", description: "Choose an order's priority (normal/high/urgent) at assignment." },
   setExpectedDelivery: { label: "Set expected delivery time", description: "Set an explicit delivery deadline for an order." },
   adjustTruckInventory: { label: "Adjust truck inventory", description: "Correct a delivery agent's (or customer's) cylinder counts." },

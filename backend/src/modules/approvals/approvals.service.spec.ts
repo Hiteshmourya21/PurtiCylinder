@@ -5,7 +5,7 @@ import { ApprovalsService } from './approvals.service';
 const at = (day: number) => new Date(Date.UTC(2026, 0, day));
 const user = (role: Role) => ({ userId: 'me', agencyId: 'ag1', role }) as any;
 
-function build(opts: { allowed?: ManagerPermissionKey[]; features?: string[] } = {}) {
+function build(opts: { allowed?: ManagerPermissionKey[]; features?: string[]; noPhone?: boolean } = {}) {
   const features = opts.features ?? ['deliveryPro', 'managingPro'];
   const orders = {
     listForUser: jest.fn(async (_agency: string, _user: any, filters: any) => ({
@@ -40,7 +40,10 @@ function build(opts: { allowed?: ManagerPermissionKey[]; features?: string[] } =
     })),
   };
   const dayClose = { listWaiting: jest.fn(async () => [{ _id: 'h1', submittedAt: at(8) }]) };
-  const pickups = { listForCustomer: jest.fn(async () => ({ data: [{ _id: 'k1', createdAt: at(1) }] })) };
+  const pickups = {
+    listForCustomer: jest.fn(async () => ({ data: [{ _id: 'k1', createdAt: at(1) }] })),
+    listForOffice: jest.fn(async () => (opts.noPhone ? [{ _id: 'k2', createdAt: at(4) }] : [])),
+  };
   let pendingRefs: (actor: any) => Promise<string[]> = async () => [];
   const notifications = { usePendingRequests: jest.fn((source: any) => (pendingRefs = source)) };
   const service = new ApprovalsService(
@@ -70,6 +73,10 @@ describe('ApprovalsService', () => {
       'delivery_slot:o4',
       'extra_load:o3',
     ]);
+  });
+
+  it('asks the office for a customer without a phone', async () => {
+    expect(await build({ noPhone: true }).refs(Role.ADMIN)).toContain('pickup:k2');
   });
 
   it('cuts the list short but counts everything', async () => {

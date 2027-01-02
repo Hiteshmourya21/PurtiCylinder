@@ -285,6 +285,7 @@ export type ExtraLoadMode = "off" | "approval" | "allowed";
 export interface Permissions {
   agentsCanTakeOrders: boolean;
   agentCompleteMode: ExtraLoadMode;
+  pickupWithoutPhoneMode: ExtraLoadMode;
   extraLoadMode: ExtraLoadMode;
   agentsCanSellExtra: boolean;
   agentsCanLoadSpare: boolean;
@@ -310,6 +311,8 @@ export interface AgencyConfiguration {
     extraLoadMode?: ExtraLoadMode;
     // May an agent complete an order after delivering all or part of it? Absent: no.
     agentCompleteMode?: ExtraLoadMode;
+    // May an agent collect empties from a customer who can't approve in the app? Absent: with approval.
+    pickupWithoutPhoneMode?: ExtraLoadMode;
     // May an agent take an unassigned order? Absent: no.
     agentsCanTakeOrders?: boolean;
     // May an agent give more than ordered, from spare stock on the truck? Absent: no.
@@ -614,6 +617,8 @@ export interface CylinderHistoryRow {
   faulty: Record<string, number>;
   factory: Record<string, number>;
   actor: { _id: string; name: string } | null;
+  // Who said yes to collecting empties. The agent themselves: nobody else did.
+  approvedBy: { _id: string; name: string } | null;
   order: string | null;
   note: string | null;
   // For the owner only.
@@ -799,6 +804,10 @@ export interface PickupRequest {
   collectedQuantities: Record<string, number>;
   status: PickupRequestStatus;
   respondedAt: string | null;
+  // The customer can't approve, so the office does.
+  noPhone?: boolean;
+  // Populated only in the agent's own list.
+  answeredBy?: PopulatedRef<{ name: string }> | null;
   createdAt: string;
 }
 
@@ -1058,7 +1067,8 @@ export type OfficeApproval =
   | ApprovalOf<"completion" | "extra_load" | "delivery_slot", Order>
   | ApprovalOf<"manager_action", PendingManagerAction>
   | ApprovalOf<"cylinder_problem", CylinderProblem>
-  | ApprovalOf<"handover", AgentHandover>;
+  | ApprovalOf<"handover", AgentHandover>
+  | ApprovalOf<"pickup", PickupRequest>;
 export type CustomerApproval = ApprovalOf<"pickup", PickupRequest>;
 
 export interface Approvals<Approval> {
@@ -1100,10 +1110,23 @@ export interface AgentHandover {
   date: string | null;
 }
 
+// Udhar an agent took, for the owner to check.
+export interface UdharTaken {
+  _id: string;
+  customer: { _id: string; name: string } | null;
+  amount: number;
+  method: RepaymentMethod;
+  at: string;
+  // Why the app's message can't have reached the customer. Null: it could.
+  notTold: "no_phone" | "no_app" | null;
+}
+
 export interface DayCloseAgent {
   agent: { _id: string; name: string };
   cash: number;
   collectedToday: CollectedByMethod;
+  // Not counted yet, or taken today. Newest first.
+  udharTaken: UdharTaken[];
   filledInventory: Record<string, number>;
   emptyInventory: Record<string, number>;
   faultyInventory: Record<string, number>;

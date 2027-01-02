@@ -77,6 +77,11 @@ export class AgencyConfig {
   @Prop({ type: String, enum: ['off', 'approval', 'allowed'], default: 'off' })
   agentCompleteMode: 'off' | 'approval' | 'allowed';
 
+  // May an agent collect empties from a customer who can't approve it in the
+  // app, alone or once the office approves? See PickupRequestsService.create.
+  @Prop({ type: String, enum: ['off', 'approval', 'allowed'], default: 'approval' })
+  pickupWithoutPhoneMode: 'off' | 'approval' | 'allowed';
+
   // May an agent take an unassigned order without asking? See OrdersService.takeOrder.
   @Prop({ default: false })
   agentsCanTakeOrders: boolean;

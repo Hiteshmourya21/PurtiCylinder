@@ -19,6 +19,11 @@ export class UpdatePermissionsDto implements PermissionOverrides {
   @ApiProperty({ required: false, nullable: true, enum: MODES })
   @IsOptional()
   @IsIn(MODES)
+  pickupWithoutPhoneMode?: PermissionMode | null;
+
+  @ApiProperty({ required: false, nullable: true, enum: MODES })
+  @IsOptional()
+  @IsIn(MODES)
   extraLoadMode?: PermissionMode | null;
 
   @ApiProperty({ required: false, nullable: true })

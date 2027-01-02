@@ -413,3 +413,13 @@ Release the website first, then the app. Bump the version (`npm run version:bump
 - [ ] Switch to Hindi: video and steps are Hindi.
 - [ ] Airplane mode: the steps still show.
 - [ ] Phone: the video plays in the sheet. Full screen needs the next app release.
+
+## Customers without a phone
+- [ ] Agent, My Truck, Collect empties from customer: choose a customer, turn on "Customer has no phone", Ask the agency. The truck does not change yet.
+- [ ] Owner: the request is in the bell and on Today. Review, lower the number, Approve. The agent's truck goes up, the customer's cylinders go down.
+- [ ] My Truck shows who answered. Stock, Movements shows "Approved by".
+- [ ] Reject another one: nothing moves and the agent gets a message.
+- [ ] Settings, What agents can do: "Allowed" collects at once. "Not allowed" hides the switch.
+- [ ] One agent's profile: a different rule. Only that agent changes.
+- [ ] A manager with "Complete delivery" can answer, one without it sees nothing.
+- [ ] Day close: an agent who took udhar shows each customer and amount. A customer without a phone number, or who never used the app, is marked.

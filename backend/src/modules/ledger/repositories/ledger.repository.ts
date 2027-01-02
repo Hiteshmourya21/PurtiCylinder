@@ -38,6 +38,19 @@ export interface LedgerEntryWithNames extends Omit<LedgerEntryRecord, 'customer'
 /** What a customer owed before the agency used the app. */
 export const OPENING_BALANCE_NOTE = 'Opening balance';
 
+/** Udhar money an agent took, for the owner to check at day close. */
+export interface UdharTaken {
+  _id: string;
+  agentId: string;
+  /** Null when the customer no longer exists. */
+  customer: { _id: string; name: string } | null;
+  amount: number;
+  method: RepaymentMethod;
+  at: Date;
+  /** Why the app's message can't have reached the customer. Null: it could. */
+  notTold: 'no_phone' | 'no_app' | null;
+}
+
 export interface LedgerRepository {
   /** Generates its own _id internally — callers never see or supply one. */
   create(data: CreateLedgerEntryData, ctx?: TransactionContext): Promise<LedgerEntryRecord>;
@@ -74,6 +87,8 @@ export interface LedgerRepository {
     handoverId: string,
     ctx?: TransactionContext,
   ): Promise<void>;
+  /** Each time an agent took udhar: cash not counted yet, and everything since `since`. Newest first. */
+  listTakenByAgents(agencyId: string, since: Date): Promise<UdharTaken[]>;
   /** Udhar agents took from customers. `from` is included, `before` is not. */
   sumCollectedByAgents(
     agencyId: string,

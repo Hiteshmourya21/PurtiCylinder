@@ -10,6 +10,7 @@ export interface CreatePickupRequestData {
   cylinderTypes: string[];
   snapshotQuantities: Record<string, number>;
   requestedQuantities: Record<string, number>;
+  noPhone: boolean;
 }
 
 export interface PickupRequestFilters {
@@ -21,14 +22,15 @@ export interface PickupRequestFilters {
 export interface ResolvePickupRequestData {
   status: PickupRequestStatus;
   respondedAt: Date;
+  answeredBy: string;
   collectedQuantities?: Record<string, number>;
 }
 
 export interface PickupRequestRepository {
   /** Generates its own _id internally — callers never see or supply one. */
-  create(data: CreatePickupRequestData): Promise<PickupRequestRecord>;
+  create(data: CreatePickupRequestData, ctx?: TransactionContext): Promise<PickupRequestRecord>;
   findById(id: string): Promise<PickupRequestRecord | null>;
-  /** `customer` populated. */
+  /** `customer` and `answeredBy` populated. */
   listForAgent(
     agencyId: string,
     agentId: string,
@@ -40,6 +42,8 @@ export interface PickupRequestRepository {
     customerId: string,
     filters: PickupRequestFilters,
   ): Promise<{ data: PickupRequestRecord[]; total: number }>;
+  /** Waiting for the office: the customer has no phone. Newest first, `agent` and `customer` populated. */
+  listForOffice(agencyId: string, limit: number): Promise<PickupRequestRecord[]>;
   /** Null when it was already answered. */
   resolve(
     id: string,

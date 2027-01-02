@@ -1,5 +1,13 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { ArrayMinSize, IsArray, IsObject, IsOptional, IsString, ValidateIf } from 'class-validator';
+import {
+  ArrayMinSize,
+  IsArray,
+  IsBoolean,
+  IsObject,
+  IsOptional,
+  IsString,
+  ValidateIf,
+} from 'class-validator';
 import { IsGeneratedId } from '../../../common/identifiers/is-generated-id.decorator';
 
 export class CreatePickupRequestDto {
@@ -11,6 +19,14 @@ export class CreatePickupRequestDto {
   @IsOptional()
   @IsObject()
   quantities?: Record<string, number>;
+
+  @ApiProperty({
+    required: false,
+    description: 'The customer can not approve in the app. Needs `quantities`.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  noPhone?: boolean;
 
   // All the customer has of these sizes, as sent by pages opened before `quantities` existed.
   @ApiProperty({ required: false, type: [String], example: ['14.2'] })

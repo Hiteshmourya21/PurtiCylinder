@@ -33,6 +33,11 @@ export class CylinderTransaction {
   // Plain Object, not Mongoose Map — see the note on User.cylinderPrices.
   @Prop({ type: Object, required: true })
   cylinders: Record<string, number>;
+
+  // Who said yes to a pickup: the customer, the office, or the agent alone.
+  // Null on deliveries, and on pickups from before this existed.
+  @Prop({ type: SchemaTypes.String, ref: 'User', default: null })
+  approvedBy: string | null;
 }
 
 export const CylinderTransactionSchema = SchemaFactory.createForClass(CylinderTransaction);

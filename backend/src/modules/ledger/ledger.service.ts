@@ -237,6 +237,10 @@ export class LedgerService {
     return this.ledger.markCashCounted(agencyId, agentId, handoverId, ctx);
   }
 
+  listTakenByAgents(agencyId: string, since: Date) {
+    return this.ledger.listTakenByAgents(agencyId, since);
+  }
+
   sumCollectedByAgents(agencyId: string, from: Date, before: Date) {
     return this.ledger.sumCollectedByAgents(agencyId, from, before);
   }

@@ -99,11 +99,19 @@ describe('CylinderStockService.listHistory', () => {
           to: ravi,
           cylinders: { '19': 1 },
           order: null,
+          approvedBy: { _id: 'o1', name: 'Owner' },
         },
       ],
     });
     const { data, hasMore } = await service.listHistory('ag1', period);
     expect(hasMore).toBe(false);
+    expect(data.map((row) => row.approvedBy?.name)).toEqual([
+      undefined,
+      undefined,
+      'Owner',
+      undefined,
+      undefined,
+    ]);
     expect(
       data.map(({ type, from, to, filled, empty }) => [
         type,

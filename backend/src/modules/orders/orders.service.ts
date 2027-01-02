@@ -3193,6 +3193,7 @@ export class OrdersService {
     customerId: string,
     cylinderTypes: string[],
     requestedQuantities: Record<string, number> | undefined,
+    approvedBy: string,
     ctx: TransactionContext,
   ): Promise<Record<string, number>> {
     const customerCheck = await this.usersService.findByIdScopedOrThrow(customerId, agencyId);
@@ -3241,6 +3242,7 @@ export class OrdersService {
         from: customerId,
         to: agentId,
         cylinders: collected,
+        approvedBy,
       },
       ctx,
     );
