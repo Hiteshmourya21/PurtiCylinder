@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/EmptyState";
 import { KpiCard } from "@/components/KpiCard";
+import { TUTORIALS } from "@/constant/tutorials";
 import { PageHeader } from "@/components/PageHeader";
 import { ORDER_AGAIN_PATH } from "@/constant/orderLink";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
@@ -37,6 +38,7 @@ export function UserDashboard() {
     <div className="space-y-4">
       <PageHeader
         title={`${t("Welcome")}, ${self?.name ?? ""}`}
+        help={TUTORIALS.user.order}
         description={t("Here's what's happening with your cylinders and orders.")}
       />
 

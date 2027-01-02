@@ -4,6 +4,7 @@ import { MapPin, Phone } from "lucide-react";
 import { SectionPending } from "@/components/SectionPending";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LoadError } from "@/components/LoadError";
+import { TUTORIALS } from "@/constant/tutorials";
 import { PageHeader } from "@/components/PageHeader";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
@@ -65,6 +66,7 @@ export function DeliveryOrderDetail({ orderId }: { orderId: string }) {
       <PageHeader
         back={{ href: "/delivery/orders", label: t("Back to my deliveries") }}
         title={refName(order.consumer)}
+        help={TUTORIALS.delivery.deliver}
         actions={
           <>
             <OrderStatusBadge status={order.status} />

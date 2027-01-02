@@ -5,6 +5,7 @@ import { PackageSearch } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { TUTORIALS } from "@/constant/tutorials";
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/EmptyState";
 import { DataTablePagination } from "@/components/DataTablePagination";
@@ -28,7 +29,7 @@ export function UserOrdersList() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title={t("My Orders")} description={t("Every order you've placed, and where it stands.")} />
+      <PageHeader title={t("My Orders")} help={TUTORIALS.user.track} description={t("Every order you've placed, and where it stands.")} />
 
       <Select
         value={status}

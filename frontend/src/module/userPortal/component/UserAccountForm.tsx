@@ -10,10 +10,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/PageHeader";
+import { TUTORIALS } from "@/constant/tutorials";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useUserSelfApi, useUserUpdateSelfApi } from "@/hooks/api/users/useUserSelfApi";
 import { useUserChangePasswordApi } from "@/hooks/api/users/useUserChangePasswordApi";
 import { ChangePasswordForm } from "@/components/ChangePasswordForm";
+import { TutorialList } from "@/components/TutorialList";
 import { AboutAndHelp } from "@/components/AboutAndHelp";
 import { ConsentNote } from "@/module/legal/component/ConsentNote";
 import { UserDeleteAccount } from "@/module/accountDeletion/component/UserDeleteAccount";
@@ -106,6 +108,7 @@ export function UserAccountForm() {
       <UserDownloadMyData />
       <UserDeleteAccount />
       <ConsentNote user={self} />
+      <TutorialList tutorials={Object.values(TUTORIALS.user)} />
       <AboutAndHelp isCustomer />
     </div>
   );

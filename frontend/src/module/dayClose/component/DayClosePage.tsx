@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { EmptyState } from "@/components/EmptyState";
 import { KpiCard } from "@/components/KpiCard";
+import { TUTORIALS } from "@/constant/tutorials";
 import { PageHeader } from "@/components/PageHeader";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useCloseDayApi, useDayCloseApi } from "@/hooks/api/dayClose/useDayCloseApi";
@@ -51,6 +52,7 @@ export function DayClosePage() {
     <div className="space-y-4">
       <PageHeader
         title={t("Day close")}
+        help={TUTORIALS.admin.dayClose}
         description={t("Collect the cash each agent holds, then close the day.")}
         actions={
           data.closedAt ? (

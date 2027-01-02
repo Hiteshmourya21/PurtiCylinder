@@ -217,6 +217,8 @@ export function WebViewShell() {
         javaScriptEnabled
         domStorageEnabled
         sharedCookiesEnabled
+        // Without it, a video's full screen button does nothing.
+        allowsFullscreenVideo
         // Delivery agents opt into live-location sharing from inside the web
         // app (LocationSharingToggle), which calls navigator.geolocation —
         // this lets that call through at all (default false). The Android

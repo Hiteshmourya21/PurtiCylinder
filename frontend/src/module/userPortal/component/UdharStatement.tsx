@@ -5,6 +5,7 @@ import { Lock, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { TUTORIALS } from "@/constant/tutorials";
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/EmptyState";
 import { presetToRange } from "@/components/DateRangeFilter";
@@ -32,7 +33,7 @@ export function UdharStatement() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title={t("Udhar & Payments")} description={t("Your credit balance and payment history.")} />
+      <PageHeader title={t("Udhar & Payments")} help={TUTORIALS.user.udhar} description={t("Your credit balance and payment history.")} />
 
       {agencyConfig && !hasUdhar && !((self?.udharBalanceCache ?? 0) < 0) ? (
         <EmptyState

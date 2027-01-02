@@ -8,6 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { TUTORIALS } from "@/constant/tutorials";
 import { PageHeader } from "@/components/PageHeader";
 import { LoadError } from "@/components/LoadError";
 import { EmptyState } from "@/components/EmptyState";
@@ -51,6 +52,7 @@ export function CustomersTable() {
     <div className="space-y-4">
       <PageHeader
         title={t("Customers")}
+        help={TUTORIALS.admin.customers}
         description={t("Search and manage every customer on your account.")}
         actions={
           <>

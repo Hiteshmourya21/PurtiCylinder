@@ -405,3 +405,11 @@ Release the website first, then the app. Bump the version (`npm run version:bump
 - [ ] Agent, End of day: tap Hand over. The owner gets a message and sees "Handing over".
 - [ ] Agent, End of day: empties show with Return Empties.
 - [ ] Earlier days from before this change still open.
+
+## How to use videos
+- [ ] Owner: Today, Orders, Customers, Stock, Day close and Settings show "How to use". The video plays and the steps are below.
+- [ ] Agent: My Deliveries, an order, My Truck, End of day. Customer: Home, Book, Orders, an order, Udhar.
+- [ ] Account page lists the tutorials of that role. A manager does not see Day close or Settings.
+- [ ] Switch to Hindi: video and steps are Hindi.
+- [ ] Airplane mode: the steps still show.
+- [ ] Phone: the video plays in the sheet. Full screen needs the next app release.
