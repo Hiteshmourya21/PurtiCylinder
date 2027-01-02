@@ -16,6 +16,7 @@ import {
   Truck,
   Users,
 } from "lucide-react";
+import { TUTORIALS } from "@/constant/tutorials";
 import { PageHeader } from "@/components/PageHeader";
 import { SectionPending } from "@/components/SectionPending";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
@@ -71,6 +72,7 @@ export function SettingsPage() {
     <div className="space-y-5">
       <PageHeader
         title={page ? t(page.title) : t("Settings")}
+        help={TUTORIALS.admin.settings}
         back={page ? { href: "/admin/settings", label: t("Settings") } : undefined}
       />
       <div className="max-w-2xl space-y-5">

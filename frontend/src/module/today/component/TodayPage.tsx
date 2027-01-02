@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState } from "@/components/EmptyState";
 import { KpiCard } from "@/components/KpiCard";
+import { TUTORIALS } from "@/constant/tutorials";
 import { PageHeader } from "@/components/PageHeader";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAppSelector } from "@/redux/hooks";
@@ -333,6 +334,7 @@ export function TodayPage() {
     <div className="space-y-4">
       <PageHeader
         title={t("Today")}
+        help={TUTORIALS.admin.orders}
         description={t("Everything waiting for you, most urgent first.")}
         actions={<NewMenu canAddPeople={isAdmin} />}
       />

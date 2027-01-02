@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LoadError } from "@/components/LoadError";
+import { TUTORIALS } from "@/constant/tutorials";
 import { PageHeader } from "@/components/PageHeader";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useUserAgencyConfigurationApi } from "@/hooks/api/agency/useUserAgencyConfigurationApi";
@@ -73,6 +74,7 @@ export function UserOrderDetail({ orderId }: { orderId: string }) {
       <PageHeader
         back={{ href: "/user/orders", label: t("Back to my orders") }}
         title={`${t("Order")} #${order._id.slice(-6).toUpperCase()}`}
+        help={TUTORIALS.user.track}
         description={formatDateTime(order.createdAt)}
         actions={
           <>

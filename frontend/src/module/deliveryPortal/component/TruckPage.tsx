@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LoadError } from "@/components/LoadError";
+import { TUTORIALS } from "@/constant/tutorials";
 import { PageHeader } from "@/components/PageHeader";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useDeliveryAgencyConfigurationApi } from "@/hooks/api/agency/useDeliveryAgencyConfigurationApi";
@@ -53,7 +54,7 @@ export function TruckPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title={t("My Truck")} description={t("What you are carrying now.")} />
+      <PageHeader title={t("My Truck")} help={TUTORIALS.delivery.truck} description={t("What you are carrying now.")} />
       <CashLink />
 
       {isLoading ? (

@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/EmptyState";
+import { TUTORIALS } from "@/constant/tutorials";
 import { PageHeader } from "@/components/PageHeader";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useMyDayCloseApi, useSubmitHandoverApi } from "@/hooks/api/dayClose/useDeliveryDayCloseApi";
@@ -30,7 +31,7 @@ export function HandoverPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title={t("End of day")} description={t("Give your cash to the agency and your empties to the warehouse.")} />
+      <PageHeader title={t("End of day")} help={TUTORIALS.delivery.handover} description={t("Give your cash to the agency and your empties to the warehouse.")} />
 
       {isLoading ? (
         <Skeleton className="h-96 w-full" />

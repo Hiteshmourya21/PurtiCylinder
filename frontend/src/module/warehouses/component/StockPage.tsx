@@ -1,6 +1,7 @@
 "use client";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TUTORIALS } from "@/constant/tutorials";
 import { PageHeader } from "@/components/PageHeader";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
@@ -20,6 +21,7 @@ export function StockPage() {
     <div className="space-y-4">
       <PageHeader
         title={t("Stock")}
+        help={TUTORIALS.admin.stock}
         description={
           canAddMore
             ? t("Where your cylinders are, and how they got there.")
