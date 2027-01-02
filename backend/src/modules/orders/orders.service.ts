@@ -2,6 +2,7 @@ import { CustomerCancelDto, CustomerCancelReason } from './dto/customer-cancel.d
 import { FailedVisitReason, ReportFailedVisitDto } from './dto/failed-visit.dto';
 import { Inject, Injectable } from '@nestjs/common';
 import { ENTITY_CODES, padSequence } from '../../common/identifiers/id-format.util';
+import { toPaisa } from '../../common/utils/money.util';
 import { addQuantities, negateQuantities } from '../../common/utils/quantity.util';
 import { FeedQuery } from '../../common/utils/feed.util';
 import {
@@ -98,9 +99,6 @@ const describeCylinders = (quantity: Record<string, number>) =>
     .join(', ');
 
 const rupees = (amount: number) => `₹${amount.toLocaleString('en-IN')}`;
-
-/** Sums of paise-level amounts drift (0.1 + 0.2), and a khata must not. */
-const toPaisa = (amount: number) => Math.round(amount * 100) / 100;
 
 /** Filled cylinders of one size on the truck that none of these loaded orders needs. */
 export function spareOnTruck(
@@ -2829,12 +2827,6 @@ export class OrdersService {
     const limit = Math.min(filters.limit ?? 50, 200);
     const { data, total } = await this.orders.listPaymentsAggregate(agencyId, filters);
     return { data, total, page, limit };
-  }
-
-  /** Cash this agent holds: collected, and not yet counted in a day-close handover. */
-  async getAgentCashInHand(agencyId: string, agentId: string) {
-    const [held] = await this.orders.listUncountedCash(agencyId, agentId);
-    return { cashInHand: held?.amount ?? 0 };
   }
 
   /**

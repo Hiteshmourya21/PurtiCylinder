@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
+import { PaymentMethod, RepaymentMethod } from '../../../common/enums/order-status.enum';
 import { LedgerEntryType } from '../../../common/enums/ledger.enum';
 import { feedFilter, FeedQuery } from '../../../common/utils/feed.util';
 import { TransactionContext } from '../../../common/persistence/transaction.interface';
@@ -39,6 +40,7 @@ export class MongooseLedgerRepository implements LedgerRepository {
           relatedOrder: data.relatedOrderId ?? null,
           note: data.note,
           method: data.method ?? null,
+          collectedBy: data.collectedBy ?? null,
           createdBy: data.createdBy,
           balanceAfter: data.balanceAfter,
         },
@@ -145,6 +147,61 @@ export class MongooseLedgerRepository implements LedgerRepository {
       .findOne({ agency: agencyId, customer: customerId, createdAt: { $lt: date } })
       .sort({ createdAt: -1, _id: -1 })
       .lean();
+  }
+
+  async sumUncountedCash(
+    agencyId: string,
+    agentId?: string,
+    ctx?: TransactionContext,
+  ): Promise<{ agentId: string; amount: number }[]> {
+    const rows = await this.ledgerModel
+      .aggregate<{ _id: string; total: number }>([
+        {
+          $match: {
+            agency: agencyId,
+            collectedBy: agentId ?? { $type: 'string' },
+            method: PaymentMethod.CASH,
+            handover: null,
+          },
+        },
+        { $group: { _id: '$collectedBy', total: { $sum: '$amount' } } },
+      ])
+      .session(unwrapSession(ctx) ?? null);
+    return rows.map((row) => ({ agentId: row._id, amount: -row.total }));
+  }
+
+  async markCashCounted(
+    agencyId: string,
+    agentId: string,
+    handoverId: string,
+    ctx?: TransactionContext,
+  ): Promise<void> {
+    await this.ledgerModel.updateMany(
+      { agency: agencyId, collectedBy: agentId, method: PaymentMethod.CASH, handover: null },
+      { $set: { handover: handoverId } },
+      { session: unwrapSession(ctx) },
+    );
+  }
+
+  async sumCollectedByAgents(
+    agencyId: string,
+    from: Date,
+    before: Date,
+  ): Promise<{ agentId: string; method: RepaymentMethod; amount: number }[]> {
+    const rows = await this.ledgerModel.aggregate<{
+      _id: { agentId: string; method: RepaymentMethod };
+      total: number;
+    }>([
+      {
+        $match: {
+          agency: agencyId,
+          collectedBy: { $type: 'string' },
+          createdAt: { $gte: from, $lt: before },
+        },
+      },
+      { $group: { _id: { agentId: '$collectedBy', method: '$method' }, total: { $sum: '$amount' } } },
+    ]);
+    return rows.map((row) => ({ ...row._id, amount: -row.total }));
   }
 
   async list(

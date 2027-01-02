@@ -8,7 +8,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationType } from '../notifications/schemas/notification.schema';
 import { requestRef } from '../notifications/request-ref';
 import { OrdersService } from '../orders/orders.service';
-import { AgentCashService, emptyTotals } from '../orders/services/agent-cash.service';
+import { addTotals, AgentCashService, emptyTotals } from '../orders/services/agent-cash.service';
 import { UsersService } from '../users/users.service';
 import { SettleHandoverDto } from './dto/settle-handover.dto';
 import { AGENT_HANDOVER_REPOSITORY, AgentHandoverRepository } from './repositories/agent-handover.repository';
@@ -60,7 +60,8 @@ export class DayCloseService {
     return {
       date,
       closedAt: day?.closedAt ?? null,
-      collected: collected.total,
+      // Udhar that agents took is in their cash too.
+      collected: addTotals(collected.total, collected.udhar),
       cashWithAgents: [...uncounted.values()].reduce((sum, amount) => sum + amount, 0),
       agents: agents
         // A disabled agent still shows while they hold the agency's money.

@@ -91,6 +91,11 @@ export class AgencyConfig {
   @Prop({ default: false })
   agentsCanLoadSpare: boolean;
 
+  // May an agent take udhar money from a customer? Cash then counts as cash
+  // the agent holds. See LedgerService.collectByAgent.
+  @Prop({ default: true })
+  agentsCanCollectUdhar: boolean;
+
   // May a customer cancel an order that nobody has loaded yet? See
   // OrdersService.cancelByCustomer.
   @Prop({ default: true })

@@ -88,6 +88,11 @@ export class UpdateAgencyConfigDto {
   @ApiProperty({ required: false, example: true })
   @IsOptional()
   @IsBoolean()
+  agentsCanCollectUdhar?: boolean;
+
+  @ApiProperty({ required: false, example: true })
+  @IsOptional()
+  @IsBoolean()
   customersCanCancel?: boolean;
 
   @ApiProperty({ required: false, example: 7 })

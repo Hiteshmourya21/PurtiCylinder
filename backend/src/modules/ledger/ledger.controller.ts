@@ -10,7 +10,7 @@ import { toCsv } from '../../common/utils/csv.util';
 import { LedgerService } from './ledger.service';
 import { AgenciesService } from '../agencies/agencies.service';
 import { LedgerAmountDto } from './dto/ledger-amount.dto';
-import { RepaymentDto } from './dto/repayment.dto';
+import { CollectUdharDto, RepaymentDto } from './dto/repayment.dto';
 import { StatementPeriodDto } from './dto/statement-period.dto';
 
 @ApiTags('ledger')
@@ -138,6 +138,21 @@ export class LedgerController {
       createdBy: user.userId as string,
     });
     return entry;
+  }
+
+  @Post('customers/:id/collect')
+  @Roles(Role.DELIVERY_AGENT)
+  collect(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') customerId: string,
+    @Body() dto: CollectUdharDto,
+  ) {
+    return this.ledgerService.collectByAgent({
+      agencyId: user.agencyId as string,
+      agentId: user.userId as string,
+      customerId,
+      ...dto,
+    });
   }
 
   /** Staff may view any customer's statement; a customer only their own. */

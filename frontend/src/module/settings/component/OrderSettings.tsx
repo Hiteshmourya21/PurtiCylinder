@@ -43,6 +43,14 @@ export function AgentSettings({ config }: { config: AgencyConfiguration }) {
           toPatch={(agentCompleteMode) => ({ agentCompleteMode })}
         />
       </SettingsGroup>
+      <SettingsGroup title={t("Money")}>
+        <SwitchRow
+          field="agentsCanCollectUdhar"
+          title={t("Collect udhar")}
+          detail={t("Cash adds to what they hand over")}
+          checked={saved.agentsCanCollectUdhar ?? true}
+        />
+      </SettingsGroup>
       <SettingsGroup title={t("Extra cylinders")}>
         <ChoiceRow
           title={t("Load more than the orders need")}

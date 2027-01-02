@@ -184,4 +184,6 @@ export const HI_ERRORS: Record<string, string> = {
   EXPENSE_NOT_FOUND: "यह खर्च अब नहीं है।",
   OWNER_ENTERS_COST: "दिए गए पैसे सिर्फ़ मालिक डाल सकते हैं।",
   SPARE_LOAD_NOT_ALLOWED: "आपकी एजेंसी बिना ऑर्डर के सिलेंडर लादने नहीं देती।",
+  COLLECTING_UDHAR_OFF: "आपकी एजेंसी आपको उधार लेने नहीं देती।",
+  MORE_THAN_UDHAR: "ग्राहक पर इतना उधार नहीं है।",
 };
