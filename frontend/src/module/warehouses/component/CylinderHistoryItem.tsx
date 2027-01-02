@@ -14,6 +14,7 @@ const TITLE: Record<CylinderHistoryRow["type"], string> = {
   filled_in: "Came back filled",
   faulty_out: "Faulty sent to the factory",
   order_dispatch: "Loaded on the truck",
+  agent_spare_load: "Spare loaded without an order",
   order_return: "Brought back from an order",
   agent_empty_return: "Empties brought back",
   agent_filled_return: "Filled brought back",

@@ -80,6 +80,11 @@ export class UpdateAgencyConfigDto {
   @IsBoolean()
   agentsCanSellExtra?: boolean;
 
+  @ApiProperty({ required: false, example: false })
+  @IsOptional()
+  @IsBoolean()
+  agentsCanLoadSpare?: boolean;
+
   @ApiProperty({ required: false, example: true })
   @IsOptional()
   @IsBoolean()

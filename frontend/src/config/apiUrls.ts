@@ -122,6 +122,7 @@ export const API_URLS = {
     activeAgents: () => "/delivery/active-agents",
     returnEmpties: () => "/delivery/return-empties",
     returnFilled: () => "/delivery/return-filled",
+    loadSpare: () => "/delivery/load-spare",
     exceptions: () => "/delivery/exceptions",
     agentPerformance: (agentId: string) => `/delivery/agents/${agentId}/performance`,
     areaPerformance: () => "/delivery/area-performance",

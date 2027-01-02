@@ -17,14 +17,15 @@ export function useSetAvailabilityApi() {
   });
 }
 
-export function useReturnStockApi(kind: "empty" | "filled" | "faulty") {
+export function useTruckStockApi(kind: "empty" | "filled" | "faulty" | "load") {
   return useApiMutation<User, { warehouseId: string; quantities: Record<string, number> }>({
     method: "PATCH",
     url: {
       empty: API_URLS.delivery.returnEmpties,
       filled: API_URLS.delivery.returnFilled,
       faulty: API_URLS.cylinderProblems.returnFaulty,
+      load: API_URLS.delivery.loadSpare,
     }[kind](),
-    invalidateKeys: [["delivery", "me"]],
+    invalidateKeys: [["delivery", "me"], ["delivery", "warehouses"]],
   });
 }

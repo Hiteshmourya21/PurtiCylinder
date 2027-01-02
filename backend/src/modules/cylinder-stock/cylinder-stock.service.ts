@@ -18,6 +18,7 @@ const WAREHOUSE_GROUPS = {
   factory: [Type.PURCHASED, Type.GIVEN_BACK, Type.EMPTY_OUT, Type.FILLED_IN, Type.FAULTY_OUT],
   agents: [
     Type.ORDER_DISPATCH,
+    Type.AGENT_SPARE_LOAD,
     Type.ORDER_RETURN,
     Type.AGENT_EMPTY_RETURN,
     Type.AGENT_FILLED_RETURN,
@@ -231,7 +232,7 @@ function toRow(movement: FactoryMovementWithNames): CylinderHistoryRow {
   else if (FROM_FACTORY.includes(type)) [from, to] = [FACTORY, warehouse];
   else if (type === Type.TRANSFER_OUT)
     [from, to] = [warehouse, place('warehouse', movement.relatedWarehouse)];
-  else if (type === Type.ORDER_DISPATCH) [from, to] = [warehouse, agent];
+  else if (type === Type.ORDER_DISPATCH || type === Type.AGENT_SPARE_LOAD) [from, to] = [warehouse, agent];
 
   return {
     _id: movement._id,

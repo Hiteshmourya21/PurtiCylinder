@@ -86,6 +86,11 @@ export class AgencyConfig {
   @Prop({ default: false })
   agentsCanSellExtra: boolean;
 
+  // May an agent take spare cylinders from a warehouse without an order?
+  // See OrdersService.loadSpare.
+  @Prop({ default: false })
+  agentsCanLoadSpare: boolean;
+
   // May a customer cancel an order that nobody has loaded yet? See
   // OrdersService.cancelByCustomer.
   @Prop({ default: true })

@@ -18,7 +18,7 @@ import { formatCylinderMap, pickupQuantityText, refName } from "@/utils/format";
 import { isOnTruck, spareFilled } from "../util/agentRun";
 import { CashLink } from "./CashLink";
 import { RequestPickupDialog } from "./RequestPickupDialog";
-import { ReturnStockDialog } from "./ReturnStockDialog";
+import { TruckStockDialog } from "./TruckStockDialog";
 
 const REQUEST_STATUS = {
   pending: { label: "Waiting", variant: "warning" },
@@ -130,10 +130,11 @@ export function TruckPage() {
       )}
 
       <div className="grid gap-2 sm:grid-cols-3">
+        {agencyConfig?.businessConfig.agentsCanLoadSpare && <TruckStockDialog kind="load" />}
         <RequestPickupDialog />
-        <ReturnStockDialog kind="empty" available={empty} />
+        <TruckStockDialog kind="empty" available={empty} />
         {totalCylinders(spare) > 0 ? (
-          <ReturnStockDialog kind="filled" available={spare} />
+          <TruckStockDialog kind="filled" available={spare} />
         ) : (
           totalCylinders(filled) > 0 && (
             <Button variant="outline" className="h-12 text-base" disabled aria-describedby="kept-hint">
@@ -141,7 +142,7 @@ export function TruckPage() {
             </Button>
           )
         )}
-        {hasFaulty && <ReturnStockDialog kind="faulty" available={faulty} />}
+        {hasFaulty && <TruckStockDialog kind="faulty" available={faulty} />}
       </div>
 
       {pickupRequests && pickupRequests.data.length > 0 && (

@@ -183,4 +183,5 @@ export const HI_ERRORS: Record<string, string> = {
   EXPENSE_DATE_IN_FUTURE: "आज या उससे पहले की तारीख चुनें।",
   EXPENSE_NOT_FOUND: "यह खर्च अब नहीं है।",
   OWNER_ENTERS_COST: "दिए गए पैसे सिर्फ़ मालिक डाल सकते हैं।",
+  SPARE_LOAD_NOT_ALLOWED: "आपकी एजेंसी बिना ऑर्डर के सिलेंडर लादने नहीं देती।",
 };

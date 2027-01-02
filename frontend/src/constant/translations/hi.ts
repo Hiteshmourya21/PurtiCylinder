@@ -2357,4 +2357,12 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   "Cylinders corrected": "सिलेंडर सुधारे",
   "Between warehouses": "गोदामों के बीच",
   "Corrections": "सुधार",
+  "Load spare": "अतिरिक्त लादें",
+  "Load spare cylinders": "अतिरिक्त सिलेंडर लादें",
+  "This warehouse has no filled cylinders.": "इस गोदाम में भरे सिलेंडर नहीं हैं।",
+  "{{count}} filled in the warehouse": "गोदाम में {{count}} भरे",
+  "Spare cylinders loaded.": "अतिरिक्त सिलेंडर लाद दिए।",
+  "Spare loaded without an order": "बिना ऑर्डर के अतिरिक्त लादे",
+  "Load spare without an order": "बिना ऑर्डर के अतिरिक्त लादें",
+  "From any warehouse, on My Truck": "मेरी गाड़ी पेज से, किसी भी गोदाम से",
 };
