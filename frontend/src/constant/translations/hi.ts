@@ -2460,4 +2460,5 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   "Enter how many cylinders you gave.": "कितने सिलेंडर दिए, डालें।",
   "Enter how many empties you got.": "कितने खाली मिले, डालें।",
   "Enter the money you got and save.": "मिले पैसे डालें और सेव करें।",
+  "Order cylinders": "सिलेंडर ऑर्डर करें",
 };
