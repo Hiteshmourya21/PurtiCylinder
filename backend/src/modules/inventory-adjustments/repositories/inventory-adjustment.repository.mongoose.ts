@@ -5,6 +5,7 @@ import { TransactionContext } from '../../../common/persistence/transaction.inte
 import { unwrapSession } from '../../../common/persistence/mongoose/mongoose-transaction-context';
 import { IdGeneratorService } from '../../../common/identifiers/id-generator.service';
 import { ENTITY_CODES } from '../../../common/identifiers/id-format.util';
+import { feedFilter, FeedQuery } from '../../../common/utils/feed.util';
 import { InventoryAdjustment, InventoryAdjustmentDocument } from '../schemas/inventory-adjustment.schema';
 import {
   CreateInventoryAdjustmentData,
@@ -66,5 +67,15 @@ export class MongooseInventoryAdjustmentRepository implements InventoryAdjustmen
       this.model.countDocuments(filter),
     ]);
     return { data, total };
+  }
+
+  listFeed(agencyId: string, query: FeedQuery): Promise<InventoryAdjustmentWithRefs[]> {
+    return this.model
+      .find({ $and: [{ agency: agencyId, adjustWarehouse: false }, feedFilter('createdAt', query)] })
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(query.limit)
+      .populate('target', 'name')
+      .populate('performedBy', 'name')
+      .lean() as unknown as Promise<InventoryAdjustmentWithRefs[]>;
   }
 }

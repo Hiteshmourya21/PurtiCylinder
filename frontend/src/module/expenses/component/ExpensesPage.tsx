@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, Trash2, WalletCards } from "lucide-react";
 import { toast } from "sonner";
@@ -93,28 +94,35 @@ function ExpenseItem({ expense }: { expense: Expense }) {
         <p className="text-sm text-muted-foreground">{formatDate(expense.date)}</p>
       </div>
       <p className="font-semibold tabular-nums">{formatMoney(expense.amount)}</p>
-      <ConfirmDialog
-        trigger={
-          <Button variant="ghost" size="icon" aria-label={t("Delete expense")}>
-            <Trash2 className="h-4 w-4" />
-          </Button>
-        }
-        title={t("Delete this expense?")}
-        description={`${label}, ${formatMoney(expense.amount)}, ${formatDate(expense.date)}`}
-        confirmLabel={t("Delete")}
-        isPending={remove.isPending}
-        onConfirm={(close) =>
-          remove.mutate(
-            { id: expense._id },
-            {
-              onSuccess: () => {
-                toast.success(t("Expense deleted."));
-                close();
+      {/* Entered with the cylinders, so it is put right there. */}
+      {expense.movement ? (
+        <Link href="/admin/warehouses" className="tap text-link hover:underline">
+          {t("Stock")}
+        </Link>
+      ) : (
+        <ConfirmDialog
+          trigger={
+            <Button variant="ghost" size="icon" aria-label={t("Delete expense")}>
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          }
+          title={t("Delete this expense?")}
+          description={`${label}, ${formatMoney(expense.amount)}, ${formatDate(expense.date)}`}
+          confirmLabel={t("Delete")}
+          isPending={remove.isPending}
+          onConfirm={(close) =>
+            remove.mutate(
+              { id: expense._id },
+              {
+                onSuccess: () => {
+                  toast.success(t("Expense deleted."));
+                  close();
+                },
               },
-            },
-          )
-        }
-      />
+            )
+          }
+        />
+      )}
     </li>
   );
 }

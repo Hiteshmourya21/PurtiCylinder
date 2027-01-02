@@ -6,10 +6,11 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Role } from '../../common/enums/role.enum';
 import { AuthenticatedUser } from '../../common/interfaces/authenticated-user.interface';
 import { FactoryMovementType } from '../../common/enums/ledger.enum';
-import { ConflictAppException } from '../../common/exceptions/app.exception';
+import { ConflictAppException, ForbiddenAppException } from '../../common/exceptions/app.exception';
 import { toCsv } from '../../common/utils/csv.util';
-import { WarehousesService } from './warehouses.service';
+import { costOf, WarehousesService } from './warehouses.service';
 import { AgenciesService } from '../agencies/agencies.service';
+import { BuyCylindersDto, GiveBackCylindersDto, ReceiveFilledDto } from './dto/factory-trade.dto';
 import { CreateWarehouseDto } from './dto/create-warehouse.dto';
 import { FactoryMovementDto, ManualAdjustmentDto, TransferStockDto } from './dto/stock-quantities.dto';
 
@@ -38,27 +39,6 @@ export class WarehousesController {
     return this.warehousesService.getLowStockSummary(user.agencyId as string);
   }
 
-  @Get('movements')
-  @Roles(Role.ADMIN, Role.MANAGER)
-  allMovements(
-    @CurrentUser() user: AuthenticatedUser,
-    @Query('type') type?: string,
-    @Query('warehouseId') warehouseId?: string,
-    @Query('from') from?: string,
-    @Query('to') to?: string,
-    @Query('page') page?: string,
-    @Query('limit') limit?: string,
-  ) {
-    return this.warehousesService.getMovementHistory(user.agencyId as string, {
-      type,
-      warehouseId,
-      from,
-      to,
-      page: page ? Number(page) : undefined,
-      limit: limit ? Number(limit) : undefined,
-    });
-  }
-
   @Get('movements/export')
   async exportMovements(
     @CurrentUser() user: AuthenticatedUser,
@@ -84,6 +64,9 @@ export class WarehousesController {
       'Filled Change': JSON.stringify(m.filledChange ?? {}),
       'Empty Change': JSON.stringify(m.emptyChange ?? {}),
       'Faulty Change': JSON.stringify(m.faultyChange ?? {}),
+      'At Factory Change': JSON.stringify(m.factoryChange ?? {}),
+      Paid: m.cost ? m.cost.cylinders + m.cost.gas + m.cost.other : '',
+      Refund: m.refund ?? '',
       'Recorded By': m.recordedBy?.name ?? '',
       Note: m.note ?? '',
     }));
@@ -98,27 +81,27 @@ export class WarehousesController {
     return this.warehousesService.create(user.agencyId as string, dto);
   }
 
-  @Get(':id/movements')
-  movements(
+  @Post(':id/buy')
+  buy(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: BuyCylindersDto) {
+    return this.warehousesService.buyCylinders(user.agencyId as string, id, user.userId as string, dto);
+  }
+
+  @Post(':id/give-back')
+  giveBack(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
-    @Query('page') page?: string,
-    @Query('limit') limit?: string,
+    @Body() dto: GiveBackCylindersDto,
   ) {
-    return this.warehousesService.getMovementHistory(user.agencyId as string, {
-      warehouseId: id,
-      page: page ? Number(page) : undefined,
-      limit: limit ? Number(limit) : undefined,
-    });
+    return this.warehousesService.giveBackCylinders(user.agencyId as string, id, user.userId as string, dto);
   }
 
   @Post(':id/factory-in')
   @Roles(Role.ADMIN, Role.MANAGER)
-  factoryIn(
-    @CurrentUser() user: AuthenticatedUser,
-    @Param('id') id: string,
-    @Body() dto: FactoryMovementDto,
-  ) {
+  factoryIn(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: ReceiveFilledDto) {
+    const cost = costOf(dto);
+    if (cost && user.role !== Role.ADMIN) {
+      throw new ForbiddenAppException('OWNER_ENTERS_COST', 'Only the owner can enter what was paid.');
+    }
     return this.warehousesService.recordFactoryMovement({
       agencyId: user.agencyId as string,
       warehouseId: id,
@@ -126,6 +109,8 @@ export class WarehousesController {
       quantities: dto.quantities,
       recordedBy: user.userId as string,
       actor: user,
+      cost,
+      note: dto.note?.trim() || undefined,
     });
   }
 
@@ -182,7 +167,7 @@ export class WarehousesController {
     return this.warehousesService.manualAdjustment({
       agencyId: user.agencyId as string,
       warehouseId: id,
-      changes: { filled: dto.filled, empty: dto.empty },
+      changes: { filled: dto.filled, empty: dto.empty, factory: dto.factory },
       note: dto.note,
       recordedBy: user.userId as string,
       actor: user,

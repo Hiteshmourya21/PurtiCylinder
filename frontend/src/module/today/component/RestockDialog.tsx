@@ -29,7 +29,7 @@ import {
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import {
   useWarehousesListApi,
-  useFactoryMovementApi,
+  useFactoryTradeApi,
   useTransferStockApi,
 } from "@/hooks/api/warehouses/useWarehousesApi";
 
@@ -45,7 +45,7 @@ export function RestockDialog({ cylinderType }: { cylinderType: string }) {
   const [fromWarehouseId, setFromWarehouseId] = useState("");
   const [quantity, setQuantity] = useState<number>(0);
   const { data: warehouses } = useWarehousesListApi();
-  const factoryIn = useFactoryMovementApi("in");
+  const factoryIn = useFactoryTradeApi("in");
   const transfer = useTransferStockApi();
 
   const isPending = factoryIn.isPending || transfer.isPending;

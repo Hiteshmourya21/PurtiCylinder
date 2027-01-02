@@ -34,6 +34,7 @@ export function MonthSummary({ data: { moneyIn, moneyOut, left } }: { data: Expe
             <Line label={t("Money in")} amount={moneyIn.total} isTotal />
             <Line label={t("Paid for orders")} amount={moneyIn.orders} />
             <Line label={t("Udhar paid back")} amount={moneyIn.udhar} />
+            {moneyIn.refunds > 0 && <Line label={t("Paid back by the factory")} amount={moneyIn.refunds} />}
           </dl>
           <dl className="space-y-1">
             <Line label={t("Money out")} amount={moneyOut.total} isTotal />

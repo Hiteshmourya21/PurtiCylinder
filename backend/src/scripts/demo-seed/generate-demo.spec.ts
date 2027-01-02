@@ -66,6 +66,12 @@ describe.each(['2026-12-22T09:30:00Z', '2026-12-21T18:40:00Z', '2026-12-20T06:00
       }
     });
 
+    it('has at the factory what was sent and did not come back', () => {
+      const atFactory = sum(demo.factoryMovements.map((move) => move.factoryChange));
+      expect(sum([demo.factoryStock.quantities])).toEqual(atFactory);
+      expect(Object.values(atFactory).every((qty) => qty >= 0)).toBe(true);
+    });
+
     it('no cylinder appears or disappears between a truck and a customer', () => {
       for (const customer of byRole('consumer')) {
         const net = sum(

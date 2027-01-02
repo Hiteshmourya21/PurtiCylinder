@@ -611,6 +611,10 @@ export class UsersService {
     return this.users.setUdharBalance(userId, balance, ctx);
   }
 
+  sumCustomerCylinders(agencyId: string, top: number) {
+    return this.users.sumCustomerCylinders(agencyId, top);
+  }
+
   getUdharOutstandingSummary(agencyId: string) {
     return this.users.getUdharOutstandingSummary(agencyId);
   }

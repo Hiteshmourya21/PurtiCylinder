@@ -368,3 +368,13 @@ Release the website first, then the app. Bump the version (`npm run version:bump
 ## Google Maps link of a named place
 - [ ] Customer form: paste the link of a shop or school. The map opens in that area and asks for the exact spot. Tap it and save.
 - [ ] In Google Maps, press and hold on a house, Share, paste the link: the pin is exactly there.
+
+## Stock: where cylinders are
+- [ ] Stock opens on "Where they are": for each size, warehouses + trucks + customers + factory = the total.
+- [ ] First use: Warehouses, More, Manual Adjustment: enter how many are at the factory today.
+- [ ] Buy cylinders (filled, with price, gas, other). The total goes up. Expenses shows the amount once, without adding it there.
+- [ ] Send for refill: empties go down, "At the factory" goes up, the total stays.
+- [ ] Receive filled: the other way round. Receive more than was sent: a yellow note, and the total goes up.
+- [ ] Give cylinders back with a refund: the total goes down, the refund is money in on Expenses.
+- [ ] Movements: each row reads from → to. Try every chip, a warehouse, dates, Older and Newer.
+- [ ] A manager sees no amounts and no "Buy cylinders".

@@ -4,6 +4,22 @@ import { FactoryMovementType } from '../../../common/enums/ledger.enum';
 
 export type FactoryMovementDocument = HydratedDocument<FactoryMovement>;
 
+@Schema({ _id: false })
+export class FactoryCost {
+  // The one-time price of the cylinders themselves.
+  @Prop({ type: Number, default: 0 })
+  cylinders: number;
+
+  @Prop({ type: Number, default: 0 })
+  gas: number;
+
+  // Transport, loading and the like.
+  @Prop({ type: Number, default: 0 })
+  other: number;
+}
+
+export const FactoryCostSchema = SchemaFactory.createForClass(FactoryCost);
+
 // The full warehouse stock-movement audit trail — every adjustStock() call
 // anywhere in the app writes one of these alongside the actual stock change
 // (see WarehousesService.adjustStock). Covers factory exchanges, transfers,
@@ -40,6 +56,18 @@ export class FactoryMovement {
   @Prop({ type: Object, default: () => ({}) })
   faultyChange: Record<string, number>;
 
+  // What this did to the agency's cylinders at the factory (see FactoryStock).
+  @Prop({ type: Object, default: () => ({}) })
+  factoryChange: Record<string, number>;
+
+  // Money paid to the factory with this movement. Null when none was entered.
+  @Prop({ type: FactoryCostSchema, default: null })
+  cost: FactoryCost | null;
+
+  // Money the factory paid back for cylinders given back.
+  @Prop({ type: Number, default: null })
+  refund: number | null;
+
   @Prop({ type: SchemaTypes.String, ref: 'User', required: true })
   recordedBy: string;
 
@@ -60,3 +88,4 @@ export class FactoryMovement {
 }
 
 export const FactoryMovementSchema = SchemaFactory.createForClass(FactoryMovement);
+FactoryMovementSchema.index({ agency: 1, orderedAt: -1 });

@@ -24,6 +24,7 @@ export interface DemoData {
   orderEvents: Doc[];
   cylinderTransactions: Doc[];
   factoryMovements: Doc[];
+  factoryStock: Doc;
   ledgerEntries: Doc[];
   handovers: Doc[];
   businessDays: Doc[];
@@ -131,6 +132,7 @@ export function generateDemo(options: DemoOptions): DemoData {
     orderEvents: [],
     cylinderTransactions: [],
     factoryMovements: [],
+    factoryStock: { _id: agencyId, agency: agencyId, quantities: {} },
     ledgerEntries: [],
     handovers: [],
     businessDays: [],
@@ -242,6 +244,18 @@ export function generateDemo(options: DemoOptions): DemoData {
     add(warehouse.filledStock, change.filled ?? {});
     add(warehouse.emptyStock, change.empty ?? {});
     warehouse.updatedAt = at;
+    const atFactory: Quantity = data.factoryStock.quantities;
+    let factoryChange: Quantity = {};
+    if (type === FactoryMovementType.EMPTY_OUT) factoryChange = negated(change.empty ?? {});
+    if (type === FactoryMovementType.FILLED_IN) {
+      factoryChange = Object.fromEntries(
+        Object.entries(change.filled ?? {}).map(([size, qty]) => [
+          size,
+          -Math.min(qty, atFactory[size] ?? 0),
+        ]),
+      );
+    }
+    add(atFactory, factoryChange);
     data.factoryMovements.push({
       _id: nextId(ENTITY_CODES.FACTORY_MOVEMENT),
       agency: agencyId,
@@ -249,6 +263,7 @@ export function generateDemo(options: DemoOptions): DemoData {
       type,
       filledChange: change.filled ?? {},
       emptyChange: change.empty ?? {},
+      factoryChange,
       recordedBy: by,
       orderedAt: at,
       ...more,
@@ -533,7 +548,9 @@ export function generateDemo(options: DemoOptions): DemoData {
       const load = Object.fromEntries(
         Object.entries(FULL_STOCK).map(([type, full]) => [type, full - warehouse.filledStock[type]]),
       );
-      move(warehouse, FactoryMovementType.FILLED_IN, at(0), owner._id, { filled: load });
+      // The very first load is new cylinders.
+      const loadType = day === 0 ? FactoryMovementType.PURCHASED : FactoryMovementType.FILLED_IN;
+      move(warehouse, loadType, at(0), owner._id, { filled: load });
       refillCost += Object.entries(load).reduce((sum, [type, qty]) => sum + qty * COSTS[type], 0);
     }
 
