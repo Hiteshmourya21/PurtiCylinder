@@ -45,7 +45,7 @@ import { UdharRemindersCard } from "./UdharRemindersCard";
 
 const TAB_LABELS = {
   approvals: "Approvals",
-  cash: "Cash to count",
+  cash: "Cash to collect",
   assign: "To assign",
   check: "To check",
   slots: "Delivery times",
@@ -134,7 +134,7 @@ export function TodayPage() {
         detail={t("Sent {{amount}}", { amount: formatMoney(waiting.declaredCash ?? 0) })}
         actions={
           <Button asChild size="sm">
-            <Link href="/admin/day-close">{t("Count and settle")}</Link>
+            <Link href="/admin/day-close">{t("Collect cash")}</Link>
           </Button>
         }
       />,

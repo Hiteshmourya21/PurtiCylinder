@@ -4,7 +4,6 @@ import { Role } from '../../common/enums/role.enum';
 import { ENTITY_CODES, EntityCode, padSequence } from '../../common/identifiers/id-format.util';
 import { indiaDate, indiaDayStart } from '../../common/utils/india-date.util';
 import { HandoverStatus } from '../../modules/day-close/schemas/agent-handover.schema';
-import { NOTE_VALUES } from '../../modules/day-close/util/notes.util';
 import { ExpenseCategory } from '../../modules/expenses/schemas/expense.schema';
 import { OrderEventType } from '../../modules/orders/schemas/order-event.schema';
 import { AGENT_NAMES, AREAS, BUSINESS_NAMES, HOME_NAMES } from './demo-people';
@@ -75,18 +74,6 @@ function seededRandom(seed: number): () => number {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-}
-
-/** The notes that make up an amount, largest first. */
-export function toNotes(amount: number): Quantity {
-  const notes: Quantity = {};
-  let left = amount;
-  for (const value of NOTE_VALUES) {
-    const count = Math.floor(left / value);
-    if (count > 0) notes[String(value)] = count;
-    left -= count * value;
-  }
-  return notes;
 }
 
 const add = (into: Quantity, change: Quantity, sign = 1) => {
@@ -423,7 +410,7 @@ export function generateDemo(options: DemoOptions): DemoData {
     event(order, OrderEventType.ADMIN_VERIFIED, order.adminVerifiedAt, owner._id);
   };
 
-  /** The evening count: cash to the owner, empties to the godown, and the day is closed. */
+  /** The evening: cash to the owner, empties back to the godown, and the day is closed. */
   const closeDay = (date: string, dayOrders: Doc[], at: (part: number) => Date) => {
     let handovers = 0;
     let expected = 0;
@@ -443,17 +430,14 @@ export function generateDemo(options: DemoOptions): DemoData {
         status: HandoverStatus.SETTLED,
         date,
         expectedCash: agent.cash,
-        countedNotes: toNotes(agent.cash - short),
         countedCash: agent.cash - short,
         reason: short ? 'One ₹50 note short, agent will bring it' : null,
-        empties,
-        warehouse: count(empties) > 0 ? agent.warehouse._id : null,
         settledBy: owner._id,
         settledAt,
         createdAt: settledAt,
         updatedAt: settledAt,
       };
-      data.handovers.push(handover);
+      if (agent.cash > 0) data.handovers.push(handover);
       for (const order of dayOrders) {
         for (const payment of order.paymentHistory) {
           if (payment.method === PaymentMethod.CASH && payment.collectedBy === agent.user._id) {
@@ -466,7 +450,7 @@ export function generateDemo(options: DemoOptions): DemoData {
           agent.warehouse,
           FactoryMovementType.AGENT_EMPTY_RETURN,
           settledAt,
-          owner._id,
+          agent.user._id,
           { empty: empties },
           {
             relatedAgent: agent.user._id,

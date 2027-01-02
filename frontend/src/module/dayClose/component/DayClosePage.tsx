@@ -14,9 +14,9 @@ import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useCloseDayApi, useDayCloseApi } from "@/hooks/api/dayClose/useDayCloseApi";
 import { totalCylinders } from "@/module/orders/util/partialOrder";
 import { QueueRow } from "@/module/today/component/QueueRow";
-import { formatCylinderMap, formatDate, formatDateTime, formatMoney, refName } from "@/utils/format";
+import { formatCylinderMap, formatDate, formatMoney, refName } from "@/utils/format";
 import type { DayCloseAgent } from "@/types";
-import { cashDifference } from "../util/notes";
+import { cashDifference } from "../util/cash";
 import { EarlierDays, HandoverLine } from "./EarlierDays";
 import { SettleDialog } from "./SettleDialog";
 
@@ -51,7 +51,7 @@ export function DayClosePage() {
     <div className="space-y-4">
       <PageHeader
         title={t("Day close")}
-        description={t("Count each agent's cash and empties, then close the day.")}
+        description={t("Collect the cash each agent holds, then close the day.")}
         actions={
           data.closedAt ? (
             <Badge variant="default">{t("Day closed")}</Badge>
@@ -64,7 +64,7 @@ export function DayClosePage() {
                 </Button>
               }
               title={t("Close {{date}}?", { date: formatDate(data.date) })}
-              description={t("Nothing more can be counted on this day. Cash collected later goes to the next day. This cannot be undone.")}
+              description={t("Nothing more can be collected on this day. Cash collected later goes to the next day. This cannot be undone.")}
               confirmLabel={t("Close the day")}
               isPending={closeDay.isPending}
               onConfirm={(close) =>
@@ -91,16 +91,16 @@ export function DayClosePage() {
           tone={data.cashWithAgents > 0 ? "warning" : "default"}
         />
         <KpiCard
-          label={t("Collected today")}
+          label={t("Paid by customers today")}
           value={formatMoney(cash + upi + card)}
           hint={t("Cash {{cash}}, UPI {{upi}}", { cash: formatMoney(cash), upi: formatMoney(upi) })}
           icon={IndianRupee}
         />
-        <KpiCard label={t("Counted today")} value={formatMoney(counted)} icon={CircleCheck} />
+        <KpiCard label={t("Received from agents")} value={formatMoney(counted)} icon={CircleCheck} />
         <KpiCard
           label={t("Difference today")}
           value={`${difference > 0 ? "+" : ""}${formatMoney(difference)}`}
-          hint={t("Counted against expected")}
+          hint={t("Received against expected")}
           icon={Scale}
           tone={difference < 0 ? "destructive" : "default"}
         />
@@ -108,12 +108,12 @@ export function DayClosePage() {
 
       <p className="rounded-lg border bg-card p-3" role="status">
         {data.closedAt
-          ? t("{{date}} is closed. Cash you count now goes to the next day.", { date: formatDate(data.date) })
+          ? t("{{date}} is closed. Cash you collect now goes to the next day.", { date: formatDate(data.date) })
           : left.length > 0
-            ? t("Still to settle before you can close the day: {{names}}", {
+            ? t("Collect from {{names}} first. Then you can close the day.", {
                 names: left.map((row) => row.agent.name).join(", "),
               })
-            : t("Every agent is settled. You can close the day.")}
+            : t("No agent holds cash. You can close the day.")}
       </p>
 
       <Card>
@@ -136,7 +136,7 @@ export function DayClosePage() {
       {data.settled.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle>{t("Counted today")}</CardTitle>
+            <CardTitle>{t("Received from agents today")}</CardTitle>
           </CardHeader>
           <CardContent>
             <ul className="divide-y">
@@ -155,17 +155,16 @@ export function DayClosePage() {
 
 function AgentRow({ row }: { row: DayCloseAgent }) {
   const { t } = useTranslation();
-  const hasEmpties = totalCylinders(row.emptyInventory) > 0;
-  const hasFaulty = totalCylinders(row.faultyInventory ?? {}) > 0;
-  const nothingToCount = !mustSettle(row) && !hasEmpties && !hasFaulty;
-  const details = nothingToCount
-    ? [t("Nothing to hand over")]
-    : [
-        t("Expected cash {{amount}}", { amount: formatMoney(row.cash) }),
-        ...(row.collectedToday.upi > 0 ? [t("UPI today {{amount}}", { amount: formatMoney(row.collectedToday.upi) })] : []),
-        ...(hasEmpties ? [t("Empties: {{quantity}}", { quantity: formatCylinderMap(row.emptyInventory) })] : []),
-        ...(hasFaulty ? [t("Faulty: {{quantity}}", { quantity: formatCylinderMap(row.faultyInventory) })] : []),
-      ];
+  const canCollect = mustSettle(row);
+  const { upi, card } = row.collectedToday;
+  // Only for the owner to know. Returning cylinders is the agent's job, on My Truck.
+  const truck = [
+    { label: "Empties: {{quantity}}", stock: row.emptyInventory },
+    { label: "Faulty: {{quantity}}", stock: row.faultyInventory ?? {} },
+    { label: "Filled: {{quantity}}", stock: row.filledInventory },
+  ]
+    .filter(({ stock }) => totalCylinders(stock) > 0)
+    .map(({ label, stock }) => t(label, { quantity: formatCylinderMap(stock) }));
 
   return (
     <QueueRow
@@ -175,17 +174,21 @@ function AgentRow({ row }: { row: DayCloseAgent }) {
       badge={
         row.waiting && (
           <Badge variant="warning">
-            {t("Sent {{amount}}", { amount: formatMoney(row.waiting.declaredCash ?? 0) })}
+            {t("Handing over {{amount}}", { amount: formatMoney(row.waiting.declaredCash ?? 0) })}
           </Badge>
         )
       }
       detail={
         <>
-          <p>{details.join(" · ")}</p>
-          {row.waiting?.submittedAt && <p>{formatDateTime(row.waiting.submittedAt)}</p>}
+          <p className="font-heading text-2xl font-bold tabular-nums text-foreground">{formatMoney(row.cash)}</p>
+          <p>{canCollect ? t("Cash with the agent") : t("No cash to collect")}</p>
+          {upi + card > 0 && (
+            <p>{t("UPI and card today {{amount}}, already with you", { amount: formatMoney(upi + card) })}</p>
+          )}
+          {truck.length > 0 && <p>{t("On the truck: {{list}}", { list: truck.join(" · ") })}</p>}
         </>
       }
-      actions={!nothingToCount && <SettleDialog row={row} />}
+      actions={canCollect && <SettleDialog row={row} />}
     />
   );
 }

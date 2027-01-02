@@ -21,7 +21,7 @@ export function CashLink() {
       <span className="min-w-0 flex-1">
         <span className="block font-medium">{t("Cash with you: {{amount}}", { amount: formatMoney(data.cash) })}</span>
         <span className="block text-muted-foreground">
-          {data.waiting ? t("Waiting for the agency to count") : t("Count and hand over at the end of the day")}
+          {data.waiting ? t("Waiting for the agency to collect it") : t("Hand it over at the end of the day")}
         </span>
       </span>
       <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />

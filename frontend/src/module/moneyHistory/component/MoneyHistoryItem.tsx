@@ -13,7 +13,7 @@ const TITLE: Record<MoneyHistoryType, string> = {
   udhar_given: "Udhar Given",
   repayment: "Udhar paid back",
   adjustment: "Udhar corrected",
-  cash_count: "Cash counted",
+  cash_count: "Cash received from agent",
   order_closed: "Order checked and completed",
   order_closed_short: "Order completed with fewer cylinders",
   order_cancelled: "Order cancelled",

@@ -1,24 +1,22 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { FeedQuery } from '../../common/utils/feed.util';
-import { AppException, ConflictAppException } from '../../common/exceptions/app.exception';
+import { ConflictAppException } from '../../common/exceptions/app.exception';
 import { Role } from '../../common/enums/role.enum';
 import { TransactionContext, UNIT_OF_WORK, UnitOfWork } from '../../common/persistence/transaction.interface';
 import { indiaDate, nextDate } from '../../common/utils/india-date.util';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationType } from '../notifications/schemas/notification.schema';
 import { requestRef } from '../notifications/request-ref';
-import { OrdersService } from '../orders/orders.service';
 import { addTotals, AgentCashService, emptyTotals } from '../orders/services/agent-cash.service';
 import { UsersService } from '../users/users.service';
 import { SettleHandoverDto } from './dto/settle-handover.dto';
 import { AGENT_HANDOVER_REPOSITORY, AgentHandoverRepository } from './repositories/agent-handover.repository';
 import { BUSINESS_DAY_REPOSITORY, BusinessDayRepository } from './repositories/business-day.repository';
-import { countNotes } from './util/notes.util';
 
 const rupees = (amount: number) => `₹${amount.toLocaleString('en-IN')}`;
 
 /**
- * Counting the cash agents bring back. The expected amount always comes from
+ * Collecting the cash agents bring back. The expected amount always comes from
  * recorded payments, never from what the agent declares. Closing a day stops
  * anything more from being booked on it; it never stops a delivery, so cash
  * taken later that evening simply counts towards the next day.
@@ -31,7 +29,6 @@ export class DayCloseService {
     @Inject(AGENT_HANDOVER_REPOSITORY) private readonly handovers: AgentHandoverRepository,
     @Inject(BUSINESS_DAY_REPOSITORY) private readonly days: BusinessDayRepository,
     private readonly agentCash: AgentCashService,
-    private readonly ordersService: OrdersService,
     private readonly usersService: UsersService,
     private readonly notificationsService: NotificationsService,
     @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
@@ -104,17 +101,15 @@ export class DayCloseService {
     return { date, cash, collectedToday: collected.byAgent.get(agentId) ?? emptyTotals(), waiting, recent };
   }
 
-  async submit(agencyId: string, agentId: string, rawNotes: Record<string, number>) {
-    const { notes, total } = countNotes(rawNotes);
+  async submit(agencyId: string, agentId: string, amount: number) {
     const expectedCash = await this.agentCash.uncountedFor(agencyId, agentId);
-    if (total === 0 && expectedCash === 0) {
+    if (amount === 0 && expectedCash === 0) {
       throw new ConflictAppException('NOTHING_TO_HAND_OVER', 'You have no cash to hand over.');
     }
     const handover = await this.handovers.submit({
       agency: agencyId,
       agent: agentId,
-      declaredNotes: notes,
-      declaredCash: total,
+      declaredCash: amount,
       expectedCash,
     });
 
@@ -124,8 +119,8 @@ export class DayCloseService {
       admins.map((admin) => admin._id),
       agencyId,
       NotificationType.HANDOVER_SUBMITTED,
-      'Cash handover to count',
-      `${agent.name} sent a handover of ${rupees(total)}. Count it with them.`,
+      'Cash to collect',
+      `${agent.name} is handing over ${rupees(amount)}. Collect it on Day close.`,
       requestRef('handover', handover._id),
     );
     return handover;
@@ -136,25 +131,17 @@ export class DayCloseService {
     if (agent.role !== Role.DELIVERY_AGENT) {
       throw new ConflictAppException('NOT_A_DELIVERY_AGENT', 'This user is not a delivery agent.');
     }
-    const { notes, total: countedCash } = countNotes(dto.notes);
-    const empties = Object.fromEntries(Object.entries(dto.empties ?? {}).filter(([, qty]) => qty !== 0));
-    if (Object.values(empties).some((qty) => !Number.isInteger(qty) || qty < 0)) {
-      throw new AppException('INVALID_CYLINDER_QUANTITY', 'Enter cylinder counts as whole numbers.');
-    }
-    const hasEmpties = Object.keys(empties).length > 0;
-    if (hasEmpties && !dto.warehouseId) {
-      throw new AppException('WAREHOUSE_REQUIRED', 'Choose the godown the empties go to.');
-    }
+    const countedCash = dto.receivedCash;
 
     const handover = await this.unitOfWork.runInTransaction(async (ctx) => {
       const expectedCash = await this.agentCash.uncountedFor(agencyId, agent._id, ctx);
       if (Math.abs(expectedCash - dto.expectedCash) >= 0.01) {
         throw new ConflictAppException(
           'HANDOVER_AMOUNT_CHANGED',
-          'The amount changed while you were counting. Check it and settle again.',
+          'The amount changed since you opened this. Check it and try again.',
         );
       }
-      if (expectedCash === 0 && countedCash === 0 && !hasEmpties) {
+      if (expectedCash === 0 && countedCash === 0) {
         const waiting = await this.handovers.findWaiting(agencyId, agent._id, ctx);
         if (!waiting) {
           throw new ConflictAppException('NOTHING_TO_SETTLE', 'This agent has nothing to hand over.');
@@ -173,27 +160,14 @@ export class DayCloseService {
           agent: agent._id,
           date,
           expectedCash,
-          countedNotes: notes,
           countedCash,
           reason: differs ? reason : null,
-          empties,
-          warehouse: hasEmpties ? (dto.warehouseId as string) : null,
           settledBy: adminId,
         },
         ctx,
       );
       await this.agentCash.markCounted(agencyId, agent._id, settled._id, ctx);
       await this.days.addHandover(agencyId, date, { expected: expectedCash, counted: countedCash }, ctx);
-      if (hasEmpties) {
-        await this.ordersService.moveEmptiesToWarehouse(
-          agencyId,
-          agent._id,
-          dto.warehouseId as string,
-          empties,
-          adminId,
-          ctx,
-        );
-      }
       return settled;
     });
 
@@ -202,10 +176,10 @@ export class DayCloseService {
       [agent._id],
       agencyId,
       NotificationType.HANDOVER_SETTLED,
-      'Handover counted',
+      'Cash received',
       difference === 0
-        ? `Your agency counted ${rupees(countedCash)}. It matches.`
-        : `Your agency counted ${rupees(countedCash)}, ${rupees(Math.abs(difference))} ${difference < 0 ? 'short' : 'extra'}. Reason: ${handover.reason}`,
+        ? `Your agency received ${rupees(countedCash)} from you.`
+        : `Your agency received ${rupees(countedCash)} from you, ${rupees(Math.abs(difference))} ${difference < 0 ? 'short' : 'extra'}. Reason: ${handover.reason}`,
     );
     return handover;
   }

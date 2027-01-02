@@ -1,7 +1,7 @@
 import { useApiQuery } from "@/hooks/utilities/delivery/useApiQuery";
 import { useApiMutation } from "@/hooks/utilities/delivery/useApiMutation";
 import { API_URLS } from "@/config/apiUrls";
-import type { AgentHandover, MyDayClose, NoteCount } from "@/types";
+import type { AgentHandover, MyDayClose } from "@/types";
 
 const KEY = ["delivery", "day-close"];
 
@@ -11,7 +11,7 @@ export function useMyDayCloseApi() {
 }
 
 export function useSubmitHandoverApi() {
-  return useApiMutation<AgentHandover, { notes: NoteCount }>({
+  return useApiMutation<AgentHandover, { amount: number }>({
     method: "POST",
     url: API_URLS.dayClose.mine(),
     invalidateKeys: [KEY],

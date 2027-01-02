@@ -55,6 +55,6 @@ export class DayCloseController {
   @Post('mine')
   @Roles(Role.DELIVERY_AGENT)
   submit(@CurrentUser() user: AuthenticatedUser, @Body() dto: SubmitHandoverDto) {
-    return this.dayClose.submit(user.agencyId as string, user.userId as string, dto.notes);
+    return this.dayClose.submit(user.agencyId as string, user.userId as string, dto.amount);
   }
 }
