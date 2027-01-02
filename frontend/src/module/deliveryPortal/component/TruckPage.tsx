@@ -15,7 +15,8 @@ import { useDeliveryOrdersListApi } from "@/hooks/api/orders/useDeliveryOrdersAp
 import { useDeliveryPickupRequestsListApi } from "@/hooks/api/pickupRequests/useDeliveryPickupRequestsApi";
 import { useDeliverySelfApi } from "@/hooks/api/users/useDeliverySelfApi";
 import { totalCylinders } from "@/module/orders/util/partialOrder";
-import { formatCylinderMap, pickupQuantityText, refName } from "@/utils/format";
+import { formatCylinderMap, pickupQuantityText, refId, refName } from "@/utils/format";
+import type { PickupRequest } from "@/types";
 import { isOnTruck, spareFilled } from "../util/agentRun";
 import { CashLink } from "./CashLink";
 import { CollectUdharDialog } from "./CollectUdharDialog";
@@ -34,6 +35,14 @@ export function TruckPage() {
   const { data: myOrders } = useDeliveryOrdersListApi({ limit: 100 });
   const { data: pickupRequests } = useDeliveryPickupRequestsListApi({ limit: 5 });
   const { data: agencyConfig } = useDeliveryAgencyConfigurationApi();
+
+  // Only for a customer without a phone: usually it is the customer.
+  const whoAnswers = (request: PickupRequest) => {
+    if (!request.noPhone) return null;
+    if (request.status === "pending") return t("Your agency must approve it");
+    if (!request.answeredBy || refId(request.answeredBy) === self?._id) return t("Customer has no phone");
+    return t("Answered by {{name}}", { name: refName(request.answeredBy) });
+  };
 
   const filled = self?.filledInventory ?? {};
   const empty = self?.emptyInventory ?? {};
@@ -161,7 +170,7 @@ export function TruckPage() {
                 <span className="min-w-0">
                   <span className="block truncate font-medium">{refName(request.customer)}</span>
                   <span className="text-muted-foreground">
-                    {pickupQuantityText(request)}
+                    {[pickupQuantityText(request), whoAnswers(request)].filter(Boolean).join(" · ")}
                   </span>
                 </span>
                 <Badge variant={REQUEST_STATUS[request.status].variant}>{t(REQUEST_STATUS[request.status].label)}</Badge>

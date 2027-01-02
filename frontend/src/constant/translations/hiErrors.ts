@@ -185,4 +185,6 @@ export const HI_ERRORS: Record<string, string> = {
   SPARE_LOAD_NOT_ALLOWED: "आपकी एजेंसी बिना ऑर्डर के सिलेंडर लादने नहीं देती।",
   COLLECTING_UDHAR_OFF: "आपकी एजेंसी आपको उधार लेने नहीं देती।",
   MORE_THAN_UDHAR: "ग्राहक पर इतना उधार नहीं है।",
+  PICKUP_WITHOUT_PHONE_OFF: "आपकी एजेंसी चाहती है कि ग्राहक इसे अपने ऐप में मंज़ूर करे।",
+  PICKUP_FOR_CUSTOMER_TO_ANSWER: "इस अनुरोध का जवाब सिर्फ़ ग्राहक दे सकता है।",
 };

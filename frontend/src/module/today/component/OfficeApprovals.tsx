@@ -14,6 +14,7 @@ import { deliveredSoFar, totalCylinders } from "@/module/orders/util/partialOrde
 import type { OfficeApproval, Order } from "@/types";
 import { formatCylinderMap, formatDateTime, formatMoney, formatRelativeTime, refName } from "@/utils/format";
 import { ManagerApprovalRow } from "./ManagerApprovalRow";
+import { PickupApprovalRow } from "./PickupApprovalRow";
 import { QueueRow } from "./QueueRow";
 
 const orderName = (order: Order) => `#${order._id.slice(-6).toUpperCase()} · ${refName(order.consumer)}`;
@@ -115,6 +116,9 @@ function ApprovalRow({ approval, onNavigate }: { approval: OfficeApproval; onNav
         />
       );
     }
+
+    case "pickup":
+      return <PickupApprovalRow request={approval.subject} />;
 
     case "handover":
       return (

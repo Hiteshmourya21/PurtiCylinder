@@ -20,6 +20,7 @@ import type { DayCloseAgent } from "@/types";
 import { cashDifference } from "../util/cash";
 import { EarlierDays, HandoverLine } from "./EarlierDays";
 import { SettleDialog } from "./SettleDialog";
+import { UdharTakenList } from "./UdharTakenList";
 
 const mustSettle = (row: DayCloseAgent) => row.cash > 0 || !!row.waiting;
 // Whoever is standing at the counter first, then whoever holds the most cash.
@@ -191,6 +192,8 @@ function AgentRow({ row }: { row: DayCloseAgent }) {
         </>
       }
       actions={canCollect && <SettleDialog row={row} />}
-    />
+    >
+      <UdharTakenList taken={row.udharTaken} />
+    </QueueRow>
   );
 }

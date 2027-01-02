@@ -4,6 +4,7 @@ import { TransactionContext } from '../../../common/persistence/transaction.inte
 import { indiaDayStart, nextDate } from '../../../common/utils/india-date.util';
 import { toPaisa } from '../../../common/utils/money.util';
 import { LedgerService } from '../../ledger/ledger.service';
+import { UdharTaken } from '../../ledger/repositories/ledger.repository';
 import { ORDER_REPOSITORY, OrderRepository } from '../repositories/order.repository';
 
 export type CollectedByMethod = Record<PaymentMethod, number>;
@@ -31,6 +32,15 @@ export class AgentCashService {
     const byAgent = new Map<string, number>();
     for (const { agentId, amount } of rows.flat()) {
       byAgent.set(agentId, toPaisa((byAgent.get(agentId) ?? 0) + amount));
+    }
+    return byAgent;
+  }
+
+  /** From whom each agent took udhar, for the owner to check: not counted yet, or taken that day. */
+  async udharTakenByAgent(agencyId: string, date: string): Promise<Map<string, UdharTaken[]>> {
+    const byAgent = new Map<string, UdharTaken[]>();
+    for (const taken of await this.ledger.listTakenByAgents(agencyId, indiaDayStart(date))) {
+      byAgent.set(taken.agentId, [...(byAgent.get(taken.agentId) ?? []), taken]);
     }
     return byAgent;
   }

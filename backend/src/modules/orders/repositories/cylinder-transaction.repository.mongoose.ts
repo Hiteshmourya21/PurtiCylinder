@@ -43,6 +43,7 @@ export class MongooseCylinderTransactionRepository implements CylinderTransactio
           from: data.from,
           to: data.to,
           cylinders: data.cylinders,
+          approvedBy: data.approvedBy ?? null,
         },
       ],
       { session },
@@ -73,6 +74,7 @@ export class MongooseCylinderTransactionRepository implements CylinderTransactio
       .limit(query.limit)
       .populate('from', 'name')
       .populate('to', 'name')
+      .populate('approvedBy', 'name')
       .lean() as unknown as Promise<CylinderTransactionWithNames[]>;
   }
 

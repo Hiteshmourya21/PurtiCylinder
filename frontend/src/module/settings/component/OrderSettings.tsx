@@ -18,6 +18,12 @@ export const AGENT_COMPLETE_OPTIONS: ModeOptions = [
   { value: "allowed", label: "Allowed", description: "Money not paid goes to the customer's udhar." },
 ];
 
+export const PICKUP_WITHOUT_PHONE_OPTIONS: ModeOptions = [
+  { value: "off", label: "Not allowed", description: "The customer must approve it in the app." },
+  { value: "approval", label: "With your approval", description: "The agent asks. You see it on Today." },
+  { value: "allowed", label: "Allowed", description: "The agent decides alone. Stock history shows it." },
+];
+
 export const DEFAULT_SLA = { enabled: true, normal: 240, high: 120, urgent: 60 };
 
 export function AgentSettings({ config }: { config: AgencyConfiguration }) {
@@ -43,11 +49,19 @@ export function AgentSettings({ config }: { config: AgencyConfiguration }) {
           toPatch={(agentCompleteMode) => ({ agentCompleteMode })}
         />
       </SettingsGroup>
+      <SettingsGroup title={t("Empty cylinders")}>
+        <ChoiceRow
+          title={t("Collect empties if the customer has no phone")}
+          value={saved.pickupWithoutPhoneMode ?? "approval"}
+          options={PICKUP_WITHOUT_PHONE_OPTIONS}
+          toPatch={(pickupWithoutPhoneMode) => ({ pickupWithoutPhoneMode })}
+        />
+      </SettingsGroup>
       <SettingsGroup title={t("Money")}>
         <SwitchRow
           field="agentsCanCollectUdhar"
           title={t("Collect udhar")}
-          detail={t("Cash adds to what they hand over")}
+          detail={t("Day close shows you each customer and amount")}
           checked={saved.agentsCanCollectUdhar ?? true}
         />
       </SettingsGroup>

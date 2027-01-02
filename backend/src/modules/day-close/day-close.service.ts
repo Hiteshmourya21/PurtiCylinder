@@ -44,11 +44,12 @@ export class DayCloseService {
   /** The admin's page: who holds cash, what came in today, what was counted. */
   async getToday(agencyId: string) {
     const date = indiaDate();
-    const [day, agents, uncounted, collected, waiting, settled] = await Promise.all([
+    const [day, agents, uncounted, collected, udharTaken, waiting, settled] = await Promise.all([
       this.days.find(agencyId, date),
       this.usersService.listByAgency(agencyId, Role.DELIVERY_AGENT),
       this.agentCash.uncountedByAgent(agencyId),
       this.agentCash.collectedOn(agencyId, date),
+      this.agentCash.udharTakenByAgent(agencyId, date),
       this.handovers.listWaiting(agencyId),
       this.handovers.listSettled(agencyId, { date, limit: 200 }),
     ]);
@@ -67,6 +68,7 @@ export class DayCloseService {
           agent: { _id: agent._id, name: agent.name },
           cash: uncounted.get(agent._id) ?? 0,
           collectedToday: collected.byAgent.get(agent._id) ?? emptyTotals(),
+          udharTaken: udharTaken.get(agent._id) ?? [],
           filledInventory: agent.filledInventory ?? {},
           emptyInventory: agent.emptyInventory ?? {},
           faultyInventory: agent.faultyInventory ?? {},

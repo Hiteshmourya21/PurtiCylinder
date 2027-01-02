@@ -12,11 +12,16 @@ export interface CreateCylinderTransactionData {
   from: string;
   to: string;
   cylinders: Record<string, number>;
+  approvedBy?: string;
 }
 
-export interface CylinderTransactionWithNames extends Omit<CylinderTransactionRecord, 'from' | 'to'> {
+export interface CylinderTransactionWithNames extends Omit<
+  CylinderTransactionRecord,
+  'from' | 'to' | 'approvedBy'
+> {
   from: { _id: string; name: string } | null;
   to: { _id: string; name: string } | null;
+  approvedBy?: { _id: string; name: string } | null;
 }
 
 export interface CylinderTransactionRepository {

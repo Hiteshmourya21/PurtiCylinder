@@ -73,6 +73,13 @@ export function CylinderHistoryItem({ row }: { row: CylinderHistoryRow }) {
         </p>
         {paid > 0 && <p>{t("Paid {{amount}}", { amount: formatMoney(paid) })}</p>}
         {!!row.refund && <p>{t("Got back {{amount}}", { amount: formatMoney(row.refund) })}</p>}
+        {row.approvedBy && (
+          <p className="text-sm">
+            {row.approvedBy._id === row.actor?._id
+              ? t("Customer has no phone, nobody approved it")
+              : t("Approved by {{name}}", { name: row.approvedBy.name })}
+          </p>
+        )}
         {row.note && <p className="break-words text-sm">{row.note}</p>}
         <p className="text-sm text-muted-foreground">
           {formatTime(row.at)}

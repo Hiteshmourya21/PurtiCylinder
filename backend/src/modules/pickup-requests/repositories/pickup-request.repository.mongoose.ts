@@ -21,17 +21,24 @@ export class MongoosePickupRequestRepository implements PickupRequestRepository 
     private readonly idGenerator: IdGeneratorService,
   ) {}
 
-  async create(data: CreatePickupRequestData): Promise<PickupRequestRecord> {
-    const _id = await this.idGenerator.generateId(ENTITY_CODES.PICKUP_REQUEST, data.agencyId);
-    const created = await this.model.create({
-      _id,
-      agency: data.agencyId,
-      agent: data.agentId,
-      customer: data.customerId,
-      cylinderTypes: data.cylinderTypes,
-      snapshotQuantities: data.snapshotQuantities,
-      requestedQuantities: data.requestedQuantities,
-    });
+  async create(data: CreatePickupRequestData, ctx?: TransactionContext): Promise<PickupRequestRecord> {
+    const session = unwrapSession(ctx);
+    const _id = await this.idGenerator.generateId(ENTITY_CODES.PICKUP_REQUEST, data.agencyId, session);
+    const [created] = await this.model.create(
+      [
+        {
+          _id,
+          agency: data.agencyId,
+          agent: data.agentId,
+          customer: data.customerId,
+          cylinderTypes: data.cylinderTypes,
+          snapshotQuantities: data.snapshotQuantities,
+          requestedQuantities: data.requestedQuantities,
+          noPhone: data.noPhone,
+        },
+      ],
+      { session },
+    );
     return created.toObject();
   }
 
@@ -60,6 +67,7 @@ export class MongoosePickupRequestRepository implements PickupRequestRepository 
         .skip((page - 1) * limit)
         .limit(limit)
         .populate('customer', 'name phone address')
+        .populate('answeredBy', 'name')
         .lean(),
       this.model.countDocuments(filter),
     ]);
@@ -87,6 +95,16 @@ export class MongoosePickupRequestRepository implements PickupRequestRepository 
     return { data, total };
   }
 
+  listForOffice(agencyId: string, limit: number): Promise<PickupRequestRecord[]> {
+    return this.model
+      .find({ agency: agencyId, status: PickupRequestStatus.PENDING, noPhone: true })
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .populate('agent', 'name')
+      .populate('customer', 'name')
+      .lean();
+  }
+
   resolve(
     id: string,
     data: ResolvePickupRequestData,
@@ -99,6 +117,7 @@ export class MongoosePickupRequestRepository implements PickupRequestRepository 
           $set: {
             status: data.status,
             respondedAt: data.respondedAt,
+            answeredBy: data.answeredBy,
             ...(data.collectedQuantities ? { collectedQuantities: data.collectedQuantities } : {}),
           },
         },

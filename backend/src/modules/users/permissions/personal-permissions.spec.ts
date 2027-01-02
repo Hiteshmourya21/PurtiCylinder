@@ -32,6 +32,7 @@ describe('resolvePermissions', () => {
       expect(resolvePermissions(undefined, person)).toEqual({
         agentsCanTakeOrders: false,
         agentCompleteMode: 'off',
+        pickupWithoutPhoneMode: 'approval',
         extraLoadMode: 'off',
         agentsCanSellExtra: false,
         agentsCanLoadSpare: false,

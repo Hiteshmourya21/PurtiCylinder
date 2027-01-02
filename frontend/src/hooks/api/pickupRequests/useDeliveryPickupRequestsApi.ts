@@ -14,9 +14,10 @@ export function useDeliveryPickupRequestsListApi(filters: { status?: string; lim
 }
 
 export function useCreatePickupRequestApi() {
-  return useApiMutation<PickupRequest, { customerId: string; quantities: Record<string, number> }>({
+  return useApiMutation<PickupRequest, { customerId: string; quantities: Record<string, number>; noPhone?: boolean }>({
     method: "POST",
     url: API_URLS.pickupRequests.create(),
-    invalidateKeys: [KEY],
+    // Without a phone it can be collected at once, so the truck changes too.
+    invalidateKeys: [["delivery"]],
   });
 }

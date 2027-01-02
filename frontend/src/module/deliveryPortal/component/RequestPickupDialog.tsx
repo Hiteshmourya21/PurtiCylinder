@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { PackageMinus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import {
   Dialog,
   DialogContent,
@@ -24,14 +25,36 @@ import type { User } from "@/types";
 
 // The agent asks for a number of empties, the customer approves it in their own
 // portal, and only then do the cylinders move (see PickupRequestsService.respond
-// on the backend). The customer can hand over fewer, never more.
+// on the backend). The customer can hand over fewer, never more. Without a phone
+// the office answers, or nobody, as pickupWithoutPhoneMode says.
 export function RequestPickupDialog() {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [customer, setCustomer] = useState<User | null>(null);
   const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [hasNoPhone, setHasNoPhone] = useState(false);
   const { data: agencyConfig } = useDeliveryAgencyConfigurationApi();
   const createRequest = useCreatePickupRequestApi();
+
+  const mode = agencyConfig?.businessConfig.pickupWithoutPhoneMode ?? "approval";
+  const noPhone = hasNoPhone && mode !== "off";
+  const text = !noPhone
+    ? {
+        hint: t("The customer must approve it in their app before you take them."),
+        button: t("Ask the customer"),
+        done: t("Request sent. The customer must approve it."),
+      }
+    : mode === "approval"
+      ? {
+          hint: t("Your agency must approve it before you take them."),
+          button: t("Ask the agency"),
+          done: t("Request sent. Your agency must approve it."),
+        }
+      : {
+          hint: t("They go on your truck at once. Count them with the customer."),
+          button: t("Collect now"),
+          done: t("Empties collected."),
+        };
 
   const heldOf = (type: string) => (customer?.emptyInventory?.[type] ?? 0) + (customer?.filledInventory?.[type] ?? 0);
   const types = (agencyConfig?.businessConfig.cylinderTypes ?? []).filter((type) => heldOf(type) > 0);
@@ -39,6 +62,7 @@ export function RequestPickupDialog() {
   function reset() {
     setCustomer(null);
     setQuantities({});
+    setHasNoPhone(false);
   }
 
   return (
@@ -61,11 +85,16 @@ export function RequestPickupDialog() {
               onChange={(next) => {
                 setCustomer(next);
                 setQuantities({});
+                setHasNoPhone(false);
               }}
             />
-            <p className="text-xs text-muted-foreground">
-              {t("The customer must approve it in their app before you take them.")}
-            </p>
+            {customer && mode !== "off" && (
+              <label htmlFor="no-phone" className="flex min-h-12 items-center justify-between gap-3 font-medium">
+                {t("Customer has no phone")}
+                <Switch id="no-phone" checked={hasNoPhone} onCheckedChange={setHasNoPhone} />
+              </label>
+            )}
+            <p className="text-sm text-muted-foreground">{text.hint}</p>
           </div>
 
           {customer && (
@@ -95,10 +124,10 @@ export function RequestPickupDialog() {
             onClick={() =>
               customer &&
               createRequest.mutate(
-                { customerId: customer._id, quantities },
+                { customerId: customer._id, quantities, ...(noPhone ? { noPhone } : {}) },
                 {
                   onSuccess: () => {
-                    toast.success(t("Request sent. The customer must approve it."));
+                    toast.success(text.done);
                     reset();
                     setOpen(false);
                   },
@@ -106,7 +135,7 @@ export function RequestPickupDialog() {
               )
             }
           >
-            {t("Ask the customer")}
+            {text.button}
           </Button>
         </DialogFooter>
       </DialogContent>

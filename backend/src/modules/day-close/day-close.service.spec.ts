@@ -1,5 +1,6 @@
 import { Role } from '../../common/enums/role.enum';
 import { indiaDate, nextDate } from '../../common/utils/india-date.util';
+import { emptyTotals } from '../orders/services/agent-cash.service';
 import { DayCloseService } from './day-close.service';
 
 function build({ cash = 5520, closed = false, waiting = [] as any[] } = {}) {
@@ -19,6 +20,8 @@ function build({ cash = 5520, closed = false, waiting = [] as any[] } = {}) {
     uncountedFor: jest.fn(async () => cash),
     uncountedByAgent: jest.fn(async () => new Map(cash ? [['agent-1', cash]] : [])),
     markCounted: jest.fn(async () => undefined),
+    collectedOn: jest.fn(async () => ({ total: emptyTotals(), udhar: emptyTotals(), byAgent: new Map() })),
+    udharTakenByAgent: jest.fn(async () => new Map([['agent-1', [{ _id: 'l1', notTold: 'no_phone' }]]])),
   };
   const users = {
     findByIdScopedOrThrow: jest.fn(async (id: string) => ({
@@ -41,6 +44,18 @@ function build({ cash = 5520, closed = false, waiting = [] as any[] } = {}) {
   );
   return { service, handovers, days, agentCash, users, notifications, ctx };
 }
+
+describe('DayCloseService.getToday', () => {
+  it('shows with each agent from whom they took udhar', async () => {
+    const { service, users } = build();
+    users.listByAgency.mockResolvedValue([
+      { _id: 'agent-1', name: 'Ravi', isActive: true },
+      { _id: 'agent-2', name: 'Imran', isActive: true },
+    ] as any);
+    const { agents } = await service.getToday('ag');
+    expect(agents.map(({ udharTaken }) => udharTaken.map(({ _id }) => _id))).toEqual([['l1'], []]);
+  });
+});
 
 describe('DayCloseService.settle', () => {
   it('settles a matching count and marks the payments as counted in the same transaction', async () => {

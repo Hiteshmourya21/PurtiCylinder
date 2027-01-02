@@ -169,6 +169,7 @@ Once every add-on has been re-saved through the utility portal at least once (wh
 
 ### Agents complete orders themselves: every plan (2026-12-30)
 - No plan gate. The owner chooses in Settings, What agents can do (`config.agentCompleteMode`: `off` by default, `approval`, `allowed`). `PATCH /orders/:id/complete-mine` checks it on the server; `CompleteMyOrder.tsx` shows nothing when it is off. One person can have their own rule (`User.permissionOverrides`), so the server checks `resolvePermissions()`, never the setting alone.
+- Collecting empties from a customer without a phone (`config.pickupWithoutPhoneMode`, `approval` by default, `allowed`, `off`) works the same way: no plan gate, `POST /pickup-requests` with `noPhone` checks `resolvePermissions()` (`PICKUP_WITHOUT_PHONE_OFF`), `RequestPickupDialog.tsx` hides the switch when it is off. The office answers on `PATCH /pickup-requests/:id/answer`; a manager needs `completeDelivery` without "needs approval".
 
 ### Customers cancel their own order: every plan (2026-12-30)
 - No plan gate. The owner can turn it off in Settings, What customers can do (`config.customersCanCancel`, on by default). `PATCH /orders/:id/cancel-mine` checks it on the server; `CancelMyOrder.tsx` then shows "call your agency" instead. One person can have their own rule (`User.permissionOverrides`), so the server checks `resolvePermissions()`, never the setting alone.

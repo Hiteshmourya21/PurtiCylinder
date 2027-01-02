@@ -23,6 +23,7 @@ Collecting the cash agents hold, and closing the business day. One amount per ag
 - Today can close only when no agent holds cash. An earlier day can always close. A closed day can't be reopened.
 - Empties are not part of this. The agent returns them on My Truck or End of day; the admin only sees them. Handovers from before 2027 can still hold `empties` and notes.
 - A disabled agent still shows while they hold cash.
+- `udharTaken` per agent is only for the owner to check; it never changes an amount. `notTold` means the app's message can't have reached the customer.
 - An agent's second submission replaces the one still waiting.
 
 ## Gates
@@ -39,3 +40,4 @@ Collecting the cash agents hold, and closing the business day. One amount per ag
 | ---------- | ------------------------------------------------------ | --------------------------- |
 | 2026-12-20 | Created                                                | D-7, `ui-spec.md` section 5 |
 | 2027-01-02 | One amount instead of notes, empties left to the agent | `simple-day-close`          |
+| 2027-01-02 | Lists from whom each agent took udhar                  | `no-phone`                  |
