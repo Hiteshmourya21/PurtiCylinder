@@ -18,6 +18,7 @@ L.Icon.Default.mergeOptions({
 const DEFAULT_CENTER: [number, number] = [20.5937, 78.9629]; // center of India — no location set yet
 const DEFAULT_ZOOM = 5;
 const PICKED_ZOOM = 16;
+const AREA_ZOOM = 15;
 
 function ClickToPlace({ onChange }: { onChange: (point: GeoPoint) => void }) {
   useMapEvents({
@@ -40,11 +41,21 @@ function RecenterOnChange({ value }: { value: GeoPoint | null }) {
   return null;
 }
 
+function ShowArea({ area }: { area: GeoPoint | null }) {
+  const map = useMap();
+  useEffect(() => {
+    if (area) map.setView([area.lat, area.lng], AREA_ZOOM);
+  }, [area, map]);
+  return null;
+}
+
 export function LocationPickerMapInner({
   value,
+  area,
   onChange,
 }: {
   value: GeoPoint | null;
+  area: GeoPoint | null;
   onChange: (point: GeoPoint) => void;
 }) {
   const center: [number, number] = value ? [value.lat, value.lng] : DEFAULT_CENTER;
@@ -57,6 +68,7 @@ export function LocationPickerMapInner({
       />
       <ClickToPlace onChange={onChange} />
       <RecenterOnChange value={value} />
+      <ShowArea area={area} />
       {value && (
         <Marker
           position={[value.lat, value.lng]}

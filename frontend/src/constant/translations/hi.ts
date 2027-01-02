@@ -1760,7 +1760,11 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   "Google Maps link or numbers": "Google Maps लिंक या नंबर",
   "Paste it here": "यहाँ पेस्ट करें",
   "Find": "खोजें",
-  "There is no exact place in this. In Google Maps, press and hold on the place, then copy the numbers shown at the top.": "इसमें सही जगह नहीं है। Google Maps में जगह को दबाकर रखें, फिर ऊपर दिखने वाले नंबर कॉपी करें।",
+  "There is no place in this.": "इसमें कोई जगह नहीं है।",
+  "For the exact place: in Google Maps, press and hold on it, tap Share, and paste the link here.":
+    "सही जगह के लिए: Google Maps में उस जगह को दबाकर रखें, शेयर दबाएँ और लिंक यहाँ पेस्ट करें।",
+  "This link shows only the area. Tap the exact place on the map.":
+    "यह लिंक सिर्फ़ इलाका दिखाता है। नक्शे पर सही जगह दबाएँ।",
   "The phone is not sure where you are (within {{m}} m). Step outside and try again.": "फ़ोन को आपकी सही जगह नहीं मिली ({{m}} मीटर तक का फ़र्क़)। बाहर आकर फिर से कोशिश करें।",
   "Place saved. Next time you can navigate here.": "जगह सेव हो गई। अगली बार आप यहाँ नेविगेट कर सकते हैं।",
   "This customer has no place on the map. Are you at their door now?": "इस ग्राहक की जगह मैप पर नहीं है। क्या आप अभी उनके दरवाज़े पर हैं?",
