@@ -2,7 +2,7 @@ import type { Locale } from "@/types";
 
 // Short videos in their own repository, served by GitHub Pages:
 // <base>/<language>/<video>.mp4. Until a video is there, people see the steps.
-const TUTORIAL_VIDEOS_URL = "https://hiteshmourya21.github.io/cylinderkhata-tutorials";
+const TUTORIAL_VIDEOS_URL = "https://hiteshmourya21.github.io/Cylinderkhata-tutorial";
 
 export interface Tutorial {
   title: string;
