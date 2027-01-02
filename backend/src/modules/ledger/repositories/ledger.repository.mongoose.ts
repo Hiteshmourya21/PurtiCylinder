@@ -38,6 +38,7 @@ export class MongooseLedgerRepository implements LedgerRepository {
           amount: data.amount,
           relatedOrder: data.relatedOrderId ?? null,
           note: data.note,
+          method: data.method ?? null,
           createdBy: data.createdBy,
           balanceAfter: data.balanceAfter,
         },

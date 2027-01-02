@@ -1,10 +1,9 @@
 "use client";
 
-import { LEDGER_ENTRY_LABEL } from "@/constant/ledger";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import type { PeriodStatement } from "@/types";
 import { formatDate, formatMoney } from "@/utils/format";
-import { formatBalance } from "@/utils/khata";
+import { formatBalance, ledgerEntryTitle } from "@/utils/khata";
 import type { DateRange } from "./DateRangeFilter";
 
 /** The page that is printed or shared. Black on white, whatever the theme. */
@@ -66,7 +65,7 @@ export function StatementLayout({
             <tr key={entry._id} className="border-b border-gray-200 align-top">
               <td className="py-2 whitespace-nowrap">{formatDate(entry.createdAt)}</td>
               <td className="py-2 pl-3 break-words">
-                {t(LEDGER_ENTRY_LABEL[entry.type])}
+                {ledgerEntryTitle(t, entry)}
                 {entry.note && <p className="text-gray-600">{entry.note}</p>}
               </td>
               <td className={number}>{entry.amount > 0 && formatMoney(entry.amount)}</td>

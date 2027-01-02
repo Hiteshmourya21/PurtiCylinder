@@ -1,3 +1,4 @@
+import { PaymentMethod } from '../../common/enums/order-status.enum';
 import { LedgerService } from './ledger.service';
 
 function setup(customerAgency = 'ag1') {
@@ -29,6 +30,16 @@ describe('LedgerService writes', () => {
     const { service, users } = setup();
     await service.recordRepayment(entry);
     expect(users.setUdharBalance).toHaveBeenCalledWith('c1', 50, expect.anything());
+  });
+
+  it('keeps how a repayment was paid, and nothing for other entries', async () => {
+    const { service, ledger } = setup();
+    await service.recordRepayment({ ...entry, method: PaymentMethod.UPI });
+    await service.giveUdhar(entry);
+    expect(ledger.create.mock.calls.map(([saved]) => (saved as { method: unknown }).method)).toEqual([
+      'upi',
+      null,
+    ]);
   });
 
   it.each(['giveUdhar', 'recordRepayment'] as const)(
