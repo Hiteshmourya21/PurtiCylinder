@@ -385,3 +385,8 @@ Release the website first, then the app. Bump the version (`npm run version:bump
 - [ ] Try to take more than the warehouse has: refused.
 - [ ] Return what is left with Return Filled.
 - [ ] One agent's profile: "Not allowed". Only that agent loses the button.
+
+## How a repayment was paid
+- [ ] Customer profile, Record Repayment: choose UPI. The khata there and in the customer's app says "Payment Received · UPI".
+- [ ] Money history shows the same. The printed statement too.
+- [ ] Turn data off and save: an error, and the amount is still there.

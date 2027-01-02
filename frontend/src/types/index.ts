@@ -991,6 +991,7 @@ export interface OrderEvent {
   createdAt: string;
 }
 
+export type RepaymentMethod = "cash" | "upi" | "card";
 export type LedgerEntryType = "udhar_given" | "payment_received" | "order_credit_charge" | "advance_used" | "adjustment";
 
 export interface LedgerEntry {
@@ -1001,6 +1002,8 @@ export interface LedgerEntry {
   amount: number;
   relatedOrder: string | null;
   note?: string;
+  // How a repayment was paid. Null or absent on other and older entries.
+  method?: RepaymentMethod | null;
   createdBy: PopulatedRef<{ name: string }>;
   balanceAfter: number;
   createdAt: string;

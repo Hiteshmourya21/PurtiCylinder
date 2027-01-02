@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, SchemaTypes } from 'mongoose';
+import { REPAYMENT_METHODS, RepaymentMethod } from '../../../common/enums/order-status.enum';
 import { LedgerEntryType } from '../../../common/enums/ledger.enum';
 
 export type LedgerEntryDocument = HydratedDocument<LedgerEntry>;
@@ -33,6 +34,10 @@ export class LedgerEntry {
 
   @Prop()
   note?: string;
+
+  // How a repayment was paid. Null on every other entry, and on older repayments.
+  @Prop({ type: String, enum: REPAYMENT_METHODS, default: null })
+  method: RepaymentMethod | null;
 
   @Prop({ type: SchemaTypes.String, ref: 'User', required: true })
   createdBy: string;

@@ -583,7 +583,7 @@ export function generateDemo(options: DemoOptions): DemoData {
         ? Math.max(100, Math.round((balance * between(5, 10)) / 1000) * 100)
         : balance;
       charge(customer, LedgerEntryType.PAYMENT_RECEIVED, -Math.min(amount, balance), at(0.5), owner._id, {
-        note: chance(0.5) ? 'Paid by UPI' : 'Paid in cash at the office',
+        method: chance(0.5) ? PaymentMethod.UPI : PaymentMethod.CASH,
       });
     }
 

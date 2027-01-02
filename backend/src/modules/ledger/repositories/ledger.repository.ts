@@ -1,5 +1,6 @@
 import { FeedQuery } from '../../../common/utils/feed.util';
 import { TransactionContext } from '../../../common/persistence/transaction.interface';
+import { RepaymentMethod } from '../../../common/enums/order-status.enum';
 import { LedgerEntryType } from '../../../common/enums/ledger.enum';
 import { LedgerEntry } from '../schemas/ledger-entry.schema';
 
@@ -12,6 +13,7 @@ export interface CreateLedgerEntryData {
   amount: number;
   relatedOrderId?: string | null;
   note?: string;
+  method?: RepaymentMethod | null;
   createdBy: string;
   balanceAfter: number;
 }

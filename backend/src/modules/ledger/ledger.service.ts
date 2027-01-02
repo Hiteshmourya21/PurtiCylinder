@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { FeedQuery } from '../../common/utils/feed.util';
+import { RepaymentMethod } from '../../common/enums/order-status.enum';
 import { LedgerEntryType } from '../../common/enums/ledger.enum';
 import { ConflictAppException } from '../../common/exceptions/app.exception';
 import { assertSameAgency } from '../../common/utils/tenant.util';
@@ -19,6 +20,7 @@ export interface RecordLedgerEntryInput {
   amount: number; // positive increases the balance owed, negative decreases it
   relatedOrderId?: string | null;
   note?: string;
+  method?: RepaymentMethod | null;
   createdBy: string;
   /** For udhar_given / order_credit_charge: check the customer's udhar ceiling. */
   enforceLimit?: boolean;
@@ -97,6 +99,7 @@ export class LedgerService {
           amount: input.amount,
           relatedOrderId: input.relatedOrderId ?? null,
           note: input.note,
+          method: input.method ?? null,
           createdBy: input.createdBy,
           balanceAfter: nextBalance,
         },
@@ -137,6 +140,8 @@ export class LedgerService {
       customerId: string;
       amount: number;
       note?: string;
+      /** How it was paid, when the customer really paid. */
+      method?: RepaymentMethod;
       createdBy: string;
       /** Set when an order's own bill caused it, so it is not counted as new money. */
       relatedOrderId?: string;
@@ -275,7 +280,7 @@ export class LedgerService {
       // The type says whether it was given or paid back; only a correction needs its sign.
       amount: entry.type === LedgerEntryType.ADJUSTMENT ? entry.amount : Math.abs(entry.amount),
       expected: null,
-      method: null,
+      method: entry.method ?? null,
       note: entry.note ?? null,
     }));
   }
