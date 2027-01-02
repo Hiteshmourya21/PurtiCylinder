@@ -36,6 +36,17 @@ export const TUTORIALS = {
         "Enter the amount, choose how they paid, and save.",
       ],
     },
+    location: {
+      title: "Set a customer's place on the map",
+      video: "admin-location",
+      steps: [
+        "Open the customer's form and go to Delivery location.",
+        "In Google Maps, press and hold the place, then tap Share.",
+        "Tap Copy.",
+        "Come back and paste the link.",
+        "Tap Find. The pin moves to the place. Then save.",
+      ],
+    },
     stock: {
       title: "Know where your cylinders are",
       video: "admin-stock",

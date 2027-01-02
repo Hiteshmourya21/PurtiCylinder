@@ -423,3 +423,8 @@ Release the website first, then the app. Bump the version (`npm run version:bump
 - [ ] One agent's profile: a different rule. Only that agent changes.
 - [ ] A manager with "Complete delivery" can answer, one without it sees nothing.
 - [ ] Day close: an agent who took udhar shows each customer and amount. A customer without a phone number, or who never used the app, is marked.
+
+## Video: set a customer's place on the map
+- [ ] Customers, add a customer: "How to use" is above the Google Maps link field. The video plays in English and in Hindi.
+- [ ] Type a name first, open and close the video: the name is still there.
+- [ ] Customer, Profile: the same button. The account page lists the video too.

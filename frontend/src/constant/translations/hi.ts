@@ -2482,4 +2482,10 @@ export const HI_TRANSLATIONS: Record<string, string> = {
   "Does not use the app": "ऐप इस्तेमाल नहीं करते",
   "Udhar taken: {{amount}}": "लिया गया उधार: {{amount}}",
   "{{count}} could not be told by the app. Ask them if the amount is right.": "{{count}} को ऐप से सूचना नहीं मिल सकी। उनसे पूछें कि रकम सही है या नहीं।",
+  "Set a customer's place on the map": "ग्राहक की जगह मैप पर सेट करें",
+  "Open the customer's form and go to Delivery location.": "ग्राहक का फ़ॉर्म खोलें और डिलीवरी की जगह पर जाएँ।",
+  "In Google Maps, press and hold the place, then tap Share.": "Google Maps में जगह को दबाकर रखें, फिर Share दबाएँ।",
+  "Tap Copy.": "Copy दबाएँ।",
+  "Come back and paste the link.": "वापस आएँ और लिंक पेस्ट करें।",
+  "Tap Find. The pin moves to the place. Then save.": "खोजें दबाएँ। पिन उस जगह पर चला जाएगा। फिर सेव करें।",
 };
