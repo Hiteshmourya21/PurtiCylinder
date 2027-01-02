@@ -6,26 +6,31 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useExpandMapsLinkApi } from "@/hooks/api/users/useCustomerLocationApi";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
-import { findLink, isShortMapsLink, parseMapPoint } from "@/utils/mapsLink";
+import { findLink, isShortMapsLink, parseMapArea, parseMapPoint } from "@/utils/mapsLink";
 import type { GeoPoint } from "@/types";
 
-const NOTHING_FOUND =
-  "There is no exact place in this. In Google Maps, press and hold on the place, then copy the numbers shown at the top.";
-
 /** Sets a place from Google Maps, so nobody has to drag a pin. For the admin portal. */
-export function MapsLinkInput({ onFound }: { onFound: (point: GeoPoint) => void }) {
+export function MapsLinkInput({
+  onFound,
+  onArea,
+}: {
+  onFound: (point: GeoPoint) => void;
+  /** The link names a place without saying exactly where it is. */
+  onArea: (area: GeoPoint) => void;
+}) {
   const { t, tError } = useTranslation();
   const id = useId();
   const expand = useExpandMapsLinkApi();
   const [text, setText] = useState("");
   const [message, setMessage] = useState<string | null>(null);
 
-  function finish(point: GeoPoint | null) {
-    if (point) {
-      onFound(point);
-      setText("");
-    }
-    setMessage(point ? null : t(NOTHING_FOUND));
+  function finish(found: string) {
+    const point = parseMapPoint(found);
+    const area = point ? null : parseMapArea(found);
+    if (point) onFound(point);
+    if (area) onArea(area);
+    if (point || area) setText("");
+    setMessage(point || area ? null : t("There is no place in this."));
   }
 
   function read(value: string) {
@@ -34,11 +39,11 @@ export function MapsLinkInput({ onFound }: { onFound: (point: GeoPoint) => void 
       setMessage(null);
       expand.mutate(
         { url: link },
-        { onSuccess: ({ url }) => finish(parseMapPoint(url)), onError: (error) => setMessage(tError(error)) },
+        { onSuccess: ({ url }) => finish(url), onError: (error) => setMessage(tError(error)) },
       );
       return;
     }
-    finish(parseMapPoint(link ?? value));
+    finish(link ?? value);
   }
 
   return (
@@ -52,7 +57,7 @@ export function MapsLinkInput({ onFound }: { onFound: (point: GeoPoint) => void 
           value={text}
           placeholder={t("Paste it here")}
           autoComplete="off"
-          aria-describedby={message ? `${id}-message` : undefined}
+          aria-describedby={message ? `${id}-hint ${id}-message` : `${id}-hint`}
           aria-invalid={!!message}
           disabled={expand.isPending}
           onChange={(event) => setText(event.target.value)}
@@ -73,6 +78,9 @@ export function MapsLinkInput({ onFound }: { onFound: (point: GeoPoint) => void 
           {t("Find")}
         </Button>
       </div>
+      <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+        {t("For the exact place: in Google Maps, press and hold on it, tap Share, and paste the link here.")}
+      </p>
       {message && (
         <p id={`${id}-message`} role="alert" className="text-sm text-destructive">
           {message}

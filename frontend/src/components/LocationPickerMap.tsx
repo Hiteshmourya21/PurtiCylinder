@@ -34,6 +34,13 @@ export function LocationPickerMap({
 }) {
   const { t } = useTranslation();
   const [isLocating, setIsLocating] = useState(false);
+  // Near the place, but not exact: only moves the map, until the person picks the spot.
+  const [area, setArea] = useState<GeoPoint | null>(null);
+
+  function handlePick(point: GeoPoint) {
+    setArea(null);
+    onChange(point);
+  }
 
   function handleUseCurrentLocation() {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
@@ -44,7 +51,7 @@ export function LocationPickerMap({
     navigator.geolocation.getCurrentPosition(
       (position) => {
         setIsLocating(false);
-        onChange({ lat: position.coords.latitude, lng: position.coords.longitude });
+        handlePick({ lat: position.coords.latitude, lng: position.coords.longitude });
       },
       () => {
         setIsLocating(false);
@@ -58,11 +65,16 @@ export function LocationPickerMap({
     <div className="space-y-2">
       {canPaste && (
         <div className="pt-1">
-          <MapsLinkInput onFound={onChange} />
+          <MapsLinkInput onFound={handlePick} onArea={setArea} />
         </div>
       )}
+      {area && (
+        <p role="status" className="rounded-md bg-warn-bg px-3 py-2 text-sm text-warn">
+          {t("This link shows only the area. Tap the exact place on the map.")}
+        </p>
+      )}
       <div className={`overflow-hidden rounded-md border ${heightClassName}`}>
-        <LocationPickerMapInner value={value} onChange={onChange} />
+        <LocationPickerMapInner value={value} area={area} onChange={handlePick} />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">

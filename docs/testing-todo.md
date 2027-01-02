@@ -364,3 +364,7 @@ Release the website first, then the app. Bump the version (`npm run version:bump
 - [ ] A manager without a permission doesn't see that request on top.
 - [ ] Customer: an agent asks for empties. Approve from the bell.
 - [ ] Agent: the bell looks as before.
+
+## Google Maps link of a named place
+- [ ] Customer form: paste the link of a shop or school. The map opens in that area and asks for the exact spot. Tap it and save.
+- [ ] In Google Maps, press and hold on a house, Share, paste the link: the pin is exactly there.
