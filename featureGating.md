@@ -164,6 +164,7 @@ Once every add-on has been re-saved through the utility portal at least once (wh
 
 ### Agents give more than ordered: every plan (2026-12-30)
 - No plan gate. The owner turns it on in Settings, What agents can do (`config.agentsCanSellExtra`, off by default). `PATCH /orders/:id/deliver` checks it on the server and refuses the extra without it (`DELIVERED_EXCEEDS_REMAINING`); `DeliverySteps.tsx` then stops the count at what is left to deliver. One person can have their own rule (`User.permissionOverrides`), so the server checks `resolvePermissions()`, never the setting alone.
+- Loading spare cylinders without an order (`config.agentsCanLoadSpare`, off by default) works the same way: no plan gate, `PATCH /delivery/load-spare` checks `resolvePermissions()` (`SPARE_LOAD_NOT_ALLOWED`), `TruckPage.tsx` hides the button.
 
 ### Agents complete orders themselves: every plan (2026-12-30)
 - No plan gate. The owner chooses in Settings, What agents can do (`config.agentCompleteMode`: `off` by default, `approval`, `allowed`). `PATCH /orders/:id/complete-mine` checks it on the server; `CompleteMyOrder.tsx` shows nothing when it is off. One person can have their own rule (`User.permissionOverrides`), so the server checks `resolvePermissions()`, never the setting alone.

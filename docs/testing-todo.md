@@ -378,3 +378,10 @@ Release the website first, then the app. Bump the version (`npm run version:bump
 - [ ] Give cylinders back with a refund: the total goes down, the refund is money in on Expenses.
 - [ ] Movements: each row reads from → to. Try every chip, a warehouse, dates, Older and Newer.
 - [ ] A manager sees no amounts and no "Buy cylinders".
+
+## Load spare cylinders without an order
+- [ ] Setting off: My Truck has no "Load spare".
+- [ ] Setting on: load 5. The truck shows 5 spare, the warehouse has 5 fewer, Movements shows who took them.
+- [ ] Try to take more than the warehouse has: refused.
+- [ ] Return what is left with Return Filled.
+- [ ] One agent's profile: "Not allowed". Only that agent loses the button.

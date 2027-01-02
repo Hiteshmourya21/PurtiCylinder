@@ -8,6 +8,7 @@ export interface Permissions {
   agentCompleteMode: PermissionMode;
   extraLoadMode: PermissionMode;
   agentsCanSellExtra: boolean;
+  agentsCanLoadSpare: boolean;
   customersCanCancel: boolean;
 }
 
@@ -19,11 +20,18 @@ const DEFAULTS: Permissions = {
   agentCompleteMode: 'off',
   extraLoadMode: 'off',
   agentsCanSellExtra: false,
+  agentsCanLoadSpare: false,
   customersCanCancel: true,
 };
 
 export const PERMISSIONS_BY_ROLE: Partial<Record<Role, (keyof Permissions)[]>> = {
-  [Role.DELIVERY_AGENT]: ['agentsCanTakeOrders', 'agentCompleteMode', 'extraLoadMode', 'agentsCanSellExtra'],
+  [Role.DELIVERY_AGENT]: [
+    'agentsCanTakeOrders',
+    'agentCompleteMode',
+    'extraLoadMode',
+    'agentsCanSellExtra',
+    'agentsCanLoadSpare',
+  ],
   [Role.CONSUMER]: ['customersCanCancel'],
 };
 
@@ -40,6 +48,7 @@ export function resolvePermissions(
     agentCompleteMode: pick('agentCompleteMode'),
     extraLoadMode: pick('extraLoadMode'),
     agentsCanSellExtra: pick('agentsCanSellExtra'),
+    agentsCanLoadSpare: pick('agentsCanLoadSpare'),
     customersCanCancel: pick('customersCanCancel'),
   };
 }

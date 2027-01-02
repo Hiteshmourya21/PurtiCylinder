@@ -11,7 +11,7 @@ import { DispatchBoardService } from '../orders/services/dispatch-board.service'
 import { AgenciesService } from '../agencies/agencies.service';
 import { UpdateLocationDto } from './dto/update-location.dto';
 import { ReturnEmptiesDto } from './dto/return-empties.dto';
-import { ReturnFilledDto } from './dto/return-filled.dto';
+import { FilledStockDto } from './dto/filled-stock.dto';
 
 // Cross-cutting delivery-agent concerns that don't fit neatly under
 // /orders or /users — live location sharing and the "what should I deliver
@@ -83,9 +83,20 @@ export class DeliveryController {
     return this.dispatchBoard.getBoard(user.agencyId as string, user);
   }
 
+  @Patch('load-spare')
+  @Roles(Role.DELIVERY_AGENT)
+  loadSpare(@CurrentUser() user: AuthenticatedUser, @Body() dto: FilledStockDto) {
+    return this.ordersService.loadSpare(
+      user.agencyId as string,
+      user.userId as string,
+      dto.warehouseId,
+      dto.quantities,
+    );
+  }
+
   @Patch('return-filled')
   @Roles(Role.DELIVERY_AGENT)
-  returnFilled(@CurrentUser() user: AuthenticatedUser, @Body() dto: ReturnFilledDto) {
+  returnFilled(@CurrentUser() user: AuthenticatedUser, @Body() dto: FilledStockDto) {
     return this.ordersService.returnFilledToWarehouse(
       user.agencyId as string,
       user.userId as string,

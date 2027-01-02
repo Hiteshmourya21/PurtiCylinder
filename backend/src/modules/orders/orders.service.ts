@@ -2,6 +2,7 @@ import { CustomerCancelDto, CustomerCancelReason } from './dto/customer-cancel.d
 import { FailedVisitReason, ReportFailedVisitDto } from './dto/failed-visit.dto';
 import { Inject, Injectable } from '@nestjs/common';
 import { ENTITY_CODES, padSequence } from '../../common/identifiers/id-format.util';
+import { addQuantities, negateQuantities } from '../../common/utils/quantity.util';
 import { FeedQuery } from '../../common/utils/feed.util';
 import {
   ConflictAppException,
@@ -3307,6 +3308,41 @@ export class OrdersService {
       relatedAgent: agentId,
       ctx,
     });
+  }
+
+  /** Filled cylinders taken without an order, to sell or to have ready. The owner allows it (`agentsCanLoadSpare`). */
+  async loadSpare(
+    agencyId: string,
+    agentId: string,
+    warehouseId: string,
+    quantities: Record<string, number>,
+  ) {
+    const { agentsCanLoadSpare } = await this.permissionsOf(agencyId, agentId);
+    if (!agentsCanLoadSpare) {
+      throw new ForbiddenAppException(
+        'SPARE_LOAD_NOT_ALLOWED',
+        'Your agency does not let you load without an order.',
+      );
+    }
+    const taking = await this.cleanQuantity(agencyId, quantities);
+    if (Object.keys(taking).length === 0) {
+      throw new ConflictAppException('INVALID_CYLINDER_QUANTITY', 'Enter how many cylinders you are taking.');
+    }
+    await this.unitOfWork.runInTransaction(async (ctx) => {
+      const agent = await this.usersService.findByIdOrThrow(agentId, ctx);
+      await this.warehousesService.recordMovement({
+        agencyId,
+        warehouseId,
+        type: FactoryMovementType.AGENT_SPARE_LOAD,
+        changes: { filled: negateQuantities(taking) },
+        recordedBy: agentId,
+        relatedAgent: agentId,
+        ctx,
+      });
+      const filledInventory = addQuantities(agent.filledInventory, taking);
+      await this.usersService.setInventory(agentId, { filledInventory }, ctx);
+    });
+    return this.usersService.findByIdOrThrow(agentId);
   }
 
   /**

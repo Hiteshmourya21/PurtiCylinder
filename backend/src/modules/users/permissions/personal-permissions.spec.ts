@@ -34,6 +34,7 @@ describe('resolvePermissions', () => {
         agentCompleteMode: 'off',
         extraLoadMode: 'off',
         agentsCanSellExtra: false,
+        agentsCanLoadSpare: false,
         customersCanCancel: true,
       });
     }

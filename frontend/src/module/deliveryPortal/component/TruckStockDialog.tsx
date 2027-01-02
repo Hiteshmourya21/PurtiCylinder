@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { Warehouse as WarehouseIcon } from "lucide-react";
+import { PackagePlus, Warehouse as WarehouseIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogT
 import { CylinderQuantityFields } from "@/components/CylinderQuantityFields";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useDeliveryWarehousesListApi } from "@/hooks/api/warehouses/useDeliveryWarehousesApi";
-import { useReturnStockApi } from "@/hooks/api/delivery/useDeliveryLocationApi";
+import { useTruckStockApi } from "@/hooks/api/delivery/useDeliveryLocationApi";
 import { totalCylinders } from "@/module/orders/util/partialOrder";
 
 const COPY = {
@@ -35,31 +35,43 @@ const COPY = {
     hint: "{{count}} in your truck",
     done: "Faulty cylinders returned.",
   },
+  load: {
+    trigger: "Load spare",
+    title: "Load spare cylinders",
+    none: "This warehouse has no filled cylinders.",
+    hint: "{{count}} filled in the warehouse",
+    done: "Spare cylinders loaded.",
+  },
 } as const;
 
-// `available` is what may go back: every empty or faulty one on the truck, or the filled
-// cylinders left over after the loaded orders. The backend checks it again.
-export function ReturnStockDialog({
+// Cylinders going from the truck to a warehouse, or spare ones the other way. `available` is
+// what may go back: every empty or faulty one on the truck, or the filled cylinders left over
+// after the loaded orders. Loading takes from the warehouse's own stock. The backend checks it again.
+export function TruckStockDialog({
   kind,
-  available,
+  available: onTruck = {},
 }: {
   kind: keyof typeof COPY;
-  available: Record<string, number>;
+  /** Left out when loading. */
+  available?: Record<string, number>;
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [warehouseId, setWarehouseId] = useState("");
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const { data: warehouses } = useDeliveryWarehousesListApi();
-  const returnStock = useReturnStockApi(kind);
+  const moveStock = useTruckStockApi(kind);
   const copy = COPY[kind];
+  const Icon = kind === "load" ? PackagePlus : WarehouseIcon;
+  const isLoading = kind === "load";
+  const available = isLoading ? (warehouses?.find((w) => w._id === warehouseId)?.filledStock ?? {}) : onTruck;
   const cylinderTypes = Object.keys(available).filter((type) => available[type] > 0);
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="outline" className="h-12 text-base">
-          <WarehouseIcon className="mr-1 h-4 w-4" /> {t(copy.trigger)}
+          <Icon className="mr-1 h-4 w-4" /> {t(copy.trigger)}
         </Button>
       </DialogTrigger>
       <DialogContent>
@@ -69,7 +81,10 @@ export function ReturnStockDialog({
         <div className="space-y-4">
           <div className="space-y-1.5">
             <Label>{t("Warehouse")}</Label>
-            <Select value={warehouseId} onValueChange={setWarehouseId}>
+            <Select value={warehouseId} onValueChange={(next) => {
+              setWarehouseId(next);
+              if (isLoading) setQuantities({});
+            }}>
               <SelectTrigger aria-label={t("Warehouse")} className="w-full">
                 <SelectValue placeholder={t("Select a warehouse")} />
               </SelectTrigger>
@@ -82,7 +97,7 @@ export function ReturnStockDialog({
               </SelectContent>
             </Select>
           </div>
-          {cylinderTypes.length === 0 ? (
+          {isLoading && !warehouseId ? null : cylinderTypes.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t(copy.none)}</p>
           ) : (
             <CylinderQuantityFields
@@ -95,9 +110,9 @@ export function ReturnStockDialog({
         </div>
         <DialogFooter>
           <Button
-            disabled={!warehouseId || totalCylinders(quantities) === 0 || returnStock.isPending}
+            disabled={!warehouseId || totalCylinders(quantities) === 0 || moveStock.isPending}
             onClick={() =>
-              returnStock.mutate(
+              moveStock.mutate(
                 { warehouseId, quantities },
                 {
                   onSuccess: () => {

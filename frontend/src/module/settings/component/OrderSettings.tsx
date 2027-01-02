@@ -25,7 +25,7 @@ export function AgentSettings({ config }: { config: AgencyConfiguration }) {
   const saved = config.businessConfig;
   const extraLoadMode = saved.extraLoadMode ?? "off";
   const agentsCanSellExtra = saved.agentsCanSellExtra ?? false;
-  const hasNothingToSell = agentsCanSellExtra && extraLoadMode === "off";
+  const hasNothingToSell = agentsCanSellExtra && extraLoadMode === "off" && !saved.agentsCanLoadSpare;
 
   return (
     <>
@@ -49,6 +49,12 @@ export function AgentSettings({ config }: { config: AgencyConfiguration }) {
           value={extraLoadMode}
           options={EXTRA_LOAD_OPTIONS}
           toPatch={(mode) => ({ extraLoadMode: mode })}
+        />
+        <SwitchRow
+          field="agentsCanLoadSpare"
+          title={t("Load spare without an order")}
+          detail={t("From any warehouse, on My Truck")}
+          checked={saved.agentsCanLoadSpare ?? false}
         />
         <SwitchRow
           field="agentsCanSellExtra"

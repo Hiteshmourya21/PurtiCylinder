@@ -287,6 +287,7 @@ export interface Permissions {
   agentCompleteMode: ExtraLoadMode;
   extraLoadMode: ExtraLoadMode;
   agentsCanSellExtra: boolean;
+  agentsCanLoadSpare: boolean;
   customersCanCancel: boolean;
 }
 
@@ -312,6 +313,8 @@ export interface AgencyConfiguration {
     agentsCanTakeOrders?: boolean;
     // May an agent give more than ordered, from spare stock on the truck? Absent: no.
     agentsCanSellExtra?: boolean;
+    // May an agent take spare cylinders from a warehouse without an order? Absent: no.
+    agentsCanLoadSpare?: boolean;
     // May a customer cancel until the order is loaded? Absent: yes.
     customersCanCancel?: boolean;
     // Days a customer has to report a faulty cylinder. Absent: 7.
@@ -591,6 +594,7 @@ export interface CylinderHistoryRow {
     | "transfer_in"
     | "transfer_out"
     | "order_dispatch"
+    | "agent_spare_load"
     | "order_return"
     | "agent_empty_return"
     | "agent_filled_return"
