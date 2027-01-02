@@ -1,14 +1,19 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { TransactionContext } from '../../common/persistence/transaction.interface';
+import { TransactionContext, UNIT_OF_WORK, UnitOfWork } from '../../common/persistence/transaction.interface';
 import { ConflictAppException, NotFoundAppException } from '../../common/exceptions/app.exception';
 import { assertSameAgency } from '../../common/utils/tenant.util';
+import { cleanQuantities, negateQuantities } from '../../common/utils/quantity.util';
 import { FactoryMovementType } from '../../common/enums/ledger.enum';
 import { Role } from '../../common/enums/role.enum';
 import { ManagerPermissionKey } from '../../common/enums/manager-permission.enum';
 import { AuthenticatedUser } from '../../common/interfaces/authenticated-user.interface';
 import { AgenciesService } from '../agencies/agencies.service';
 import { UsersService } from '../users/users.service';
+import { BuyCylindersDto, GiveBackCylindersDto } from './dto/factory-trade.dto';
 import { CreateWarehouseDto } from './dto/create-warehouse.dto';
+import { FACTORY_STOCK_REPOSITORY, FactoryStockRepository } from './repositories/factory-stock.repository';
+import { FactoryCost } from './schemas/factory-movement.schema';
+import { FeedQuery } from '../../common/utils/feed.util';
 import { WAREHOUSE_REPOSITORY, WarehouseRepository } from './repositories/warehouse.repository';
 import {
   FACTORY_MOVEMENT_REPOSITORY,
@@ -19,6 +24,8 @@ type StockChange = {
   filled?: Record<string, number>;
   empty?: Record<string, number>;
   faulty?: Record<string, number>;
+  /** The agency's cylinders at the factory, sent and not back yet. */
+  factory?: Record<string, number>;
 };
 
 export type FactoryExchange =
@@ -30,6 +37,16 @@ const EXCHANGE_LABEL: Record<FactoryExchange, string> = {
   [FactoryMovementType.FAULTY_OUT]: 'faulty-out',
 };
 
+/** Null when no money was entered. */
+export function costOf(dto: {
+  cylinderCost?: number;
+  gasCost?: number;
+  otherCost?: number;
+}): FactoryCost | null {
+  const cost = { cylinders: dto.cylinderCost ?? 0, gas: dto.gasCost ?? 0, other: dto.otherCost ?? 0 };
+  return cost.cylinders + cost.gas + cost.other > 0 ? cost : null;
+}
+
 interface RecordMovementParams {
   agencyId: string;
   warehouseId: string;
@@ -40,6 +57,8 @@ interface RecordMovementParams {
   relatedOrder?: string;
   relatedAgent?: string;
   note?: string;
+  cost?: FactoryCost | null;
+  refund?: number | null;
   ctx?: TransactionContext;
 }
 
@@ -48,8 +67,10 @@ export class WarehousesService {
   constructor(
     @Inject(WAREHOUSE_REPOSITORY) private readonly warehouses: WarehouseRepository,
     @Inject(FACTORY_MOVEMENT_REPOSITORY) private readonly movements: FactoryMovementRepository,
+    @Inject(FACTORY_STOCK_REPOSITORY) private readonly factoryStock: FactoryStockRepository,
     private readonly agenciesService: AgenciesService,
     private readonly usersService: UsersService,
+    @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
   ) {}
 
   async create(agencyId: string, dto: CreateWarehouseDto, ctx?: TransactionContext) {
@@ -130,6 +151,20 @@ export class WarehousesService {
       }
       faultyStock[type] = next;
     }
+    if (Object.keys(changes.factory ?? {}).length > 0) {
+      const atFactory = await this.factoryStock.get(agencyId, ctx);
+      for (const [type, delta] of Object.entries(changes.factory ?? {})) {
+        const next = (atFactory[type] ?? 0) + delta;
+        if (next < 0) {
+          throw new ConflictAppException(
+            'INSUFFICIENT_STOCK',
+            `Not enough cylinders at the factory for cylinder type ${type}.`,
+          );
+        }
+        atFactory[type] = next;
+      }
+      await this.factoryStock.set(agencyId, atFactory, ctx);
+    }
     const updated = await this.warehouses.setStock(
       warehouseId,
       { filledStock, emptyStock, ...(changes.faulty ? { faultyStock } : {}) },
@@ -150,6 +185,9 @@ export class WarehousesService {
         filledChange: params.changes.filled ?? {},
         emptyChange: params.changes.empty ?? {},
         faultyChange: params.changes.faulty ?? {},
+        factoryChange: params.changes.factory ?? {},
+        cost: params.cost ?? null,
+        refund: params.refund ?? null,
         recordedBy: params.recordedBy,
         relatedWarehouse: params.relatedWarehouse ?? null,
         relatedOrder: params.relatedOrder ?? null,
@@ -197,24 +235,29 @@ export class WarehousesService {
         }
       }
     }
-    const negate = (obj?: Record<string, number>) =>
-      obj ? Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, -v])) : undefined;
-
-    await this.recordMovement({
-      agencyId,
-      warehouseId: fromWarehouseId,
-      type: FactoryMovementType.TRANSFER_OUT,
-      changes: { filled: negate(changes.filled), empty: negate(changes.empty) },
-      recordedBy,
-      relatedWarehouse: toWarehouseId,
-    });
-    await this.recordMovement({
-      agencyId,
-      warehouseId: toWarehouseId,
-      type: FactoryMovementType.TRANSFER_IN,
-      changes,
-      recordedBy,
-      relatedWarehouse: fromWarehouseId,
+    // Together: a cylinder that left one warehouse always arrives in the other.
+    await this.unitOfWork.runInTransaction(async (ctx) => {
+      await this.recordMovement({
+        agencyId,
+        warehouseId: fromWarehouseId,
+        type: FactoryMovementType.TRANSFER_OUT,
+        changes: {
+          filled: changes.filled && negateQuantities(changes.filled),
+          empty: changes.empty && negateQuantities(changes.empty),
+        },
+        recordedBy,
+        relatedWarehouse: toWarehouseId,
+        ctx,
+      });
+      await this.recordMovement({
+        agencyId,
+        warehouseId: toWarehouseId,
+        type: FactoryMovementType.TRANSFER_IN,
+        changes,
+        recordedBy,
+        relatedWarehouse: fromWarehouseId,
+        ctx,
+      });
     });
 
     if (actor?.role === Role.MANAGER) {
@@ -237,7 +280,10 @@ export class WarehousesService {
     recordedBy: string;
     actor?: AuthenticatedUser;
     bypassApprovalGate?: boolean;
+    cost?: FactoryCost | null;
+    note?: string;
   }) {
+    const quantities = cleanQuantities(params.quantities);
     if (params.actor) {
       await this.usersService.assertManagerAllowed(
         params.actor,
@@ -260,7 +306,8 @@ export class WarehousesService {
               warehouseActionType: 'factoryMovement',
               warehouseId: params.warehouseId,
               type: params.type,
-              quantities: params.quantities,
+              quantities,
+              note: params.note,
               recordedBy: params.recordedBy,
             },
           });
@@ -273,18 +320,18 @@ export class WarehousesService {
     // These are recorded as two separate one-directional events (not a paired
     // exchange) since the quantities sent out and received back rarely match
     // exactly or happen at the same time in practice.
-    const negated = Object.fromEntries(Object.entries(params.quantities).map(([k, v]) => [k, -v]));
-    const result = await this.recordMovement({
-      agencyId: params.agencyId,
-      warehouseId: params.warehouseId,
-      type: params.type,
-      changes: {
-        filled: params.type === FactoryMovementType.FILLED_IN ? params.quantities : undefined,
-        empty: params.type === FactoryMovementType.EMPTY_OUT ? negated : undefined,
-        faulty: params.type === FactoryMovementType.FAULTY_OUT ? negated : undefined,
-      },
-      recordedBy: params.recordedBy,
-    });
+    const result = await this.unitOfWork.runInTransaction(async (ctx) =>
+      this.recordMovement({
+        agencyId: params.agencyId,
+        warehouseId: params.warehouseId,
+        type: params.type,
+        changes: await this.exchangeChanges(params.agencyId, params.type, quantities, ctx),
+        recordedBy: params.recordedBy,
+        cost: params.cost,
+        note: params.note,
+        ctx,
+      }),
+    );
     if (params.actor?.role === Role.MANAGER) {
       await this.usersService.recordManagerAudit({
         agencyId: params.agencyId,
@@ -296,6 +343,83 @@ export class WarehousesService {
       });
     }
     return result;
+  }
+
+  private async exchangeChanges(
+    agencyId: string,
+    type: FactoryExchange,
+    quantities: Record<string, number>,
+    ctx: TransactionContext,
+  ): Promise<StockChange> {
+    if (type === FactoryMovementType.EMPTY_OUT) {
+      return { empty: negateQuantities(quantities), factory: quantities };
+    }
+    if (type === FactoryMovementType.FAULTY_OUT) {
+      return { faulty: negateQuantities(quantities), factory: quantities };
+    }
+    // More can come back than was sent from here: an agency that starts with
+    // cylinders already at the factory, or never recorded sending them. Those
+    // are accepted, and the agency simply has more from then on.
+    const atFactory = await this.factoryStock.get(agencyId, ctx);
+    const back = Object.entries(quantities)
+      .map(([size, quantity]) => [size, -Math.min(quantity, atFactory[size] ?? 0)] as const)
+      .filter(([, quantity]) => quantity !== 0);
+    return { filled: quantities, factory: Object.fromEntries(back) };
+  }
+
+  /** New cylinders, for a one-time price. They can arrive filled or empty. */
+  async buyCylinders(agencyId: string, warehouseId: string, ownerId: string, dto: BuyCylindersDto) {
+    const quantities = cleanQuantities(dto.quantities);
+    return this.unitOfWork.runInTransaction((ctx) =>
+      this.recordMovement({
+        agencyId,
+        warehouseId,
+        type: FactoryMovementType.PURCHASED,
+        changes: dto.arriveAs === 'filled' ? { filled: quantities } : { empty: quantities },
+        recordedBy: ownerId,
+        cost: costOf(dto),
+        note: dto.note?.trim() || undefined,
+        ctx,
+      }),
+    );
+  }
+
+  /** Empties the agency doesn't need any more go back to the factory for good. */
+  async giveBackCylinders(agencyId: string, warehouseId: string, ownerId: string, dto: GiveBackCylindersDto) {
+    const quantities = cleanQuantities(dto.quantities);
+    return this.unitOfWork.runInTransaction((ctx) =>
+      this.recordMovement({
+        agencyId,
+        warehouseId,
+        type: FactoryMovementType.GIVEN_BACK,
+        changes: { empty: negateQuantities(quantities) },
+        recordedBy: ownerId,
+        refund: dto.refund || null,
+        note: dto.note?.trim() || undefined,
+        ctx,
+      }),
+    );
+  }
+
+  getAtFactory(agencyId: string) {
+    return this.factoryStock.get(agencyId);
+  }
+
+  /** How many cylinders were bought and given back since the agency records it. */
+  async getBoughtAndGivenBack(agencyId: string) {
+    const [bought, givenBack] = await Promise.all([
+      this.movements.sumStockChange(agencyId, FactoryMovementType.PURCHASED),
+      this.movements.sumStockChange(agencyId, FactoryMovementType.GIVEN_BACK),
+    ]);
+    return { bought, givenBack };
+  }
+
+  listMovementFeed(agencyId: string, types: FactoryMovementType[], query: FeedQuery, warehouseId?: string) {
+    return this.movements.listFeed(agencyId, types, query, warehouseId);
+  }
+
+  listFactoryPayments(agencyId: string, from: Date, before: Date) {
+    return this.movements.listPayments(agencyId, from, before);
   }
 
   async manualAdjustment(params: {
@@ -338,10 +462,9 @@ export class WarehousesService {
       }
     }
     const { actor: _actor, bypassApprovalGate: _bypass, ...movementParams } = params;
-    const result = await this.recordMovement({
-      ...movementParams,
-      type: FactoryMovementType.MANUAL_ADJUSTMENT,
-    });
+    const result = await this.unitOfWork.runInTransaction((ctx) =>
+      this.recordMovement({ ...movementParams, type: FactoryMovementType.MANUAL_ADJUSTMENT, ctx }),
+    );
     if (params.actor?.role === Role.MANAGER) {
       await this.usersService.recordManagerAudit({
         agencyId: params.agencyId,

@@ -35,6 +35,7 @@ import {
   FactoryMovement,
   FactoryMovementSchema,
 } from '../modules/warehouses/schemas/factory-movement.schema';
+import { FactoryStock, FactoryStockSchema } from '../modules/warehouses/schemas/factory-stock.schema';
 import { Warehouse, WarehouseSchema } from '../modules/warehouses/schemas/warehouse.schema';
 import { generateDemo } from './demo-seed/generate-demo';
 import { assertDemoDatabase, databaseName } from './demo-seed/target';
@@ -107,6 +108,7 @@ async function seed(db: Connection, password: string, phone?: string): Promise<v
     insert(db, OrderEvent, OrderEventSchema, demo.orderEvents),
     insert(db, CylinderTransaction, CylinderTransactionSchema, demo.cylinderTransactions),
     insert(db, FactoryMovement, FactoryMovementSchema, demo.factoryMovements),
+    insert(db, FactoryStock, FactoryStockSchema, [demo.factoryStock]),
     insert(db, LedgerEntry, LedgerEntrySchema, demo.ledgerEntries),
     insert(db, AgentHandover, AgentHandoverSchema, demo.handovers),
     insert(db, Expense, ExpenseSchema, demo.expenses),

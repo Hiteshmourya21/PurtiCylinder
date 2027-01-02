@@ -48,6 +48,10 @@ export function formatDate(value: string | Date): string {
   return new Date(value).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
 }
 
+export function formatTime(value: string | Date): string {
+  return new Date(value).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+}
+
 export function formatDateTime(value: string | Date): string {
   return new Date(value).toLocaleString("en-IN", {
     day: "2-digit",

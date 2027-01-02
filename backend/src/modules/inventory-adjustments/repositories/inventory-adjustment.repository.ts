@@ -1,4 +1,5 @@
 import { TransactionContext } from '../../../common/persistence/transaction.interface';
+import { FeedQuery } from '../../../common/utils/feed.util';
 import {
   InventoryAdjustment,
   InventoryAdjustmentLine,
@@ -40,6 +41,8 @@ export interface InventoryAdjustmentRepository {
     agencyId: string,
     filters: InventoryAdjustmentFilters,
   ): Promise<{ data: InventoryAdjustmentWithRefs[]; total: number }>;
+  /** Newest first, only those that did not also move warehouse stock. */
+  listFeed(agencyId: string, query: FeedQuery): Promise<InventoryAdjustmentWithRefs[]>;
 }
 
 export const INVENTORY_ADJUSTMENT_REPOSITORY = Symbol('INVENTORY_ADJUSTMENT_REPOSITORY');

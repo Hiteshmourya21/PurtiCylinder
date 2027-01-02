@@ -33,6 +33,11 @@ export class ManualAdjustmentDto {
   @IsObject()
   empty?: Record<string, number>;
 
+  @ApiProperty({ required: false, example: { '14.2': 30 }, description: 'Cylinders at the factory.' })
+  @IsOptional()
+  @IsObject()
+  factory?: Record<string, number>;
+
   @ApiProperty({ example: 'Recount after breakage' })
   @IsString()
   @MaxLength(500)

@@ -1,4 +1,5 @@
 import { TransactionContext } from '../../../common/persistence/transaction.interface';
+import { FeedQuery } from '../../../common/utils/feed.util';
 import { CylinderTransaction } from '../schemas/cylinder-transaction.schema';
 import { CylinderMovementType } from '../../../common/enums/ledger.enum';
 
@@ -13,6 +14,11 @@ export interface CreateCylinderTransactionData {
   cylinders: Record<string, number>;
 }
 
+export interface CylinderTransactionWithNames extends Omit<CylinderTransactionRecord, 'from' | 'to'> {
+  from: { _id: string; name: string } | null;
+  to: { _id: string; name: string } | null;
+}
+
 export interface CylinderTransactionRepository {
   /** Generates its own _id internally — callers never see or supply one. */
   create(data: CreateCylinderTransactionData, ctx?: TransactionContext): Promise<CylinderTransactionRecord>;
@@ -22,6 +28,8 @@ export interface CylinderTransactionRepository {
     agentId: string,
     dateRange?: { from?: string; to?: string },
   ): Promise<{ delivered: CylinderTransactionRecord[]; collected: CylinderTransactionRecord[] }>;
+  /** Newest first. Visits without cylinders are left out. */
+  listFeed(agencyId: string, query: FeedQuery): Promise<CylinderTransactionWithNames[]>;
   /** What customers received in [from, before): different orders, and cylinders in all. */
   sumDelivered(agencyId: string, from: Date, before: Date): Promise<{ orders: number; cylinders: number }>;
   /** When each customer last got cylinders: one date per order, newest first, at most 15 each. */

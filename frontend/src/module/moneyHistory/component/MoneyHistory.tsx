@@ -4,11 +4,12 @@ import { useState } from "react";
 import { History } from "lucide-react";
 import { DateRangeFilter, presetToRange } from "@/components/DateRangeFilter";
 import { EmptyState } from "@/components/EmptyState";
+import { FeedPager, type FeedPosition } from "@/components/FeedPager";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useMoneyHistoryApi, type MoneyHistoryFilters } from "@/hooks/api/moneyHistory/useMoneyHistoryApi";
+import { useMoneyHistoryApi } from "@/hooks/api/moneyHistory/useMoneyHistoryApi";
 import { useUsersListApi } from "@/hooks/api/users/useUsersApi";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { MoneyHistoryItem } from "./MoneyHistoryItem";
@@ -19,8 +20,7 @@ export function MoneyHistory() {
   const { t, tError } = useTranslation();
   const [range, setRange] = useState(() => presetToRange("30d"));
   const [person, setPerson] = useState(EVERYONE);
-  // One entry for each page behind this one.
-  const [passed, setPassed] = useState<NonNullable<MoneyHistoryFilters["after"]>[]>([]);
+  const [passed, setPassed] = useState<FeedPosition[]>([]);
   const agents = useUsersListApi("delivery_agent", { limit: 100 });
   const managers = useUsersListApi("manager", { limit: 100 });
   const { data, isError, error, refetch } = useMoneyHistoryApi({
@@ -28,7 +28,6 @@ export function MoneyHistory() {
     personId: person === EVERYONE ? undefined : person,
     after: passed.at(-1),
   });
-  const last = data?.data.at(-1);
 
   return (
     <div className="space-y-4">
@@ -87,20 +86,7 @@ export function MoneyHistory() {
         </ul>
       )}
 
-      {(passed.length > 0 || data?.hasMore) && (
-        <div className="flex justify-between gap-2">
-          <Button variant="outline" disabled={passed.length === 0} onClick={() => setPassed(passed.slice(0, -1))}>
-            {t("Newer")}
-          </Button>
-          <Button
-            variant="outline"
-            disabled={!data?.hasMore || !last}
-            onClick={() => last && setPassed([...passed, { at: last.at, id: last._id }])}
-          >
-            {t("Older")}
-          </Button>
-        </div>
-      )}
+      <FeedPager passed={passed} onChange={setPassed} page={data} />
     </div>
   );
 }

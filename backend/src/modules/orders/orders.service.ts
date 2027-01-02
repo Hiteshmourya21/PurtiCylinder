@@ -483,6 +483,11 @@ export class OrdersService {
   }
 
   /** Money taken for orders, and the closing or cancelling that settles their bill. */
+  /** What went to customers and came back from them. */
+  listCylinderFeed(agencyId: string, query: FeedQuery) {
+    return this.cylinderTransactions.listFeed(agencyId, query);
+  }
+
   async listMoneyEvents(agencyId: string, query: FeedQuery) {
     const events = await this.orderEvents.listByTypes(
       agencyId,

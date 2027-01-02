@@ -5,8 +5,9 @@ import { PageHeader } from "@/components/PageHeader";
 import { useTranslation } from "@/hooks/utilities/useTranslation";
 import { useAgencyConfigurationApi } from "@/hooks/api/agency/useAgencyConfigurationApi";
 import { useWarehousesListApi } from "@/hooks/api/warehouses/useWarehousesApi";
+import { CylinderHistory } from "./CylinderHistory";
+import { CylinderOverview } from "./CylinderOverview";
 import { CreateWarehouseDialog } from "./CreateWarehouseDialog";
-import { MovementsTable } from "./MovementsTable";
 import { WarehousesGrid } from "./WarehousesGrid";
 
 export function StockPage() {
@@ -21,21 +22,25 @@ export function StockPage() {
         title={t("Stock")}
         description={
           canAddMore
-            ? t("Filled and empty cylinders in each warehouse.")
+            ? t("Where your cylinders are, and how they got there.")
             : t("Your current plan allows one warehouse. Upgrade to add more.")
         }
         actions={canAddMore && <CreateWarehouseDialog />}
       />
-      <Tabs defaultValue="warehouses">
+      <Tabs defaultValue="where">
         <TabsList>
-          <TabsTrigger value="warehouses">{t("Warehouses")}</TabsTrigger>
+          <TabsTrigger value="where">{t("Where they are")}</TabsTrigger>
           <TabsTrigger value="movements">{t("Movements")}</TabsTrigger>
+          <TabsTrigger value="warehouses">{t("Warehouses")}</TabsTrigger>
         </TabsList>
+        <TabsContent value="where" className="pt-2">
+          <CylinderOverview />
+        </TabsContent>
         <TabsContent value="warehouses" className="pt-2">
           <WarehousesGrid />
         </TabsContent>
         <TabsContent value="movements" className="pt-2">
-          <MovementsTable />
+          <CylinderHistory />
         </TabsContent>
       </Tabs>
     </div>

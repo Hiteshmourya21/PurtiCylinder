@@ -228,11 +228,13 @@ export interface Expense {
   category: ExpenseCategory;
   amount: number;
   note: string | null;
+  // Set when it comes from a stock movement: changed on the Stock page, not here.
+  movement?: CylinderHistoryRow["type"];
 }
 
 export interface ExpenseMonth {
   month: string; // yyyy-mm
-  moneyIn: { orders: number; udhar: number; total: number };
+  moneyIn: { orders: number; udhar: number; refunds: number; total: number };
   moneyOut: { byCategory: { category: ExpenseCategory; amount: number; count: number }[]; total: number };
   left: number;
   expenses: Expense[];
@@ -538,33 +540,78 @@ export interface ReportCylinderProblem {
   note?: string;
 }
 
-export type InventoryMovementType =
-  | "filled_in"
-  | "empty_out"
-  | "transfer_in"
-  | "transfer_out"
-  | "order_dispatch"
-  | "order_return"
-  | "manual_adjustment"
-  | "agent_empty_return"
-  | "agent_filled_return"
-  | "agent_faulty_return"
-  | "faulty_out";
+export interface CylinderStates {
+  filled: number;
+  empty: number;
+  faulty: number;
+}
 
-export interface InventoryMovement {
+// GET /cylinder-stock: where every cylinder is now.
+export interface CylinderOverview {
+  types: {
+    type: string;
+    total: number;
+    warehouses: CylinderStates;
+    trucks: CylinderStates;
+    customers: number;
+    factory: number;
+    // Since the agency records it.
+    bought: number;
+    givenBack: number;
+  }[];
+  agents: {
+    _id: string;
+    name: string;
+    filled: Record<string, number>;
+    empty: Record<string, number>;
+    faulty: Record<string, number>;
+  }[];
+  // Those with the most. `customerCount` is everyone who has one.
+  customers: { _id: string; name: string; quantities: Record<string, number> }[];
+  customerCount: number;
+}
+
+export type CylinderHistoryGroup = "factory" | "agents" | "customers" | "warehouses" | "corrections";
+
+export interface CylinderPlace {
+  kind: "factory" | "warehouse" | "agent" | "customer";
+  _id: string | null;
+  name: string | null;
+}
+
+export interface CylinderHistoryRow {
   _id: string;
-  agency: string;
-  warehouse: PopulatedRef<{ name: string }>;
-  relatedWarehouse: PopulatedRef<{ name: string }> | null;
-  relatedOrder: string | null;
-  relatedAgent: PopulatedRef<{ name: string }> | null;
-  type: InventoryMovementType;
-  filledChange: Record<string, number>;
-  emptyChange: Record<string, number>;
-  faultyChange?: Record<string, number>;
-  recordedBy: PopulatedRef<{ name: string }>;
-  note?: string;
-  orderedAt: string;
+  at: string;
+  type:
+    | "purchased"
+    | "given_back"
+    | "filled_in"
+    | "empty_out"
+    | "faulty_out"
+    | "transfer_in"
+    | "transfer_out"
+    | "order_dispatch"
+    | "order_return"
+    | "agent_empty_return"
+    | "agent_filled_return"
+    | "agent_faulty_return"
+    | "manual_adjustment"
+    | "delivered"
+    | "collected"
+    | "person_corrected";
+  // Null for a correction. Its quantities carry a sign.
+  from: CylinderPlace | null;
+  to: CylinderPlace | null;
+  filled: Record<string, number>;
+  empty: Record<string, number>;
+  faulty: Record<string, number>;
+  factory: Record<string, number>;
+  actor: { _id: string; name: string } | null;
+  order: string | null;
+  note: string | null;
+  // For the owner only.
+  cost: { cylinders: number; gas: number; other: number } | null;
+  refund: number | null;
 }
 
 export type OrderStatus =
