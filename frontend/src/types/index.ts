@@ -1082,24 +1082,19 @@ export interface AppNotification {
 // Money an agent took, by how it was paid. `credit` is udhar, not money.
 export type CollectedByMethod = Record<PaymentMethod, number>;
 
-// Number of notes per note value, e.g. { "500": 12 }.
-export type NoteCount = Record<string, number>;
-
 // Cash an agent brings back: what they declared, then what the agency counted.
 export interface AgentHandover {
   _id: string;
   agent: PopulatedRef<{ name: string }> | null;
   status: "submitted" | "settled";
-  declaredNotes: NoteCount | null;
   declaredCash: number | null;
   submittedAt: string | null;
   // From recorded payments, never from what the agent declared.
   expectedCash: number;
-  countedNotes: NoteCount | null;
   countedCash: number | null;
   reason: string | null;
+  // Only on older handovers.
   empties: Record<string, number>;
-  warehouse: string | null;
   settledBy: PopulatedRef<{ name: string }> | null;
   settledAt: string | null;
   date: string | null;

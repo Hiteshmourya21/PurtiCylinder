@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useApiQuery } from "@/hooks/utilities/useApiQuery";
 import { useApiMutation } from "@/hooks/utilities/useApiMutation";
 import { API_URLS, buildQuery } from "@/config/apiUrls";
-import type { AgentHandover, BusinessDay, DayCloseToday, NoteCount, PaginatedResult } from "@/types";
+import type { AgentHandover, BusinessDay, DayCloseToday, PaginatedResult } from "@/types";
 
 const DAY_CLOSE_KEY = ["admin", "day-close"];
 
@@ -32,10 +32,8 @@ export function useHandoversApi(date: string, enabled: boolean) {
 export interface SettlePayload {
   agentId: string;
   expectedCash: number;
-  notes: NoteCount;
+  receivedCash: number;
   reason?: string;
-  empties?: Record<string, number>;
-  warehouseId?: string;
 }
 
 export function useSettleHandoverApi() {
@@ -44,10 +42,9 @@ export function useSettleHandoverApi() {
     {
       method: "POST",
       url: API_URLS.dayClose.settle(),
-      // Cash, the agent's truck and godown stock all change.
       invalidateKeys: [["admin"], ["users"], ["notifications"]],
     },
-    // A refusal usually means the amount moved while counting.
+    // A refusal usually means the amount moved meanwhile.
     { onError: () => queryClient.invalidateQueries({ queryKey: DAY_CLOSE_KEY }) },
   );
 }

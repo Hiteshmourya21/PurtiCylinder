@@ -125,7 +125,7 @@ function ApprovalRow({ approval, onNavigate }: { approval: OfficeApproval; onNav
           actions={
             <Button asChild size="sm">
               <Link href="/admin/day-close" onClick={onNavigate}>
-                {t("Count and settle")}
+                {t("Collect cash")}
               </Link>
             </Button>
           }

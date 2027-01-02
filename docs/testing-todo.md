@@ -398,3 +398,10 @@ Release the website first, then the app. Bump the version (`npm run version:bump
 - [ ] Day close: the agent's cash includes the udhar. Settle: it goes to zero.
 - [ ] Expenses and the daily email show the udhar once.
 - [ ] Setting off: the button is gone.
+
+## Simpler day close
+- [ ] Day close: each agent shows one amount. Tap Collect, Collect: it goes to ₹0 and Close day works.
+- [ ] Change the amount: a reason is needed, and Earlier days shows short or extra.
+- [ ] Agent, End of day: tap Hand over. The owner gets a message and sees "Handing over".
+- [ ] Agent, End of day: empties show with Return Empties.
+- [ ] Earlier days from before this change still open.

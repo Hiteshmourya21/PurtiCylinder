@@ -3266,7 +3266,7 @@ export class OrdersService {
     return this.usersService.findByIdOrThrow(agentId);
   }
 
-  /** The one place empties go from a truck to a godown: the agent's own return, and day close. */
+  /** The one place empties go from a truck to a godown. */
   async moveEmptiesToWarehouse(
     agencyId: string,
     agentId: string,
